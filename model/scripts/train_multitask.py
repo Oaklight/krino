@@ -63,6 +63,7 @@ from model.training.distributed import (
 )
 from model.training.observability import (
     DEFAULT_TRACE_NAME,
+    add_wandb_arguments,
     RunLogger,
     build_run_meta,
     dataset_fingerprint,
@@ -229,6 +230,7 @@ def main() -> int:
         default=None,
         help="Optional TensorBoard scalar log directory (requires tensorboard)",
     )
+    add_wandb_arguments(parser)
     parser.add_argument(
         "--eval-only", action="store_true", help="Skip training, just evaluate"
     )
@@ -921,6 +923,11 @@ def main() -> int:
             loaded_checkpoint=args.load_heads,
             optimizer_state="fresh" if args.load_heads is not None else "unknown",
             tensorboard_dir=args.tensorboard_dir,
+            wandb_mode=args.wandb_mode,
+            wandb_project=args.wandb_project,
+            wandb_entity=args.wandb_entity,
+            wandb_dir=args.wandb_dir,
+            wandb_tags=args.wandb_tags,
         )
 
     # Train
