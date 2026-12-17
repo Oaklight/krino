@@ -137,6 +137,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `51-fullft-admission-score.md` | 2026-11-16 | full-parameter arms clear the admission suite at 1e-5; the measured noise band; the score ceiling is high and flat, not untouched | current |
 | `52-leg1-half-epoch.md` | 2026-11-16 | leg 1 of the full-parameter epoch: 543 steps, 31.18% of tokens, admission passed at the exit, a transient agreement dip | current |
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
+| `61-lora-retrospective-audit.md` | 2026-12-17 | LoRA retrospective forensic audit: run matrix, bug exposure by code path, data provenance, statistical reading, verdict buckets and minimal follow-ups | current |
 
 ## Numbering collisions
 
