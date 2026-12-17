@@ -75,7 +75,23 @@ Where to look:
   training host. Ask the operator before touching that host.
 - Full local inventory: `research/57-training-inventory.json`.
 
-## 4. Minimal go-forward training path
+## 4. CUDA correctness smoke before a GPU run
+
+After changing training arithmetic, run the bounded smoke script on one GPU
+from a clean checkout (synthetic tiny data, a few steps, no download, no
+online W&B):
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python -m model.scripts.smoke_training_correctness \
+    --output /tmp/krino-cuda-smoke-run --wandb-offline
+```
+
+It checks accumulation equivalence, skipped-only windows, objective logging,
+checkpoint creation and local offline W&B, then prints/writes `summary.json`.
+Use a temporary output directory and remove it after recording the hashes; see
+`research/60-gpu-correctness-smoke.md`.
+
+## 5. Minimal go-forward training path
 
 Use one path for the question being asked; do not start a new architecture
 sweep or add a trainer.
