@@ -70,11 +70,12 @@ and no resume logic.
    writes a dict payload. Backfill normalises all of them; see
    `model/docs/training-observability.md`.
 
-## Potential training bugs (evidence, not fixed here)
+## Potential training bugs (evidence; fixed in research/59)
 
-These are arithmetic/code-reading findings; changing training math changes the
-meaning of existing arms, so they are recorded for an explicit follow-up, not
-silently changed in this observability change.
+These were arithmetic/code-reading findings recorded by the observability
+audit.  The owner subsequently authorized immediate correctness fixes; see
+`research/59-training-correctness-fixes.md` for the changes, regression tests
+and behaviour differences.  The text below preserves the original audit.
 
 1. **`batch_backbone` vs `accumulation_steps` scaling and step count.**
    `train_multitask.py:351` defaults `batch_backbone = 16`; every multitask
