@@ -1,0 +1,553 @@
+{
+ "schema": "krino-coverage-gaps/v1",
+ "generated_at": "2026-12-17",
+ "base_commit": "22bf97d2921a322887d2eafc5782f98b904a9706",
+ "owner_question": "Why extensive dataset work still has coverage gaps?",
+ "one_line_answer": "The gap is not a shortage of text or of generated rows. It is a mismatch between what was built (65% synthetic canonical share, capped raw conversions), what each trainer can consume (noul dropped by listwise/pairwise), what the benchmark measures (5 of 10 abilities; 18 score items), and what was actually run/validated (only abstention has a confirmed positive arm).",
+ "dimension_a_inventory": {
+  "hf_remote_files": 280,
+  "hf_revision": "c87b59e9eee6e4bfa1f080bca2759f7b74c6a80e",
+  "hf_lock_files_before_fix": 269,
+  "hf_lock_files_after_fix": 273,
+  "lock_fix": "Added teacher_labels/{label_target_30k_jev,residual_train_20000_jev}.{jsonl,stats.json} (4 files); LFS/mirror sha and stats hashes verified",
+  "remote_files_still_not_in_lock": 7,
+  "remote_files_still_not_in_lock_names": [
+   ".gitattributes",
+   "README.md",
+   "README_en.md",
+   "README_zh.md",
+   "derived/README.md",
+   "derived/manifest.json",
+   "synthetic.jsonl"
+  ],
+  "hf_lfs_files": 10,
+  "hf_lfs_matched_after_fix": 10,
+  "derived_manifest_entries": 26,
+  "locked_derived_files": 39,
+  "derived_manifest_missing": 13,
+  "canonical_v1": {
+   "records": 243366,
+   "published_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+   "rebuilt_sha256": "63b0f62b839330a4ca184db3fb1a078bb11524374d99386d1597411ba0c98cc5",
+   "diff": "591 abstention rows differ in split (issue #377)"
+  },
+  "canonical_v2": {
+   "records": 234285,
+   "training_rows": 227861,
+   "removed": 9081,
+   "kept_ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
+   "artifact_committed": false
+  },
+  "heldout": {
+   "ids": 6424,
+   "clusters": 928,
+   "ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+   "recorded_corpus_sha256": "07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53",
+   "stale_vs_v1": true
+  },
+  "plans": {
+   "recorded_sha256": 7,
+   "plan_files_committed": false
+  },
+  "host_mirrors": {
+   "workstation": "0 of 273 lock files present; tracked eval files present",
+   "cpu_host": "28 raw benchmark conversions + 230 synthetic files; no teacher_labels or derived files; hashes not recomputed",
+   "gpu_host": {
+    "lock_files_verified": 236,
+    "lock_files_total": 273,
+    "missing": 35,
+    "stale_synthetic_files": 2,
+    "missing_scope": "all derived/* plus abstention_train_20k"
+   }
+  }
+ },
+ "dimension_b_representation": {
+  "type_totals_v1": {
+   "noul": 113594,
+   "choice": 100257,
+   "score": 29515
+  },
+  "type_shares_v1": {
+   "noul": 0.4667,
+   "choice": 0.4119,
+   "score": 0.1213
+  },
+  "type_totals_v2": {
+   "noul": 111314,
+   "choice": 93685,
+   "score": 29286
+  },
+  "type_totals_v2_training": {
+   "noul": 108319,
+   "choice": 91042,
+   "score": 28500,
+   "total": 227861
+  },
+  "listwise_eligible_v1": {
+   "noul": 0,
+   "choice": 100257,
+   "score": 29515,
+   "total": 129772
+  },
+  "jevbench_type_demand": {
+   "noul": 74,
+   "choice": 139,
+   "score": 18,
+   "total": 231
+  },
+  "jevbench_type_share": {
+   "noul": 0.3203,
+   "choice": 0.6017,
+   "score": 0.0779
+  },
+  "abilities": [
+   {
+    "ability": "Classification",
+    "corpus_v1": 150571,
+    "corpus_v1_share": 0.618702,
+    "listwise_eligible_v1": 69446,
+    "listwise_eligible_share": 0.535139,
+    "jevbench_demand": 108,
+    "jevbench_demand_share": 0.467532,
+    "corpus_v2": 149111,
+    "top_source": "synthetic",
+    "top_source_share": 0.732027,
+    "flags": [],
+    "cookbook": "demonstrated (Hierarchical classification)"
+   },
+   {
+    "ability": "Detection",
+    "corpus_v1": 4650,
+    "corpus_v1_share": 0.019107,
+    "listwise_eligible_v1": 2868,
+    "listwise_eligible_share": 0.0221,
+    "jevbench_demand": 0,
+    "jevbench_demand_share": 0.0,
+    "corpus_v2": 4642,
+    "top_source": "synthetic",
+    "top_source_share": 0.739355,
+    "flags": [],
+    "cookbook": "demonstrated (Twitch chat filter; Guardrails for LLMs)"
+   },
+   {
+    "ability": "Scoring",
+    "corpus_v1": 29515,
+    "corpus_v1_share": 0.121278,
+    "listwise_eligible_v1": 29515,
+    "listwise_eligible_share": 0.227437,
+    "jevbench_demand": 18,
+    "jevbench_demand_share": 0.077922,
+    "corpus_v2": 29286,
+    "top_source": "synthetic",
+    "top_source_share": 0.747891,
+    "flags": [],
+    "cookbook": "demonstrated (Re-ranking; Intelliprompter; entity alignment)"
+   },
+   {
+    "ability": "Routing",
+    "corpus_v1": 19033,
+    "corpus_v1_share": 0.078207,
+    "listwise_eligible_v1": 18124,
+    "listwise_eligible_share": 0.13966,
+    "jevbench_demand": 37,
+    "jevbench_demand_share": 0.160173,
+    "corpus_v2": 14396,
+    "top_source": "synthetic",
+    "top_source_share": 0.415436,
+    "flags": [],
+    "cookbook": "demonstrated (Function calling; Skill suggestion)"
+   },
+   {
+    "ability": "Search",
+    "corpus_v1": 479,
+    "corpus_v1_share": 0.001968,
+    "listwise_eligible_v1": 479,
+    "listwise_eligible_share": 0.003691,
+    "jevbench_demand": 0,
+    "jevbench_demand_share": 0.0,
+    "corpus_v2": 456,
+    "top_source": "codesearchnet",
+    "top_source_share": 1.0,
+    "flags": [
+     "under_2000",
+     "single_source",
+     "licence_single_point"
+    ],
+    "cookbook": "demonstrated (Line-by-line search)"
+   },
+   {
+    "ability": "Retrieval",
+    "corpus_v1": 0,
+    "corpus_v1_share": 0.0,
+    "listwise_eligible_v1": 0,
+    "listwise_eligible_share": 0.0,
+    "jevbench_demand": 0,
+    "jevbench_demand_share": 0.0,
+    "corpus_v2": 0,
+    "top_source": null,
+    "top_source_share": null,
+    "flags": [
+     "unsupported"
+    ],
+    "cookbook": "not demonstrated as the model's job; cookbooks retrieve in code (BM25 shortlists) and ask Jev to score or rank the candidates"
+   },
+   {
+    "ability": "Ranking",
+    "corpus_v1": 0,
+    "corpus_v1_share": 0.0,
+    "listwise_eligible_v1": 0,
+    "listwise_eligible_share": 0.0,
+    "jevbench_demand": 0,
+    "jevbench_demand_share": 0.0,
+    "corpus_v2": 0,
+    "top_source": null,
+    "top_source_share": null,
+    "flags": [
+     "unsupported"
+    ],
+    "cookbook": "demonstrated (Re-ranking; Skill suggestion top-3 rerank)"
+   },
+   {
+    "ability": "Verification",
+    "corpus_v1": 32532,
+    "corpus_v1_share": 0.133675,
+    "listwise_eligible_v1": 2762,
+    "listwise_eligible_share": 0.021283,
+    "jevbench_demand": 44,
+    "jevbench_demand_share": 0.190476,
+    "corpus_v2": 31173,
+    "top_source": "synthetic",
+    "top_source_share": 0.329429,
+    "flags": [],
+    "cookbook": "demonstrated (Double-checking citations; SDE cascade field checks)"
+   },
+   {
+    "ability": "ML Feature Extraction",
+    "corpus_v1": 0,
+    "corpus_v1_share": 0.0,
+    "listwise_eligible_v1": 0,
+    "listwise_eligible_share": 0.0,
+    "jevbench_demand": 0,
+    "jevbench_demand_share": 0.0,
+    "corpus_v2": 0,
+    "top_source": null,
+    "top_source_share": null,
+    "flags": [
+     "unsupported"
+    ],
+    "cookbook": "demonstrated (Autoresearch feature discovery: free text to numeric features for a CatBoost regressor)"
+   },
+   {
+    "ability": "Structured Data Extraction",
+    "corpus_v1": 6586,
+    "corpus_v1_share": 0.027062,
+    "listwise_eligible_v1": 6578,
+    "listwise_eligible_share": 0.050689,
+    "jevbench_demand": 24,
+    "jevbench_demand_share": 0.103896,
+    "corpus_v2": 5221,
+    "top_source": "apigen_tool_argument",
+    "top_source_share": 0.99833,
+    "flags": [
+     "single_source",
+     "licence_single_point"
+    ],
+    "cookbook": "demonstrated (SDE cascade; Date extraction; Pre-parsed value extraction; Shopping cart)"
+   }
+  ],
+  "jevbench_zero_abilities": [
+   "Detection",
+   "Search",
+   "Retrieval",
+   "Ranking",
+   "ML Feature Extraction"
+  ],
+  "notes": "Committed demand table has five zero-count abilities; research/247 prose says four (omits Retrieval because cookbooks keep retrieval in code).",
+  "source_diversity": {
+   "sources_v1": 37,
+   "synthetic_records_v1": 154369,
+   "synthetic_share_v1": 0.6343,
+   "top5_share_v1": 0.7607,
+   "sources_under_1000": 7,
+   "single_source_abilities": [
+    "Search (codesearchnet 100%)",
+    "Structured Data Extraction (apigen_tool_argument 99.83%)"
+   ],
+   "classification_top_source": "synthetic 73.2%",
+   "scoring_top_source": "synthetic 74.8%",
+   "detection_top_source": "synthetic 73.9%"
+  },
+  "schema": {
+   "choice_k_buckets_v1": {
+    "2": 2967,
+    "3-4": 52104,
+    "5-8": 29097,
+    "9-16": 13110,
+    "17-64": 0,
+    "65-255": 2979
+   },
+   "choice_k_note": "65-255 bucket is K=79/80 apigen; no K>80; K=17..64 empty; median 4 p90 10 max 80",
+   "score_levels_v1": {
+    "3": 146,
+    "4": 9819,
+    "5": 18120,
+    "6": 1430
+   },
+   "score_levels_note": "no continuous score; 1,905 fractional rows (6.5% of 29,515) have undefined integer accuracy",
+   "label_kinds_v1": {
+    "option": 98257,
+    "withheld_gold": 2000,
+    "level": 27610,
+    "fractional": 1905,
+    "noul_none": 113594
+   },
+   "provenance_v1": {
+    "gold": 221285,
+    "execution": 22081,
+    "teacher": 0,
+    "gold_model_authored_synthetic": 154091,
+    "gold_upstream": 59157,
+    "gold_community": 8037
+   },
+   "answerable_false": 6000,
+   "teacher_probs": {
+    "target_30k_with_jev_key": 30000,
+    "residual_20k_with_jev_key": 19350,
+    "residual_without_jev_key": 650,
+    "residual_empty": 5,
+    "residual_mixed_top_keys": 488,
+    "target_mixed_top_keys": 1128,
+    "synthetic_with_jev_soft_label": 152956,
+    "synthetic_missing_jev": 1135,
+    "augmented_sidecar_rows_unjoinable": 35789
+   },
+   "synthetic_domains": 23,
+   "synthetic_families": 4476,
+   "synthetic_assembled": 154091,
+   "synthetic_assemble_note": "long_document 2,374 vs ~6,900 other domains; 51 subquestions dropped at expansion; count differs from 154,369 by-source in research/48/247",
+   "state_length_chars": {
+    "p10": 89,
+    "median": 648,
+    "p90": 5886,
+    "p99": 10228,
+    "max": 54765
+   }
+  },
+  "available_outside_canonical": {
+   "raw_benchmark_rows_25_sources": 1814929,
+   "canonical_v2_rows_for_same_25_sources": 59807,
+   "fraction_used": 0.033,
+   "examples": {
+    "mnli": {
+     "raw": 402517,
+     "canonical_v2": 1908
+    },
+    "fever": {
+     "raw": 244212,
+     "canonical_v2": 1725
+    },
+    "anli": {
+     "raw": 166065,
+     "canonical_v2": 1223
+    },
+    "agnews": {
+     "raw": 127600,
+     "canonical_v2": 1113
+    },
+    "tabfact": {
+     "raw": 117854,
+     "canonical_v2": 2079
+    },
+    "mmlu": {
+     "raw": 115415,
+     "canonical_v2": 2180
+    },
+    "race": {
+     "raw": 97687,
+     "canonical_v2": 2034
+    },
+    "yelp": {
+     "raw": 70000,
+     "canonical_v2": 1067
+    }
+   },
+   "external_score_sources": {
+    "materialised": {
+     "helpsteer": 30000,
+     "wmt_da": 27000,
+     "ultrafeedback": 26981
+    },
+    "total_materialised": 83981,
+    "config_cap_total": 74983,
+    "in_canonical": false
+   },
+   "score_generation": {
+    "pilot_accepted": 2000,
+    "pilot_rejected": 63,
+    "pilot_calls": 2064,
+    "round2_accepted": 2000,
+    "round2_rejected": 633,
+    "round2_calls": 2640,
+    "total_accepted": 4000,
+    "sources": 33,
+    "in_canonical": false,
+    "used_in_training": false
+   },
+   "corpus_full": 195706,
+   "authored_holdout_unscored": 255,
+   "dev_800_eval_only": 828
+  },
+  "listwise_eligible_v2": {
+   "v2_including_heldout": 122971,
+   "training_rows_excluding_heldout": 119542,
+   "heldout_choice_score_dropped": 3429
+  }
+ },
+ "dimension_c_utilization": {
+  "residual_manifest": {
+   "rows": 129,
+   "distinct_arms_or_entries": 84,
+   "final_status_counts": {
+    "killed": 11,
+    "rejected": 7,
+    "inconclusive": 7,
+    "not_promoted": 5,
+    "measured": 4,
+    "preregistered": 4,
+    "promoted": 3,
+    "confirmed": 3,
+    "registered": 3,
+    "done": 2,
+    "note": 23
+   },
+   "evidence": "model/experiments/residual/manifest.jsonl"
+  },
+  "confirmed_positive_data_arms": [
+   "abstention20k (3 seeds; AURC 0.4978/0.4611/0.4948 vs max-prob 0.6315/0.5872/0.6401)"
+  ],
+  "confirmed_jevbench_gain_arms": 0,
+  "validated_null_or_rejected": [
+   "residual D20K scaling 0.0000",
+   "band20k_u50 killed 0.4549",
+   "teacher20k confirm rejected",
+   "teacher30k killed 0.4300",
+   "noul_union_marker rejected",
+   "synthetic benchmark-only arm 157/231 vs frozen 159.0 average",
+   "v4 judgement full corpus 135/231 vs frozen 149 (p=0.0161)",
+   "panel2/full-FT val improves 0.5696->0.5822/0.6833 while JevBench averaged 157.0-165.5 vs 159.0",
+   "score-loss B null, C RPS-only no exact trigger"
+  ],
+  "untested_or_unrun": [
+   "3 external ordinal score sources",
+   "score-generation pilot/round2 4,000 rows",
+   "K-augmentation (fraction 0 in all headline runs)",
+   "score-form conversion",
+   "soft-target score arms (host dir PROVENANCE only)",
+   "gold/teacher mix50 variants",
+   "agree variants unrun",
+   "authored_holdout 255",
+   "unanswerable >=30,000 target",
+   "full cap-6 leg 2",
+   "abstention_train_30k not in lock/HF",
+   "synthetic augmented label sidecars unjoinable"
+  ],
+  "benchmark_resolution": {
+   "full_231_mde_pp": 10.8,
+   "hard_111_mde_pp": 15.7,
+   "scoring_items": 18,
+   "constant_answer_original_items": 24
+  },
+  "trainer_eligibility": {
+   "listwise_pairwise_drops_noul": 113594,
+   "fraction_of_v1": 0.4667,
+   "listwise_eligible_v1": 129772
+  },
+  "evidence": [
+   "research/24-v3-closeout.md",
+   "research/44-marker-token-ablation.md",
+   "research/48-near-duplicate-remediation.md",
+   "research/49-judgement-readout-arm.md",
+   "research/50-panel2-readout.md",
+   "research/51-fullft-admission-score.md",
+   "research/52-leg1-half-epoch.md",
+   "research/53-score-loss-arms.md",
+   "research/247-ability-coverage.md",
+   "model/experiments/residual/manifest.jsonl"
+  ]
+ },
+ "taxonomy": {
+  "source": "data/abilities.py; 10 TypeSafe use-case shapes from #207; cookbook checked 2026-11-06",
+  "covered_in_corpus_v1": 7,
+  "zero_in_corpus_v1": 3,
+  "zero_in_jevbench_demand": 5,
+  "matches_jev_use_cases": true,
+  "mismatch": "Taxonomy spans product cookbook shapes broader than JevBench public; JevBench is a demand subset (Classification/Verification/Routing/SDE/Scoring only). Retrieval is deliberately not a model job per cookbook; Ranking and MLFE are demonstrated cookbook abilities but absent from both corpus and benchmark.",
+  "jevbench_audit": "all 231 reviewed; 90 labels changed from Classification (36 Routing, 42 Verification, 12 SDE); demand is post-review."
+ },
+ "gap_classes": {
+  "true_gaps": [
+   "Ranking/reranking pair training data (no dedicated dataset anywhere)",
+   "ML Feature Extraction data",
+   "continuous-score regression (scores only 3-6 levels)",
+   "multi-question states sharing one state and batch equivalence",
+   "hierarchy/taxonomy selection",
+   "self-consistency/multi-sample targets",
+   "K>80 training items",
+   "vision/image inputs",
+   "date/count arithmetic handled in code",
+   "unanswerable synthesis target >=30,000 (only 3,000/set + 513 pairs built)"
+  ],
+  "not_gaps_by_cookbook": [
+   "Retrieval as a model-trained decision (cookbooks retrieve in code and ask Jev to score/rank candidates)"
+  ],
+  "metadata_identity_gaps": [
+   "derived/manifest.json 26 of 39 entries",
+   "7 remote files outside hf.lock (6 docs/metadata/legacy + .gitattributes)",
+   "canonical v1 split drift #377 (591 rows; published 8eb3b2a4 vs rebuilt 63b0f62b)",
+   "v2 identity is kept-id hash, artifact not committed",
+   "heldout metadata stale corpus_sha256 07600293",
+   "plans/PROVENANCE and SUITE_CELLS/reversed passes off-repo",
+   "GPU-host mirror 35 missing derived/abstention_train_20k + 2 stale synthetic family files",
+   "teacher_probs schema heterogeneity (650 residual rows without jev; 488/1,128 mixed keys)",
+   "augmented synthetic label sidecars 35,789 rows with unjoined ids",
+   "synthetic count discrepancy 154,091 vs 154,369",
+   "235 file_hashes stale for 2 synthetic files",
+   "answerable is binary with implicit default",
+   "six published HF heads have no licence field in provenance (#281)"
+  ],
+  "untested_existing_data": [
+   "1,755,122 raw benchmark rows outside the canonical sample (1,814,929 raw vs 59,807 canonical v2 for 25 sources, 3.3% used)",
+   "83,981 materialised external score rows (helpsteer 30,000 / wmt_da 27,000 / ultrafeedback 26,981; 74,983 at config caps)",
+   "score-generation 4,000 accepted rows (pilot + round2)",
+   "K-augmentation transform (never applied in counted runs)",
+   "score-form conversion (wired, no reported result)",
+   "soft-target score arms (unrun; PROVENANCE only)",
+   "gold/teacher mix50 and agree variants",
+   "authored_holdout 255 items unscored",
+   "full cap-6 plan leg 2",
+   "Detection 4,650 records and Search 479 records exercised by zero JevBench items",
+   "Verification 29,770 noul records dropped by listwise/pairwise (only 2,762 eligible)",
+   "long-context items 1,670 + mmlu_pro 9,965 + race_short 498 with no isolated hard-tier gain",
+   "abstention_train_30k not on HF/lock"
+  ],
+  "representation_utilization_mismatch": [
+   "Corpus v1 Classification 61.9% vs demand 46.8%; listwise-eligible share Classification 53.5% vs demand 46.8%",
+   "Verification corpus 13.4% vs demand 19.0%, but listwise-eligible share 2.1% (9x underweighted)",
+   "Scoring listwise-eligible share 22.7% vs demand 7.8% (2.9x overweighted)",
+   "SDE listwise-eligible 5.1% vs demand 10.4% (2x underweighted), 99.8% one source",
+   "Routing listwise-eligible 14.0% vs demand 16.0%, v2 near-dup removal cuts 24.4%",
+   "noul 46.7% of corpus, 0% listwise-eligible, demand 32.0%",
+   "synthetic 63.4% of canonical v1 and 65.2% of v2 training rows",
+   "70% of Classification is heuristic-labelled synthetic free-form"
+  ]
+ },
+ "why_work_still_has_gaps": [
+  "Volume was expanded faster than alignment: canonical v2 is 65.2% synthetic, while 1.8M raw benchmark rows exist and only 59,807 (3.3%) of the 25-source conversion set entered canonical v2.",
+  "The trainer filters: listwise/pairwise drop all 113,594 noul records, so Verification (44/231 demand items) has only 2,762 eligible records.",
+  "Capability taxonomy is broader than the benchmark: 3 abilities are zero in the corpus and 5 in JevBench demand; two abilities in demand are single-source and one is 99.8% one apigen file.",
+  "Near-duplicate remediation intentionally cut the concentrated tool-call source (6,580 apigen rows, Routing -24.4%, SDE -20.7%).",
+  "Measurement resolution: JevBench 231 has MDE ~10.8 pp (hard 15.7 pp); Scoring has 18 items; 24 original items are constant-answer. A 2-4 item gain is inside noise.",
+  "Existing data is stranded: 3 score sources (83,981 rows), 4,000 generated score rows, K-augment, score-form, authored_holdout, soft-target arms, full cap-6 leg 2 and mix50/agree variants were never trained/validated.",
+  "Bootstrap/identity bookkeeping lagged: v1 split drift, off-repo plans/artifacts, stale derived manifest, mirror drift, and a lock that omitted the two primary teacher corpora until this audit. These are metadata gaps, not data shortages."
+ ]
+}
