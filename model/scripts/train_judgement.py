@@ -397,12 +397,17 @@ def measure(
 
 
 def reduce_step(loss: float, rows: int, device, world_size: int) -> tuple[float, int]:
-    """Mean of the per-rank step losses, and the global row count."""
+    """Sum each rank's global-objective contribution and count its rows.
+
+    The caller already expressed each rank's local loss as its share of the
+    global valid-row mean (local raw loss sum / global valid weight), so the
+    group sum is the global loss.  With one rank this is the local value.
+    """
     if world_size <= 1:
         return loss, rows
-    values = torch.tensor([loss, 1.0, float(rows)], device=device)
+    values = torch.tensor([float(loss), float(rows)], device=device)
     torch.distributed.all_reduce(values)
-    return float(values[0] / values[1]), int(values[2])
+    return float(values[0].item()), int(values[1].item())
 
 
 def _batch_shard(rows, rank: int, world_size: int, batch_rows: int):
@@ -622,15 +627,24 @@ def _run(args, rank: int, world_size: int) -> int:
                 weights = row_weights(
                     [prompts[0].answerable for prompts in chosen_rows]
                 )
-            all_masked = len(chosen_rows) == 0 or float(weights.sum()) == 0.0
+            local_valid = float(weights.sum()) if len(chosen_rows) else 0.0
+            global_valid = distributed.all_reduce_sum(
+                local_valid, world_size, readout.device
+            )
+            all_masked = len(chosen_rows) == 0 or local_valid == 0.0
             if all_masked:
                 masked += len(chosen_rows)
                 rows_done += len(chosen_rows)
                 prompts_done += sum(len(prompts) for prompts in chosen_rows)
             optimizer.zero_grad(set_to_none=True)
             batch_loss = 0.0
-            if not all_masked:
-                denominator = weights.sum().clamp_min(1.0).to(readout.device)
+            if global_valid > 0.0 and not all_masked:
+                # Global row-normalised mean: divide each unmasked row's loss
+                # by the group-wide valid weight sum, not the local one.
+                # average_gradients divides the summed rank gradients by
+                # world_size, so each local term carries world_size times its
+                # share; the logged contribution divides that factor back out.
+                scale = world_size / global_valid
                 for prompts, weight in zip(chosen_rows, weights):
                     raw = readout.row_margins(prompts)
                     margin = scaling(raw)
@@ -639,13 +653,10 @@ def _run(args, rank: int, world_size: int) -> int:
                         dtype=torch.float32,
                         device=margin.device,
                     )
-                    # Mean within the row (row_bce), then one over the number of
-                    # unmasked rows (denominator).  Backward per row frees the
-                    # prefix graph before the next row's forward.
                     term = (
-                        row_bce(margin, labels) * weight.to(margin.device) / denominator
+                        row_bce(margin, labels) * weight.to(margin.device) * scale
                     )
-                    batch_loss += float(term.detach())
+                    batch_loss += float(term.detach()) / world_size
                     rows_done += 1
                     prompts_done += margin.numel()
                     if float(weight) == 0.0:
@@ -655,12 +666,17 @@ def _run(args, rank: int, world_size: int) -> int:
                         continue
                     term.backward()
             # Data-parallel: every replica must reach the collective, so this
-            # runs even when a rank contributed no gradient.
+            # runs even when a rank or the whole group contributed no gradient.
             distributed.average_gradients(opt_params, world_size)
-            grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
-                opt_params, args.grad_clip
-            )
-            optimizer.step()
+            stepped = global_valid > 0.0
+            if stepped:
+                grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
+                    opt_params, args.grad_clip
+                )
+                optimizer.step()
+            else:
+                grad_norm_tensor = torch.zeros((), device=readout.device)
+                optimizer.zero_grad(set_to_none=True)
             global_loss, global_rows = reduce_step(
                 batch_loss, len(chosen_rows), readout.device, world_size
             )
@@ -686,6 +702,8 @@ def _run(args, rank: int, world_size: int) -> int:
                     extra={
                         "world_size": world_size,
                         "all_masked": all_masked,
+                        "global_valid_rows": global_valid,
+                        "stepped": stepped,
                         "rows_this_rank": len(chosen_rows),
                     },
                 )

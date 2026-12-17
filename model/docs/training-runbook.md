@@ -75,7 +75,30 @@ Where to look:
   training host. Ask the operator before touching that host.
 - Full local inventory: `research/57-training-inventory.json`.
 
-## 4. CUDA correctness smoke before a GPU run
+## 4. Distributed normalization and full-FT optimizer precision
+
+- A distributed optimizer step uses synchronized step boundaries: every rank
+  calls the same collectives even when its local rows are empty or skipped.
+  The global step decision is the OR of per-rank valid-loss decisions, so an
+  all-empty step performs no AdamW update on any rank. Uncertainty weighting
+  uses global per-type counts and one `log_var / 2` regularizer per globally
+  active type; the judgement trainer uses the global valid row-weight sum as
+  its denominator. See `research/62-multigpu-correctness-fixes.md` for the
+  derivation and two-process gloo tests.
+- Panel-2 `--full-ft` on bf16 weights uses fp32 master weights and fp32 AdamW
+  moments (`FP32MasterAdamW`) after gradients are promoted, reduced and
+  clipped in fp32. The default `--optimizer-precision auto` runs a memory
+  preflight and refuses an unsafe launch instead of risking OOM; for 4B
+  full-FT on the recorded training device the fp32 master state does not fit
+  beside the recorded activation peak, so use LoRA/head training, parameter/optimizer
+  sharding, or explicitly accept the numeric risk with
+  `--optimizer-precision bf16-legacy`. The chosen mode and memory plan are
+  recorded in `optimizer_precision`. Panel-2 resume remains weights-only with a
+  fresh optimizer state.
+- Add a CPU multi-process or tiny CUDA test when changing normalization or
+  optimizer precision; do not use a full scaling run to debug these formulas.
+
+## 5. CUDA correctness smoke before a GPU run
 
 After changing training arithmetic, run the bounded smoke script on one GPU
 from a clean checkout (synthetic tiny data, a few steps, no download, no
@@ -91,7 +114,7 @@ checkpoint creation and local offline W&B, then prints/writes `summary.json`.
 Use a temporary output directory and remove it after recording the hashes; see
 `research/60-gpu-correctness-smoke.md`.
 
-## 5. Minimal go-forward training path
+## 6. Minimal go-forward training path
 
 Use one path for the question being asked; do not start a new architecture
 sweep or add a trainer.
