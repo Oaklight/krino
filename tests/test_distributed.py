@@ -166,7 +166,7 @@ class TestGatherTrainStats:
     def test_keeps_step_count_and_merges_by_type(self, monkeypatch):
         monkeypatch.setattr(distributed, "is_initialized", lambda: True)
         other = {
-            "mean_loss": 1.0, "n_items": 10, "n_skipped": 0, "n_steps": 2,
+            "mean_loss": 1.0, "n_items": 10, "n_skipped": 0, "n_steps": 3,
             "by_type": {"noul": {"loss": 2.0, "samples": 10}},
         }
 
@@ -182,7 +182,10 @@ class TestGatherTrainStats:
             },
             world_size=2,
         )
-        assert merged["n_steps"] == 5
+        # Every rank executes the same synchronized step count; merging must
+        # not sum rank-local copies of that count.
+        assert merged["n_steps"] == 3
+        assert "n_steps_disagreement" not in merged
         assert merged["by_type"]["noul"]["samples"] == 40
         assert merged["by_type"]["noul"]["loss"] == pytest.approx(0.5)
 

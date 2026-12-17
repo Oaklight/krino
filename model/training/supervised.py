@@ -23,6 +23,8 @@ from .distributed import (
     average_gradients,
     gather_eval_stats,
     gather_train_stats,
+    gather_type_counts,
+    is_initialized,
     shard,
 )
 from .losses import rps_from_probs, rps_loss
@@ -462,6 +464,9 @@ def train_epoch(
         for p in group["params"]
         if p.requires_grad
     ]
+    # Scaling that cancels average_gradients only applies when the group is
+    # really initialized; otherwise every collective is a local no-op.
+    allreduce_world = world_size if world_size > 1 and is_initialized() else 1
     grad_flag_device = (
         trainable_params[0].device if trainable_params else torch.device("cpu")
     )
@@ -484,7 +489,11 @@ def train_epoch(
     step_has_loss = False
     step_size = 1
     weighted_counts: dict[str, int] = {}
+    active_ranks: dict[str, int] = {}
     step_weighted_types: set[str] = set()
+    log_var_device = (
+        next(iter(log_vars.values())).device if log_vars is not None else grad_flag_device
+    )
 
     def _tokens_for(item: Any) -> int | None:
         if token_counts is None:
@@ -584,10 +593,16 @@ def train_epoch(
         if log_vars is not None:
             lv_type = _loss_type_for_item(item)
             if lv_type is not None and lv_type in log_vars:
-                weighted = _apply_uncertainty_weight(
+                # The global per-type mean divides by the count of valid items
+                # of this type across all ranks in this optimizer step.  Each
+                # rank's gradient is then averaged by average_gradients, so
+                # the local tensor carries world_size times the global
+                # objective contribution; the logged value carries only the
+                # objective contribution.
+                logged = _apply_uncertainty_weight(
                     loss, log_vars[lv_type], weighted_counts.get(lv_type, 1)
                 )
-                logged = weighted
+                weighted = logged * allreduce_world
                 step_weighted_types.add(lv_type)
             else:
                 weighted = loss / max(step_size, 1)
@@ -613,11 +628,16 @@ def train_epoch(
         rows_since_step = step_size
         step_has_loss = False
         weighted_counts = {}
+        active_ranks = {}
         if log_vars is not None:
+            local_type_counts = {name: 0 for name in sorted(log_vars)}
             for item in step_items:
                 lv_type = _loss_type_for_item(item)
-                if lv_type is not None and lv_type in log_vars:
-                    weighted_counts[lv_type] = weighted_counts.get(lv_type, 0) + 1
+                if lv_type is not None and lv_type in local_type_counts:
+                    local_type_counts[lv_type] += 1
+            weighted_counts, active_ranks = gather_type_counts(
+                local_type_counts, world_size, device=log_var_device
+            )
 
         if batch_backbone > 0:
             for window_start in range(0, step_size, batch_backbone):
@@ -666,17 +686,37 @@ def train_epoch(
                     n_skipped += 1
 
         if log_vars is not None and step_weighted_types:
-            active = sorted(step_weighted_types)
-            reg_terms = [log_vars[name] / 2 for name in active]
-            reg = reg_terms[0] if len(reg_terms) == 1 else torch.stack(reg_terms).sum()
-            reg.backward()
-            reg_value = float(reg.detach())
-            total_loss += reg_value
-            step_loss_sum += reg_value
-            for name in active:
-                value = float((log_vars[name] / 2).detach())
-                step_type_sums[name] = step_type_sums.get(name, 0.0) + value
-                epoch_type_sums[name] = epoch_type_sums.get(name, 0.0) + value
+            active = sorted(
+                name
+                for name in step_weighted_types
+                if weighted_counts.get(name, 0) > 0
+            )
+            if active:
+                reg_terms = []
+                reg_log_total = 0.0
+                for name in active:
+                    # The regularizer is added once for a type globally
+                    # active in this step.  Split its gradient across the
+                    # ranks with an objective-eligible item of the type,
+                    # scaled by the all-reduced world so average_gradients
+                    # leaves exactly log_var / 2; the logged shares sum to
+                    # the same single regularizer.
+                    active_count = max(int(active_ranks.get(name, 1)), 1)
+                    reg_terms.append(
+                        (log_vars[name] / 2) * (allreduce_world / active_count)
+                    )
+                    log_share = float((log_vars[name] / 2).detach()) / active_count
+                    reg_log_total += log_share
+                    step_type_sums[name] = step_type_sums.get(name, 0.0) + log_share
+                    epoch_type_sums[name] = epoch_type_sums.get(name, 0.0) + log_share
+                reg = (
+                    reg_terms[0]
+                    if len(reg_terms) == 1
+                    else torch.stack(reg_terms).sum()
+                )
+                reg.backward()
+                total_loss += reg_log_total
+                step_loss_sum += reg_log_total
 
         _finish_step(step_has_loss)
 
