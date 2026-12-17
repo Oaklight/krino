@@ -207,11 +207,29 @@ def gather_train_stats(stats: dict[str, float], world_size: int) -> dict[str, fl
     items = [s for s in gathered if s is not None]
     n_items = sum(s["n_items"] for s in items)
     total_loss = sum(s["mean_loss"] * s["n_items"] for s in items)
-    return {
+    merged = {
         "mean_loss": total_loss / max(n_items, 1),
         "n_items": n_items,
         "n_skipped": sum(s["n_skipped"] for s in items),
     }
+    if any("n_steps" in s for s in items):
+        merged["n_steps"] = sum(int(s.get("n_steps", 0)) for s in items)
+    by_type: dict[str, dict[str, float]] = {}
+    for s in items:
+        for name, entry in (s.get("by_type") or {}).items():
+            samples = int(entry.get("samples", 0))
+            bucket = by_type.setdefault(name, {"loss": 0.0, "samples": 0})
+            bucket["loss"] += float(entry.get("loss", 0.0)) * samples
+            bucket["samples"] += samples
+    if by_type:
+        merged["by_type"] = {
+            name: {
+                "loss": entry["loss"] / max(entry["samples"], 1),
+                "samples": entry["samples"],
+            }
+            for name, entry in by_type.items()
+        }
+    return merged
 
 
 def gather_eval_stats(
