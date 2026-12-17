@@ -44,6 +44,7 @@ from model.training.observability import (
     build_run_meta,
     dataset_fingerprint,
 )
+from model.training.precision import OptimizerMemoryError, build_optimizer
 
 POLARITY_MARK = "\nQuestion: "
 OPTION_MARK = "\nDoes this option correctly answer the question?"
@@ -311,13 +312,21 @@ def reduce_gradients(params, world: int, bucket_bytes: int = 64 << 20) -> int:
 
 def _reduce_bucket(bucket, world: int) -> None:
     grads = [param.grad for param in bucket]
-    flat = torch.cat([grad.reshape(-1) for grad in grads])
+    dtype = grads[0].dtype
+    # Cross-rank sums of bf16 gradients are accumulated in fp32 even on the
+    # explicit legacy bf16-optimizer path; only the result is cast back to the
+    # gradient dtype.  fp32 buckets take the direct path.
+    if dtype == torch.float32:
+        flat = torch.cat([grad.reshape(-1) for grad in grads])
+    else:
+        flat = torch.cat([grad.reshape(-1).float() for grad in grads])
     dist.all_reduce(flat, op=dist.ReduceOp.SUM)
     flat /= world
     offset = 0
     for grad in grads:
         count = grad.numel()
-        grad.copy_(flat[offset: offset + count].view_as(grad))
+        value = flat[offset: offset + count].view_as(grad)
+        grad.copy_(value if value.dtype == dtype else value.to(dtype))
         offset += count
 
 
@@ -1229,6 +1238,21 @@ def main() -> int:
         "--max-grad-norm", type=float, default=1.0,
         help="pre-clip gradient norm threshold (default 1.0 preserves legacy runs)",
     )
+    parser.add_argument(
+        "--optimizer-precision",
+        choices=("auto", "fp32-master", "bf16-legacy"),
+        default="auto",
+        help="full-FT low-precision trainable state: auto chooses fp32 master "
+        "weights/AdamW state and refuses an unsafe memory launch; bf16-legacy "
+        "keeps the old numerically unsafe bf16 moments only when explicit",
+    )
+    parser.add_argument(
+        "--optimizer-memory-reserve-gib",
+        type=float,
+        default=None,
+        help="override the fp32-master preflight memory reserve "
+        "(default: max(4 GiB, one third of device memory))",
+    )
     parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch-rows", type=int, default=8)
     parser.add_argument("--rank", type=int, default=int(os.environ.get("RANK", "0")))
@@ -1496,9 +1520,21 @@ def main() -> int:
 
 
     model.train()
-    optimizer = torch.optim.AdamW(
-        trainable, lr=args.lr, weight_decay=args.weight_decay
-    )
+    try:
+        optimizer, optimizer_precision_report = build_optimizer(
+            trainable,
+            lr=args.lr,
+            weight_decay=args.weight_decay,
+            full_ft=args.full_ft,
+            requested=args.optimizer_precision,
+            eval_only=args.eval_only,
+            device=device,
+            reserve_gib=args.optimizer_memory_reserve_gib,
+        )
+    except OptimizerMemoryError as error:
+        raise SystemExit(str(error)) from error
+    print(f"rank {args.rank}: optimizer precision "
+          f"{optimizer_precision_report['mode']}", flush=True)
 
     prewarm_seconds = 0.0
     prewarm_shapes: list = []
@@ -1678,6 +1714,7 @@ def main() -> int:
                 "betas": [0.9, 0.999],
                 "eps": 1e-8,
                 "grad_clip_threshold": args.max_grad_norm,
+                "precision": optimizer_precision_report,
             },
             scheduler={
                 "name": "linear_warmup_then_constant",
@@ -1698,6 +1735,7 @@ def main() -> int:
             rank=args.rank,
             extra={
                 "full_ft": bool(args.full_ft),
+                "optimizer_precision": optimizer_precision_report,
                 "score_loss": args.score_loss,
                 "score_target": args.score_target,
                 "lora": None if args.full_ft else {
@@ -2123,13 +2161,25 @@ def main() -> int:
                 epoch_padded_tokens += padded_cost[-1]
                 for kind, value in step_tokens.items():
                     epoch_tokens_by_type[kind] += value
+                grad_params = trainable
+                load_grads = getattr(optimizer, "load_grads_from_model", None)
+                if load_grads is not None:
+                    if profile is not None:
+                        synchronise(device)
+                        grad_prep_started = time.perf_counter()
+                    load_grads()
+                    if profile is not None:
+                        synchronise(device)
+                        profile["optimizer"] += (time.perf_counter()
+                                                 - grad_prep_started)
+                    grad_params = optimizer.gradient_params
                 arrival = None
                 if args.world > 1:
                     if profile is not None:
                         synchronise(device)
                         arrival = time.perf_counter()
                     reduce_started = time.perf_counter()
-                    reduce_gradients(trainable, args.world,
+                    reduce_gradients(grad_params, args.world,
                                      args.grad_bucket_mb << 20)
                     if profile is not None:
                         synchronise(device)
@@ -2154,7 +2204,7 @@ def main() -> int:
                     synchronise(device)
                     started_phase = time.perf_counter()
                 grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
-                    trainable, args.max_grad_norm
+                    grad_params, args.max_grad_norm
                 )
                 if profile is not None:
                     synchronise(device)
@@ -2478,6 +2528,13 @@ def main() -> int:
                "eval_plan_sha256": eval_plan_sha,
                "eval_plan_sha256_expected": args.eval_plan_sha256,
                "full_ft": args.full_ft, "grad_bucket_mb": args.grad_bucket_mb,
+               "optimizer_precision": optimizer_precision_report,
+               "optimizer_state_dtypes": sorted({
+                   str(value.dtype)
+                   for state in optimizer.state.values()
+                   for value in state.values()
+                   if isinstance(value, torch.Tensor)
+               }) if hasattr(optimizer, "state") else [],
                "row_assignment": {
                    # Which rows this rank trained on. A digest is written
                    # whenever a deal chose them, so a run that bypassed the

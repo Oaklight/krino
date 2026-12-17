@@ -106,7 +106,12 @@ Payload recorded: sanitized run metadata (`git`, `config`, `config_sha256`,
 `machine`); per-step and per-epoch total/per-task losses, LR, grad norm,
 tokens, memory and throughput; heldout metrics attached to checkpoint events
 (`extra.eval`, `extra.jevbench`); and checkpoint references in the summary
-(redacted basename, role, step/epoch, sha256, bytes). Credential-like keys
+(redacted basename, role, step/epoch, sha256, bytes). Panel-2's `run` metadata,
+step extras and shard payload also record `optimizer_precision` (mode
+`fp32-native`, `fp32-master`, `bf16-legacy` or `not_used_eval_only`, plus the
+memory plan when checked) and the shard payload records
+`optimizer_state_dtypes`; a full-FT bf16 run with `--optimizer-precision auto`
+refuses an unsafe fp32-master memory plan before training starts. Credential-like keys
 (`api_key`, `auth_token`, `password`, `secret`, `credential`, and hyphenated
 variants) are removed recursively; token-count keys such as
 `max_batch_tokens` and `token_counts` are kept. Absolute paths are reduced to
