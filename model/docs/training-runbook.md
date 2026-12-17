@@ -1,0 +1,105 @@
+# Training runbook (minimal)
+
+This is the short guide to what training exists in Krino, what its logs mean,
+and what to check before reading or starting a run. The full event schema and
+backfill details are in `training-observability.md`.
+
+## 1. The five training families
+
+| family | entrypoints | trains | objective | optimizer / selection | logs |
+| --- | --- | --- | --- | --- | --- |
+| frozen-backbone head training | `model/scripts/train_multitask.py`, `train.py`, `train_calibrated.py` | backbone frozen; decision heads (+ optional projector) | per-item CE / BCE / teacher KL; score loss `ce` or `rps` | AdamW, warmup+cosine per epoch; best epoch by aggregate eval mean loss | `history.json` per epoch; new `metrics.jsonl` with per-step and per-epoch records |
+| residual / listwise / pairwise (v3/v4 legacy) | `train_residual.py`, `train_listwise.py`, `train_pairwise.py` | frozen backbone + small head (optional LoRA), fused with cached base distribution `log p_base + alpha * head` | weighted KL + CE (residual/listwise); pair KL + CE (pairwise) | per-item AdamW (batch 1), default weight decay 0.01, constant LR; early stop by chance-corrected accuracy | flat `history.json` per epoch; `jevbench.json` beside some arms |
+| panel-2 code readout | `train_panel2_lora.py` | LoRA adapters or every backbone parameter | listwise CE over K option-token codes (`ce`, `mix` with RPS, `rps`) | AdamW lr 1e-3, wd 0.01, bf16, optional warmup, optional multi-rank; stop rule on reweighted epoch loss vs frozen sample | `shard_{rank}.json`, `checkpoint_*`, `phase_profile_*`, new `metrics_rank{rank}.jsonl`; most historical artifacts are host-only |
+| judgement readout | `train_judgement.py` | frozen backbone + LoRA/scaling (margin `log P(yes) - log P(no)`) | row-normalised BCE on option margins; `answerable=false` rows masked | AdamW separate backbone/head LR, config weight decay, constant LR | `history.json`, `provenance.json`, optional `steps.jsonl`; new `metrics.jsonl` |
+| cached-state heads | `train_set_head.py`, `train_judgement_head.py` | one small head on precomputed hidden states | set-head: softmax CE over options; judgement-head: BCE, weighted BCE or calibrated | AdamW; set-head selects min eval NLL; judgement-head selects eval loss | `head.pt` + adjacent JSON with `history`; new `metrics.jsonl` |
+
+Everything else under `model/scripts/eval_*`, `logit`/`reranker` scripts is
+evaluation or zero-shot readout, not training.
+
+## 2. Read the numbers before trusting a comparison
+
+- `train_loss` is the optimized quantity for that run, not a universal loss.
+  Multitask mixes types by sampling; residual/listwise log weighted KL+CE;
+  panel-2 logs listwise CE/RPS. Do not compare raw train loss across families.
+- Validation loss is not always the training objective. In supervised
+  multitask/calibration it is hard-label CE/soft-CE, so `score_loss=rps` and
+  teacher KL training are not reflected. Residual/listwise/panel-2 histories
+  have validation accuracy/ECE/JevBench but no validation loss.
+- Checkpoint selection differs: aggregate eval loss (multitask), corrected
+  accuracy (residual/listwise/pairwise), eval NLL (set-head), eval loss
+  (judgement-head), reweighted-loss stop rule (panel-2).
+- Masked rows change denominators: residual `train_loss` includes masked
+  zeros; listwise removes them. See `research/56-training-observability.md`.
+- Old logs are epoch-level and lack seed/config/weight-decay/git/data pins
+  unless `provenance.json` or a manifest row records them. Backfilled traces
+  mark what is missing and compare as unconfirmed against live runs.
+
+## 3. Inspect an existing run
+
+```bash
+# 1. Convert an old history.json or a whole run directory to a trace (never edits source)
+python -m model.training.observability backfill RUN_DIR \
+    --output observability/trace.jsonl
+
+# 2. Check metadata and counts
+python -m model.training.observability summary observability/trace.jsonl
+
+# 3. Plot loss curves (SVG works without matplotlib; PNG when installed)
+python -m model.training.observability plot observability/trace.jsonl \
+    --out-dir observability/plots --formats svg
+
+# 4. Compare a candidate against a baseline trace
+python -m model.training.observability compare BASELINE.jsonl CANDIDATE.jsonl \
+    --out observability/compare.json
+```
+
+Where to look:
+
+- Residual arms: `model/experiments/residual/<arm>/` (a few arms keep
+  `history.json` under `residual.pt/history.json`; pass that directory or the
+  file to `backfill`). The append-only ledger is
+  `model/experiments/residual/manifest.jsonl`; the closeout is
+  `research/24-v3-closeout.md`.
+- v4 listwise arms: `results/gate/v4_listwise_s42`, `_s43_split42`,
+  `_s44_split42`.
+- Early single-benchmark and multitask summaries: `model/experiments/train_*.json`,
+  `model/experiments/sweep_lr/*.json`, `model/experiments/ordinal_*.json`,
+  `model/experiments/arch_06b_loraAll_last_10ep_s123_epochs.json`.
+- Set-head and selected judgement-head: `model/experiments/set_head/head.json`,
+  `model/experiments/judgement_head/arm_b_selected/config.json`.
+- Panel-2, full-FT, leg-1 and latest judgement run logs are not in this
+  repository; notes `research/49`–`research/53` state what was retained on the
+  training host. Ask the operator before touching that host.
+- Full local inventory: `research/57-training-inventory.json`.
+
+## 4. Minimal go-forward training path
+
+Use one path for the question being asked; do not start a new architecture
+sweep or add a trainer.
+
+- Frozen-backbone head question: `model/scripts/train_multitask.py` with a
+  config and `--checkpoint-dir RUN_DIR`. The new trace lands at
+  `RUN_DIR/metrics.jsonl` (or `--metrics-jsonl PATH`).
+- Panel-2 code-readout question (only if explicitly chosen):
+  `model/scripts/train_panel2_lora.py`; trace lands beside outputs as
+  `metrics_rank{rank}.jsonl`.
+- Residual/listwise/pairwise/judgement/set-head trainers are completed
+  exploratory lines; treat them as read-only history unless the user selects
+  one specific follow-up.
+
+Before any launch, confirm with the user:
+
+1. The question and endpoint (what number answers it, and what baseline it is
+   compared against).
+2. The frozen data plan and eval split sha256; no leakage changes.
+3. The exact recipe: trainer, loss, lr, weight decay, schedule, batch/effective
+   rows, seed. Note the known `batch_backbone` / `accumulation_steps` scaling
+   issue in `research/56-training-observability.md` (§Potential training bugs).
+4. A resource check on the target GPU host and the exact clean commit/tree.
+5. The stop rule and what result would kill, confirm or promote the arm.
+
+After the run, check the `run` metadata header first, then the loss/LR/grad
+norm/throughput curve, then the periodic validation events; compare only with
+a matched baseline; record the outcome (manifest row or note). Do not add seeds
+after seeing a result.
