@@ -145,6 +145,12 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `66-canonical-freeze-and-data-governance.md` | 2026-12-18 | P0 canonical freeze (v1 8eb3b2a4, v2 c4c07861), split-drift migration map, heldout hash update, authoritative store and verified mirror | current |
 | `66-data-storage-runbook.md` | 2026-12-18 | operations runbook for the content-addressed two-way data store, conflict quarantine, verification and metadata publication | current |
 
+### Training operations
+
+| note | date | what it settles | status |
+|---|---|---|---|
+| `65-multigpu-training-plan.md` | 2026-12-17 | read-only audit of current single/multi-GPU training paths and a gated plan for 1/2/4/8-GPU scaling on the 8-GPU host; no GPU benchmark run | current |
+
 ## Numbering collisions
 
 Several number prefixes are reused because notes were written in parallel
