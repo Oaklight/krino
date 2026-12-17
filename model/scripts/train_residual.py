@@ -50,6 +50,7 @@ from model.src.decision_model import DecisionModel
 from model.src.feature_flags import feature_disabled
 from model.src.gpu_config import GPUConfig
 from model.src.marker import checkpoint_config, resolve_training_marker
+from model.training.epoch_metrics import summarize_legacy_train
 from model.training.group_split import cluster_for, load_cluster_manifest
 from model.training.observability import (
     RunLogger,
@@ -735,6 +736,7 @@ def main() -> int:
         kl_total = 0.0
         ce_total = 0.0
         task_rows = 0
+        objective_rows = 0
         masked_rows = 0
         task_loss_total = 0.0
         started = time.time()
@@ -765,6 +767,7 @@ def main() -> int:
                 # A masked row has no graph when the answerable head is off:
                 # the loss is exactly zero.  Skipping the backward is the same
                 # as a zero-gradient step, and AdamW would skip it anyway.
+                objective_rows += 1
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(head_params + list(alphas.values()), 1.0)
                 optimizer.step()
@@ -778,10 +781,15 @@ def main() -> int:
                 )
         metrics = evaluate(model, val_items, base_probs, alphas)
         metrics["epoch"] = epoch
-        metrics["train_loss"] = total / max(1, len(order))
+        metrics.update(summarize_legacy_train(
+            total,
+            kl_total,
+            ce_total,
+            loss_denominator=objective_rows,
+            task_denominator=task_rows,
+        ))
         metrics["train_loss_task"] = task_loss_total / max(1, task_rows)
-        metrics["kl_mean"] = kl_total / max(1, task_rows)
-        metrics["ce_mean"] = ce_total / max(1, task_rows)
+        metrics["objective_rows"] = objective_rows
         metrics["task_rows"] = task_rows
         metrics["masked_rows"] = masked_rows
         metrics["kl_ce_ratio"] = (

@@ -42,6 +42,7 @@ from model.src.backbone import load_causal_lm
 from model.src.decision_model import DecisionModel
 from model.src.gpu_config import GPUConfig
 from model.src.pairwise import PairwiseMarkerReadout, stage1_shortlist
+from model.training.epoch_metrics import summarize_legacy_train
 from model.training.group_split import load_cluster_manifest
 from model.training.observability import (
     RunLogger,
@@ -305,6 +306,8 @@ def main() -> int:
         rng = random.Random(args.seed + epoch)
         rng.shuffle(order)
         total = kl_total = ce_total = 0.0
+        task_rows = 0
+        skipped_rows = 0
         started = time.time()
         for index, item in enumerate(order, 1):
             q = item.question
@@ -312,10 +315,12 @@ def main() -> int:
             gold = _label_index(item)
             base = base_probs[item.id]
             if gold < 0:
+                skipped_rows += 1
                 continue
             shortlist = stage1_shortlist(base, args.shortlist_m, must_include=gold)
             distractors = [i for i in shortlist if i != gold]
             if not distractors:
+                skipped_rows += 1
                 continue
             distractor = rng.choice(distractors)
             loss, kl_value, ce_value = readout.pair_loss(
@@ -334,23 +339,31 @@ def main() -> int:
             )
             kl_total += kl_value
             ce_total += ce_value
+            task_rows += 1
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(head_params + list(alphas.values()), 1.0)
             optimizer.step()
             total += float(loss.detach())
             if index % 200 == 0:
-                rate = index / (time.time() - started)
+                rate = task_rows / (time.time() - started)
                 print(
-                    f"  epoch {epoch} {index}/{len(order)} loss={total / index:.4f} "
+                    f"  epoch {epoch} {index}/{len(order)} "
+                    f"rows={task_rows} loss={total / max(1, task_rows):.4f} "
                     f"{rate:.2f} items/s",
                     flush=True,
                 )
         metrics = evaluate(readout, val_items, base_probs, alphas, args.shortlist_m)
         metrics["epoch"] = epoch
-        metrics["train_loss"] = total / max(1, len(order))
-        metrics["kl_mean"] = kl_total / max(1, len(order))
-        metrics["ce_mean"] = ce_total / max(1, len(order))
+        metrics.update(summarize_legacy_train(
+            total,
+            kl_total,
+            ce_total,
+            loss_denominator=task_rows,
+            task_denominator=task_rows,
+        ))
+        metrics["task_rows"] = task_rows
+        metrics["skipped_rows"] = skipped_rows
         metrics["alpha"] = {t: float(a.detach()) for t, a in alphas.items()}
         history.append(metrics)
         epoch_elapsed = time.time() - started
@@ -361,9 +374,9 @@ def main() -> int:
             eval=normalized["eval"],
             lr=args.lr,
             elapsed_s=epoch_elapsed,
-            samples=len(order),
+            samples=task_rows,
             samples_per_s=(
-                len(order) / epoch_elapsed if epoch_elapsed > 0 else None
+                task_rows / epoch_elapsed if epoch_elapsed > 0 else None
             ),
             extra=normalized.get("extra"),
         )

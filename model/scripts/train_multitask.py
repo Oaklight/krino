@@ -773,7 +773,9 @@ def main() -> int:
         print("\n=== Eval-only mode ===", flush=True)
         eval_stats = gather_eval_stats(
             eval_epoch_detailed(
-                model, shard(all_eval, world_rank, world_size)
+                model,
+                shard(all_eval, world_rank, world_size),
+                score_loss=score_loss,
             ),
             world_size=world_size,
         )
@@ -824,15 +826,11 @@ def main() -> int:
                 candidate = raw_path if raw_path.is_absolute() else ROOT / raw_path
                 source_files[source_name] = candidate
         file_fp = dataset_fingerprint(source_files) if source_files else None
-        # Rows consumed per optimizer step: train_epoch finishes a step when
-        # the accumulated position count reaches accumulation_steps; the
-        # batched path adds whole batch_backbone windows.
-        if batch_backbone > 0:
-            rows_per_step = (
-                (accumulation_steps + batch_backbone - 1) // batch_backbone
-            ) * batch_backbone
-        else:
-            rows_per_step = accumulation_steps
+        # Rows consumed per optimizer step: train_epoch always forms one step
+        # from exactly accumulation_steps positions.  batch_backbone only
+        # groups forward passes inside that step (windows never cross a step
+        # boundary), so it does not change the effective row count.
+        rows_per_step = accumulation_steps
         effective_rows = rows_per_step * world_size
         dataset_digest = hashlib.sha256(
             "|".join([
@@ -907,9 +905,9 @@ def main() -> int:
                     "control": bool(k_augment_control),
                 },
                 "observability_notes": [
-                    "effective_batch_rows follows train_epoch's position-count "
-                    "step rule; when batch_backbone exceeds accumulation_steps "
-                    "one window still forms one optimizer step",
+                    "one optimizer step consumes exactly accumulation_steps "
+                    "positions; batch_backbone windows are confined to a step "
+                    "and never change step count or gradient scaling",
                 ],
             },
         )

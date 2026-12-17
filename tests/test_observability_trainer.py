@@ -44,6 +44,9 @@ class _TinyModel(nn.Module):
     def forward_noul(self, state, instructions, criteria=None):
         return self.head(torch.zeros(1, 1))
 
+    def save_heads(self, path):
+        torch.save(self.state_dict(), path)
+
 
 def _token_counter(item):
     return len(item.id) * 10
