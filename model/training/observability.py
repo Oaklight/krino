@@ -40,6 +40,7 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any, Iterable, Mapping
+from urllib.parse import urlsplit, urlunsplit
 
 SCHEMA_VERSION = "krino.train.v1"
 EVENT_KINDS = ("run", "resume", "step", "epoch", "checkpoint", "end")
@@ -75,11 +76,39 @@ def redact_path(path: str | Path | None, root: str | Path | None = None) -> str 
         return path.name
 
 
+def _redact_url(value: str | None) -> str | None:
+    """Display a URL without userinfo, query or fragment (possible secrets)."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if "://" not in text:
+        return text if not text.startswith("/") else redact_path(text)
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        return "[redacted-url]"
+    if not parts.scheme or not parts.hostname:
+        return "[redacted-url]"
+    netloc = parts.hostname
+    if ":" in netloc and not netloc.startswith("["):
+        netloc = f"[{netloc}]"
+    try:
+        if parts.port is not None:
+            netloc = f"{netloc}:{parts.port}"
+    except ValueError:
+        return "[redacted-url]"
+    return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
+
+
 def _redact_strings(value: Any) -> Any:
-    """Redact absolute-path strings inside metadata payloads."""
+    """Redact absolute-path strings and URL secrets inside metadata payloads."""
     if isinstance(value, str):
         if value.startswith("/"):
             return redact_path(value)
+        if value.startswith(("http://", "https://")):
+            return _redact_url(value)
         return value
     if isinstance(value, Mapping):
         return {str(key): _redact_strings(item) for key, item in value.items()}
@@ -473,6 +502,7 @@ def resolve_wandb_config(
     tags: Iterable[str] | str | None = None,
     group: str | None = None,
     run_name: str | None = None,
+    base_url: str | None = None,
     env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Resolve W&B settings from CLI > environment > defaults.
@@ -518,6 +548,27 @@ def resolve_wandb_config(
         tag_list = []
     else:
         tag_list = [str(part) for part in raw_tags if str(part).strip()]
+    if base_url is not None:
+        resolved_base_url, base_url_source = base_url, "cli"
+    elif source.get("KRINO_WANDB_BASE_URL"):
+        resolved_base_url, base_url_source = (
+            source.get("KRINO_WANDB_BASE_URL"), "krino_env"
+        )
+    elif source.get("WANDB_BASE_URL"):
+        resolved_base_url, base_url_source = (
+            source.get("WANDB_BASE_URL"), "wandb_env"
+        )
+    else:
+        resolved_base_url, base_url_source = None, "sdk_default"
+    resolved_base_url = str(resolved_base_url).strip() if resolved_base_url else None
+    if resolved_base_url:
+        parsed = urlsplit(resolved_base_url)
+        try:
+            valid_url = parsed.scheme in ("http", "https") and bool(parsed.hostname)
+        except ValueError:
+            valid_url = False
+        if not valid_url:
+            raise ValueError("invalid W&B base URL; expected an http(s) URL")
     return {
         "mode": resolved_mode,
         "project": str(resolved_project) if resolved_project else DEFAULT_WANDB_PROJECT,
@@ -526,6 +577,8 @@ def resolve_wandb_config(
         "tags": tag_list,
         "group": str(resolved_group) if resolved_group else None,
         "run_name": run_name,
+        "base_url": resolved_base_url,
+        "base_url_source": base_url_source,
     }
 
 
@@ -563,6 +616,12 @@ def add_wandb_arguments(parser: argparse.ArgumentParser) -> argparse.ArgumentPar
         "--wandb-tags",
         default=None,
         help="Comma-separated W&B tags",
+    )
+    group.add_argument(
+        "--wandb-base-url",
+        default=None,
+        help="W&B-compatible API endpoint (default: KRINO_WANDB_BASE_URL, "
+        "then WANDB_BASE_URL, then the SDK default; never written to env)",
     )
     return parser
 
@@ -714,6 +773,31 @@ class WandbSink:
             kwargs["group"] = self.config["group"]
         if self.config.get("tags"):
             kwargs["tags"] = list(self.config["tags"])
+        base_url = self.config.get("base_url")
+        if base_url:
+            settings_cls = getattr(wandb, "Settings", None)
+            settings = None
+            settings_error = None
+            if settings_cls is not None:
+                try:
+                    settings = settings_cls(base_url=str(base_url))
+                except Exception as error:  # noqa: BLE001
+                    settings = None
+                    settings_error = type(error).__name__
+            if settings is not None:
+                kwargs["settings"] = settings
+            else:
+                # If the SDK has no usable Settings(base_url=...), rely only on
+                # an already matching environment endpoint; never mutate env.
+                env_url = os.environ.get("WANDB_BASE_URL", "").strip().rstrip("/")
+                wanted_url = str(base_url).strip().rstrip("/")
+                if env_url != wanted_url:
+                    self.reason = (
+                        f"wandb settings failed: {settings_error}"
+                        if settings_error
+                        else "wandb settings unavailable for base_url"
+                    )
+                    return
         try:
             run = wandb.init(**kwargs)
         except Exception as error:  # noqa: BLE001 - type only, never the message
@@ -892,6 +976,7 @@ class RunLogger:
         wandb_entity: str | None = None,
         wandb_dir: str | Path | None = None,
         wandb_tags: Iterable[str] | str | None = None,
+        wandb_base_url: str | None = None,
         fsync: bool = False,
     ):
         self.path = Path(path)
@@ -926,6 +1011,7 @@ class RunLogger:
             dir=wandb_dir,
             tags=wandb_tags,
             run_name=self.run_id,
+            base_url=wandb_base_url,
         )
         self._wandb_sink: WandbSink | None = None
         if tensorboard_dir is not None:
@@ -2561,6 +2647,7 @@ def wandb_dry_run(
     entity: str | None = None,
     dir: str | Path | None = None,
     tags: Iterable[str] | str | None = None,
+    base_url: str | None = None,
 ) -> dict[str, Any]:
     """Validate the optional W&B payload without importing wandb or networking.
 
@@ -2569,9 +2656,13 @@ def wandb_dry_run(
     """
     config = resolve_wandb_config(
         mode=mode, project=project, entity=entity, dir=dir, tags=tags,
-        run_name="wandb-dry-run",
+        base_url=base_url, run_name="wandb-dry-run",
     )
     notes: list[str] = []
+    if config.get("base_url") is None:
+        notes.append(
+            "no base URL configured; the W&B SDK default endpoint applies"
+        )
 
     def synthetic_events() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         meta = build_run_meta(
@@ -2648,6 +2739,8 @@ def wandb_dry_run(
         "mode": config["mode"],
         "project": config["project"],
         "entity": config["entity"],
+        "base_url": _redact_url(config.get("base_url")),
+        "base_url_source": config["base_url_source"],
         "dir": config_out.get("dir"),
         "tags": config["tags"],
         "trace": source,
@@ -2755,6 +2848,7 @@ def main(argv: list[str] | None = None) -> int:
             entity=args.wandb_entity,
             dir=args.wandb_dir,
             tags=args.wandb_tags,
+            base_url=args.wandb_base_url,
         )
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0

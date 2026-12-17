@@ -102,8 +102,11 @@ Before any launch, confirm with the user:
    default; use `--wandb-mode offline` (or `KRINO_WANDB_MODE=offline`) first.
    `online` needs operator approval, a prior interactive `wandb login` on the
    training host, and a passing `python -m model.training.observability
-   wandb-dry-run` check. Never put credentials in CLI flags, configs, `.env`
-   or committed files. See `training-observability.md` (§Optional W&B mirror).
+   wandb-dry-run` check. The dry-run also reports the effective `base_url` and
+   `base_url_source`; keep an existing deployment `WANDB_BASE_URL` unchanged
+   and confirm its dashboard destination rather than assuming `wandb.ai`.
+   Never put credentials in CLI flags, configs, `.env` or committed files. See
+   `training-observability.md` (§Optional W&B mirror).
 
 After the run, check the `run` metadata header first, then the loss/LR/grad
 norm/throughput curve, then the periodic validation events; compare only with

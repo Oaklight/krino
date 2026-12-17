@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import types
 from pathlib import Path
@@ -42,9 +43,15 @@ class FakeRun:
         raise AssertionError("artifact upload must not be called")
 
 
+class FakeSettings:
+    def __init__(self, **kwargs):
+        self.kwargs = dict(kwargs)
+
+
 class FakeWandb(types.ModuleType):
     def __init__(self):
         super().__init__("wandb")
+        self.Settings = FakeSettings
         self.init_calls = []
         self.run = None
         self.init_error = None
@@ -95,6 +102,8 @@ def test_resolve_wandb_config_defaults_and_precedence():
         "tags": [],
         "group": None,
         "run_name": None,
+        "base_url": None,
+        "base_url_source": "sdk_default",
     }
     assert DEFAULT_WANDB_PROJECT == "krino"
     assert WANDB_MODES == ("disabled", "offline", "online")
@@ -137,6 +146,28 @@ def test_resolve_wandb_config_defaults_and_precedence():
         resolve_wandb_config(mode="online-everything", env={})
 
 
+def test_resolve_wandb_base_url_precedence_and_validation():
+    env = {"WANDB_BASE_URL": "https://forge.example.test"}
+    resolved = resolve_wandb_config(env=env)
+    assert resolved["base_url"] == "https://forge.example.test"
+    assert resolved["base_url_source"] == "wandb_env"
+
+    env["KRINO_WANDB_BASE_URL"] = "https://krino-endpoint.example.test/"
+    resolved = resolve_wandb_config(env=env)
+    assert resolved["base_url"] == "https://krino-endpoint.example.test/"
+    assert resolved["base_url_source"] == "krino_env"
+
+    resolved = resolve_wandb_config(
+        env=env, base_url="https://cli-endpoint.example.test"
+    )
+    assert resolved["base_url"] == "https://cli-endpoint.example.test"
+    assert resolved["base_url_source"] == "cli"
+
+    for bad in ("not-a-url", "ftp://example.test", "https://"):
+        with pytest.raises(ValueError):
+            resolve_wandb_config(env={}, base_url=bad)
+
+
 def test_secret_key_detection_does_not_drop_token_counters():
     for key in ("api_key", "wandb_api_key", "auth_token", "password", "api-key"):
         assert _is_secret_key(key)
@@ -145,8 +176,15 @@ def test_secret_key_detection_does_not_drop_token_counters():
 
 
 def test_sanitize_wandb_metadata_strips_secrets_and_redacts_paths():
-    cleaned = sanitize_wandb_metadata(_meta())
+    meta = _meta()
+    meta["config"]["endpoint"] = (
+        "https://user:not-a-real-password@endpoint.example.test/api?token=abc"
+    )
+    cleaned = sanitize_wandb_metadata(meta)
     serialized = json.dumps(cleaned, sort_keys=True)
+    assert "not-a-real-password" not in serialized
+    assert "token=abc" not in serialized
+    assert cleaned["config"]["endpoint"] == "https://endpoint.example.test/api"
     assert "not-a-real-key" not in serialized
     assert "not-a-real-token" not in serialized
     assert "not-a-real-password" not in serialized
@@ -263,6 +301,65 @@ def test_online_mode_is_explicit_and_no_anonymous_fallback(tmp_path, monkeypatch
     assert "entity" not in kwargs  # user's default entity only when not configured
 
 
+def test_base_url_is_passed_via_settings_without_mutating_env(tmp_path, monkeypatch):
+    fake = FakeWandb()
+    monkeypatch.setitem(sys.modules, "wandb", fake)
+    monkeypatch.setenv("WANDB_BASE_URL", "https://existing.example.test")
+    with RunLogger(
+        tmp_path / "metrics.jsonl",
+        meta=_meta(),
+        wandb_mode="online",
+        wandb_base_url="https://forge.example.test/",
+    ) as logger:
+        logger.log_step(1, global_step=1, loss=1.0)
+    kwargs = fake.init_calls[0]
+    assert isinstance(kwargs["settings"], FakeSettings)
+    assert kwargs["settings"].kwargs == {"base_url": "https://forge.example.test/"}
+    assert "base_url" not in kwargs
+    # Existing environment endpoint is not overwritten.
+    assert os.environ["WANDB_BASE_URL"] == "https://existing.example.test"
+
+
+def test_existing_wandb_base_url_env_is_respected_without_cli_flag(tmp_path, monkeypatch):
+    fake = FakeWandb()
+    monkeypatch.setitem(sys.modules, "wandb", fake)
+    monkeypatch.setenv("KRINO_WANDB_MODE", "offline")
+    monkeypatch.setenv("WANDB_BASE_URL", "https://forge.example.test")
+    with RunLogger(tmp_path / "metrics.jsonl", meta=_meta()) as logger:
+        logger.log_step(1, global_step=1, loss=1.0)
+    kwargs = fake.init_calls[0]
+    assert kwargs["settings"].kwargs == {"base_url": "https://forge.example.test"}
+    assert os.environ["WANDB_BASE_URL"] == "https://forge.example.test"
+
+
+def test_base_url_settings_failure_is_non_fatal_and_does_not_mutate_env(
+    tmp_path, monkeypatch
+):
+    class BrokenSettings:
+        def __init__(self, **kwargs):
+            raise TypeError("unexpected keyword")
+
+    fake = FakeWandb()
+    fake.Settings = BrokenSettings
+    monkeypatch.setitem(sys.modules, "wandb", fake)
+    monkeypatch.delenv("WANDB_BASE_URL", raising=False)
+    trace = tmp_path / "metrics.jsonl"
+    with RunLogger(
+        trace,
+        meta=_meta(),
+        wandb_mode="online",
+        wandb_base_url="https://forge.example.test",
+    ) as logger:
+        logger.log_step(1, global_step=1, loss=1.0)
+        logger.log_end("completed")
+    assert logger._wandb_sink is not None
+    assert not logger._wandb_sink.available
+    assert logger._wandb_sink.reason == "wandb settings failed: TypeError"
+    assert fake.init_calls == []
+    assert "WANDB_BASE_URL" not in os.environ
+    assert [e["kind"] for e in read_events(trace)["events"]] == ["run", "step", "end"]
+
+
 def test_env_enables_wandb_without_cli_flags(tmp_path, monkeypatch):
     fake = FakeWandb()
     monkeypatch.setitem(sys.modules, "wandb", fake)
@@ -340,6 +437,8 @@ def test_dry_run_is_wandb_free_and_reports_safe_payload(tmp_path, monkeypatch, c
     assert result["mode"] == "online"
     assert result["entity"] == "team"
     assert result["project"] == "krino"
+    assert result["base_url"] is None
+    assert result["base_url_source"] == "sdk_default"
     assert result["missing_metadata"] == []
     assert result["n_steps"] == 1
     assert result["n_epochs"] == 1
@@ -368,7 +467,31 @@ def test_dry_run_reports_trace_missing_metadata_and_env_override(tmp_path, monke
     assert result["mode"] == "offline"
     assert result["project"] == "cli"
     assert result["dir"] == "d"
+    assert result["base_url"] is None
+    assert result["base_url_source"] == "sdk_default"
     assert result["trace"] == "metrics.jsonl"
     assert "git" in result["missing_metadata"]
     assert "config_sha256" in result["missing_metadata"]
     assert "train/loss" in result["sample_step_keys"]
+
+
+def test_dry_run_reports_effective_base_url_and_redacts_credentials(
+    monkeypatch, capsys
+):
+    monkeypatch.setenv("WANDB_BASE_URL", "https://forge.example.test")
+    monkeypatch.delenv("KRINO_WANDB_BASE_URL", raising=False)
+    assert main(["wandb-dry-run"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["base_url"] == "https://forge.example.test"
+    assert result["base_url_source"] == "wandb_env"
+
+    assert main([
+        "wandb-dry-run",
+        "--wandb-base-url",
+        "https://user:not-a-real-password@forge.example.test/api?token=abc",
+    ]) == 0
+    cli_result = json.loads(capsys.readouterr().out)
+    assert cli_result["base_url"] == "https://forge.example.test/api"
+    assert cli_result["base_url_source"] == "cli"
+    assert "not-a-real-password" not in json.dumps(cli_result)
+    assert "token=abc" not in json.dumps(cli_result)

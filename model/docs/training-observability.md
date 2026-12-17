@@ -64,19 +64,32 @@ Modes are strict:
   operator has configured the account and approved connectivity.
 
 Configuration precedence is CLI flag > `KRINO_WANDB_*` environment >
-`WANDB_PROJECT`/`WANDB_ENTITY` (project/entity only) > default:
+`WANDB_PROJECT`/`WANDB_ENTITY`/`WANDB_BASE_URL` (standard W&B variables) >
+default:
 
 | setting | CLI (`train_multitask.py`, `train_panel2_lora.py`) | environment | default |
 | --- | --- | --- | --- |
 | mode | `--wandb-mode disabled|offline|online` | `KRINO_WANDB_MODE` | `disabled` |
 | project | `--wandb-project` | `KRINO_WANDB_PROJECT`, then `WANDB_PROJECT` | `krino` |
 | entity | `--wandb-entity` | `KRINO_WANDB_ENTITY`, then `WANDB_ENTITY` | wandb account default |
+| base URL | `--wandb-base-url URL` | `KRINO_WANDB_BASE_URL`, then `WANDB_BASE_URL` | W&B SDK default |
 | directory | `--wandb-dir DIR` | `KRINO_WANDB_DIR` | wandb default |
 | tags | `--wandb-tags a,b` | `KRINO_WANDB_TAGS` | none |
 | group | none | `KRINO_WANDB_GROUP` | run id |
 
 All other trainers that construct `RunLogger` honor the environment variables.
 In `train_panel2_lora.py` only rank 0 starts W&B; other ranks force disabled.
+
+`WANDB_BASE_URL` covers self-hosted or dedicated W&B-compatible deployments
+such as Forge endpoints. When a base URL is resolved, the sink passes it to
+`wandb.init` through `wandb.Settings(base_url=...)`; it never writes
+`WANDB_BASE_URL`, never changes login credentials and never calls `wandb.login`.
+If the SDK cannot construct `Settings(base_url=...)`, the sink proceeds only when
+the existing `WANDB_BASE_URL` environment value already matches the resolved
+URL; otherwise it records a sink note and leaves W&B unavailable. Do not assume
+the dashboard URL is `https://wandb.ai/<entity>/<project>`: confirm the
+destination in the operator's deployment configuration, and use the dry-run
+`base_url` and `base_url_source` fields to see the effective endpoint.
 
 Payload recorded: sanitized run metadata (`git`, `config`, `config_sha256`,
 `dataset`, `seed`, `precision`, `optimizer`, scheduler, batch, sanitized
@@ -97,10 +110,12 @@ KRINO_WANDB_MODE=offline KRINO_WANDB_PROJECT=krino \
     python -m model.training.observability wandb-dry-run --trace RUN/metrics.jsonl
 ```
 
-The output reports mode/project/entity, redacted directory, step/epoch/checkpoint
-counts, synthetic or trace metric keys, missing metadata keys, redacted
-checkpoint references, and `wandb_imported: false`, `network_used: false`,
-`artifact_uploads: false`.
+The output reports mode/project/entity, effective `base_url` and
+`base_url_source` (`cli`, `krino_env`, `wandb_env` or `sdk_default`), redacted
+directory, step/epoch/checkpoint counts, synthetic or trace metric keys, missing
+metadata keys, redacted checkpoint references, and `wandb_imported: false`,
+`network_used: false`, `artifact_uploads: false`. URL userinfo, query and
+fragment are removed from displayed URLs.
 
 Secure account setup is an operator action on the training host:
 
@@ -109,7 +124,11 @@ Secure account setup is an operator action on the training host:
 2. Run `wandb login` interactively and enter the key only at the prompt. Do not
    put the key on a command line, in shell history, in the repo, in `.env`, or
    in a message. Do not copy `~/.netrc` into the repository.
-3. Confirm the dry-run output above while W&B mode is still `disabled`.
+3. Confirm the dry-run output above while W&B mode is still `disabled`,
+   including `base_url` and `base_url_source`. If the deployment already has
+   `WANDB_BASE_URL` configured, do not overwrite it or re-login; verify that the
+   resolved URL is your deployment endpoint and confirm its dashboard
+   destination separately.
 4. Enable `offline` first for one approved run; enable `online` only after the
    operator approves connectivity and has checked the redacted payload.
 

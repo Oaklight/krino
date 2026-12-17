@@ -1714,6 +1714,7 @@ def main() -> int:
         wandb_entity=args.wandb_entity,
         wandb_dir=args.wandb_dir,
         wandb_tags=args.wandb_tags,
+        wandb_base_url=args.wandb_base_url,
     )
 
     def _counts_summary(counts):
