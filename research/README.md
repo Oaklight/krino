@@ -137,6 +137,9 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `51-fullft-admission-score.md` | 2026-11-16 | full-parameter arms clear the admission suite at 1e-5; the measured noise band; the score ceiling is high and flat, not untouched | current |
 | `52-leg1-half-epoch.md` | 2026-11-16 | leg 1 of the full-parameter epoch: 543 steps, 31.18% of tokens, admission passed at the exit, a transient agreement dip | current |
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
+| `54-dataset-inventory.md` | 2026-12-17 | source-of-truth dataset inventory, lineage matrix, lock gaps, mirror status and data-side benchmark risks | current |
+| `55-dataset-lineage-reconstruction.md` | 2026-12-17 | why each dataset was created, which question/run used it, what was validated (owner-control labels; no new data) | current |
+| `56-coverage-gaps.md` | 2026-12-17 | multidimensional coverage report: HF/lock/mirror, task representation/diversity, experiment utilization; true vs metadata vs untested gaps | current |
 
 ## Numbering collisions
 
