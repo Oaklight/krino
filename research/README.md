@@ -138,6 +138,12 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `52-leg1-half-epoch.md` | 2026-11-16 | leg 1 of the full-parameter epoch: 543 steps, 31.18% of tokens, admission passed at the exit, a transient agreement dip | current |
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
 
+### Training operations
+
+| note | date | what it settles | status |
+|---|---|---|---|
+| `60-multigpu-training-plan.md` | 2026-12-17 | read-only audit of current single/multi-GPU training paths and a gated plan for 1/2/4/8-GPU scaling on the 8-GPU host; no GPU benchmark run | current |
+
 ## Numbering collisions
 
 Several number prefixes are reused because notes were written in parallel
