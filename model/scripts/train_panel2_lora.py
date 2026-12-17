@@ -40,6 +40,7 @@ from model.src.lora import inject_lora
 from model.training.losses import rps_loss
 from model.training.observability import (
     RunLogger,
+    add_wandb_arguments,
     build_run_meta,
     dataset_fingerprint,
 )
@@ -1228,6 +1229,7 @@ def main() -> int:
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--frozen-loss-sample", type=int, default=512)
     parser.add_argument("--log-every", type=int, default=25)
+    add_wandb_arguments(parser)
     args = parser.parse_args()
     args.bucket_list = tuple(
         int(value) for value in args.bucket_tokens.split(",") if value.strip()
@@ -1707,6 +1709,11 @@ def main() -> int:
         start_epoch=1 if args.start_step > 0 else None,
         start_step=args.start_step if args.start_step > 0 else None,
         optimizer_state="fresh",
+        wandb_mode=args.wandb_mode if args.rank == 0 else "disabled",
+        wandb_project=args.wandb_project,
+        wandb_entity=args.wandb_entity,
+        wandb_dir=args.wandb_dir,
+        wandb_tags=args.wandb_tags,
     )
 
     def _counts_summary(counts):

@@ -98,6 +98,12 @@ Before any launch, confirm with the user:
    issue in `research/56-training-observability.md` (§Potential training bugs).
 4. A resource check on the target GPU host and the exact clean commit/tree.
 5. The stop rule and what result would kill, confirm or promote the arm.
+6. Observability sinks: JSONL is mandatory and local. W&B is `disabled` by
+   default; use `--wandb-mode offline` (or `KRINO_WANDB_MODE=offline`) first.
+   `online` needs operator approval, a prior interactive `wandb login` on the
+   training host, and a passing `python -m model.training.observability
+   wandb-dry-run` check. Never put credentials in CLI flags, configs, `.env`
+   or committed files. See `training-observability.md` (§Optional W&B mirror).
 
 After the run, check the `run` metadata header first, then the loss/LR/grad
 norm/throughput curve, then the periodic validation events; compare only with

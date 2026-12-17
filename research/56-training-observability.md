@@ -189,8 +189,9 @@ only. The research lead's read-only inventory of the training-host artifacts
   1. Decide and test fixes for the `batch_backbone`/accumulation arithmetic and
      per-item uncertainty term behind an explicit flag; keep old behavior
      selectable so past arms stay reproducible.
-  2. Expose W&B selection as a CLI flag (offline default) and verify
-     TensorBoard writes on the training host image; keep both optional.
+  2. (W&B CLI/env backend `已完成` in `research/58-wandb-backend.md`; actual
+     online W&B run and TensorBoard write check on the training host remain
+     pending operator approval and a resource check.)
   3. Merge per-rank panel-2 traces into one logical run for plotting/compare
      (rank 0 + world_size metadata; per-step global reduction or clearly
      labelled per-rank series).

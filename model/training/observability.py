@@ -425,52 +425,358 @@ class TensorBoardSink:
             self._writer = None
 
 
+WANDB_MODES = ("disabled", "offline", "online")
+DEFAULT_WANDB_PROJECT = "krino"
+_SECRET_KEY_NAMES = {
+    "token", "secret", "password", "passwd", "credential", "credentials",
+    "api_key", "apikey", "private_key", "access_key", "auth_header",
+    "authorization", "bearer", "wandb_api_key",
+}
+_SECRET_KEY_SUFFIXES = (
+    "_token", "_secret", "_password", "_passwd", "_credential", "_credentials",
+)
+_SECRET_KEY_SUBSTRINGS = (
+    "password", "secret", "credential", "api_key", "apikey", "private_key",
+    "access_key",
+)
+
+
+def _is_secret_key(key: str) -> bool:
+    """Whether a metadata key name looks like a credential or secret."""
+    lowered = str(key).strip().lower().replace("-", "_")
+    if lowered in _SECRET_KEY_NAMES:
+        return True
+    return lowered.endswith(_SECRET_KEY_SUFFIXES) or any(
+        marker in lowered for marker in _SECRET_KEY_SUBSTRINGS
+    )
+
+
+def _strip_secrets(value: Any) -> Any:
+    """Drop credential-like keys recursively; values are never inspected."""
+    if isinstance(value, Mapping):
+        return {
+            str(key): _strip_secrets(item)
+            for key, item in value.items()
+            if not _is_secret_key(str(key))
+        }
+    if isinstance(value, (list, tuple, set)):
+        return [_strip_secrets(item) for item in value]
+    return value
+
+
+def resolve_wandb_config(
+    *,
+    mode: str | None = None,
+    project: str | None = None,
+    entity: str | None = None,
+    dir: str | Path | None = None,
+    tags: Iterable[str] | str | None = None,
+    group: str | None = None,
+    run_name: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Resolve W&B settings from CLI > environment > defaults.
+
+    Default mode is ``disabled`` so no network call or wandb import happens
+    unless explicitly configured.  API keys are never read, stored or logged
+    here; the wandb client handles authentication through its own login store
+    when online mode is explicitly requested.
+    """
+    source = os.environ if env is None else env
+    resolved_mode = mode if mode is not None else source.get("KRINO_WANDB_MODE")
+    resolved_mode = str(resolved_mode or "disabled").strip().lower()
+    if resolved_mode not in WANDB_MODES:
+        raise ValueError(
+            f"unknown W&B mode {resolved_mode!r}; expected one of {WANDB_MODES}"
+        )
+    resolved_project = (
+        project
+        if project is not None
+        else source.get("KRINO_WANDB_PROJECT")
+        or source.get("WANDB_PROJECT")
+        or DEFAULT_WANDB_PROJECT
+    )
+    resolved_entity = (
+        entity
+        if entity is not None
+        else source.get("KRINO_WANDB_ENTITY")
+        or source.get("WANDB_ENTITY")
+        or None
+    )
+    resolved_dir = (
+        dir if dir is not None else source.get("KRINO_WANDB_DIR") or None
+    )
+    resolved_group = (
+        group
+        if group is not None
+        else source.get("KRINO_WANDB_GROUP") or run_name
+    )
+    raw_tags = tags if tags is not None else source.get("KRINO_WANDB_TAGS")
+    if isinstance(raw_tags, str):
+        tag_list = [part.strip() for part in raw_tags.split(",") if part.strip()]
+    elif raw_tags is None:
+        tag_list = []
+    else:
+        tag_list = [str(part) for part in raw_tags if str(part).strip()]
+    return {
+        "mode": resolved_mode,
+        "project": str(resolved_project) if resolved_project else DEFAULT_WANDB_PROJECT,
+        "entity": str(resolved_entity) if resolved_entity else None,
+        "dir": resolved_dir,
+        "tags": tag_list,
+        "group": str(resolved_group) if resolved_group else None,
+        "run_name": run_name,
+    }
+
+
+def add_wandb_arguments(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Add optional W&B CLI flags to a trainer parser.
+
+    Mode defaults to ``disabled`` (or ``KRINO_WANDB_MODE``); online mode is
+    only used when the caller explicitly selects it.
+    """
+    group = parser.add_argument_group("training observability (optional)")
+    group.add_argument(
+        "--wandb-mode",
+        choices=WANDB_MODES,
+        default=None,
+        help="W&B mirror mode (default: KRINO_WANDB_MODE or disabled; "
+        "JSONL remains the source of truth)",
+    )
+    group.add_argument(
+        "--wandb-project",
+        default=None,
+        help="W&B project (default: KRINO_WANDB_PROJECT/WANDB_PROJECT or 'krino')",
+    )
+    group.add_argument(
+        "--wandb-entity",
+        default=None,
+        help="W&B entity (default: KRINO_WANDB_ENTITY/WANDB_ENTITY or user default)",
+    )
+    group.add_argument(
+        "--wandb-dir",
+        type=Path,
+        default=None,
+        help="Local W&B directory for offline files",
+    )
+    group.add_argument(
+        "--wandb-tags",
+        default=None,
+        help="Comma-separated W&B tags",
+    )
+    return parser
+
+
+def sanitize_wandb_metadata(meta: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Reduce run metadata to a safe W&B config payload.
+
+    Removes credential-like fields, redacts absolute paths and converts
+    non-finite/foreign values.  No files, datasets or artifacts are uploaded.
+    """
+    if not meta:
+        return {}
+    cleaned = _strip_secrets(dict(meta))
+    cleaned = _redact_strings(cleaned)
+    return json_safe(cleaned)
+
+
+def _put_numeric(payload: dict[str, Any], key: str, value: Any) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return
+    if math.isfinite(float(value)):
+        payload[key] = float(value)
+
+
+def _step_metrics(event: Mapping[str, Any]) -> dict[str, float]:
+    """Scalar W&B metric payload for one canonical step event."""
+    payload: dict[str, float] = {}
+    _put_numeric(payload, "train/loss", event.get("loss"))
+    for name, value in (event.get("losses") or {}).items():
+        _put_numeric(payload, f"train/{name}/loss", value)
+    for key in (
+        "lr", "grad_norm", "samples", "rows", "elapsed_s",
+        "samples_per_s", "tokens_per_s",
+    ):
+        _put_numeric(payload, key, event.get(key))
+    tokens = event.get("tokens")
+    if isinstance(tokens, Mapping):
+        for key, value in tokens.items():
+            if key == "by_type" and isinstance(value, Mapping):
+                for name, item in value.items():
+                    _put_numeric(payload, f"tokens/by_type/{name}", item)
+            elif not isinstance(value, Mapping):
+                _put_numeric(payload, f"tokens/{key}", value)
+    memory = event.get("memory")
+    if isinstance(memory, Mapping):
+        for key, value in _flatten("memory", memory):
+            payload[key] = value
+    return payload
+
+
+def _epoch_metrics(event: Mapping[str, Any]) -> dict[str, float]:
+    """Scalar W&B metric payload for one canonical epoch event."""
+    payload: dict[str, float] = {}
+    train = event.get("train")
+    if isinstance(train, Mapping):
+        for key in ("loss", "accuracy", "corrected", "n_items", "samples", "skipped", "steps"):
+            _put_numeric(payload, f"train/{key}", train.get(key))
+        for name, value in (train.get("losses") or {}).items():
+            _put_numeric(payload, f"train/{name}/loss", value)
+        for name, block in (train.get("by_type") or {}).items():
+            if isinstance(block, Mapping):
+                for key, value in _flatten(f"train/by_type/{name}", block):
+                    payload[key] = value
+    eval_block = event.get("eval")
+    if isinstance(eval_block, Mapping):
+        for key in ("loss", "accuracy", "corrected", "n_items", "correct", "rps", "mae"):
+            _put_numeric(payload, f"eval/{key}", eval_block.get(key))
+        for container in ("by_type", "by_source", "by_source_type"):
+            for name, block in (eval_block.get(container) or {}).items():
+                if isinstance(block, Mapping):
+                    for key, value in _flatten(f"eval/{container}/{name}", block):
+                        payload[key] = value
+        known = {
+            "loss", "accuracy", "corrected", "n_items", "correct", "rps", "mae",
+            "by_type", "by_source", "by_source_type", "extra",
+        }
+        for key, value in eval_block.items():
+            if key not in known:
+                _put_numeric(payload, f"eval/{key}", value)
+    for key in ("lr", "elapsed_s", "samples", "samples_per_s", "tokens_per_s"):
+        _put_numeric(payload, key, event.get(key))
+    tokens = event.get("tokens")
+    if isinstance(tokens, Mapping):
+        for key, value in tokens.items():
+            if key == "by_type" and isinstance(value, Mapping):
+                for name, item in value.items():
+                    _put_numeric(payload, f"tokens/by_type/{name}", item)
+            elif not isinstance(value, Mapping):
+                _put_numeric(payload, f"tokens/{key}", value)
+    return payload
+
+
+def _checkpoint_metrics(event: Mapping[str, Any]) -> dict[str, float]:
+    """Heldout metrics attached to a checkpoint event, if any."""
+    payload: dict[str, float] = {}
+    extra = event.get("extra")
+    if not isinstance(extra, Mapping):
+        return payload
+    for key in ("eval", "jevbench"):
+        block = extra.get(key)
+        if isinstance(block, Mapping):
+            for name, value in _flatten(f"heldout/{key}", block):
+                payload[name] = value
+    return payload
+
+
 class WandbSink:
-    """Optional W&B sink.  Offline by default so no account is required."""
+    """Opt-in W&B mirror of the local JSONL trace.
+
+    Disabled by default; offline mode writes only local W&B files and online
+    mode requires an explicit user choice and prior secure login.  The JSONL
+    trace remains the source of truth.  Only scalar metrics, sanitized run
+    metadata and checkpoint references (name/sha256/bytes) are sent; files and
+    datasets are never uploaded, and credentials are never read or logged here.
+    """
 
     def __init__(
         self,
-        project: str | None = None,
-        run_name: str | None = None,
-        mode: str = "offline",
+        config: Mapping[str, Any],
+        meta: Mapping[str, Any] | None = None,
     ):
+        self.config = dict(config)
+        self.mode = str(self.config.get("mode", "disabled"))
         self.available = False
         self.reason: str | None = None
         self._run = None
+        if self.mode == "disabled":
+            self.reason = "wandb disabled"
+            return
         try:
             import wandb  # type: ignore
-
-            self._run = wandb.init(
-                project=project or "krino",
-                name=run_name,
-                mode=mode,
-                reinit=True,
-            )
-            self.available = True
         except Exception as error:  # noqa: BLE001
             self.reason = f"wandb unavailable: {type(error).__name__}"
+            return
+        safe_meta = sanitize_wandb_metadata(meta)
+        kwargs: dict[str, Any] = {
+            "project": self.config.get("project") or DEFAULT_WANDB_PROJECT,
+            "name": self.config.get("run_name") or self.config.get("group"),
+            "mode": self.mode,
+            "reinit": True,
+            "config": safe_meta,
+            "anonymous": "never",
+        }
+        if self.config.get("entity"):
+            kwargs["entity"] = self.config["entity"]
+        if self.config.get("dir"):
+            kwargs["dir"] = str(self.config["dir"])
+        if self.config.get("group"):
+            kwargs["group"] = self.config["group"]
+        if self.config.get("tags"):
+            kwargs["tags"] = list(self.config["tags"])
+        try:
+            run = wandb.init(**kwargs)
+        except Exception as error:  # noqa: BLE001 - type only, never the message
+            self.reason = f"wandb init failed: {type(error).__name__}"
+            return
+        if run is None:
+            self.reason = "wandb init returned no run"
+            return
+        self._run = run
+        self.available = True
+
+    def _update_summary(self, payload: Mapping[str, Any]) -> None:
+        if self._run is None or not payload:
+            return
+        summary = getattr(self._run, "summary", None)
+        if summary is not None and hasattr(summary, "update"):
+            try:
+                summary.update(dict(payload))
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _log(self, payload: Mapping[str, Any], step: int | None = None) -> None:
+        if not payload or self._run is None:
+            return
+        if step is not None:
+            self._run.log(dict(payload), step=step)
+        else:
+            self._run.log(dict(payload))
 
     def add(self, event: Mapping[str, Any]) -> None:
         if not self.available or self._run is None:
             return
         kind = event.get("kind")
         if kind == "step":
-            payload: dict[str, Any] = {}
-            if event.get("loss") is not None:
-                payload["train/loss"] = event["loss"]
-            for key, value in (event.get("losses") or {}).items():
-                payload[f"train/{key}/loss"] = value
-            for key in ("lr", "grad_norm", "samples_per_s", "tokens_per_s"):
-                if event.get(key) is not None:
-                    payload[key] = event[key]
-            self._run.log(payload, step=event.get("global_step"))
+            step = event.get("global_step", event.get("step"))
+            self._log(_step_metrics(event), int(step) if isinstance(step, (int, float)) else None)
         elif kind == "epoch":
-            payload = {}
-            for split in ("train", "eval"):
-                block = event.get(split)
-                if isinstance(block, Mapping):
-                    payload.update(dict(_flatten(split, block)))
-            self._run.log(payload, step=event.get("epoch"))
+            epoch = event.get("epoch")
+            self._log(_epoch_metrics(event), int(epoch) if isinstance(epoch, (int, float)) else None)
+        elif kind == "checkpoint":
+            heldout = _checkpoint_metrics(event)
+            ref_step = event.get("step", event.get("epoch"))
+            self._log(
+                heldout,
+                int(ref_step) if isinstance(ref_step, (int, float)) else None,
+            )
+            role = (event.get("extra") or {}).get("role") or "checkpoint"
+            path = event.get("path")
+            summary = {
+                f"checkpoint/{role}/path": redact_path(path) if path is not None else None,
+                f"checkpoint/{role}/sha256": event.get("sha256"),
+                f"checkpoint/{role}/bytes": event.get("bytes"),
+                f"checkpoint/{role}/step": event.get("step"),
+                f"checkpoint/{role}/epoch": event.get("epoch"),
+            }
+            self._update_summary({k: v for k, v in summary.items() if v is not None})
+        elif kind == "end":
+            summary: dict[str, Any] = {"status": event.get("status")}
+            extra = event.get("extra")
+            if isinstance(extra, Mapping):
+                for key, value in _flatten("final", extra):
+                    summary[key] = value
+            self._update_summary(summary)
 
     def close(self) -> None:
         if self._run is not None:
@@ -581,8 +887,11 @@ class RunLogger:
         start_step: int | None = None,
         optimizer_state: str = "unknown",
         tensorboard_dir: str | Path | None = None,
+        wandb_mode: str | None = None,
         wandb_project: str | None = None,
-        wandb_mode: str = "offline",
+        wandb_entity: str | None = None,
+        wandb_dir: str | Path | None = None,
+        wandb_tags: Iterable[str] | str | None = None,
         fsync: bool = False,
     ):
         self.path = Path(path)
@@ -610,20 +919,29 @@ class RunLogger:
         self.meta = None
         self.sink_notes = sink_notes
         self.repair = repair
+        self.wandb_config = resolve_wandb_config(
+            mode=wandb_mode,
+            project=wandb_project,
+            entity=wandb_entity,
+            dir=wandb_dir,
+            tags=wandb_tags,
+            run_name=self.run_id,
+        )
+        self._wandb_sink: WandbSink | None = None
         if tensorboard_dir is not None:
             sink = TensorBoardSink(tensorboard_dir)
             if not sink.available:
                 sink_notes.append(sink.reason or "tensorboard unavailable")
             self.sinks.append(sink)
-        if wandb_project is not None:
-            sink = WandbSink(
-                project=wandb_project, run_name=self.run_id, mode=wandb_mode
-            )
-            if not sink.available:
-                sink_notes.append(sink.reason or "wandb unavailable")
-            self.sinks.append(sink)
 
         has_run = any(event.get("kind") == "run" for event in existing)
+        existing_meta = next(
+            (event.get("meta") for event in existing if event.get("kind") == "run"),
+            None,
+        )
+        effective_meta = meta if meta is not None else existing_meta
+        if resume or (existing and has_run) or meta is not None:
+            self._start_wandb(effective_meta)
         if resume or (existing and has_run):
             resume_payload = {
                 "previous_events": len(existing),
@@ -661,6 +979,16 @@ class RunLogger:
 
     # -- envelope and sinks ------------------------------------------------
 
+    def _start_wandb(self, meta: Mapping[str, Any] | None) -> None:
+        """Start the optional W&B mirror once, after run metadata is known."""
+        if self.wandb_config["mode"] == "disabled" or self._wandb_sink is not None:
+            return
+        sink = WandbSink(self.wandb_config, meta)
+        self._wandb_sink = sink
+        if not sink.available:
+            self.sink_notes.append(sink.reason or "wandb unavailable")
+        self.sinks.append(sink)
+
     def _emit(self, record: dict[str, Any]) -> dict[str, Any]:
         envelope = {
             "schema": SCHEMA_VERSION,
@@ -692,6 +1020,7 @@ class RunLogger:
             payload["run_id"] = self.run_id
         self.run_id = str(payload["run_id"])
         self.meta = payload
+        self._start_wandb(payload)
         return self._emit({"kind": "run", "meta": payload, "sinks": self.sink_notes})
 
     def ensure_run(self, meta: Mapping[str, Any] | None = None) -> None:
@@ -702,6 +1031,7 @@ class RunLogger:
         for event in existing:
             if event.get("kind") == "run":
                 self.meta = event.get("meta") or {}
+                self._start_wandb(self.meta)
                 return
         self.log_run(meta or {"run_id": self.run_id})
 
@@ -2219,6 +2549,123 @@ def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# W&B dry run
+# ---------------------------------------------------------------------------
+
+
+def wandb_dry_run(
+    trace: str | Path | None = None,
+    *,
+    mode: str | None = None,
+    project: str | None = None,
+    entity: str | None = None,
+    dir: str | Path | None = None,
+    tags: Iterable[str] | str | None = None,
+) -> dict[str, Any]:
+    """Validate the optional W&B payload without importing wandb or networking.
+
+    Reads a trace if given, otherwise builds a synthetic sample envelope so the
+    login/connectivity smoke test can run before any GPU experiment.
+    """
+    config = resolve_wandb_config(
+        mode=mode, project=project, entity=entity, dir=dir, tags=tags,
+        run_name="wandb-dry-run",
+    )
+    notes: list[str] = []
+
+    def synthetic_events() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        meta = build_run_meta(
+            run_id="wandb-dry-run",
+            name="wandb-dry-run",
+            trainer="observability.wandb_dry_run",
+            config={"dry_run": True, "tokenizer": "/srv/private/tokenizer.json"},
+            dataset={"kind": "synthetic", "digest": "0" * 64, "n_items": 2},
+            seed=0,
+            precision={"heads": "fp32"},
+            optimizer={"name": "AdamW", "lr": 1e-3, "weight_decay": 1e-4},
+            batch={"per_rank_rows": 2, "world_size": 1, "effective_batch_rows": 2},
+            max_grad_norm=1.0,
+            extra={"note": "synthetic"},
+        )
+        events = [
+            {"kind": "run", "run_id": "wandb-dry-run", "meta": meta},
+            {"kind": "step", "global_step": 1, "loss": 1.25, "losses": {"noul": 0.7},
+             "lr": 1e-3, "grad_norm": 0.5, "samples": 2, "rows": 2,
+             "tokens": {"real": 12, "padded": 16}, "elapsed_s": 0.1,
+             "samples_per_s": 20.0, "tokens_per_s": 120.0,
+             "memory": {"peak_mb": 128.0}},
+            {"kind": "epoch", "epoch": 1, "lr": 1e-3,
+             "train": {"loss": 1.2, "losses": {"noul": 0.65}},
+             "eval": {"loss": 1.1, "accuracy": 0.5, "by_type": {"noul": {"accuracy": 0.5}}}},
+            {"kind": "checkpoint", "path": "/srv/private/ckpt.pt", "step": 1,
+             "epoch": 1, "sha256": "0" * 64, "bytes": 10,
+             "extra": {"role": "selected", "eval": {"loss": 1.1, "accuracy": 0.5}}},
+            {"kind": "end", "status": "smoke"},
+        ]
+        return events, meta
+
+    if trace is None:
+        events, meta = synthetic_events()
+        events = [json_safe(event) for event in events]
+        source = "synthetic"
+    else:
+        resolved = resolve_trace(trace)
+        events = read_events(resolved)["events"]
+        series = extract_series(events)
+        meta = series.get("meta") or {}
+        if not meta:
+            notes.append("trace has no run metadata event")
+        source = str(resolved)
+        source = redact_path(source)
+
+    safe_meta = sanitize_wandb_metadata(meta)
+    required = ("git", "config_sha256", "dataset", "seed", "precision", "optimizer", "batch")
+    missing = [key for key in required if safe_meta.get(key) in (None, {}, [])]
+    step_events = [event for event in events if event.get("kind") == "step"]
+    epoch_events = [event for event in events if event.get("kind") == "epoch"]
+    checkpoint_events = [event for event in events if event.get("kind") == "checkpoint"]
+    sample_step = next((_step_metrics(event) for event in step_events if _step_metrics(event)), {})
+    sample_epoch = next((_epoch_metrics(event) for event in epoch_events if _epoch_metrics(event)), {})
+    heldout_points = sum(len(_checkpoint_metrics(event)) for event in checkpoint_events)
+    checkpoint_refs = []
+    for event in checkpoint_events:
+        extra = event.get("extra") if isinstance(event.get("extra"), Mapping) else {}
+        checkpoint_refs.append({
+            "path": redact_path(event["path"]) if event.get("path") is not None else None,
+            "role": extra.get("role"),
+            "step": event.get("step"),
+            "epoch": event.get("epoch"),
+            "sha256": event.get("sha256"),
+            "bytes": event.get("bytes"),
+        })
+    config_out = dict(config)
+    if config_out.get("dir") is not None:
+        config_out["dir"] = redact_path(config_out["dir"])
+    return {
+        "dry_run": True,
+        "wandb_imported": False,
+        "network_used": False,
+        "mode": config["mode"],
+        "project": config["project"],
+        "entity": config["entity"],
+        "dir": config_out.get("dir"),
+        "tags": config["tags"],
+        "trace": source,
+        "n_steps": len(step_events),
+        "n_epochs": len(epoch_events),
+        "n_checkpoints": len(checkpoint_events),
+        "heldout_metric_points": heldout_points,
+        "sample_step_keys": sorted(sample_step),
+        "sample_epoch_keys": sorted(sample_epoch),
+        "metadata_keys": sorted(safe_meta),
+        "missing_metadata": missing,
+        "checkpoint_references": checkpoint_refs,
+        "artifact_uploads": False,
+        "notes": notes,
+    }
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -2243,6 +2690,16 @@ def _build_cli() -> argparse.ArgumentParser:
     backfill.add_argument("--output", required=True)
     summary = commands.add_parser("summary", help="print trace metadata and counts")
     summary.add_argument("trace")
+    dry = commands.add_parser(
+        "wandb-dry-run",
+        help="validate W&B payload/config without importing wandb or using network",
+    )
+    dry.add_argument(
+        "--trace",
+        default=None,
+        help="optional existing trace; omit to use a synthetic payload",
+    )
+    add_wandb_arguments(dry)
     return parser
 
 
@@ -2289,6 +2746,17 @@ def main(argv: list[str] | None = None) -> int:
                 sort_keys=True,
             )
         )
+        return 0
+    if args.command == "wandb-dry-run":
+        result = wandb_dry_run(
+            args.trace,
+            mode=args.wandb_mode,
+            project=args.wandb_project,
+            entity=args.wandb_entity,
+            dir=args.wandb_dir,
+            tags=args.wandb_tags,
+        )
+        print(json.dumps(result, indent=2, sort_keys=True))
         return 0
     if args.command == "summary":
         trace = resolve_trace(args.trace)

@@ -44,10 +44,74 @@ usernames, home paths and exact GPU model names are excluded from
 | `train_set_head.py`, `train_judgement_head.py` | `<output-dir>/metrics.jsonl` | no step records | epoch train/eval metrics | none |
 
 Existing `history.json` files are still written unchanged. `train_multitask.py`
-also accepts `--tensorboard-dir DIR`; the `RunLogger` API accepts
-`wandb_project="..."` and defaults to W&B offline mode, so neither sink needs an
-external account. A missing package is recorded in the trace's `sinks` list and
-does not fail the run. `wandb` is not exposed as a CLI flag yet.
+also accepts `--tensorboard-dir DIR`. TensorBoard is optional; a missing
+package is recorded in the trace's `sinks` list and does not fail the run.
+
+## Optional W&B mirror
+
+Local JSONL is the source of truth. W&B is an off-by-default mirror of the
+same events; losing W&B never loses training metrics. The mirror never reads
+credentials, never calls `wandb.login()`, and never uploads files, datasets or
+artifacts. A missing package, failed `wandb.init` or failed `log` call is
+recorded (exception type only, never the message) and does not fail training.
+
+Modes are strict:
+
+- `disabled` (default): no `wandb` import, no init, no network.
+- `offline`: writes W&B files only under `--wandb-dir` / `KRINO_WANDB_DIR`.
+- `online`: explicit opt-in only; requires prior interactive `wandb login` and
+  `anonymous="never"` (no anonymous fallback). Do not enable it until the
+  operator has configured the account and approved connectivity.
+
+Configuration precedence is CLI flag > `KRINO_WANDB_*` environment >
+`WANDB_PROJECT`/`WANDB_ENTITY` (project/entity only) > default:
+
+| setting | CLI (`train_multitask.py`, `train_panel2_lora.py`) | environment | default |
+| --- | --- | --- | --- |
+| mode | `--wandb-mode disabled|offline|online` | `KRINO_WANDB_MODE` | `disabled` |
+| project | `--wandb-project` | `KRINO_WANDB_PROJECT`, then `WANDB_PROJECT` | `krino` |
+| entity | `--wandb-entity` | `KRINO_WANDB_ENTITY`, then `WANDB_ENTITY` | wandb account default |
+| directory | `--wandb-dir DIR` | `KRINO_WANDB_DIR` | wandb default |
+| tags | `--wandb-tags a,b` | `KRINO_WANDB_TAGS` | none |
+| group | none | `KRINO_WANDB_GROUP` | run id |
+
+All other trainers that construct `RunLogger` honor the environment variables.
+In `train_panel2_lora.py` only rank 0 starts W&B; other ranks force disabled.
+
+Payload recorded: sanitized run metadata (`git`, `config`, `config_sha256`,
+`dataset`, `seed`, `precision`, `optimizer`, scheduler, batch, sanitized
+`machine`); per-step and per-epoch total/per-task losses, LR, grad norm,
+tokens, memory and throughput; heldout metrics attached to checkpoint events
+(`extra.eval`, `extra.jevbench`); and checkpoint references in the summary
+(redacted basename, role, step/epoch, sha256, bytes). Credential-like keys
+(`api_key`, `auth_token`, `password`, `secret`, `credential`, and hyphenated
+variants) are removed recursively; token-count keys such as
+`max_batch_tokens` and `token_counts` are kept. Absolute paths are reduced to
+basenames. No artifact-upload API is called.
+
+Dry-run smoke test (never imports `wandb`, never uses network):
+
+```bash
+python -m model.training.observability wandb-dry-run
+KRINO_WANDB_MODE=offline KRINO_WANDB_PROJECT=krino \
+    python -m model.training.observability wandb-dry-run --trace RUN/metrics.jsonl
+```
+
+The output reports mode/project/entity, redacted directory, step/epoch/checkpoint
+counts, synthetic or trace metric keys, missing metadata keys, redacted
+checkpoint references, and `wandb_imported: false`, `network_used: false`,
+`artifact_uploads: false`.
+
+Secure account setup is an operator action on the training host:
+
+1. In the approved training environment install the client if needed:
+   `python -m pip install wandb`.
+2. Run `wandb login` interactively and enter the key only at the prompt. Do not
+   put the key on a command line, in shell history, in the repo, in `.env`, or
+   in a message. Do not copy `~/.netrc` into the repository.
+3. Confirm the dry-run output above while W&B mode is still `disabled`.
+4. Enable `offline` first for one approved run; enable `online` only after the
+   operator approves connectivity and has checked the redacted payload.
 
 ## Plotting
 
@@ -147,8 +211,9 @@ What cannot be reconstructed from historical logs:
 ## Tests
 
 ```bash
-python -m pytest tests/test_observability.py
+python -m pytest tests/test_observability.py tests/test_observability_wandb.py
 ```
 
-These run without torch or matplotlib. `tests/test_observability_trainer.py`
+These run without torch, matplotlib, wandb, an account or network access; the
+W&B tests use an in-process fake module. `tests/test_observability_trainer.py`
 runs in the CPU torch CI lane and pins the `train_epoch`/`train` integration.
