@@ -139,6 +139,12 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
 | `64-decision-model-landscape-2026-12.md` | 2026-12-17 | commercial and open-source decision-model landscape at 2026-12-17; adjacent routing/reranking/reward/guardrail compare; Krino probes, baselines and coverage audit | current |
 
+### Training operations
+
+| note | date | what it settles | status |
+|---|---|---|---|
+| `65-multigpu-training-plan.md` | 2026-12-17 | read-only audit of current single/multi-GPU training paths and a gated plan for 1/2/4/8-GPU scaling on the 8-GPU host; no GPU benchmark run | current |
+
 ## Numbering collisions
 
 Several number prefixes are reused because notes were written in parallel

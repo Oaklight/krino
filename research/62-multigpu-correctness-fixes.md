@@ -7,7 +7,7 @@ experiment, no scaling benchmark, no dataset change and no online upload ran.
 Baseline: `main` at `e06a1a8` (after `research/59` and `research/60`).
 
 Scope: address the two P0 items in the multi-GPU audit
-(`research/60-multigpu-training-plan.md`, branch `research/60-multigpu-training-plan`)
+(`research/65-multigpu-training-plan.md`, branch `research/60-multigpu-training-plan`)
 before multi-GPU scaling. Data-governance files and worktrees were not edited.
 
 ## 1. Full-FT low-precision optimizer precision
