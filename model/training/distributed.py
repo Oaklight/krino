@@ -140,6 +140,28 @@ def average_gradients(params: Sequence[torch.nn.Parameter], world_size: int) -> 
             offset += size
 
 
+def any_rank_true(
+    flag: bool,
+    world_size: int,
+    device: torch.device | str | None = None,
+) -> bool:
+    """Return whether any rank's boolean flag is true.
+
+    Every rank must call this at the same step boundary so the collective is
+    matched.  With ``world_size <= 1`` or without an initialized process
+    group, returns ``flag`` unchanged.
+    """
+    if world_size <= 1 or not is_initialized():
+        return flag
+    tensor = torch.tensor(
+        [1 if flag else 0],
+        dtype=torch.int32,
+        device=device if device is not None else torch.device("cpu"),
+    )
+    torch.distributed.all_reduce(tensor, op=torch.distributed.ReduceOp.MAX)
+    return bool(tensor.item())
+
+
 def _merge_bucket(buckets: list[dict[str, Any]]) -> dict[str, Any]:
     """Merge per-rank buckets that carry ``n_items``, ``correct``, ``mean_loss``."""
     n_items = sum(b["n_items"] for b in buckets)
@@ -154,6 +176,12 @@ def _merge_bucket(buckets: list[dict[str, Any]]) -> dict[str, Any]:
             "correct": int(correct),
         }
     )
+    if all("mean_objective_loss" in bucket for bucket in buckets):
+        objective = sum(
+            bucket["mean_objective_loss"] * bucket["n_items"]
+            for bucket in buckets
+        )
+        merged["mean_objective_loss"] = objective / max(n_items, 1)
     return merged
 
 

@@ -219,7 +219,7 @@ class TestUncertaintyWeighting:
         assert weighted.item() == pytest.approx(1.0, abs=1e-6)
 
     def test_apply_uncertainty_weight_nonzero_logvar(self):
-        """Test with non-zero log_var value."""
+        """The data term excludes the once-per-step log_var/2 regularizer."""
         from model.training.supervised import _apply_uncertainty_weight
 
         loss = torch.tensor(4.0)
@@ -228,7 +228,7 @@ class TestUncertaintyWeighting:
         weighted = _apply_uncertainty_weight(loss, log_var)
 
         import math
-        expected = 4.0 / (2 * math.exp(1.0)) + 1.0 / 2
+        expected = 4.0 / (2 * math.exp(1.0))
         assert weighted.item() == pytest.approx(expected, abs=1e-5)
 
     def test_apply_uncertainty_weight_gradient_flows(self):
