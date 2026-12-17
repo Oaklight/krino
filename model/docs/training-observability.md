@@ -15,7 +15,7 @@ Every event carries `schema`, `run_id`, `kind`, `seq` and `timestamp`.
 | `run` | start | `meta`: `git {commit,branch,dirty}`, `config`, `config_file`, `config_sha256`, `dataset`, `seed`, `torch_seed`, `precision`, `optimizer {name,lr,weight_decay,...}`, `scheduler`, `max_grad_norm`, `batch {per_rank_rows,accumulation_steps,world_size,effective_batch_rows,...}`, sanitized `machine` |
 | `resume` | reopened trace | `previous_progress`, `loaded_checkpoint {name,sha256,bytes}`, `start_epoch`, `start_step`, `optimizer_state` (`fresh`/`restored`/`unknown`), `repaired_tail`, `meta` |
 | `step` | optimizer step | `step`, `global_step`, `epoch`, `loss`, `losses {task: loss}`, `lr`, `grad_norm`, `samples`, `rows`, `tokens {real,padded,by_type}`, `elapsed_s`, `samples_per_s`, `tokens_per_s`, `memory` |
-| `epoch` | epoch end | `epoch`, `train {loss,losses,by_type,...}`, `eval {loss,accuracy,n_items,by_type,by_source}`, `lr`, `elapsed_s`, `samples`, `tokens`, `samples_per_s`, `tokens_per_s`, `checkpoint` |
+| `epoch` | epoch end | `epoch`, `train {loss,losses,by_type,...}`, `eval {loss,objective_loss,accuracy,n_items,by_type,by_source}`, `lr`, `elapsed_s`, `samples`, `tokens`, `samples_per_s`, `tokens_per_s`, `checkpoint` |
 | `checkpoint` | checkpoint written | `epoch`, `step`, `path` (redacted), `sha256`, `bytes`, `extra` (validation summary, role) |
 | `end` | exit | `status`, `extra` |
 
@@ -23,7 +23,17 @@ Every event carries `schema`, `run_id`, `kind`, `seq` and `timestamp`.
 by `torch.nn.utils.clip_grad_norm_`). `tokens.real` is the sum of token counts
 carried by the step's forwards; `tokens.padded` adds padding cost where the
 trainer knows it. `samples` counts scored items; `rows` counts positions
-consumed, which differs from `samples` when rows are skipped or masked.
+consumed, which differs from `samples` when rows are skipped or masked. One
+optimizer step consumes exactly `accumulation_steps` positions; `batch_backbone`
+only groups forward passes inside a step and does not change the step count or
+gradient divisor. A step with no valid loss is not counted and performs no
+optimizer update.
+
+For multitask evaluation, `eval.loss` is the historical hard-label CE/soft-CE
+loss and `eval.objective_loss` is the trainer objective on the same rows
+(teacher KL when teacher probabilities are present, RPS when
+`score_loss="rps"`, otherwise CE). Best-checkpoint selection uses
+`objective_loss`, falling back to `loss` for older streams.
 
 Paths in `meta` are repository-relative or basenames (`redact_path`). Hostnames,
 usernames, home paths and exact GPU model names are excluded from
@@ -213,9 +223,10 @@ What cannot be reconstructed from historical logs:
 - **Precision, optimizer name, weight decay, scheduler config**: absent from
   most histories. Where v4 scripts omitted `weight_decay` from `AdamW(...)`,
   the effective value is the torch default 0.01; that is recorded as a note,
-  not observed in the original log. Panel-2 has hardcoded seed 42, AdamW
-  weight decay 0.01 and clip threshold 1.0, none of which appear in the old
-  payload.
+  not observed in the original log. Historical panel-2 payloads do not record
+  seed 42, AdamW weight decay 0.01 and clip threshold 1.0. New panel-2 runs
+  expose `--seed`, `--weight-decay` and `--max-grad-norm`, with defaults 42,
+  0.01 and 1.0 preserving the legacy behavior.
 - **Git commit and dataset fingerprint**: available only when
   `provenance.json` or a pinned `plan_sha256`/`weights_sha256` exists. The
   multitask history has neither.

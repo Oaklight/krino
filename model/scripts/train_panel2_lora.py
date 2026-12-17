@@ -1217,6 +1217,18 @@ def main() -> int:
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument(
+        "--seed", type=int, default=42,
+        help="torch manual seed (default 42 preserves legacy panel-2 runs)",
+    )
+    parser.add_argument(
+        "--weight-decay", type=float, default=0.01,
+        help="AdamW weight decay (default 0.01 preserves legacy panel-2 runs)",
+    )
+    parser.add_argument(
+        "--max-grad-norm", type=float, default=1.0,
+        help="pre-clip gradient norm threshold (default 1.0 preserves legacy runs)",
+    )
     parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch-rows", type=int, default=8)
     parser.add_argument("--rank", type=int, default=int(os.environ.get("RANK", "0")))
@@ -1406,7 +1418,7 @@ def main() -> int:
     device = args.device or f"cuda:{local_rank}"
     if device.startswith("cuda"):
         torch.cuda.set_device(local_rank)
-    torch.manual_seed(42)
+    torch.manual_seed(args.seed)
 
     # Pin the inputs before reading them: a swapped plan must stop the run at
     # startup, not train a distribution nobody can name. The bytes hashed are
@@ -1484,7 +1496,9 @@ def main() -> int:
 
 
     model.train()
-    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
+    optimizer = torch.optim.AdamW(
+        trainable, lr=args.lr, weight_decay=args.weight_decay
+    )
 
     prewarm_seconds = 0.0
     prewarm_shapes: list = []
@@ -1651,8 +1665,8 @@ def main() -> int:
                 "eval_plan_sha256": eval_plan_sha,
                 "files": dataset_fingerprint(dataset_files),
             },
-            seed=42,
-            torch_seed=42,
+            seed=args.seed,
+            torch_seed=args.seed,
             precision={
                 "backbone": "bfloat16",
                 "lora": "float32" if not args.full_ft else "bfloat16",
@@ -1660,16 +1674,16 @@ def main() -> int:
             optimizer={
                 "name": "AdamW",
                 "lr": args.lr,
-                "weight_decay": 0.01,
+                "weight_decay": args.weight_decay,
                 "betas": [0.9, 0.999],
                 "eps": 1e-8,
-                "grad_clip_threshold": 1.0,
+                "grad_clip_threshold": args.max_grad_norm,
             },
             scheduler={
                 "name": "linear_warmup_then_constant",
                 "warmup_fraction": args.warmup_fraction,
             },
-            max_grad_norm=1.0,
+            max_grad_norm=args.max_grad_norm,
             batch={
                 "per_rank_rows": args.batch_rows,
                 "world_size": args.world,
@@ -1697,10 +1711,13 @@ def main() -> int:
                     else "rank_stride"
                 ),
                 "weights_loaded_sha256": weights_loaded_sha,
-                "seed_note": "torch.manual_seed(42) is hardcoded; no --seed flag",
+                "seed_note": (
+                    "torch.manual_seed uses --seed; default 42 matches the "
+                    "legacy hardcoded value"
+                ),
                 "grad_norm_note": (
                     "grad_norm is the pre-clip total norm; the clip threshold "
-                    "is the hardcoded literal 1.0"
+                    "is --max-grad-norm (default 1.0)"
                 ),
             },
         ),
@@ -2136,7 +2153,9 @@ def main() -> int:
                 if profile is not None:
                     synchronise(device)
                     started_phase = time.perf_counter()
-                grad_norm_tensor = torch.nn.utils.clip_grad_norm_(trainable, 1.0)
+                grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
+                    trainable, args.max_grad_norm
+                )
                 if profile is not None:
                     synchronise(device)
                     profile["clip"] += time.perf_counter() - started_phase

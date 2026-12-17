@@ -22,15 +22,17 @@ evaluation or zero-shot readout, not training.
 - `train_loss` is the optimized quantity for that run, not a universal loss.
   Multitask mixes types by sampling; residual/listwise log weighted KL+CE;
   panel-2 logs listwise CE/RPS. Do not compare raw train loss across families.
-- Validation loss is not always the training objective. In supervised
-  multitask/calibration it is hard-label CE/soft-CE, so `score_loss=rps` and
-  teacher KL training are not reflected. Residual/listwise/panel-2 histories
-  have validation accuracy/ECE/JevBench but no validation loss.
+- Validation loss is not always the training objective. New multitask streams
+  report legacy `eval.loss` and objective-aligned `eval.objective_loss`
+  separately, and select on `objective_loss`; calibration and legacy histories
+  still expose only their historical loss (or no validation loss).
 - Checkpoint selection differs: aggregate eval loss (multitask), corrected
   accuracy (residual/listwise/pairwise), eval NLL (set-head), eval loss
   (judgement-head), reweighted-loss stop rule (panel-2).
-- Masked rows change denominators: residual `train_loss` includes masked
-  zeros; listwise removes them. See `research/56-training-observability.md`.
+- Masked/skipped row denominators are now valid-row counts: residual
+  `train_loss` averages rows that entered the objective and keeps
+  `train_loss_task` for task rows; listwise and pairwise divide by task rows.
+  See `research/59-training-correctness-fixes.md`.
 - Old logs are epoch-level and lack seed/config/weight-decay/git/data pins
   unless `provenance.json` or a manifest row records them. Backfilled traces
   mark what is missing and compare as unconfirmed against live runs.
@@ -94,8 +96,10 @@ Before any launch, confirm with the user:
    compared against).
 2. The frozen data plan and eval split sha256; no leakage changes.
 3. The exact recipe: trainer, loss, lr, weight decay, schedule, batch/effective
-   rows, seed. Note the known `batch_backbone` / `accumulation_steps` scaling
-   issue in `research/56-training-observability.md` (§Potential training bugs).
+   rows, seed. One optimizer step consumes exactly `accumulation_steps`
+   positions; `batch_backbone` batches forwards inside a step and no longer
+   changes step count or gradient scaling. See
+   `research/59-training-correctness-fixes.md`.
 4. A resource check on the target GPU host and the exact clean commit/tree.
 5. The stop rule and what result would kill, confirm or promote the arm.
 6. Observability sinks: JSONL is mandatory and local. W&B is `disabled` by
