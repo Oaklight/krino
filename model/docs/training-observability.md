@@ -1,0 +1,154 @@
+# Training observability
+
+The canonical record of a training run is an append-only JSONL trace written
+beside its checkpoints: `metrics.jsonl` for single-process runs and
+`metrics_rank{rank}.jsonl` for the distributed panel-2 trainer. One JSON object
+is one event. The writer flushes every line, repairs a torn trailing line on
+reopen, reuses the existing `run_id` on resume, and assigns a continuing `seq`.
+
+## Schema (`krino.train.v1`)
+
+Every event carries `schema`, `run_id`, `kind`, `seq` and `timestamp`.
+
+| kind | when | key fields |
+| --- | --- | --- |
+| `run` | start | `meta`: `git {commit,branch,dirty}`, `config`, `config_file`, `config_sha256`, `dataset`, `seed`, `torch_seed`, `precision`, `optimizer {name,lr,weight_decay,...}`, `scheduler`, `max_grad_norm`, `batch {per_rank_rows,accumulation_steps,world_size,effective_batch_rows,...}`, sanitized `machine` |
+| `resume` | reopened trace | `previous_progress`, `loaded_checkpoint {name,sha256,bytes}`, `start_epoch`, `start_step`, `optimizer_state` (`fresh`/`restored`/`unknown`), `repaired_tail`, `meta` |
+| `step` | optimizer step | `step`, `global_step`, `epoch`, `loss`, `losses {task: loss}`, `lr`, `grad_norm`, `samples`, `rows`, `tokens {real,padded,by_type}`, `elapsed_s`, `samples_per_s`, `tokens_per_s`, `memory` |
+| `epoch` | epoch end | `epoch`, `train {loss,losses,by_type,...}`, `eval {loss,accuracy,n_items,by_type,by_source}`, `lr`, `elapsed_s`, `samples`, `tokens`, `samples_per_s`, `tokens_per_s`, `checkpoint` |
+| `checkpoint` | checkpoint written | `epoch`, `step`, `path` (redacted), `sha256`, `bytes`, `extra` (validation summary, role) |
+| `end` | exit | `status`, `extra` |
+
+`grad_norm` is the total gradient norm **before** clipping (the value returned
+by `torch.nn.utils.clip_grad_norm_`). `tokens.real` is the sum of token counts
+carried by the step's forwards; `tokens.padded` adds padding cost where the
+trainer knows it. `samples` counts scored items; `rows` counts positions
+consumed, which differs from `samples` when rows are skipped or masked.
+
+Paths in `meta` are repository-relative or basenames (`redact_path`). Hostnames,
+usernames, home paths and exact GPU model names are excluded from
+`machine` by default; `device_type`, `device_count`, rounded
+`device_memory_gb`, `torch_version`, `transformers_version`, `python_version`,
+`system` and `machine` architecture remain.
+
+## Trainer coverage
+
+| trainer | trace | per-step | per-epoch | resume |
+| --- | --- | --- | --- | --- |
+| `train_panel2_lora.py` | `metrics_rank{rank}.jsonl` | loss, per-type loss, LR, grad norm, rows, tokens (real/padded), throughput | epoch mean + global per-type loss + reweighted/frozen stop reference | `--start-step` + `--load-weights` appends a `resume` event; optimizer state is cold |
+| `train_multitask.py` | `<checkpoint-dir>/metrics.jsonl` or `--metrics-jsonl` | loss, per-type loss, LR, grad norm, rows, throughput | train + aggregate/per-type/per-source eval | `--load-heads` appends a `resume` event; optimizer starts cold |
+| `train.py` | `<checkpoint-dir>/metrics.jsonl` | loss, LR, grad norm, rows | train + eval | none |
+| `train_calibrated.py` / `model.training.calibration.train` | `<checkpoint-dir>/metrics.jsonl` | total loss, LR, grad norm, rows (task/calibration split not separated) | train + eval | none |
+| `train_residual.py`, `train_listwise.py`, `train_pairwise.py` | `<output>/metrics.jsonl` | no step records (per-item SGD) | train loss/kl/ce + eval accuracy/corrected/by-type | none |
+| `train_judgement.py` | `<output>/metrics.jsonl` (rank 0) | loss, LR, grad norm, rows, throughput | train + eval | none |
+| `train_set_head.py`, `train_judgement_head.py` | `<output-dir>/metrics.jsonl` | no step records | epoch train/eval metrics | none |
+
+Existing `history.json` files are still written unchanged. `train_multitask.py`
+also accepts `--tensorboard-dir DIR`; the `RunLogger` API accepts
+`wandb_project="..."` and defaults to W&B offline mode, so neither sink needs an
+external account. A missing package is recorded in the trace's `sinks` list and
+does not fail the run. `wandb` is not exposed as a CLI flag yet.
+
+## Plotting
+
+```bash
+python -m model.training.observability plot RUN/metrics.jsonl \
+    --out-dir RUN/plots --prefix loss_curves --formats png,svg
+```
+
+The plot contains training loss (total + per-task/component when logged) and
+validation loss (or accuracy when loss is absent). With matplotlib, a second
+diagnostics figure for LR, gradient norm and throughput is also written when
+those series exist, and PNG/SVG are produced in both formats. Without
+matplotlib, an SVG loss plot is written by the stdlib renderer and PNG is
+reported under `skipped`.
+
+## Comparing a run to a matched baseline
+
+```bash
+python -m model.training.observability compare BASELINE/metrics.jsonl \
+    CANDIDATE/metrics.jsonl --out compare.json
+```
+
+The comparison first checks metadata that decides whether the runs are matched:
+`seed`, `torch_seed`, `precision`, `optimizer.name`, `optimizer.lr`,
+`optimizer.weight_decay`, `dataset.digest`, `config_sha256`, `world_size`,
+`batch.effective_batch_rows`, `batch.accumulation_steps`,
+`batch.batch_backbone`, `max_grad_norm`. A field that differs or exists on only
+one side sets `matched: false`. A field absent from both is listed under
+`unrecorded` and does not confirm a match. It then reports per-epoch deltas for
+common epochs and step-loss deltas for common steps. A backfilled trace without
+live metadata is reported as unconfirmed (`missing` mismatches), not matched.
+
+## Backfilling existing logs
+
+Backfill never edits the source file. Write the output outside the source (in
+the gitignored run directory or a scratch directory), and do not commit traces
+that have not been redacted.
+
+Single file:
+
+```bash
+python -m model.training.observability backfill RUN/history.json \
+    --output RUN/metrics.backfilled.jsonl
+```
+
+Whole run directory (combines `provenance.json`, `history.json`, `steps.jsonl`,
+`shard_*.json` and `checkpoint_*_shard_*.json` when present):
+
+```bash
+python -m model.training.observability backfill RUN \
+    --output RUN/metrics.backfilled.jsonl
+```
+
+The backfilled trace starts with a `run` event whose `meta.backfill` records
+the source format, redacted source fingerprints and `unrecoverable` list.
+Events carry `backfilled: true` and `source_format`. Recognised formats:
+`multitask` and `supervised` history lists (`train`/`eval` dicts),
+`residual_listwise_paiwise` (flat `train_loss`/`accuracy`/`corrected`),
+`judgement`, `set_head`, `judgement_head`, `panel2_payload` (`shard_*.json`,
+with or without `step_losses`), and `steps_jsonl`. A payload without
+`step_losses` yields only an epoch record from `epoch_mean_loss` and
+`val_counts`.
+
+What cannot be reconstructed from historical logs:
+
+- **Per-step curves** for trainers that only wrote `history.json`: the file is
+  written once at the end (or per epoch) and never contained micro-step losses.
+  Historical panel-2 `shard_0.json` files that lack `step_losses` keep only
+  `epoch_mean_loss` and final validation; their per-step loss is gone.
+- **Per-type training loss** for the multitask family: `history.json` stores
+  only the sampled mixture mean, not per-type training losses.
+- **Gradient norms** everywhere: no trainer logged them before this module.
+- **Per-step LR and scheduler values**: multitask stores one epoch-end LR per
+  epoch; panel-2 stores `args.lr` and applies warmup without logging it; v4
+  scripts run constant LR with no scheduler.
+- **Tokens and throughput**: multitask and v4 histories have no token counts;
+  epoch throughput is derivable as train items / `elapsed_s`, per-step
+  throughput is not. Panel-2 `phase_profile_rank*.json` contains timings only
+  for the profiled steps.
+- **Precision, optimizer name, weight decay, scheduler config**: absent from
+  most histories. Where v4 scripts omitted `weight_decay` from `AdamW(...)`,
+  the effective value is the torch default 0.01; that is recorded as a note,
+  not observed in the original log. Panel-2 has hardcoded seed 42, AdamW
+  weight decay 0.01 and clip threshold 1.0, none of which appear in the old
+  payload.
+- **Git commit and dataset fingerprint**: available only when
+  `provenance.json` or a pinned `plan_sha256`/`weights_sha256` exists. The
+  multitask history has neither.
+- **Checkpoint contents and optimizer state**: `best_heads.pt` stores trainable
+  heads only; panel-2 `--start-step` starts AdamW cold; Adam moments are never
+  written to history. Validation checkpoints (`checkpoint_*_shard_*.json`
+  without `step_losses`) contribute a `checkpoint` event with validation
+  accuracy only.
+- **Per-type validation loss** in the v4 and panel-2 histories: those logs
+  store accuracy (and corrected accuracy) by type, not loss by type.
+
+## Tests
+
+```bash
+python -m pytest tests/test_observability.py
+```
+
+These run without torch or matplotlib. `tests/test_observability_trainer.py`
+runs in the CPU torch CI lane and pins the `train_epoch`/`train` integration.

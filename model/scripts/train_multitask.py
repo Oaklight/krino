@@ -27,6 +27,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -59,6 +60,13 @@ from model.training.distributed import (
     shard,
     shutdown,
     world_info,
+)
+from model.training.observability import (
+    DEFAULT_TRACE_NAME,
+    RunLogger,
+    build_run_meta,
+    dataset_fingerprint,
+    items_fingerprint,
 )
 from model.training.readout_guard import schedule_warning
 from model.training.supervised import eval_epoch_detailed, train_multitask
@@ -208,6 +216,19 @@ def main() -> int:
         "--checkpoint-dir", type=Path, default=None, help="Checkpoint directory"
     )
     parser.add_argument("--output", type=Path, default=None, help="Output results JSON")
+    parser.add_argument(
+        "--metrics-jsonl",
+        type=Path,
+        default=None,
+        help="Canonical training trace (default: <checkpoint-dir>/metrics.jsonl "
+        "when a checkpoint dir is set)",
+    )
+    parser.add_argument(
+        "--tensorboard-dir",
+        type=Path,
+        default=None,
+        help="Optional TensorBoard scalar log directory (requires tensorboard)",
+    )
     parser.add_argument(
         "--eval-only", action="store_true", help="Skip training, just evaluate"
     )
@@ -785,6 +806,123 @@ def main() -> int:
         checkpoint_dir = Path(checkpoint_dir)
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
+    # Observability trace: one JSONL line per optimizer step and per epoch,
+    # plus a metadata header pinning config, data, code and hyper-parameters.
+    metrics_path = args.metrics_jsonl
+    if metrics_path is None and checkpoint_dir:
+        metrics_path = Path(checkpoint_dir) / DEFAULT_TRACE_NAME
+    logger = None
+    if metrics_path is not None and world_rank == 0:
+        train_fp = items_fingerprint(all_train)
+        eval_fp = items_fingerprint(all_eval)
+        source_files = {}
+        for source_name, source_cfg in sources_cfg.items():
+            if isinstance(source_cfg, dict) and source_cfg.get("path"):
+                raw_path = Path(source_cfg["path"])
+                candidate = raw_path if raw_path.is_absolute() else ROOT / raw_path
+                source_files[source_name] = candidate
+        file_fp = dataset_fingerprint(source_files) if source_files else None
+        # Rows consumed per optimizer step: train_epoch finishes a step when
+        # the accumulated position count reaches accumulation_steps; the
+        # batched path adds whole batch_backbone windows.
+        if batch_backbone > 0:
+            rows_per_step = (
+                (accumulation_steps + batch_backbone - 1) // batch_backbone
+            ) * batch_backbone
+        else:
+            rows_per_step = accumulation_steps
+        effective_rows = rows_per_step * world_size
+        dataset_digest = hashlib.sha256(
+            "|".join([
+                train_fp["digest"],
+                eval_fp["digest"],
+                str((file_fp or {}).get("digest")),
+            ]).encode()
+        ).hexdigest()
+        model_gpu = getattr(model, "gpu_config", gpu_config)
+        meta = build_run_meta(
+            name=Path(checkpoint_dir).name if checkpoint_dir else None,
+            trainer="model/scripts/train_multitask.py",
+            config=cfg,
+            config_path=args.config,
+            dataset={
+                "digest": dataset_digest,
+                "train": train_fp,
+                "eval": eval_fp,
+                "files": file_fp,
+            },
+            seed=int(seed),
+            torch_seed=int(seed),
+            precision={
+                "backbone": "bf16" if getattr(model_gpu, "bf16_compute", False) else "fp32",
+                "heads": "fp32",
+            },
+            optimizer={
+                "name": "AdamW",
+                "lr": lr,
+                "weight_decay": 1e-4,
+                "betas": [0.9, 0.999],
+                "eps": 1e-8,
+                "param_groups": {
+                    "lr": lr,
+                    "noul_lr": noul_lr,
+                    "choice_lr": choice_lr,
+                    "score_lr": score_lr,
+                    "mlp_lr": mlp_lr,
+                    "lora_lr": lora_lr,
+                    "uncertainty_weighting": bool(uncertainty_weighting),
+                },
+            },
+            scheduler={
+                "name": "linear_warmup+cosine",
+                "warmup_epochs": max(1, int(epochs) // 10),
+                "total_epochs": int(epochs),
+                "steps_per_epoch_schedule": True,
+            },
+            max_grad_norm=1.0,
+            batch={
+                "per_rank_rows": rows_per_step,
+                "accumulation_steps": accumulation_steps,
+                "batch_backbone": batch_backbone,
+                "world_size": world_size,
+                "effective_batch_rows": effective_rows,
+                "epoch_size": sampler_cfg.epoch_size,
+            },
+            world_size=world_size,
+            rank=world_rank,
+            extra={
+                "max_length": getattr(model, "max_length", max_length),
+                "readout": readout,
+                "choice_mode": choice_mode,
+                "lora_layers": lora_layers,
+                "lora_rank": lora_rank,
+                "lora_alpha": lora_alpha,
+                "score_loss": score_loss,
+                "k_augment": {
+                    "fraction": k_augment_fraction,
+                    "min_k": k_augment_min_k,
+                    "max_k": k_augment_max_k,
+                    "control": bool(k_augment_control),
+                },
+                "observability_notes": [
+                    "effective_batch_rows follows train_epoch's position-count "
+                    "step rule; when batch_backbone exceeds accumulation_steps "
+                    "one window still forms one optimizer step",
+                ],
+            },
+        )
+        resume = bool(args.load_heads) or (
+            Path(metrics_path).exists() and Path(metrics_path).stat().st_size > 0
+        )
+        logger = RunLogger(
+            metrics_path,
+            meta=meta,
+            resume=resume,
+            loaded_checkpoint=args.load_heads,
+            optimizer_state="fresh" if args.load_heads is not None else "unknown",
+            tensorboard_dir=args.tensorboard_dir,
+        )
+
     # Train
     results = train_multitask(
         model=model,
@@ -813,7 +951,15 @@ def main() -> int:
         # the choice head is never trained; the epoch eval has to read choice
         # accuracy out of the score head or it reports chance.
         choice_from_score=score_form == "candidates",
+        logger=logger,
     )
+    if logger is not None:
+        logger.log_end(
+            "completed",
+            epochs=int(epochs),
+            best_eval_loss=results.get("best_eval_loss"),
+        )
+        logger.close()
 
     # Print final eval summary
     last_eval = None

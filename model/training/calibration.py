@@ -40,6 +40,7 @@ from model.training.losses import (
     focal_loss_binary,
     mmce_kernel_loss,
 )
+from model.training.observability import RunLogger, build_run_meta
 
 
 @dataclass
@@ -199,6 +200,9 @@ def train_epoch(
     optimizer: torch.optim.Optimizer,
     cfg: CalibrationLossConfig,
     max_grad_norm: float = 1.0,
+    step_callback: Any = None,
+    epoch: int = 1,
+    global_step_start: int = 0,
 ) -> dict[str, float]:
     """Train for one epoch with batched calibration-aware loss."""
     model.train()
@@ -207,6 +211,7 @@ def train_epoch(
     n_skipped = 0
     n_batches = 0
     batch_size = cfg.batch_size
+    step_started = time.monotonic()
 
     for batch_start in range(0, len(train_items), batch_size):
         batch_items = train_items[batch_start : batch_start + batch_size]
@@ -225,7 +230,7 @@ def train_epoch(
 
         loss = _compute_batch_loss(results, cfg)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(
+        grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
             [p for p in model.parameters() if p.requires_grad], max_grad_norm
         )
         optimizer.step()
@@ -233,6 +238,24 @@ def train_epoch(
         total_loss += loss.item() * len(results)
         n_items += len(results)
         n_batches += 1
+        if step_callback is not None:
+            elapsed = time.monotonic() - step_started
+            step_callback({
+                "epoch": epoch,
+                "step": n_batches,
+                "global_step": global_step_start + n_batches,
+                "loss": loss.item(),
+                "losses": {"task": loss.item()},
+                "lr": optimizer.param_groups[0]["lr"] if optimizer.param_groups else None,
+                "grad_norm": float(grad_norm_tensor),
+                "samples": len(results),
+                "rows": len(batch_items),
+                "tokens": None,
+                "elapsed_s": elapsed,
+                "samples_per_s": len(results) / elapsed if elapsed > 0 else None,
+                "tokens_per_s": None,
+            })
+            step_started = time.monotonic()
 
     return {
         "mean_loss": total_loss / max(n_items, 1),
@@ -253,6 +276,7 @@ def train(
     max_grad_norm: float = 1.0,
     checkpoint_dir: Path | None = None,
     eval_every: int = 1,
+    logger: RunLogger | None = None,
 ) -> dict[str, Any]:
     """Full calibration-aware training loop with virtual batching.
 
@@ -291,6 +315,60 @@ def train(
         f"{len(train_items)} train, {len(eval_items)} eval, {epochs} epochs"
     )
 
+    owns_logger = False
+    if logger is None and checkpoint_dir is not None:
+        owns_logger = True
+        logger = RunLogger(
+            Path(checkpoint_dir) / "metrics.jsonl",
+            meta=build_run_meta(
+                name=Path(checkpoint_dir).name,
+                trainer="model.training.calibration.train",
+                config={
+                    "loss": {
+                        "name": cfg.name, "alpha": cfg.alpha, "beta": cfg.beta,
+                        "gamma": cfg.gamma, "label_smoothing": cfg.label_smoothing,
+                        "mmce_bandwidth": cfg.mmce_bandwidth,
+                        "batch_size": cfg.batch_size,
+                    },
+                    "epochs": epochs, "lr": lr, "weight_decay": weight_decay,
+                    "max_grad_norm": max_grad_norm,
+                },
+                optimizer={"name": "AdamW", "lr": lr, "weight_decay": weight_decay},
+                scheduler={
+                    "name": "linear_warmup+cosine",
+                    "warmup_epochs": max(1, epochs // 10),
+                    "total_epochs": epochs,
+                },
+                max_grad_norm=max_grad_norm,
+                batch={
+                    "per_rank_rows": cfg.batch_size,
+                    "world_size": 1,
+                    "accumulation_steps": 1,
+                    "effective_batch_rows": cfg.batch_size,
+                },
+                precision={"backbone": "unknown", "heads": "fp32"},
+            ),
+        )
+    if logger is not None:
+        logger.ensure_run()
+    step_callback = None
+    if logger is not None:
+        def step_callback(record: dict[str, Any]) -> None:
+            logger.log_step(
+                record["step"],
+                epoch=record["epoch"],
+                global_step=record["global_step"],
+                loss=record["loss"],
+                losses=record["losses"],
+                lr=record["lr"],
+                grad_norm=record["grad_norm"],
+                samples=record["samples"],
+                rows=record["rows"],
+                elapsed_s=record["elapsed_s"],
+                samples_per_s=record["samples_per_s"],
+            )
+    global_step_offset = 0
+
     best_eval_loss = float("inf")
     history: list[dict[str, Any]] = []
 
@@ -300,7 +378,17 @@ def train(
         shuffled = list(train_items)
         random.shuffle(shuffled)
 
-        train_stats = train_epoch(model, shuffled, optimizer, cfg, max_grad_norm)
+        train_stats = train_epoch(
+            model,
+            shuffled,
+            optimizer,
+            cfg,
+            max_grad_norm,
+            step_callback=step_callback,
+            epoch=epoch,
+            global_step_start=global_step_offset,
+        )
+        global_step_offset += int(train_stats.get("n_batches", 0))
         scheduler.step()
 
         elapsed = time.monotonic() - t0
@@ -354,8 +442,45 @@ def train(
             )
 
         history.append(log)
+        if logger is not None:
+            eval_payload = None
+            if "eval" in log:
+                ev = log["eval"]
+                eval_payload = {
+                    "loss": ev.get("mean_loss"),
+                    "accuracy": ev.get("accuracy"),
+                    "n_items": ev.get("n_items"),
+                    "correct": ev.get("correct"),
+                }
+            logger.log_epoch(
+                epoch,
+                train={
+                    "loss": train_stats["mean_loss"],
+                    "samples": train_stats["n_items"],
+                    "skipped": train_stats["n_skipped"],
+                    "steps": train_stats["n_batches"],
+                },
+                eval=eval_payload,
+                lr=log["lr"],
+                elapsed_s=log["elapsed_s"],
+                samples=train_stats["n_items"],
+                samples_per_s=(
+                    train_stats["n_items"] / elapsed if elapsed > 0 else None
+                ),
+                extra={"loss_config": log.get("loss_config")},
+            )
+            if log.get("best") and checkpoint_dir:
+                logger.log_checkpoint(
+                    Path(checkpoint_dir) / "best_heads.pt",
+                    epoch=epoch,
+                    extra={"role": "best_heads"},
+                )
 
     if checkpoint_dir:
         (checkpoint_dir / "history.json").write_text(json.dumps(history, indent=2))
+
+    if owns_logger and logger is not None:
+        logger.log_end("completed", epochs_run=len(history))
+        logger.close()
 
     return {"history": history, "best_eval_loss": best_eval_loss}

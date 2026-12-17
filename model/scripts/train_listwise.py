@@ -56,6 +56,13 @@ from model.src.feature_flags import feature_disabled
 from model.src.gpu_config import GPUConfig
 from model.src.listwise import ListwiseMarkerReadout
 from model.training.group_split import load_cluster_manifest
+from model.training.observability import (
+    RunLogger,
+    build_run_meta,
+    file_fingerprint,
+    items_fingerprint,
+    normalize_epoch_event,
+)
 
 TRAINED_TYPES = ("noul", "choice", "score")
 LISTWISE_ANSWERABLE_SWITCH = "KRINO_DISABLE_LISTWISE_ANSWERABLE_EXCLUSION"
@@ -594,6 +601,56 @@ def main() -> int:
     print(f"trainable heads {sum(p.numel() for p in head_params):,}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
+    logger = RunLogger(
+        args.output / "metrics.jsonl",
+        meta=build_run_meta(
+            name=args.output.name,
+            trainer="model/scripts/train_listwise.py",
+            config={
+                "backbone": args.model, "readout": "listwise",
+                "rank": args.rank, "max_length": args.max_length,
+                "kl_weight": args.kl_weight, "ce_weight": args.ce_weight,
+                "seed": args.seed, "split_seed": args.split_seed,
+                "min_subset": args.min_subset, "max_subset": args.max_subset,
+                "shuffle_score": args.shuffle_score,
+                "lora_layers": args.lora_layers, "lora_rank": args.lora_rank,
+                "lora_alpha": args.lora_alpha,
+                "lora_targets": list(args.lora_targets),
+                "lora_kl_weight": args.lora_kl_weight,
+                "base_conditioned": args.base_conditioned,
+            },
+            dataset={
+                "digest": provenance.get("trained_selection_sha256"),
+                "items": file_fingerprint(args.items),
+                "base_probs": file_fingerprint(args.base_probs),
+                "train": items_fingerprint(train_items),
+                "val": items_fingerprint(val_items),
+                "provenance": provenance,
+            },
+            seed=args.seed,
+            torch_seed=args.torch_seed,
+            precision={"backbone": "bf16", "heads": "fp32"},
+            optimizer={
+                "name": "AdamW", "lr": args.lr, "alpha_lr": args.alpha_lr,
+                "weight_decay": 0.01,
+                "note": "weight_decay omitted from the AdamW call; torch default 0.01 applies",
+            },
+            scheduler="constant",
+            max_grad_norm=1.0,
+            batch={
+                "per_rank_rows": 1, "accumulation_steps": 1,
+                "world_size": 1, "effective_batch_rows": 1,
+            },
+            git={
+                "commit": provenance.get("code_commit"),
+                "branch": None, "dirty": None,
+            },
+            extra={
+                "backbone_loaded": provenance.get("backbone_loaded"),
+                "provenance": provenance,
+            },
+        ),
+    )
     best = None
     best_state = None
     stale = 0
@@ -665,6 +722,20 @@ def main() -> int:
         metrics["masked_rows"] = masked_rows
         metrics["alpha"] = {t: float(a.detach()) for t, a in alphas.items()}
         history.append(metrics)
+        epoch_elapsed = time.time() - started
+        normalized = normalize_epoch_event(metrics, "residual_listwise_paiwise")
+        logger.log_epoch(
+            epoch,
+            train=normalized["train"],
+            eval=normalized["eval"],
+            lr=args.lr,
+            elapsed_s=epoch_elapsed,
+            samples=task_rows,
+            samples_per_s=(
+                task_rows / epoch_elapsed if epoch_elapsed > 0 else None
+            ),
+            extra=normalized.get("extra"),
+        )
         print(f"  val {json.dumps(metrics)}", flush=True)
         if best is None or metrics["corrected"] > best:
             best = metrics["corrected"]
@@ -723,6 +794,9 @@ def main() -> int:
         args.output / "listwise.pt",
     )
     (args.output / "history.json").write_text(json.dumps(history, indent=1))
+    logger.log_checkpoint(args.output / "listwise.pt", extra={"role": "best_heads"})
+    logger.log_end("completed", best_corrected=best, epochs_run=len(history))
+    logger.close()
     if torch.cuda.is_available():
         peak = torch.cuda.max_memory_allocated() / 2**30
         print(f"max_memory_allocated {peak:.1f} GiB", flush=True)

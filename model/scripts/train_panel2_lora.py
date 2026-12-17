@@ -38,6 +38,11 @@ from model.evaluation.panel2 import (
 from model.src.backbone import load_causal_lm
 from model.src.lora import inject_lora
 from model.training.losses import rps_loss
+from model.training.observability import (
+    RunLogger,
+    build_run_meta,
+    dataset_fingerprint,
+)
 
 POLARITY_MARK = "\nQuestion: "
 OPTION_MARK = "\nDoes this option correctly answer the question?"
@@ -1627,6 +1632,104 @@ def main() -> int:
 
     args.output.mkdir(parents=True, exist_ok=True)
 
+    # Canonical per-rank trace: run metadata, one line per optimizer step and
+    # per epoch, and validation checkpoints.  Appends on a resumed leg.
+    dataset_files = {
+        "plan": args.plan,
+        **({"eval_plan": args.eval_plan} if args.eval_plan is not None else {}),
+    }
+    logger = RunLogger(
+        args.output / f"metrics_rank{args.rank}.jsonl",
+        meta=build_run_meta(
+            name=args.output.name,
+            trainer="model/scripts/train_panel2_lora.py",
+            config=vars(args),
+            dataset={
+                "plan_sha256": plan_sha,
+                "eval_plan_sha256": eval_plan_sha,
+                "files": dataset_fingerprint(dataset_files),
+            },
+            seed=42,
+            torch_seed=42,
+            precision={
+                "backbone": "bfloat16",
+                "lora": "float32" if not args.full_ft else "bfloat16",
+            },
+            optimizer={
+                "name": "AdamW",
+                "lr": args.lr,
+                "weight_decay": 0.01,
+                "betas": [0.9, 0.999],
+                "eps": 1e-8,
+                "grad_clip_threshold": 1.0,
+            },
+            scheduler={
+                "name": "linear_warmup_then_constant",
+                "warmup_fraction": args.warmup_fraction,
+            },
+            max_grad_norm=1.0,
+            batch={
+                "per_rank_rows": args.batch_rows,
+                "world_size": args.world,
+                "effective_batch_rows": args.batch_rows * args.world,
+                "chunk_tokens": args.chunk_tokens,
+                "chunk_rows": args.chunk_rows,
+                "chunk_ratio": args.chunk_ratio,
+                "max_batch_tokens": args.max_batch_tokens,
+                "bucket_tokens": list(args.bucket_list),
+            },
+            world_size=args.world,
+            rank=args.rank,
+            extra={
+                "full_ft": bool(args.full_ft),
+                "score_loss": args.score_loss,
+                "score_target": args.score_target,
+                "lora": None if args.full_ft else {
+                    "rank": args.lora_rank,
+                    "alpha": args.lora_alpha,
+                    "layers": args.lora_layers,
+                },
+                "row_assignment": (
+                    "bucket_cost" if args.bucket_list
+                    else "balanced_by_length" if args.balance_rows
+                    else "rank_stride"
+                ),
+                "weights_loaded_sha256": weights_loaded_sha,
+                "seed_note": "torch.manual_seed(42) is hardcoded; no --seed flag",
+                "grad_norm_note": (
+                    "grad_norm is the pre-clip total norm; the clip threshold "
+                    "is the hardcoded literal 1.0"
+                ),
+            },
+        ),
+        resume=args.start_step > 0 or args.load_weights is not None,
+        loaded_checkpoint=args.load_weights,
+        start_epoch=1 if args.start_step > 0 else None,
+        start_step=args.start_step if args.start_step > 0 else None,
+        optimizer_state="fresh",
+    )
+
+    def _counts_summary(counts):
+        all_counts = counts.get("all") or []
+        summary = {}
+        if isinstance(all_counts, list) and len(all_counts) >= 2:
+            summary = {
+                "correct": all_counts[0],
+                "n_items": all_counts[1],
+                "accuracy": (all_counts[0] / all_counts[1]
+                             if all_counts[1] else None),
+            }
+        summary["by_type"] = {
+            key.split(":", 1)[1]: {
+                "correct": value[0], "n_items": value[1],
+                "accuracy": value[0] / value[1] if value[1] else None,
+            }
+            for key, value in counts.items()
+            if key.startswith("type:") and isinstance(value, list)
+            and len(value) >= 2
+        }
+        return summary
+
     # The rank's stride of the val split, fixed before training so a periodic
     # checkpoint scores the same rows the final pass does.
     val_source = "val"
@@ -1681,6 +1784,18 @@ def main() -> int:
                     record["weights_bytes"] = path.stat().st_size
             out = args.output / f"checkpoint_{step}_shard_{args.rank}.json"
             out.write_text(json.dumps(record))
+            weights_path = record.get("weights_path")
+            logger.log_checkpoint(
+                Path(weights_path) if weights_path else None,
+                step=step,
+                sha256=record.get("weights_sha256"),
+                bytes=record.get("weights_bytes"),
+                extra={
+                    "rank": args.rank,
+                    "eval": _counts_summary(counts),
+                    "jevbench": record.get("jevbench"),
+                },
+            )
             print(f"rank {args.rank}: checkpoint step {step} "
                   f"non-synthetic {counts.get('all')}", flush=True)
         except Exception as error:  # noqa: BLE001 - reported through the group
@@ -1756,8 +1871,14 @@ def main() -> int:
             # time, so this offset is nonzero only in a single-pass leg.
             first = args.start_step
             epoch_block = {}
+            epoch_rows = 0
+            epoch_real_tokens = 0
+            epoch_padded_tokens = 0
+            epoch_tokens_by_type = {kind: 0 for kind in type_order}
             started = time.time()
             for step in range(first + 1, steps + 1):
+                log_step_started = time.perf_counter()
+                step_block = {}
                 profile = None
                 if args.phase_profile and step <= args.phase_profile:
                     profile = {key: 0.0 for key in
@@ -1905,6 +2026,10 @@ def main() -> int:
                                                            [0.0, 0])
                             entry[0] += float(term.detach())
                             entry[1] += 1
+                            s_entry = step_block.setdefault(row.q_type,
+                                                             [0.0, 0])
+                            s_entry[0] += float(term.detach())
+                            s_entry[1] += 1
                         # One backward per chunk: its summed row losses over
                         # the fixed divisor, so moving a row between chunks or
                         # between ranks cannot change the step's gradient.
@@ -1947,6 +2072,9 @@ def main() -> int:
                             entry = epoch_block.setdefault(row.q_type, [0.0, 0])
                             entry[0] += float(term.detach())
                             entry[1] += 1
+                            s_entry = step_block.setdefault(row.q_type, [0.0, 0])
+                            s_entry[0] += float(term.detach())
+                            s_entry[1] += 1
                             if profile is None:
                                 loss.backward()
                             else:
@@ -1965,6 +2093,11 @@ def main() -> int:
                 # disagree with what was optimised.
                 losses.append(step_loss)
                 rows_per_step.append(len(batch))
+                epoch_rows += len(batch)
+                epoch_real_tokens += real_tokens[-1]
+                epoch_padded_tokens += padded_cost[-1]
+                for kind, value in step_tokens.items():
+                    epoch_tokens_by_type[kind] += value
                 arrival = None
                 if args.world > 1:
                     if profile is not None:
@@ -1995,7 +2128,7 @@ def main() -> int:
                 if profile is not None:
                     synchronise(device)
                     started_phase = time.perf_counter()
-                torch.nn.utils.clip_grad_norm_(trainable, 1.0)
+                grad_norm_tensor = torch.nn.utils.clip_grad_norm_(trainable, 1.0)
                 if profile is not None:
                     synchronise(device)
                     profile["clip"] += time.perf_counter() - started_phase
@@ -2025,6 +2158,37 @@ def main() -> int:
                     sum(losses) / max(1, len(losses)), "mean loss", args.rank,
                     args.world, device, step=step)
                 history.append(mean)
+                step_elapsed = time.perf_counter() - log_step_started
+                logger.log_step(
+                    step,
+                    epoch=epoch,
+                    global_step=(epoch - 1) * steps + step,
+                    loss=mean,
+                    losses={
+                        kind: values[0] / max(values[1], 1)
+                        for kind, values in step_block.items()
+                    },
+                    lr=optimizer.param_groups[0]["lr"],
+                    grad_norm=float(grad_norm_tensor),
+                    samples=len(batch),
+                    rows=len(batch),
+                    tokens={
+                        "real": real_tokens[-1],
+                        "padded": padded_cost[-1],
+                        "by_type": dict(step_tokens),
+                    },
+                    elapsed_s=step_elapsed,
+                    samples_per_s=(len(batch) / step_elapsed
+                                   if step_elapsed > 0 else None),
+                    tokens_per_s=(real_tokens[-1] / step_elapsed
+                                  if step_elapsed > 0 else None),
+                    extra={
+                        "world_size": args.world,
+                        "samples_global": len(batch) * args.world,
+                        "rows_by_type": dict(step_counts),
+                        "grad_norm_clipped": True,
+                    },
+                )
                 if step % args.log_every == 0 or step == steps:
                     print(f"rank {args.rank}: epoch {epoch} step {step}/{steps} "
                           f"loss {mean:.4f} elapsed {time.time() - started:.0f}s "
@@ -2124,6 +2288,35 @@ def main() -> int:
                                    for label in sorted(set(chunk_decisions)))
                 print(f"rank {args.rank}: chunk decisions over "
                       f"{len(chunk_decisions)} steps: {counts}", flush=True)
+            epoch_wall = time.time() - started
+            logger.log_epoch(
+                epoch,
+                train={
+                    "loss": epoch_mean,
+                    "reweighted_loss": epoch_weighted,
+                    "frozen_loss": frozen_mean,
+                    "mixed_loss": mixed_epoch,
+                    "per_type_loss": per_type_means(reduced_epoch),
+                },
+                eval=None,
+                lr=optimizer.param_groups[0]["lr"],
+                elapsed_s=epoch_wall,
+                samples=epoch_rows,
+                tokens={
+                    "real": epoch_real_tokens,
+                    "padded": epoch_padded_tokens,
+                    "by_type": epoch_tokens_by_type,
+                },
+                samples_per_s=(epoch_rows / epoch_wall
+                               if epoch_wall > 0 else None),
+                tokens_per_s=(epoch_real_tokens / epoch_wall
+                              if epoch_wall > 0 else None),
+                extra={
+                    "stop_rule": stop_rule,
+                    "stop_reference": stop_reference,
+                    "world_size": args.world,
+                },
+            )
             if stop_rule == "fired":
                 print(f"rank {args.rank}: stop rule fired (reweighted epoch "
                       f"{epoch_text} above frozen {frozen_text})", flush=True)
@@ -2351,6 +2544,9 @@ def main() -> int:
         # still the evidence for stopping: write them before leaving.
         with path.open("w", encoding="utf-8") as handle:
             json.dump(payload, handle)
+        logger.log_end("stopped", eval=_counts_summary(counts),
+                       stop_rule=payload.get("stop_rule"), rank=args.rank)
+        logger.close()
         print(f"rank {args.rank}: wrote {path} (stopped)", flush=True)
         if args.world > 1:
             dist.barrier()
@@ -2388,6 +2584,22 @@ def main() -> int:
 
     with path.open("w", encoding="utf-8") as handle:
         json.dump(payload, handle)
+    if payload.get("weights_path"):
+        logger.log_checkpoint(
+            Path(payload["weights_path"]),
+            sha256=payload.get("weights_sha256"),
+            bytes=payload.get("weights_bytes"),
+            extra={"role": "final_weights", "rank": args.rank,
+                   "eval": _counts_summary(counts),
+                   "jevbench": payload.get("jevbench")},
+        )
+    logger.log_end(
+        "eval_only" if args.eval_only else "completed",
+        eval=_counts_summary(counts),
+        steps_run=len(history),
+        rank=args.rank,
+    )
+    logger.close()
     print(f"rank {args.rank}: wrote {path}", flush=True)
     if args.rank == 0:
         torch.save({"lora": {k: v.detach().cpu() for k, v in model.state_dict().items()

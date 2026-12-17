@@ -17,6 +17,12 @@ sys.path.insert(0, str(ROOT))
 from model.src.backbone import load_causal_lm, load_encoder
 from model.src.decision_model import DecisionModel
 from data.pipeline import load_jsonl
+from model.training.observability import (
+    RunLogger,
+    build_run_meta,
+    dataset_fingerprint,
+    items_fingerprint,
+)
 from model.training.supervised import train
 
 
@@ -81,6 +87,39 @@ def main() -> int:
     eval_items = [it for it in eval_items if it.question.get("type") in supported]
     print(f"After filtering: Train {len(train_items)}, Eval {len(eval_items)}")
 
+    logger = None
+    if args.checkpoint_dir is not None:
+        args.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        logger = RunLogger(
+            args.checkpoint_dir / "metrics.jsonl",
+            meta=build_run_meta(
+                name=args.checkpoint_dir.name,
+                trainer="model/scripts/train.py",
+                config={
+                    "model": args.model, "encoder": args.encoder,
+                    "rank": args.rank, "rival_aware": args.rival_aware,
+                    "epochs": args.epochs, "lr": args.lr, "seed": args.seed,
+                },
+                dataset={
+                    "files": dataset_fingerprint(args.train_data + args.eval_data),
+                    "train": items_fingerprint(train_items),
+                    "eval": items_fingerprint(eval_items),
+                },
+                seed=args.seed,
+                torch_seed=args.seed,
+                precision={"backbone": "fp32", "heads": "fp32"},
+                optimizer={
+                    "name": "AdamW", "lr": args.lr, "weight_decay": 1e-4,
+                },
+                scheduler="linear_warmup+cosine",
+                max_grad_norm=1.0,
+                batch={
+                    "per_rank_rows": 1, "accumulation_steps": 1,
+                    "world_size": 1, "effective_batch_rows": 1,
+                },
+                extra={"backbone": args.model},
+            ),
+        )
     results = train(
         model=model,
         train_items=train_items,
@@ -88,7 +127,15 @@ def main() -> int:
         epochs=args.epochs,
         lr=args.lr,
         checkpoint_dir=args.checkpoint_dir,
+        logger=logger,
     )
+    if logger is not None:
+        logger.log_end(
+            "completed",
+            epochs_run=len(results["history"]),
+            best_eval_loss=results.get("best_eval_loss"),
+        )
+        logger.close()
 
     # Final eval on all benchmarks
     print(f"\nFinal eval accuracy: {results['history'][-1].get('eval', {}).get('accuracy', 'N/A')}")
