@@ -115,13 +115,14 @@ note and constant split.
 
 ## 6. What was actually synchronized
 
-- Authoritative store on the CPU host populated and deep-verified: **300 files**
-  covering the 273 lock files, canonical v1/v2 authoritative artifacts and
-  ability sidecars, archived variants (`07600293...`, `768c4e53...`,
-  `8eb3b2a4...` archive copy, split diffs), stale legacy archives and governance
-  metadata; deep verification reported 0 errors.
+- Authoritative store on the CPU host populated and deep-verified: **309 files**
+  (307 unique objects) covering the 273 lock files, canonical v1/v2
+  authoritative artifacts and ability sidecars, archived variants (`07600293...`,
+  `768c4e53...`, `8eb3b2a4...` archive copy, split diffs), stale legacy archives,
+  governance metadata and the frozen `plan_v3_cap6` entries; deep verification
+  reported 0 errors.
 - GPU mirror synchronized by two-way three-way sync and deep-verified:
-  **300 files**, 0 quarantine and 0 warnings; manifest mapping matches the
+  **309 files**, 0 quarantine and 0 warnings; manifest mapping matches the
   authoritative store.
 - GPU legacy benchmark copies refreshed from the mirror without deletion:
   `krino-v3` 236 unchanged, 35 added, 2 stale archived then replaced;
@@ -134,7 +135,7 @@ note and constant split.
   `aeb3c43b...`.
 - CPU legacy synthetic copies on both roots were corrected to the locked hashes;
   old versions are in `archive/legacy-stale/`.
-- - Frozen v3 plan files were imported from the GPU host into both stores under `plans/<sha256>/`: the full of-record `6388641e...` (2,308,441,767 B), the a20k of-record `e191cd4c...` (382,017,742 B), the older full `f369be84...`, the older a20k `fa83a43f...`, the non-synthetic a20k `e7f52e8b...`, `PROVENANCE.json` `b3a7c463...` and `summary.json` `191f8e93...` (7 logical entries, all hashes matching `research/50-plans.json` and `PROVENANCE.json`; duplicate `a20k.jsonl` shares the `fa83a43f...` object).
+- Frozen v3 plan files were imported from the GPU host into both stores under `plans/<sha256>/`: the full of-record `6388641e...` (2,308,441,767 B), the a20k of-record `e191cd4c...` (382,017,742 B), the older full `f369be84...`, the older a20k `fa83a43f...`, the non-synthetic a20k `e7f52e8b...`, `PROVENANCE.json` `b3a7c463...` and `summary.json` `191f8e93...` (7 logical entries, all hashes matching `research/50-plans.json` and `PROVENANCE.json`; duplicate `a20k.jsonl` shares the `fa83a43f...` object).
 
 ## 7. Verification and tests
 
@@ -144,7 +145,7 @@ note and constant split.
   of this branch; see the commit message/report status for the exact count.
 - `scripts/check_dataset_inventory.py --derived-manifest
   data/derived.manifest.json`: 0 errors, 0 warnings for the complete manifest.
-- `storage_sync.py verify` on both sites: 300/300 objects checked, 0 errors.
+- `storage_sync.py verify` on both sites: 309/309 objects checked, 0 errors.
 - Lock verification on the mirror and both GPU legacy roots: 273/273 each.
 
 ## 8. Remaining gates and notes
