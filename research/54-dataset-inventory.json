@@ -117,8 +117,29 @@
     "change": "Added teacher_labels/* (4 files) to data/hf.lock at revision c87b59e9...",
     "verification": "LFS sha256 and byte sizes match HF metadata and the GPU-host mirror files (verified 2026-12-17); stats files hashed from the fetched remote content; data/hf_sync --list shows all 4 mappings.",
     "remaining_remote_not_in_lock": 7
+   },
+   {
+    "date": "2026-12-17",
+    "change": "Reconciled storage mirrors and canonical v2 materialisations; corrected trainer eligibility claims (listwise includes noul since #264; pairwise excludes noul; answerable=false excluded/masked) in research/54, 55, 56, 247, 09, 48, 00; regenerated research/247-ability-coverage.json from a corrected labeler on the CPU host.",
+    "verification": "All 273 hf.lock entries verified on both CPU-host roots (271 match, 2 stale synthetic family files), 236/273 on GPU krino-v3 mirror (35 derived missing, 2 stale), 230/273 on GPU open-decisions mirror (43 missing, 0 stale); HF remote index @ c87b59e9... has 280 files, all 273 lock entries match remote size/LFS sha256, 7 remote files outside lock; derived/manifest.json has 26/39 entries, all 26 agree with the lock; tests test_abilities.py 41 passed, test_dataset_inventory.py 9 passed, test_hf_sync.py 6 passed.",
+    "remaining_remote_not_in_lock": 7
    }
-  ]
+  ],
+  "storage_plan": {
+   "proposed_canonical_root": "<shared-volume>/projects/ml_lab/<owner>/krino-data/",
+   "status": "proposed only; no directory created and no data moved",
+   "layout": [
+    "hf/<revision>/ mirror of oaklight/krino-data at the pinned lock revision",
+    "canonical/v1-8eb3b2a4/ and canonical/v2-768c4e53/ (v2 id to be chosen after owner decision)",
+    "plans/<plan_sha256>/",
+    "manifests/ with SHA256SUMS and provenance per snapshot"
+   ],
+   "owner": "operator account on the CPU data host; group ml_lab read",
+   "write_policy": "CPU data host only; snapshots immutable and versioned; no in-place overwrite",
+   "gpu_access": "read via shared ml_lab mount after operator mounts it on the GPU host, or verified rsync staging to GPU-local storage; no GPU job was run",
+   "cache_policy": "HF caches and worktree copies are not sources of truth",
+   "authority": "data/hf.lock for HF files; data/canonical_corpus.sha256 and research/48 manifest for canonical identity after owner resolves the v1/v2 split variant"
+  }
  },
  "canonical_chain": {
   "corpus_full": {
@@ -134,7 +155,22 @@
    "rebuilt_sha256_issue_377": "63b0f62b839330a4ca184db3fb1a078bb11524374d99386d1597411ba0c98cc5",
    "ability_sidecar_sha256": "5933f899a3660d529bdad39d7226a6bad1d7605e0fabfa872db7a8bc1c606670",
    "git_tracked": false,
-   "status": "not reproducible byte-for-byte from current main: 591 abstention rows differ in split (issue #377); id set and all 247 aggregates match"
+   "status": "not reproducible byte-for-byte from current main: 591 abstention rows differ in split (issue #377); id set and all 247 aggregates match",
+   "host_copies": [
+    "CPU host $HOME/krino-cpu/canonical/krino-canonical-243366.jsonl (sha256 8eb3b2a4..., 577,146,639 B)",
+    "shared volume homes copy <shared-volume>/homes/<user>/krino-cpu/canonical/krino-canonical-243366.jsonl (same sha256 8eb3b2a4...)",
+    "CPU host $HOME/krino-cpu/247-run/research/krino-canonical-243366.jsonl (same sha256 8eb3b2a4...)",
+    "shared volume archive krino-canonical-243366.v1-07600293.jsonl (pre-#260, sha256 07600293...) and krino-canonical-243366.v2-8eb3b2a4.jsonl (post-#260 243,366-row file, misnamed v2)",
+    "GPU host $HOME/data/canonical/krino-canonical-243366.jsonl (sha256 8eb3b2a4...)"
+   ],
+   "rebuilt_artifact_present_on_checked_hosts": false,
+   "drift_rows": {
+    "total": 591,
+    "removed_in_canonical_v2": 26,
+    "surviving_in_canonical_v2": 565,
+    "published_split_source": "CPU host abstention_train_30k.jsonl matches published split on all 591",
+    "rebuilt_split_not_an_available_artifact": true
+   }
   },
   "heldout_6400": {
    "manifest": "model/experiments/canonical/heldout_6400.json",
@@ -156,7 +192,23 @@
    "artifact_sha256_at_build": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
    "ability_sidecar_sha256": "18133beb3607cef9a60f42e39e09451c85899de375c2f6d338dd02a688924a9f",
    "listwise_pairwise_eligible": 122971,
-   "status": "artifact not committed; identity is kept_ids_sha256 (row-order independent); computed against a rebuild of v1"
+   "status": "two materialisations exist; not reconciled; owner decision required",
+   "materials": [
+    {
+     "location": "GPU host $HOME/data/canonical/krino-canonical-234285.jsonl",
+     "artifact_sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+     "manifest_sha256": "3ca8c3cd6bf4a625898febb286af6ab7ec6e45539cf763f5545dd7b7f30307f7",
+     "split_variant": "rebuilt v1 split (565 rows differ from published)"
+    },
+    {
+     "location": "CPU host $HOME/krino-cpu/canonical/krino-canonical-234285.jsonl",
+     "artifact_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+     "manifest_sha256": "75cf65539063af384e3b52a0a5ea66a418ca728b9dd28a3e684b69edfebc7005",
+     "split_variant": "published v1 split (565 rows differ from rebuilt)"
+    }
+   ],
+   "difference": "same 234,285 ids and same kept_ids_sha256 85096d0e...; differs only in split on 565 rows (the 26 other drift rows were removed); both manifests record their own artifact_sha256",
+   "ability_sidecar_sha256_verified_on_cpu_host": "18133beb3607cef9a60f42e39e09451c85899de375c2f6d338dd02a688924a9f"
   }
  },
  "datasets": [
@@ -823,14 +875,29 @@
    "lock_files_present": 0,
    "lock_files_total": 273,
    "tracked_eval_files_present": true,
+   "data_dir_size": "4.7 MB in the repo checkout; 1.4 MB val pred file in a sibling checkout; only JSON/JSONL eval fixtures, no source corpora",
+   "cache_note": "HF cache has only lock files for krino-data; no dataset snapshot",
    "note": "data/benchmarks/synthetic/synthetic.jsonl is a zero-byte placeholder; .hf_manifest.json and .split_clusters.json are untracked/gitignored local artifacts."
   },
   "cpu_host_mirror": {
-   "lock_files_present": null,
-   "note": "28 flat raw benchmark conversions plus 230 synthetic files present (pre-derived layout); no teacher_labels or derived/ files; hashes not recomputed in this audit."
+   "roots": [
+    "$HOME/krino-cpu",
+    "<shared-volume>/homes/<user>/krino-cpu"
+   ],
+   "lock_files_present": 273,
+   "lock_files_verified": 271,
+   "lock_files_missing": 0,
+   "mismatches": 2,
+   "mismatch_detail": [
+    "synthetic/education_assessment_families.jsonl sha256 2cbbdf4d... (old) vs lock 7a974a0c...; 1,464,812 B",
+    "synthetic/game_strategy_families.jsonl size/sha256 1,585,110 B, 2372ad2e... vs lock 1,585,108 B, b86a60c6..."
+   ],
+   "note": "Both CPU-host roots contain every lock local path because derived/* and teacher_labels/* map to flat data/benchmarks/*.jsonl paths; the shared-volume home copy verified identically. Extra non-lock files exist in $HOME/krino-cpu/data/benchmarks and in historical work directories."
   },
   "gpu_host_mirror": {
-   "lock_files_present": 236,
+   "root": "$HOME/projects/krino-v3",
+   "lock_files_present": 238,
+   "lock_files_verified": 236,
    "lock_files_missing": 35,
    "size_mismatch": 1,
    "sha_mismatch": 1,
@@ -838,9 +905,16 @@
     "synthetic/education_assessment_families.jsonl (old 2cbbdf4d, size 1464812; lock 7a974a0c)",
     "synthetic/game_strategy_families.jsonl (old 2372ad2e, size 1585110; lock b86a60c6, size 1585108)"
    ],
-   "missing": "all derived/* files and derived/abstention/train_20k.jsonl; teacher_labels and typed_decisions hashes verified",
-   "synthetic_files_matching": 228,
-   "note": "232 of the original 269 entries plus the 4 newly pinned teacher_labels entries verified; all derived/* and abstention_train_20k remain missing"
+   "missing": "35 derived/* entries; 4 derived/noul_repair union files are present flat; teacher_labels and typed_decisions hashes verified",
+   "secondary_root": {
+    "root": "$HOME/projects/open-decisions",
+    "lock_files_verified": 230,
+    "lock_files_missing": 43,
+    "missing_scope": "all 39 derived/* and all 4 teacher_labels/*",
+    "mismatches": 0
+   },
+   "shared_volume_access": "shared ml_lab volume is not mounted on the GPU host; the GPU host reads local home copies; no sudo",
+   "note": "No source dataset copies were placed on the workstation or GPU host during this audit."
   }
  },
  "orphans_untracked_assets": [
@@ -897,7 +971,7 @@
   {
    "rank": 1,
    "risk": "Canonical v1 artifact is not byte-reproducible from main",
-   "detail": "Two builds from the same sources differ only in split on 591 abstention rows (published 8eb3b2a4... vs rebuilt 63b0f62b...); changes 310 plan rows, 166 split-pool rows (issue #377).",
+   "detail": "Two builds from the same sources differ only in split on 591 abstention rows (published 8eb3b2a4... vs rebuilt 63b0f62b...; surviving 565 rows split differently in the two canonical v2 materialisations; 26 were removed by v2). The rebuilt v1 file itself was not found on checked hosts; the CPU host abstention_train_30k.jsonl matches the published split on all 591 rows; 311 rows appear in the v3 full plan.",
    "evidence": "issue #377; research/48-near-duplicate-remediation.md"
   },
   {
@@ -909,13 +983,13 @@
   {
    "rank": 3,
    "risk": "Derived manifest and near-duplicate audit have drifted from current data",
-   "detail": "derived/manifest.json lists 26 of 39 derived files; research/235 file_hashes predate the 2 synthetic family files changed in 9d07cac; GPU-host mirror still has those 2 old files and lacks derived/.",
+   "detail": "derived/manifest.json lists 26 of 39 derived files; research/235 file_hashes predate the 2 synthetic family files changed in 9d07cac; both CPU-host roots and the GPU krino-v3 mirror still hold those 2 old files; GPU krino-v3 lacks 35 derived files and GPU open-decisions lacks 39 derived + 4 teacher_labels.",
    "evidence": "HF derived/manifest.json; commit 9d07cac; mirror verification 2026-12-17"
   },
   {
    "rank": 4,
    "risk": "Coverage and demand do not match the benchmark",
-   "detail": "v1 coverage: Classification 61.9% of records, Ranking and ML Feature Extraction 0 records, Search 479 (one source), Structured Data Extraction 6,586 (6,575 from apigen), Detection 1.9%. Listwise/pairwise drop all 113,594 noul rows; Verification has only 2,762/32,532 (1.1% of corpus) listwise-eligible. JevBench demand has 0 items for four abilities and only 18 Scoring items (plus/minus ~23 pp at 95%).",
+   "detail": "v1 coverage: Classification 61.9% of records, Ranking and ML Feature Extraction 0 records, Search 479 (one source), Structured Data Extraction 6,586 (6,575 from apigen), Detection 1.9%. Pairwise excludes all 113,594 noul rows; the listwise trainer includes noul in TRAINED_TYPES since #264 and has 237,366 answerable eligible rows; Verification has 29,179 listwise-eligible (2,615 pairwise-eligible) of 32,532 records. JevBench demand has 0 items for four abilities and only 18 Scoring items (plus/minus ~23 pp at 95%).",
    "evidence": "research/247-ability-coverage.md; research/247-ability-coverage.json"
   },
   {

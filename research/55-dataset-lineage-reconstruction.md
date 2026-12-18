@@ -202,7 +202,9 @@ data" well-defined, test JevBench contamination, map ability coverage (#247) and
 feed the v4 judgement/panel-2 arms. Validated: exact JevBench contamination 0;
 near-duplicate v2 removes 9,081 rows (3.7%) with zero direct held-out exposure;
 v1 split labels drift on 591 abstention rows (#377); v2 identity is the kept-id
-hash `85096d0e…`, not a committed file. Training results: judgement full-corpus
+hash `85096d0e…`, not a committed file, and two byte-different v2 files exist
+(same ids; 565 rows differ in `split`: GPU `768c4e53…` rebuilt split vs CPU
+`c4c07861…` published split). Training results: judgement full-corpus
 arm C regressed (135/231 vs frozen 149; p=0.0161); 20k subset 150/231; v4
 panel-2/full-FT improve benchmark val (0.5696 -> 0.5822 at 3e-5, -> 0.6833 at
 1e-5) while JevBench averaged stays 157.0-165.5 against frozen 159.0; score-loss
@@ -299,11 +301,13 @@ Built but never validated in a training run:
    manifest, `research/50-plans.json` and the host `PROVENANCE.json` files carry
    run-to-data links. A run name alone cannot be mapped to a corpus version.
 2. Canonical v1 has two byte-different builds (`8eb3b2a4…` published vs
-   `63b0f62b…` rebuilt, 591 abstention split rows, #377); v2 identity is an id
-   hash with no committed artifact; held-out metadata records a stale corpus
-   hash; `data/hf.lock` now pins both `teacher_labels/*` primary corpora after
-   this audit (7 docs/metadata/orphan remote files remain outside; see
-   `research/54`).
+   `63b0f62b…` rebuilt, 591 abstention split rows, #377); the rebuilt file was
+   not found on checked hosts, and the CPU input `abstention_train_30k.jsonl`
+   matches the published split on all 591 rows. Canonical v2 has two
+   materialisations differing on 565 of those rows (GPU `768c4e53…` vs CPU
+   `c4c07861…`); held-out metadata records a stale corpus hash; `data/hf.lock`
+   now pins both `teacher_labels/*` primary corpora after this audit (7
+   docs/metadata/orphan remote files remain outside; see `research/54`).
 3. Owner-control labels: post-2026-10-30 dataset and policy choices are
    `AGENT-PROPOSED` or `CLAIMED-OWNER`; the research-use-only licence policy
    and the v2 per-row rule await owner confirmation per the research lead's
