@@ -604,50 +604,38 @@ def next_power_of_two_width(width: int, minimum: int = 16) -> int:
 
 
 def frozen_reference_losses(model, tokenizer, rows, code_ids, device,
-                            row_loss_of, rank: int = 0, world: int = 1,
-                            batch_rows: int = 0):
-    """Evaluate the frozen reference sample under no-grad, batched and sharded.
+                            row_loss_of, rank: int = 0, world: int = 1):
+    """Evaluate the frozen reference sample under no_grad, sharded across ranks.
 
-    The sample is the global first ``frozen_loss_sample`` train rows in plan
-    order. With ``world > 1`` rank ``r`` evaluates ``rows[r::world]``; the
-    per-row losses are summed in float64, and per-type sums and counts are
-    reduced with the same float64 all-reduce. Every rank therefore returns
-    the same global mean and the same per-type block, and the sample's
-    identity is still defined by the full global ``rows`` list, not by the
-    local shard.
+    Every row is forwarded alone at its own exact token width, with the same
+    all-ones attention mask and no padding, exactly as the original per-row
+    reference did. Only the autograd graph and the per-row scalar sync are
+    removed, and with ``world > 1`` rank ``r`` evaluates ``rows[r::world]``:
+    per-row losses and per-type sums are accumulated in float64 and reduced
+    with one float64 SUM collective, so every rank returns the same global
+    mean and per-type block. Sample identity is still the full global ``rows``
+    list, not the local shard.
 
-    Forward passes are batched ``batch_rows`` rows at a time under
-    ``torch.no_grad()`` and padded to a power-of-two width. Padding is masked
-    out and position ids restart at zero per row; ``row_loss_of`` applies the
-    same training loss (including score-row alternatives) used by the step.
+    Keeping the exact per-row forward preserves the reference's numerical
+    convention: a padded batch changes the attention kernel's tiling and can
+    shift bf16 logits by up to roughly 0.125, so batching the reference is not
+    a numerical no-op. Sharding changes only the float64 summation order.
     """
     kinds = sorted({row.q_type for row in rows})
     local_rows = rows[rank::world] if world > 1 else list(rows)
-    size = int(batch_rows) if batch_rows and batch_rows > 0 else max(1, len(local_rows))
     local_sum = 0.0
     block = {kind: [0.0, 0] for kind in kinds}
     with torch.no_grad():
-        for start in range(0, len(local_rows), size):
-            chunk = local_rows[start:start + size]
-            prompts = [prompt_of(row) for row in chunk]
-            encoded = tokenizer(prompts, return_tensors="pt", padding=True,
-                                add_special_tokens=False)
-            width = next_power_of_two_width(int(encoded["input_ids"].shape[1]))
-            inputs = chunk_inputs(tokenizer, chunk, device, width=width,
-                                  encoded=encoded)
-            values = chunk_code_logits(model, tokenizer, chunk, code_ids,
-                                       device, encoded=inputs)
-            terms = [row_loss_of(row, value).reshape(())
-                     for row, value in zip(chunk, values)]
-            losses = torch.stack(terms).detach().to(torch.float64).cpu().tolist()
-            if not isinstance(losses, list):
-                losses = [losses]
-            for row, value in zip(chunk, losses):
-                value = float(value)
-                local_sum += value
-                entry = block.setdefault(row.q_type, [0.0, 0])
-                entry[0] += value
-                entry[1] += 1
+        for row in local_rows:
+            prompt = prompt_of(row)
+            encoded = encode_prompt(tokenizer, prompt, device)
+            values = code_tensor(model, tokenizer, prompt, row.codes,
+                                 code_ids, device, encoded=encoded)
+            value = float(row_loss_of(row, values).detach())
+            local_sum += value
+            entry = block.setdefault(row.q_type, [0.0, 0])
+            entry[0] += value
+            entry[1] += 1
     if world > 1:
         flat = [local_sum, float(len(local_rows))]
         for kind in kinds:
@@ -1865,7 +1853,7 @@ def main() -> int:
         frozen_mean, frozen_block, frozen_rows_this_rank = (
             frozen_reference_losses(
                 model, tokenizer, sample, code_ids, device, row_loss,
-                rank=args.rank, world=args.world, batch_rows=args.batch_rows))
+                rank=args.rank, world=args.world))
         # The sample's identity, so the three arms' references can be shown
         # comparable rather than assumed to be: same plan, same order, same
         # row ids in the same sequence. The hash and the row count describe
@@ -2520,22 +2508,21 @@ def main() -> int:
                            | set(frozen_block))
             flat = []
             for kind in kinds:
-                for block in (frozen_block, epoch_block):
-                    entry = block.get(kind, [0.0, 0])
-                    flat.extend([entry[0], float(entry[1])])
+                entry = epoch_block.get(kind, [0.0, 0])
+                flat.extend([entry[0], float(entry[1])])
             flat = torch.tensor(flat, device=device)
             if args.world > 1:
                 dist.all_reduce(flat, op=dist.ReduceOp.SUM)
             values = flat.tolist()
-            reduced_frozen, reduced_epoch = {}, {}
-            for index, kind in enumerate(kinds):
-                # The frozen sample is the same rows on every rank, so its
-                # sums divide by the world size; the epoch block is a
-                # partition, so its sums are already the global totals.
-                reduced_frozen[kind] = [values[4 * index] / args.world,
-                                        values[4 * index + 1] / args.world]
-                reduced_epoch[kind] = [values[4 * index + 2],
-                                       values[4 * index + 3]]
+            reduced_frozen = {
+                kind: [float(frozen_block.get(kind, [0.0, 0])[0]),
+                       int(frozen_block.get(kind, [0.0, 0])[1])]
+                for kind in kinds
+            }
+            reduced_epoch = {
+                kind: [values[2 * index], values[2 * index + 1]]
+                for index, kind in enumerate(kinds)
+            }
             frozen_weighted, frozen_missing = reweighted_mean(
                 reduced_frozen, stop_composition)
             epoch_weighted, epoch_missing = reweighted_mean(
@@ -2854,9 +2841,10 @@ def main() -> int:
                "frozen_sample_rows": frozen_sample_rows,
                "frozen_sample_row_ids_sha256": frozen_sample_ids_sha,
                "frozen_reference": ({
-                   "implementation": "no_grad_batched_sharded_fp64_reduce",
-                   "batch_rows": args.batch_rows,
-                   "padding": "power_of_two_width",
+                   "implementation": "no_grad_per_row_exact_sharded_fp64_reduce",
+                   "batch_rows": 1,
+                   "padding": "none",
+                   "exact_row_width": True,
                    "shard_across_ranks": args.world > 1,
                    "rows_this_rank": frozen_rows_this_rank,
                    "sample_identity": "global first --frozen-loss-sample "

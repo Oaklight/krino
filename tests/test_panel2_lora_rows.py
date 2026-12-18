@@ -381,9 +381,8 @@ def test_full_ft_main_adapts_nothing_and_still_steps(tmp_path, monkeypatch):
     ])
     assert module.main() == 0
     assert adapted == [], "full fine-tuning must not inject a LoRA adapter"
-    # One batched forward for the 2 frozen-sample rows under no_grad, plus
-    # 3 training steps of 2 rows each on a 6-row plan.
-    assert fake.forwards == 7
+    # 2 per-row frozen-sample forwards under no_grad + 3 steps of 2 rows.
+    assert fake.forwards == 8
 
 
 def test_full_ft_low_precision_uses_fp32_master_and_records_state(tmp_path,
@@ -1372,8 +1371,8 @@ def test_a_resumed_leg_runs_only_the_remaining_steps(tmp_path, monkeypatch):
 
     Six rows at two per step is three steps. A leg that saved at step 1 and
     resumes with --start-step 1 and --max-steps 3 runs steps 2 and 3 only:
-    one batched forward for the frozen sample head plus two steps of two rows
-    is five forwards, and a restart would make it seven.
+    two frozen-sample forwards plus two steps of two rows is six forwards,
+    and a restart would make it eight.
     """
     module = importlib.import_module("model.scripts.train_panel2_lora")
     records = [
@@ -1401,7 +1400,7 @@ def test_a_resumed_leg_runs_only_the_remaining_steps(tmp_path, monkeypatch):
     fake = _fake_training_modules(module, monkeypatch)
     assert run(["--max-steps", "3", "--start-step", "1",
                 "--load-weights", str(weights)], tmp_path / "leg2") == 0
-    assert fake.forwards == 5, "one batched frozen forward plus steps 2 and 3"
+    assert fake.forwards == 6, "two frozen-sample rows plus steps 2 and 3"
     payload = json.loads((tmp_path / "leg2" / "shard_0.json").read_text())
     assert payload["start_step"] == 1
     assert payload["planned_step_range"] == [2, 3]
@@ -1866,11 +1865,10 @@ def _old_frozen_reference(model, tokenizer, rows, code_ids, device):
 
 
 def test_frozen_reference_matches_the_per_row_reference_without_grad():
-    """No-grad batched sharded frozen reference equals the old per-row loop.
+    """No-grad per-row exact sharded frozen reference equals the old loop.
 
-    Same global sample in plan order, same mean and same per-type block within
-    the declared tolerance; the model sees grad disabled, and batching rows of
-    different lengths does not change any row's loss because pads are masked.
+    Same global sample in plan order, same mean and same per-type block;
+    the model sees grad disabled and each row's forward keeps its exact width.
     """
     import torch
     from model.scripts.train_panel2_lora import (
@@ -1899,30 +1897,34 @@ def test_frozen_reference_matches_the_per_row_reference_without_grad():
     model.forward = wrapped
     mean, block, local_rows = frozen_reference_losses(
         model, tokenizer, rows, code_ids, "cpu", row_loss,
-        rank=0, world=1, batch_rows=2)
+        rank=0, world=1)
     model.forward = original_call
     assert seen_grad and not any(seen_grad), (
         "the frozen reference must run under no_grad")
     assert local_rows == len(rows)
-    assert mean == pytest.approx(old_mean, rel=1e-5, abs=1e-5)
+    assert mean == pytest.approx(old_mean, rel=1e-7, abs=1e-7)
     assert set(block) == set(old_block)
     for kind in old_block:
         assert block[kind][1] == old_block[kind][1]
         assert block[kind][0] == pytest.approx(old_block[kind][0],
-                                               rel=1e-5, abs=1e-5)
+                                               rel=1e-7, abs=1e-7)
 
-    # batch_rows=1 (one forward per row) and batch_rows=6 (all in one) agree.
-    single, single_block, _ = frozen_reference_losses(
-        model, tokenizer, rows, code_ids, "cpu", row_loss,
-        rank=0, world=1, batch_rows=1)
-    whole, whole_block, _ = frozen_reference_losses(
-        model, tokenizer, rows, code_ids, "cpu", row_loss,
-        rank=0, world=1, batch_rows=6)
-    assert single == pytest.approx(whole, rel=1e-5, abs=1e-5)
-    for kind in block:
-        assert single_block[kind][1] == whole_block[kind][1]
-        assert single_block[kind][0] == pytest.approx(
-            whole_block[kind][0], rel=1e-5, abs=1e-5)
+    # One forward per row at each row's exact width: the forward count is the
+    # number of rows, not one batched call, and no row sees a pad token.
+    seen = []
+    original_call = model.forward
+
+    def counting(*args, **kwargs):
+        seen.append((tuple(kwargs["input_ids"].shape),
+                     int(kwargs["attention_mask"].sum())))
+        return original_call(*args, **kwargs)
+
+    model.forward = counting
+    frozen_reference_losses(model, tokenizer, rows, code_ids, "cpu",
+                            row_loss, rank=0, world=1)
+    model.forward = original_call
+    assert len(seen) == len(rows)
+    assert all(batch == 1 and total == width for (batch, width), total in seen)
 
 
 def _frozen_shard_worker(rank, world, state_path, output_dir):
@@ -1948,7 +1950,7 @@ def _frozen_shard_worker(rank, world, state_path, output_dir):
         mean, block, local_rows = frozen_reference_losses(
             model, tokenizer, rows, code_ids, "cpu",
             lambda row, value: target_loss(value, row.gold, "onehot"),
-            rank=rank, world=world, batch_rows=2)
+            rank=rank, world=world)
         pathlib.Path(output_dir, f"rank{rank}.json").write_text(json.dumps({
             "mean": mean, "block": block, "local_rows": local_rows,
         }))
@@ -1978,7 +1980,7 @@ def _frozen_empty_shard_worker(rank, world, state_path, output_dir):
         mean, block, local_rows = frozen_reference_losses(
             model, tokenizer, rows, code_ids, "cpu",
             lambda row, value: target_loss(value, row.gold, "onehot"),
-            rank=rank, world=world, batch_rows=2)
+            rank=rank, world=world)
         pathlib.Path(output_dir, f"empty_rank{rank}.json").write_text(json.dumps({
             "mean": mean, "block": block, "local_rows": local_rows,
         }))
@@ -2003,7 +2005,7 @@ def test_frozen_reference_handles_an_empty_local_shard(tmp_path):
     row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
     expected_mean, expected_block, _ = frozen_reference_losses(
         model, tokenizer, rows, code_ids, "cpu", row_loss,
-        rank=0, world=1, batch_rows=2)
+        rank=0, world=1)
     (tmp_path / "state.pt.init").write_text("")
     torch.multiprocessing.spawn(
         _frozen_empty_shard_worker,
@@ -2084,7 +2086,7 @@ def test_frozen_reference_shards_across_ranks_to_the_same_mean(tmp_path):
     row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
     expected_mean, expected_block, _ = frozen_reference_losses(
         model, tokenizer, rows, code_ids, "cpu", row_loss,
-        rank=0, world=1, batch_rows=2)
+        rank=0, world=1)
 
     (tmp_path / "state.pt.init").write_text("")
     torch.multiprocessing.spawn(
@@ -2172,6 +2174,48 @@ def test_chunk_pad_power_of_two_requires_chunk_flags(tmp_path, monkeypatch):
     ])
     with pytest.raises(SystemExit, match="--chunk-pad-power-of-two needs"):
         module.main()
+
+
+def test_frozen_reference_reduction_does_not_depend_on_world_division(tmp_path,
+                                                                     monkeypatch):
+    """The epoch reference reduce must not divide an already-global block.
+
+    With a single sample row and world=2, the pre-fix epoch reduce summed the
+    already-global frozen block twice and divided by 2, which still gives the
+    same ratio for one type but makes the stored block look per-rank. Here the
+    epoch block is reduced alone, and the frozen block is taken from the
+    already-reduced helper result unchanged: per-type rows must be the global
+    sample count, not half of it.
+    """
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    records = [
+        _record(f"corpus:f{index}", option, 1 if option == 0 else 0, "choice",
+                CHOICE_PREFIX, f"Option {option}.", 2)
+        for index in range(2) for option in (0, 1)
+    ]
+    plan = _write(tmp_path, records)
+    _fake_training_modules(module, monkeypatch)
+
+    calls = []
+
+    def all_reduce(tensor, op=None):
+        calls.append((tensor.numel(), str(tensor.dtype)))
+
+    monkeypatch.setattr(module.dist, "all_reduce", all_reduce)
+    monkeypatch.setattr(sys, "argv", [
+        "train_panel2_lora.py", "--plan", str(plan),
+        "--output", str(tmp_path / "out"), "--world", "2", "--rank", "0",
+        "--device", "cpu", "--lr", "0", "--epochs", "1",
+        "--batch-rows", "1", "--plan-unpermuted-noul",
+        "--frozen-loss-sample", "1",
+    ])
+    assert module.main() == 0
+    payload = json.loads((tmp_path / "out" / "shard_0.json").read_text())
+    # The helper's single-row shard is the frozen block here (all_reduce is a
+    # no-op in the one-process harness); the epoch reduce must not divide it
+    # by world a second time. The old code would store 0.5 rows here.
+    assert payload["stop_reference"]["frozen"]["per_type"]["choice"]["rows"] == 1
+    assert payload["frozen_sample_rows"] == 1
 
 
 def test_a_later_row_cannot_change_an_earlier_rows_logits():
