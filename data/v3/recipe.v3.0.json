@@ -1,0 +1,93 @@
+{
+ "benchmark_exclusion": {
+  "allowed_source_kinds": [
+   "operational_record",
+   "api_tool_spec",
+   "documentation",
+   "workflow_record",
+   "verified_label_set",
+   "synthetic_derived"
+  ],
+  "applies_to_all_splits": true,
+  "denylist_families": [
+   "ARC",
+   "MMLU",
+   "BoolQ",
+   "RACE",
+   "FEVER",
+   "HellaSwag",
+   "PIQA",
+   "CommonsenseQA",
+   "GLUE",
+   "STS-B",
+   "SQuAD",
+   "BEIR",
+   "BFCL",
+   "ANLI",
+   "MNLI",
+   "SST",
+   "Winogrande",
+   "MultiRC",
+   "LogiQA",
+   "SWAG",
+   "TabFact",
+   "AGNews",
+   "Banking77",
+   "Yelp",
+   "HotpotQA",
+   "LongBench",
+   "JevBench"
+  ],
+  "derivatives_inherit": true,
+  "fail_closed": true,
+  "note": "Benchmark families are evaluation_only in every split, including train splits and derivatives. Separate from license and dedup. Intake's benchmark_families.json must match this list."
+ },
+ "candidate_order": {
+  "key": "sha256(seed|source_id|row_id)",
+  "method": "seeded_sha256",
+  "seed": "krino-v3-order-0"
+ },
+ "capability_tags": {
+  "tool_api": {
+   "counts_toward_task_quota": false,
+   "description": "row exercises a tool/API specification; orthogonal to task_type"
+  }
+ },
+ "default_caps": {
+  "max_share_of_task": 0.3,
+  "max_share_of_total": 0.1
+ },
+ "description": "V3 data recipe: mutually exclusive task mix, tool_api is an orthogonal tag. Targets are not acquisitions.",
+ "exact_dedup": true,
+ "license_policy": {
+  "allowed_verdicts": [
+   "permissive",
+   "restrictive"
+  ],
+  "note": "unresolved and prohibited sources never receive quota; the owner may widen this list in a new recipe version"
+ },
+ "protected_eval": {
+  "never_in_train": true,
+  "note": "rows whose cluster holds a protected content hash are quarantined",
+  "sources": [
+   "jevbench_public",
+   "jevbench_sealed_derived",
+   "authored_holdout",
+   "v2_val"
+  ]
+ },
+ "recipe_id": "krino-v3-data",
+ "schema_version": 1,
+ "split": {
+  "eval_fraction": 0.05,
+  "seed": "krino-v3-split-0",
+  "unit": "cluster"
+ },
+ "target_rows": 20000,
+ "task_mix": {
+  "choice": 0.45,
+  "noul": 0.3,
+  "score": 0.25
+ },
+ "version": "v3.0"
+}

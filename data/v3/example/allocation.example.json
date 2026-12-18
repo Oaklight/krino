@@ -1,0 +1,151 @@
+{
+ "allocation_sha256": "0bf7a4ca171a404b8b2a0ce431632a0321b6443901f180fc667620b9553fa2e3",
+ "capability_tags": {
+  "tool_api": {
+   "counts_toward_task_quota": false,
+   "note": "upper bound; per-row tags are set at batch build",
+   "planned_rows_from_tagged_sources": 5572
+  }
+ },
+ "catalog_sha256": "fa0834c6523dff410b625858fe6265fe05875e79564beb9b5bf1cbc7ff18d722",
+ "excluded_sources": [
+  {
+   "gate": "benchmark",
+   "reason": "benchmark_family:ARC",
+   "source_id": "example_arc_like"
+  },
+  {
+   "gate": "role",
+   "reason": "role=eval_only",
+   "source_id": "example_eval_only"
+  },
+  {
+   "gate": "benchmark",
+   "reason": "derived_from_benchmark:MMLU",
+   "source_id": "example_synth_from_benchmark"
+  },
+  {
+   "gate": "license",
+   "reason": "license=unresolved",
+   "source_id": "example_unresolved_license"
+  },
+  {
+   "gate": "benchmark",
+   "reason": "benchmark_screen_missing",
+   "source_id": "example_unscreened"
+  }
+ ],
+ "kind": "v3_allocation_plan",
+ "planned_rows": 20000,
+ "recipe_id": "krino-v3-data",
+ "recipe_sha256": "eadd9c0494e885a8918ac5815d5d8ed66505cddfcf3dbc0f917b1819ebb41d1b",
+ "recipe_version": "v3.0",
+ "rows_acquired": 0,
+ "schema_version": 1,
+ "shortfall_total": 0,
+ "status": "plan_only",
+ "target_rows": 20000,
+ "tasks": {
+  "choice": {
+   "allocated": 9000,
+   "quota": 9000,
+   "shortfall": 0,
+   "sources": {
+    "example_choice_1": {
+     "cap": 2000,
+     "rows": 1286,
+     "weight": "1"
+    },
+    "example_choice_2": {
+     "cap": 2000,
+     "rows": 1286,
+     "weight": "1"
+    },
+    "example_choice_3": {
+     "cap": 2000,
+     "rows": 1286,
+     "weight": "1"
+    },
+    "example_choice_4": {
+     "cap": 2000,
+     "rows": 1286,
+     "weight": "1"
+    },
+    "example_choice_5": {
+     "cap": 2000,
+     "rows": 1286,
+     "weight": "1"
+    },
+    "example_choice_6": {
+     "cap": 2000,
+     "rows": 1285,
+     "weight": "1"
+    },
+    "example_synth_choice": {
+     "cap": 2000,
+     "rows": 1285,
+     "weight": "1"
+    }
+   }
+  },
+  "noul": {
+   "allocated": 6000,
+   "quota": 6000,
+   "shortfall": 0,
+   "sources": {
+    "example_noul_1": {
+     "cap": 1800,
+     "rows": 1500,
+     "weight": "1"
+    },
+    "example_noul_2": {
+     "cap": 1800,
+     "rows": 1500,
+     "weight": "1"
+    },
+    "example_noul_3": {
+     "cap": 1800,
+     "rows": 1500,
+     "weight": "1"
+    },
+    "example_noul_4": {
+     "cap": 1800,
+     "rows": 1500,
+     "weight": "1"
+    }
+   }
+  },
+  "score": {
+   "allocated": 5000,
+   "quota": 5000,
+   "shortfall": 0,
+   "sources": {
+    "example_score_1": {
+     "cap": 1500,
+     "rows": 1000,
+     "weight": "1"
+    },
+    "example_score_2": {
+     "cap": 1500,
+     "rows": 1000,
+     "weight": "1"
+    },
+    "example_score_3": {
+     "cap": 1500,
+     "rows": 1000,
+     "weight": "1"
+    },
+    "example_score_4": {
+     "cap": 1500,
+     "rows": 1000,
+     "weight": "1"
+    },
+    "example_score_5": {
+     "cap": 1500,
+     "rows": 1000,
+     "weight": "1"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,447 @@
+"""Offline tests for the V3 recipe and batch registry."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from data.v3 import recipe as R
+from data.v3 import registry as G
+from data.v3.__main__ import main
+
+ROOT = Path(__file__).resolve().parents[1]
+RECIPE_PATH = ROOT / "data/v3/recipe.v3.0.json"
+CATALOG_PATH = ROOT / "data/v3/example/catalog.example.json"
+
+
+@pytest.fixture
+def recipe():
+    return R.load_recipe(RECIPE_PATH)
+
+
+@pytest.fixture
+def catalog():
+    return R.load_json(CATALOG_PATH)
+
+
+def h(x: str) -> str:
+    """Hash of a row's ``content`` as the registry computes it."""
+    return hashlib.sha256(R.canonical_json(x).encode()).hexdigest()
+
+
+def row(i, source="example_choice_1", task="choice", text=None, **kw):
+    return {"row_id": i, "source_id": source, "task_type": task, "content": text or i, **kw}
+
+
+def batch(recipe, catalog, rows, quar=()):
+    return G.new_batch("b0", recipe, catalog, [G.normalise_row(r) for r in rows], quar)
+
+
+# ---- recipe -----------------------------------------------------------------
+
+
+def test_recipe_pinned_hash():
+    want = (ROOT / "data/v3/recipe.v3.0.sha256").read_text().strip()
+    assert hashlib.sha256(RECIPE_PATH.read_bytes()).hexdigest() == want
+
+
+def test_quotas_are_exact(recipe):
+    assert R.task_quotas(recipe) == {"choice": 9000, "noul": 6000, "score": 5000}
+
+
+def test_tool_api_is_not_a_task_type(recipe):
+    bad = copy.deepcopy(recipe)
+    bad["task_mix"] = {"choice": 0.45, "noul": 0.30, "score": 0.20, "tool_api": 0.05}
+    assert any("task_mix keys" in e for e in R.validate_recipe(bad))
+    bad = copy.deepcopy(recipe)
+    bad["capability_tags"]["tool_api"]["counts_toward_task_quota"] = True
+    assert R.validate_recipe(bad)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda r: r["task_mix"].update(choice=0.5),
+        lambda r: r["benchmark_exclusion"].update(fail_closed=False),
+        lambda r: r["benchmark_exclusion"].update(derivatives_inherit=False),
+        lambda r: r["split"].update(unit="row"),
+        lambda r: r["protected_eval"].update(never_in_train=False),
+        lambda r: r.update(exact_dedup=False),
+        lambda r: r.update(target_rows=19999),
+    ],
+)
+def test_recipe_rejects_weakening(recipe, edit):
+    bad = copy.deepcopy(recipe)
+    edit(bad)
+    assert R.validate_recipe(bad)
+
+
+def test_schema_enums_match_code():
+    schema = R.load_json(ROOT / "data/v3/recipe.schema.json")
+    d = schema["$defs"]
+    assert tuple(d["task_type"]["enum"]) == R.TASK_TYPES
+    assert tuple(d["license_verdict"]["enum"]) == R.LICENSE_VERDICTS
+    assert tuple(d["source_kind"]["enum"]) == R.SOURCE_KINDS
+    assert tuple(d["row_state"]["enum"]) == R.ROW_STATES
+    assert tuple(d["split"]["enum"]) == R.SPLITS
+    assert tuple(d["benchmark_verdict"]["enum"]) == R.BENCHMARK_VERDICTS
+
+
+def test_largest_remainder_sums_and_is_deterministic():
+    from fractions import Fraction as F
+
+    w = {"a": F(1), "b": F(1), "c": F(1)}
+    out = R.largest_remainder(10, w)
+    assert sum(out.values()) == 10 and out == {"a": 4, "b": 3, "c": 3}
+
+
+def test_allocation_caps_and_redistribution():
+    from fractions import Fraction as F
+
+    alloc, short = R.allocate_capped(
+        100, {"a": F(1), "b": F(1), "c": F(1)}, {"a": 10, "b": 100, "c": 100}
+    )
+    assert alloc == {"a": 10, "b": 45, "c": 45} and short == 0
+    alloc, short = R.allocate_capped(100, {"a": F(1), "b": F(1)}, {"a": 10, "b": 20})
+    assert alloc == {"a": 10, "b": 20} and short == 70
+
+
+def test_example_allocation_is_20k_and_plan_only(recipe, catalog):
+    plan = R.allocate(recipe, catalog)
+    assert plan["planned_rows"] == 20000 and plan["rows_acquired"] == 0
+    assert plan["status"] == "plan_only"
+    assert [plan["tasks"][t]["allocated"] for t in R.TASK_TYPES] == [9000, 6000, 5000]
+    for t in plan["tasks"].values():
+        for spec in t["sources"].values():
+            assert spec["rows"] <= spec["cap"]
+    assert plan == R.allocate(recipe, catalog)
+    committed = R.load_json(ROOT / "data/v3/example/allocation.example.json")
+    assert committed == plan
+    # tool_api sources are counted only as a tag report
+    assert plan["capability_tags"]["tool_api"]["counts_toward_task_quota"] is False
+
+
+def test_allocation_independent_of_catalog_order(recipe, catalog):
+    rev = copy.deepcopy(catalog)
+    rev["sources"].reverse()
+    a, b = R.allocate(recipe, catalog), R.allocate(recipe, rev)
+    assert a["tasks"] == b["tasks"]
+
+
+def test_shortfall_is_reported_not_fabricated(recipe, catalog):
+    small = copy.deepcopy(catalog)
+    for s in small["sources"]:
+        s["available_rows"] = 100
+    plan = R.allocate(recipe, small)
+    assert plan["shortfall_total"] > 0 and plan["planned_rows"] < 20000
+
+
+# ---- benchmark gate ---------------------------------------------------------
+
+
+def _gate(recipe, catalog, sid):
+    by = {s["source_id"]: s for s in catalog["sources"]}
+    return R.benchmark_gate(by[sid], recipe, by)
+
+
+def test_benchmark_gate_fails_closed(recipe, catalog):
+    assert _gate(recipe, catalog, "example_choice_1") is None
+    assert _gate(recipe, catalog, "example_arc_like").startswith("benchmark_family")
+    assert _gate(recipe, catalog, "example_unscreened") == "benchmark_screen_missing"
+    assert _gate(recipe, catalog, "example_synth_from_benchmark").startswith("derived_from_benchmark")
+
+
+def test_gate_ignores_license_split_and_public_train(recipe, catalog):
+    by = copy.deepcopy({s["source_id"]: s for s in catalog["sources"]})
+    s = by["example_choice_1"]
+    s["source_id"] = "mmlu_train"  # public train split of a denylisted family
+    assert R.benchmark_gate(s, recipe, by).startswith("benchmark_family_denylist")
+    s["source_id"] = "search_api_docs"
+    assert R.benchmark_gate(s, recipe, by) is None
+    s = by["example_choice_2"]
+    s["source_kind"] = "academic_dataset"
+    assert R.benchmark_gate(s, recipe, by).startswith("source_kind_not_allowed")
+    s = by["example_choice_3"]
+    s["benchmark_screen"]["verdict"] = "unknown"
+    assert R.benchmark_gate(s, recipe, by) == "benchmark_screen_unknown"
+    s["benchmark_screen"] = {"verdict": "not_benchmark"}
+    assert R.benchmark_gate(s, recipe, by) == "benchmark_screen_no_evidence"
+
+
+def test_derivative_inherits_uncleared_parent(recipe, catalog):
+    cat = copy.deepcopy(catalog)
+    by = {s["source_id"]: s for s in cat["sources"]}
+    by["example_choice_1"]["benchmark_screen"]["verdict"] = "unknown"
+    assert _gate(recipe, cat, "example_synth_choice").startswith("derived_from_uncleared")
+
+
+def test_excluded_sources_get_no_quota(recipe, catalog):
+    plan = R.allocate(recipe, catalog)
+    given = {sid for t in plan["tasks"].values() for sid in t["sources"]}
+    gates = {e["source_id"]: e["gate"] for e in plan["excluded_sources"]}
+    assert gates["example_arc_like"] == "benchmark"
+    assert gates["example_unresolved_license"] == "license"
+    assert gates["example_eval_only"] == "role"
+    assert not given & set(gates)
+
+
+def test_denylist_mismatch_with_intake_fails(tmp_path, capsys):
+    f = tmp_path / "fam.json"
+    f.write_text(json.dumps(["ARC"]))
+    assert main(["validate-recipe", str(RECIPE_PATH), "--denylist", str(f)]) == 1
+    assert "denylist mismatch" in capsys.readouterr().err
+    r = R.load_json(RECIPE_PATH)
+    f.write_text(json.dumps(r["benchmark_exclusion"]["denylist_families"]))
+    assert main(["validate-recipe", str(RECIPE_PATH), "--denylist", str(f)]) == 0
+
+
+def test_candidate_order_is_input_order_independent(recipe):
+    seed = recipe["candidate_order"]["seed"]
+    rows = [{"source_id": "s", "row_id": str(i)} for i in range(50)]
+    a = R.order_candidates(rows, seed)
+    b = R.order_candidates(list(reversed(rows)), seed)
+    assert a == b and a != rows
+    assert a != R.order_candidates(rows, seed + "x")
+
+
+# ---- registry ---------------------------------------------------------------
+
+
+def test_build_quarantines_gate_failures(recipe, catalog):
+    m = batch(
+        recipe,
+        catalog,
+        [
+            row("ok"),
+            row("arc", "example_arc_like"),
+            row("lic", "example_unresolved_license"),
+            row("ev", "example_eval_only"),
+            row("fam", benchmark_family="SQuAD"),
+        ],
+    )
+    st = {r["row_id"]: (r["state"], r.get("reason", "")) for r in m["rows"]}
+    assert st["ok"][0] == "candidate"
+    assert st["arc"][1].startswith("benchmark_gate:benchmark_family")
+    assert st["lic"][1] == "license=unresolved"
+    assert st["ev"][1] == "role=eval_only"
+    assert st["fam"][1] == "benchmark_gate:benchmark_family:SQuAD"
+    assert G.verify_manifest(m) == []
+
+
+def test_build_rejects_unknown_source_and_task_mismatch(recipe, catalog):
+    with pytest.raises(G.RegistryError):
+        batch(recipe, catalog, [row("x", "nope")])
+    with pytest.raises(G.RegistryError):
+        batch(recipe, catalog, [row("x", task="noul")])
+
+
+def test_manifest_hash_tamper_and_no_overwrite(recipe, catalog, tmp_path):
+    m = batch(recipe, catalog, [row("a")])
+    p = tmp_path / "m.json"
+    G.write_manifest(m, p)
+    with pytest.raises(FileExistsError):
+        G.write_manifest(m, p)
+    bad = json.loads(p.read_text())
+    bad["rows"][0]["state"] = "accepted"
+    assert any("manifest_sha256" in e for e in G.verify_manifest(bad))
+    with pytest.raises(G.RegistryError):
+        G.write_manifest(bad, tmp_path / "bad.json")
+
+
+def test_manifest_hash_independent_of_row_order(recipe, catalog):
+    rows = [row(str(i)) for i in range(5)]
+    a = batch(recipe, catalog, rows)
+    b = batch(recipe, catalog, list(reversed(rows)))
+    assert a["manifest_sha256"] == b["manifest_sha256"]
+
+
+def test_lifecycle_edges(recipe, catalog):
+    m = G.screen(batch(recipe, catalog, [row("a"), row("b")]), recipe)
+    m2 = G.transition(m, ["a"], "accepted", "ok")
+    assert m2["parent_sha256"] == m["manifest_sha256"]
+    assert m["rows"][0]["state"] == "candidate"  # parent is untouched
+    m3 = G.transition(m2, ["a"], "rejected", "bad")
+    with pytest.raises(G.RegistryError):
+        G.transition(m3, ["a"], "accepted", "undo")  # rejected is terminal
+    with pytest.raises(G.RegistryError):
+        G.transition(m, ["a"], "accepted", "")
+    unscreened = batch(recipe, catalog, [row("c")])
+    with pytest.raises(G.RegistryError):
+        G.transition(unscreened, ["c"], "accepted", "no cluster")
+    q = G.transition(m2, ["a"], "quarantined", "leak found")
+    assert q["rows"][0]["state"] == "quarantined"
+
+
+def test_screen_exact_dup_protected_and_known(recipe, catalog):
+    rows = [
+        row("a", text="same"),
+        row("b", text="same"),
+        row("c", text="x", cluster_id="near"),
+        row("d", text="y", cluster_id="near"),
+        row("e", text="prot"),
+        row("f", text="seen"),
+        row("g", text="solo"),
+    ]
+    m = G.screen(
+        batch(recipe, catalog, rows),
+        recipe,
+        protected_hashes=[h("y")],
+        known_hashes=[h("seen")],
+    )
+    st = {r["row_id"]: r["state"] for r in m["rows"]}
+    assert sorted([st["a"], st["b"]]) == ["candidate", "rejected"]
+    assert st["c"] == st["d"] == "quarantined"  # whole near-dup cluster
+    assert st["f"] == "rejected" and st["g"] == "candidate" and st["e"] == "candidate"
+    cl = {r["row_id"]: r["cluster_id"] for r in m["rows"]}
+    assert cl["a"] == cl["b"] and cl["c"] == cl["d"] and cl["a"] != cl["g"]
+    assert all(r["reason"] for r in m["rows"] if r["state"] in ("rejected", "quarantined"))
+    assert G.verify_manifest(m) == []
+
+
+def _accepted(recipe, catalog, rows):
+    m = G.screen(batch(recipe, catalog, rows), recipe)
+    ids = [r["row_id"] for r in m["rows"] if r["state"] == "candidate"]
+    return G.transition(m, ids, "accepted", "ok")
+
+
+def test_split_is_cluster_first_and_immutable(recipe, catalog):
+    rows = []
+    for c in range(200):
+        for k in range(3):
+            rows.append(row(f"r{c}_{k}", text=f"t{c}_{k}", cluster_id=f"cl{c}"))
+    m = G.assign_split(_accepted(recipe, catalog, rows), recipe, catalog)
+    by_cluster: dict[str, set[str]] = {}
+    for r in m["rows"]:
+        by_cluster.setdefault(r["cluster_id"], set()).add(r["split"])
+    assert all(len(v) == 1 for v in by_cluster.values())
+    n_eval = sum(1 for v in by_cluster.values() if v == {"eval"})
+    assert 0 < n_eval < 40  # eval_fraction 0.05 of 200 clusters, loosely
+    assert G.check_split([m], catalog) == []
+    again = G.assign_split(m, recipe, catalog)
+    assert [r["split"] for r in again["rows"]] == [r["split"] for r in m["rows"]]
+    # split is deterministic across rebuilds
+    m_b = G.assign_split(_accepted(recipe, catalog, list(reversed(rows))), recipe, catalog)
+    assert {r["row_id"]: r["split"] for r in m_b["rows"]} == {r["row_id"]: r["split"] for r in m["rows"]}
+
+
+def test_split_requires_screening(recipe, catalog):
+    m = batch(recipe, catalog, [row("a")])
+    m["rows"][0]["state"] = "accepted"
+    m = G.seal(m)
+    with pytest.raises(G.RegistryError):
+        G.assign_split(m, recipe, catalog)
+
+
+def test_eval_only_cluster_goes_to_protected_eval(recipe, catalog):
+    cat = copy.deepcopy(catalog)
+    # an eval-only source that passes the other gates, to test the split rule
+    ev = next(s for s in cat["sources"] if s["source_id"] == "example_eval_only")
+    rows = [row("p", "example_eval_only", text="shared", cluster_id="k"), row("q", text="other", cluster_id="k")]
+    m = G.screen(G.new_batch("b", recipe, cat, [G.normalise_row(r) for r in rows]), recipe)
+    # build-time quarantine keeps eval_only rows out of acceptance; force the edge via manifest edit
+    m = json.loads(json.dumps(m))
+    for r in m["rows"]:
+        r["state"], r["reason"] = "accepted", "test"
+    m = G.assign_split(G.seal(m), recipe, cat)
+    assert {r["split"] for r in m["rows"]} == {"protected_eval"}
+    del ev
+
+
+def test_check_split_catches_violations(recipe, catalog):
+    m = G.assign_split(
+        _accepted(recipe, catalog, [row(f"x{i}", text=f"t{i}", cluster_id=f"c{i}") for i in range(60)]),
+        recipe,
+        catalog,
+    )
+    bad = json.loads(json.dumps(m))
+    train = [r for r in bad["rows"] if r["split"] == "train"]
+    train[0]["source_id"] = "example_eval_only"
+    errs = G.check_split([G.seal(bad)], catalog, protected_hashes=[train[1]["content_sha256"]])
+    assert any("eval_only source in train" in e for e in errs)
+    assert any("protected hash in train" in e for e in errs)
+    bad = json.loads(json.dumps(m))
+    a, b = bad["rows"][0], bad["rows"][1]
+    b["cluster_id"], b["split"], a["split"] = a["cluster_id"], "eval", "train"
+    assert any("spans" in e for e in G.check_split([G.seal(bad)], catalog))
+
+
+def test_progress_never_claims_unaccepted_rows(recipe, catalog):
+    plan = R.allocate(recipe, catalog)
+    empty = G.progress(recipe, [], plan)
+    assert empty["effective_eligible"] == 0 and empty["complete"] is False
+    m = batch(recipe, catalog, [row(f"r{i}") for i in range(10)])  # candidates only
+    assert G.progress(recipe, [m], plan)["effective_eligible"] == 0
+    acc = _accepted(recipe, catalog, [row(f"r{i}", text=f"t{i}", tags=["tool_api"]) for i in range(10)])
+    pr = G.progress(recipe, [acc], plan)
+    assert pr["effective_eligible"] == 10 and pr["by_task"]["choice"]["have"] == 10
+    assert pr["tagged_rows"] == {"tool_api": 10} and pr["complete"] is False
+
+
+def test_select_respects_plan_and_order(recipe, catalog):
+    plan = R.allocate(recipe, catalog)
+    acc = _accepted(recipe, catalog, [row(f"r{i}", text=f"t{i}") for i in range(30)])
+    sel = G.select(recipe, plan, [acc])
+    assert sel["selected_rows"] == 30 and sel["shortfall_by_source"]["example_choice_1"] > 0
+    assert sel == G.select(recipe, plan, [G.seal({**acc, "rows": list(reversed(acc["rows"]))})])
+
+
+def test_intake_dir_roundtrip(recipe, catalog, tmp_path):
+    d = tmp_path / "intake"
+    d.mkdir()
+    (d / "rows.jsonl").write_text(
+        "\n".join(json.dumps({"id": i, "question": i}) for i in ("a", "b")) + "\n"
+    )
+    meta = [
+        {"id": "a", "source": "example_choice_1", "task_type": "choice", "norm_sha256": h("a"), "tool_api": True},
+        {"id": "b", "source": "example_choice_1", "task_type": "choice", "norm_sha256": h("b"), "benchmark_family": "BoolQ"},
+    ]
+    (d / "meta.jsonl").write_text("\n".join(map(json.dumps, meta)) + "\n")
+    (d / "quarantine.jsonl").write_text(
+        json.dumps({"id": "q", "source": "example_choice_1", "task_type": "choice", "reason": "pii", "norm_sha256": h("q")}) + "\n"
+    )
+    rows, quar = G.read_intake_dir(d)
+    m = G.new_batch("i", recipe, catalog, rows, quar)
+    st = {r["row_id"]: r for r in m["rows"]}
+    assert st["a"]["state"] == "candidate" and st["a"]["tags"] == ["tool_api"]
+    assert st["b"]["state"] == "quarantined" and "BoolQ" in st["b"]["reason"]
+    assert st["q"]["reason"] == "intake:pii"
+    assert "question" not in json.dumps(m)  # no row text in the manifest
+
+
+def test_cli_end_to_end(recipe, tmp_path, capsys):
+    rec, cat = str(RECIPE_PATH), str(CATALOG_PATH)
+    rows = tmp_path / "rows.jsonl"
+    rows.write_text(
+        "\n".join(
+            json.dumps(row(f"r{i}", text=f"t{i}", cluster_id=f"c{i % 20}")) for i in range(60)
+        )
+        + "\n"
+    )
+    t = tmp_path
+    assert main(["build-batch", "--recipe", rec, "--catalog", cat, "--batch-id", "e2e", "--rows", str(rows), "--out", str(t / "m0.json")]) == 0
+    assert main(["screen", str(t / "m0.json"), "--recipe", rec, "--out", str(t / "m1.json")]) == 0
+    assert main(["transition", str(t / "m1.json"), "--to", "accepted", "--all-in-state", "candidate", "--reason", "gate ok", "--out", str(t / "m2.json")]) == 0
+    assert main(["split", str(t / "m2.json"), "--recipe", rec, "--catalog", cat, "--out", str(t / "m3.json")]) == 0
+    assert main(["verify", str(t / "m3.json")]) == 0
+    assert main(["check-split", str(t / "m3.json"), "--catalog", cat]) == 0
+    assert main(["split", str(t / "m2.json"), "--recipe", rec, "--catalog", cat, "--out", str(t / "m3.json")]) == 1  # no overwrite
+    capsys.readouterr()
+    assert main(["progress", "--recipe", rec, str(t / "m3.json")]) == 0
+    assert '"effective_eligible": 60' in capsys.readouterr().out
+    tampered = json.loads((t / "m3.json").read_text())
+    tampered["rows"][0]["state"] = "rejected"
+    (t / "bad.json").write_text(json.dumps(tampered))
+    assert main(["verify", str(t / "bad.json")]) == 1
+
+
+def test_cli_strict_shortfall(tmp_path):
+    cat = R.load_json(CATALOG_PATH)
+    for s in cat["sources"]:
+        s["available_rows"] = 10
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps(cat))
+    assert main(["allocate", "--recipe", str(RECIPE_PATH), "--catalog", str(p), "--strict", "--out", str(tmp_path / "o.json")]) == 2
