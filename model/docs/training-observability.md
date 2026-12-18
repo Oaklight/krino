@@ -111,7 +111,12 @@ step extras and shard payload also record `optimizer_precision` (mode
 `fp32-native`, `fp32-master`, `bf16-legacy` or `not_used_eval_only`, plus the
 memory plan when checked) and the shard payload records
 `optimizer_state_dtypes`; a full-FT bf16 run with `--optimizer-precision auto`
-refuses an unsafe fp32-master memory plan before training starts. Credential-like keys
+refuses an unsafe fp32-master memory plan before training starts. With
+`--fsdp2`, the same reports carry `fsdp2: true`, `sharding: "fsdp2"`, a
+`sharding_report` (blocks, mesh, local/global parameter elements), and the
+payload records `fsdp2_enabled`, `fsdp2`, `weights_format:
+"fsdp2_full_state_dict"` and `weights_dtype: "float32"` when rank 0 saves the
+gathered checkpoint. Credential-like keys
 (`api_key`, `auth_token`, `password`, `secret`, `credential`, and hyphenated
 variants) are removed recursively; token-count keys such as
 `max_batch_tokens` and `token_counts` are kept. Absolute paths are reduced to

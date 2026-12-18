@@ -44,6 +44,7 @@ from model.training.observability import (
     dataset_fingerprint,
 )
 from model.training.precision import OptimizerMemoryError, build_optimizer
+from model.training import fsdp2 as fsdp2_runtime
 
 POLARITY_MARK = "\nQuestion: "
 OPTION_MARK = "\nDoes this option correctly answer the question?"
@@ -780,8 +781,14 @@ def code_logits(model, tokenizer, prompt: str, code_ids, device) -> list[float]:
     return [float(v) for v in values]
 
 
-def evaluate(model, tokenizer, rows, code_ids, device, limit=None):
+def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
+             sync_rows=None, dummy_row=None):
     """Accuracy and calibration bins per row, natural-order index chosen.
+
+    ``sync_rows`` pads the number of model forwards to the global maximum on
+    every rank with extra forwards on ``dummy_row`` (result ignored). FSDP2
+    all-gathers parameters inside each forward, so ranks with unequal validation
+    shards must issue the same number of forwards or the group deadlocks.
 
     The bins are keyed by question type and option count and hold
     ``[rows, correct]`` per confidence decile. They are counts, so shards add:
@@ -808,8 +815,21 @@ def evaluate(model, tokenizer, rows, code_ids, device, limit=None):
     per_item = []
     bins = {}
     bin_sources = {"by_source": {}, "by_type": {}}
+    row_list = rows[:limit] if limit else rows
+    total_forwards = max(len(row_list), int(sync_rows or 0))
+    if total_forwards > len(row_list):
+        if dummy_row is None:
+            if not row_list:
+                raise ValueError(
+                    "dummy_row is required when sync_rows exceeds empty rows")
+            dummy_row = row_list[0]
     with torch.inference_mode():
-        for row in (rows[:limit] if limit else rows):
+        for row_index in range(total_forwards):
+            if row_index >= len(row_list):
+                code_logits(model, tokenizer, prompt_of(dummy_row),
+                            {c: code_ids[c] for c in dummy_row.codes}, device)
+                continue
+            row = row_list[row_index]
             values = code_logits(model, tokenizer, prompt_of(row),
                                  {c: code_ids[c] for c in row.codes}, device)
             chosen = choose_option(values, list(range(len(values))))
@@ -1252,6 +1272,14 @@ def main() -> int:
         help="override the fp32-master preflight memory reserve "
         "(default: max(4 GiB, one third of device memory))",
     )
+    parser.add_argument(
+        "--fsdp2",
+        action="store_true",
+        help="prototype full-FT FSDP2 sharding: shard decoder blocks and root, "
+        "keep fp32 sharded master parameters and AdamW moments, run bf16 "
+        "compute with fp32 gradient reduction, and skip the manual DP "
+        "gradient all-reduce; requires --full-ft and --world > 1",
+    )
     parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch-rows", type=int, default=8)
     parser.add_argument("--rank", type=int, default=int(os.environ.get("RANK", "0")))
@@ -1454,13 +1482,29 @@ def main() -> int:
         # A cap is only a full-fine-tuning backstop: it would silently change
         # the LoRA ladder's row set, which is already on record.
         args.max_row_tokens = 4096 if args.full_ft else 0
+    if args.fsdp2:
+        if not args.full_ft:
+            raise SystemExit(
+                "--fsdp2 currently supports full fine-tuning only; add "
+                "--full-ft (LoRA/head training keeps the DP path)"
+            )
+        if args.world <= 1:
+            raise SystemExit(
+                "--fsdp2 requires --world > 1; a single process has nothing "
+                "to shard and keeps the existing path"
+            )
+        if args.optimizer_precision == "bf16-legacy":
+            raise SystemExit(
+                "--fsdp2 keeps fp32 sharded master parameters and does not "
+                "accept --optimizer-precision bf16-legacy"
+            )
 
-    if args.world > 1:
-        dist.init_process_group("nccl")
     local_rank = int(os.environ.get("LOCAL_RANK", str(args.rank)))
     device = args.device or f"cuda:{local_rank}"
     if device.startswith("cuda"):
         torch.cuda.set_device(local_rank)
+    if args.world > 1:
+        dist.init_process_group("nccl")
     torch.manual_seed(args.seed)
 
     # Pin the inputs before reading them: a swapped plan must stop the run at
@@ -1524,6 +1568,23 @@ def main() -> int:
     trainable = [p for p in model.parameters() if p.requires_grad]
     print(f"rank {args.rank}: trainable {sum(p.numel() for p in trainable)}", flush=True)
 
+    fsdp2_report = None
+    fsdp2_preflight = None
+    fsdp2_converted = 0
+    if args.fsdp2:
+        # Measure free memory after the bf16 model is loaded and before the
+        # fp32 master conversion; the plan lives in the same metadata field as
+        # the DP fp32-master preflight.
+        fsdp2_preflight = fsdp2_runtime.preflight_fsdp2_memory(
+            trainable, device, args.world, args.optimizer_memory_reserve_gib)
+        if not fsdp2_preflight["ok"]:
+            raise SystemExit(
+                fsdp2_runtime.memory_error_message(fsdp2_preflight))
+        # Promote before the strict weight load so an fp32 FSDP2 checkpoint
+        # restores exact master values; a bf16 checkpoint copies into fp32.
+        fsdp2_converted = fsdp2_runtime.promote_trainable_to_fp32(model)
+        trainable = [p for p in model.parameters() if p.requires_grad]
+
     weights_loaded_sha = None
     if args.load_weights is not None:
         # Strict load: a partial match would score a model nobody saved.
@@ -1537,6 +1598,15 @@ def main() -> int:
         print(f"rank {args.rank}: loaded weights {args.load_weights} "
               f"sha256 {weights_loaded_sha[:16]}", flush=True)
 
+    if args.fsdp2:
+        fsdp2_report = fsdp2_runtime.shard_model(
+            model, device=device, world_size=args.world)
+        fsdp2_report["converted_to_fp32_elements"] = fsdp2_converted
+        trainable = [p for p in model.parameters() if p.requires_grad]
+        print(f"rank {args.rank}: fsdp2 sharded blocks "
+              f"{fsdp2_report['sharded_blocks']} global elements "
+              f"{fsdp2_report['global_parameter_elements']} local elements "
+              f"{fsdp2_report['local_parameter_elements_this_rank']}", flush=True)
 
     model.train()
     try:
@@ -1552,6 +1622,14 @@ def main() -> int:
         )
     except OptimizerMemoryError as error:
         raise SystemExit(str(error)) from error
+    if args.fsdp2:
+        optimizer_precision_report = fsdp2_runtime.annotate_optimizer_report(
+            optimizer_precision_report,
+            trainable=trainable,
+            world_size=args.world,
+            sharding_report=fsdp2_report,
+            memory_plan=fsdp2_preflight,
+        )
     print(f"rank {args.rank}: optimizer precision "
           f"{optimizer_precision_report['mode']}", flush=True)
 
@@ -1590,7 +1668,7 @@ def main() -> int:
                     f"a train row of {longest_kept} tokens is above the "
                     f"largest bucket {max(args.bucket_list)}; raise "
                     f"--bucket-tokens or lower --max-row-tokens")
-    if args.bucket_list and not args.eval_only:
+    if args.bucket_list and not args.eval_only and not args.fsdp2:
         # A shape is cheap only after it has been seen, and that first cost is
         # per process, not per step. One forward and backward per bucket at the
         # exact shape the step will use pays it here, where it can be timed and
@@ -1754,6 +1832,7 @@ def main() -> int:
             rank=args.rank,
             extra={
                 "full_ft": bool(args.full_ft),
+                "fsdp2": fsdp2_report,
                 "optimizer_precision": optimizer_precision_report,
                 "score_loss": args.score_loss,
                 "score_target": args.score_target,
@@ -1827,6 +1906,21 @@ def main() -> int:
     if args.val_limit:
         val_shard = val_shard[: args.val_limit]
 
+    def synced_evaluate():
+        if not args.fsdp2:
+            return evaluate(model, tokenizer, val_shard, code_ids, device)
+        count = torch.tensor([len(val_shard)], dtype=torch.long, device=device)
+        dist.all_reduce(count, op=dist.ReduceOp.MAX)
+        dummy_row = (
+            val_shard[0] if val_shard
+            else (val_rows[0] if val_rows
+                  else (train_rows[0] if train_rows else None))
+        )
+        return evaluate(
+            model, tokenizer, val_shard, code_ids, device,
+            sync_rows=int(count.item()), dummy_row=dummy_row,
+        )
+
     def evaluate_checkpoint(step):
         """Score one in-training checkpoint and record it with its weights.
 
@@ -1845,8 +1939,7 @@ def main() -> int:
         """
         failed = torch.tensor([0.0], device=device)
         try:
-            counts, per_item, bins, bin_sources = evaluate(
-                model, tokenizer, val_shard, code_ids, device)
+            counts, per_item, bins, bin_sources = synced_evaluate()
             record = {"step": step, "rank": args.rank, "val_counts": counts,
                       "val_items": per_item, "ece_bins": bins,
                       "ece_bins_population": BIN_POPULATION,
@@ -1855,14 +1948,28 @@ def main() -> int:
                       "val_source": val_source,
                       "weights_path": None, "weights_sha256": None,
                       "weights_bytes": None}
+            fsdp2_state = None
+            if args.fsdp2 and args.save_weights:
+                fsdp2_state = fsdp2_runtime.full_state_dict(model)
+                record["weights_format"] = "fsdp2_full_state_dict"
+                record["weights_dtype"] = "float32"
             if args.rank == 0:
-                record["jevbench"] = evaluate_jevbench(model, tokenizer,
-                                                       code_ids, device)
+                if args.fsdp2:
+                    record["jevbench"] = {
+                        "skipped": "fsdp2 prototype: rank-0-only JevBench "
+                                   "forwards were not run"
+                    }
+                else:
+                    record["jevbench"] = evaluate_jevbench(
+                        model, tokenizer, code_ids, device)
                 if args.save_weights:
                     path = args.output / f"weights_step{step}.pt"
-                    torch.save({key: value.detach().cpu()
-                                for key, value in model.state_dict().items()},
-                               path)
+                    state = (
+                        fsdp2_state if args.fsdp2
+                        else {key: value.detach().cpu()
+                              for key, value in model.state_dict().items()}
+                    )
+                    torch.save(state, path)
                     record["weights_path"] = str(path)
                     record["weights_sha256"] = file_sha256(path)
                     record["weights_bytes"] = path.stat().st_size
@@ -2195,7 +2302,7 @@ def main() -> int:
                                                  - grad_prep_started)
                     grad_params = optimizer.gradient_params
                 arrival = None
-                if args.world > 1:
+                if args.world > 1 and not args.fsdp2:
                     if profile is not None:
                         synchronise(device)
                         arrival = time.perf_counter()
@@ -2513,8 +2620,7 @@ def main() -> int:
               f"{json.dumps(profile_payload['mean_seconds_this_rank'])}", flush=True)
 
     # Validation on the same stride the periodic checkpoints scored.
-    counts, per_item, ece_bins, bin_sources = evaluate(
-        model, tokenizer, val_shard, code_ids, device)
+    counts, per_item, ece_bins, bin_sources = synced_evaluate()
     # Two counts that can disagree, because one comes from the rows handed to
     # evaluate and the other from the rows it binned. If the filter drops or
     # admits the wrong family, the payload carries both numbers and a mismatch.
@@ -2550,6 +2656,8 @@ def main() -> int:
                "eval_plan_sha256_expected": args.eval_plan_sha256,
                "model": args.model,
                "full_ft": args.full_ft, "grad_bucket_mb": args.grad_bucket_mb,
+               "fsdp2_enabled": bool(args.fsdp2),
+               "fsdp2": fsdp2_report,
                "optimizer_precision": optimizer_precision_report,
                "optimizer_state_dtypes": sorted({
                    str(value.dtype)
@@ -2578,6 +2686,7 @@ def main() -> int:
                "composition_per_step": composition_per_step,
                "bucketing": ({
                    "widths": list(args.bucket_list),
+                   "prewarm_skipped_fsdp2": bool(args.fsdp2),
                    "prewarm_seconds_this_rank": prewarm_seconds,
                    "prewarm_shapes_this_rank": prewarm_shapes,
                    "groups_per_step": bucket_groups,
@@ -2663,22 +2772,41 @@ def main() -> int:
     # a disk-full or a failed JevBench read must reach every rank as an abort,
     # not leave the peers waiting for the launcher to notice.
     failed = torch.tensor([0.0], device=device)
+    final_state = None
+    if args.save_weights:
+        try:
+            if args.fsdp2:
+                final_state = fsdp2_runtime.full_state_dict(model)
+            elif args.rank == 0:
+                final_state = {key: value.detach().cpu()
+                               for key, value in model.state_dict().items()}
+        except Exception as error:
+            failed.fill_(1.0)
+            print(f"rank {args.rank}: final weight gather failed: {error}",
+                  flush=True)
     if args.rank == 0:
         try:
-            payload["jevbench"] = evaluate_jevbench(model, tokenizer,
-                                                    code_ids, device)
+            if args.fsdp2:
+                payload["jevbench"] = {
+                    "skipped": "fsdp2 prototype: rank-0-only JevBench "
+                               "forwards were not run"
+                }
+            else:
+                payload["jevbench"] = evaluate_jevbench(model, tokenizer,
+                                                        code_ids, device)
             if args.save_weights:
                 # The full fine-tune's arm is its weights: without this file
                 # the cells cannot be re-scored on a later metric or shipped.
                 # Written before the payload so the digest it records covers
                 # these bytes.
                 weights_path = args.output / "weights.pt"
-                torch.save({key: value.detach().cpu()
-                            for key, value in model.state_dict().items()},
-                           weights_path)
+                torch.save(final_state, weights_path)
                 payload["weights_path"] = str(weights_path)
                 payload["weights_sha256"] = file_sha256(weights_path)
                 payload["weights_bytes"] = weights_path.stat().st_size
+                if args.fsdp2:
+                    payload["weights_format"] = "fsdp2_full_state_dict"
+                    payload["weights_dtype"] = "float32"
                 print(f"rank 0: saved weights {weights_path} "
                       f"sha256 {payload['weights_sha256'][:16]} "
                       f"bytes {payload['weights_bytes']}", flush=True)
@@ -2708,8 +2836,12 @@ def main() -> int:
     logger.close()
     print(f"rank {args.rank}: wrote {path}", flush=True)
     if args.rank == 0:
-        torch.save({"lora": {k: v.detach().cpu() for k, v in model.state_dict().items()
-                             if "lora" in k}}, args.output / "lora.pt")
+        if args.fsdp2:
+            torch.save({"lora": {}}, args.output / "lora.pt")
+        else:
+            torch.save({"lora": {k: v.detach().cpu()
+                                 for k, v in model.state_dict().items()
+                                 if "lora" in k}}, args.output / "lora.pt")
     if args.world > 1:
         dist.barrier()
         dist.destroy_process_group()

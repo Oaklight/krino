@@ -2871,3 +2871,109 @@ def test_empty_model_or_lora_targets_are_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", base + ["--model", "  "])
     with pytest.raises(SystemExit, match="--model"):
         module.main()
+
+
+def test_fsdp2_flag_refuses_unsupported_combinations(tmp_path, monkeypatch):
+    """The prototype is gated to multi-rank full-FT fp32-master only."""
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    base = [
+        "train_panel2_lora.py", "--plan", str(tmp_path / "missing.jsonl"),
+        "--output", str(tmp_path / "out"), "--device", "cpu",
+    ]
+    cases = [
+        (["--fsdp2", "--world", "2"], "--fsdp2 currently supports full"),
+        (["--fsdp2", "--full-ft", "--world", "1"], "--fsdp2 requires --world > 1"),
+        (["--fsdp2", "--full-ft", "--world", "2",
+          "--optimizer-precision", "bf16-legacy"],
+         "--fsdp2 keeps fp32 sharded master parameters"),
+    ]
+    for extra, match in cases:
+        monkeypatch.setattr(sys, "argv", base + extra)
+        with pytest.raises(SystemExit, match=match):
+            module.main()
+
+
+def test_fsdp2_main_skips_manual_reduce_and_records_sharded_state(
+    tmp_path, monkeypatch
+):
+    """Fake 2-rank full-FT main exercises FSDP2 wiring without a process group."""
+    import torch
+
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    records = [
+        _record(f"corpus:fs{index}", option, 1 if option == 0 else 0, "choice",
+                CHOICE_PREFIX, f"Option {option}.", 2)
+        for index in range(8) for option in (0, 1)
+    ]
+    plan = _write(tmp_path, records)
+    real_save = torch.save
+    fake = _fake_training_modules(module, monkeypatch)
+    fake.weight = torch.nn.Parameter(torch.zeros(1, dtype=torch.bfloat16))
+    monkeypatch.setattr(module.torch, "save", real_save)
+
+    def fake_shard(model, *, device, world_size, **kwargs):
+        params = [p for p in model.parameters() if p.requires_grad]
+        return {
+            "enabled": True,
+            "strategy": "fsdp2",
+            "world_size": world_size,
+            "device_type": "cpu",
+            "mesh_shape": [world_size],
+            "sharded_blocks": 1,
+            "root_sharded": True,
+            "master_weight_dtype": "float32",
+            "param_dtype": "bfloat16",
+            "reduce_dtype": "float32",
+            "output_dtype": "bfloat16",
+            "frozen_parameters_ignored": False,
+            "ignored_frozen_parameter_elements": 0,
+            "dtensor_parameter_count": 0,
+            "global_parameter_elements": sum(p.numel() for p in params),
+            "local_parameter_elements_this_rank": sum(p.numel() for p in params),
+        }
+
+    def fake_full_state(model):
+        return {key: value.detach().cpu().clone()
+                for key, value in model.state_dict().items()}
+
+    monkeypatch.setattr(module.fsdp2_runtime, "shard_model", fake_shard)
+    monkeypatch.setattr(module.fsdp2_runtime, "full_state_dict", fake_full_state)
+    original_evaluate = module.evaluate
+
+    def synced_evaluate(model, tokenizer, rows, code_ids, device, limit=None,
+                        sync_rows=None, dummy_row=None):
+        return original_evaluate(model, tokenizer, rows, code_ids, device,
+                                 limit=limit)
+
+    monkeypatch.setattr(module, "evaluate", synced_evaluate)
+
+    def fail_reduce(*args, **kwargs):
+        raise AssertionError("manual DP reduce must not run under FSDP2")
+
+    monkeypatch.setattr(module, "reduce_gradients", fail_reduce)
+    monkeypatch.setattr(sys, "argv", [
+        "train_panel2_lora.py", "--plan", str(plan),
+        "--output", str(tmp_path / "out"), "--world", "2", "--rank", "0",
+        "--device", "cpu", "--lr", "0.01", "--epochs", "1",
+        "--batch-rows", "2", "--full-ft", "--fsdp2", "--save-weights",
+        "--eval-every", "1", "--plan-unpermuted-noul",
+        "--frozen-loss-sample", "2",
+    ])
+    assert module.main() == 0
+    payload = json.loads((tmp_path / "out" / "shard_0.json").read_text())
+    assert payload["fsdp2_enabled"] is True
+    assert payload["fsdp2"]["strategy"] == "fsdp2"
+    assert payload["optimizer_precision"]["fsdp2"] is True
+    assert payload["optimizer_precision"]["mode"] == "fp32-master"
+    assert payload["optimizer_precision"]["sharding"] == "fsdp2"
+    assert payload["optimizer_precision"]["optimizer_state_dtype"] == "float32"
+    assert payload["weights_format"] == "fsdp2_full_state_dict"
+    assert payload["weights_dtype"] == "float32"
+    assert payload["weights_path"] is not None
+    assert (tmp_path / "out" / "weights.pt").exists()
+    checkpoint = json.loads(
+        (tmp_path / "out" / "checkpoint_1_shard_0.json").read_text()
+    )
+    assert checkpoint["weights_format"] == "fsdp2_full_state_dict"
+    assert checkpoint["jevbench"]["skipped"].startswith("fsdp2 prototype")
+    assert fake.weight.dtype == torch.float32
