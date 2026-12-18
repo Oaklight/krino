@@ -64,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--split-salt", help="override split.salt of the in-pool hash split (pilot runs without a whitelist)"
     )
+    ap.add_argument("--seed", type=int, help="override budget.seed (row order, head init, shuffle checks)")
     ap.add_argument("--backbone", help="override config backbone (e.g. a local tiny model)")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--fixture", type=int, metavar="N", help="synthetic smoke fixture with N items")
@@ -101,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
         budget.steps = args.steps
     if args.batch_size:
         budget.batch_size = args.batch_size
+    if args.seed is not None:
+        budget.seed = args.seed
     for lr_name in ("lr_head", "lr_marker", "lr_lora"):
         if getattr(args, lr_name) is not None:
             setattr(budget, lr_name, getattr(args, lr_name))
