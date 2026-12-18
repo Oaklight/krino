@@ -1,0 +1,115 @@
+# V3 data recipe and batch registry
+
+Stdlib-only core for building the V3 training set. It plans and tracks data. It
+holds no rows, and a plan is never an acquisition. Nothing here reads or writes
+the pinned V2 plans or the canonical corpus.
+
+## Policy (owner-approved)
+
+- Three mutually exclusive task types: choice 45%, noul 30%, score 25%.
+  First target is 20,000 effective eligible rows, 9,000 / 6,000 / 5,000.
+  The target is a target. The registry never invents rows to reach it.
+- `tool_api` is an orthogonal capability tag on rows and sources. It takes no
+  quota and is not a fourth task type.
+- Benchmark families are `evaluation_only` in every split, including public
+  train splits and derivatives. This is a hard fail-closed gate, separate from
+  license and from exact dedup. A source is training-eligible only if
+  `source_kind` is allowed, `benchmark_family` is null, and `benchmark_screen`
+  has `verdict: not_benchmark` with evidence. Missing or unknown fails closed.
+  A `synthetic_derived` source must list `derived_from`, and an uncleared or
+  denylisted ancestor excludes it. Name matching uses tokens, so `mmlu_train`
+  is caught and `search_api` is not caught by `ARC`.
+- Preferred sources: raw operational data, public API/tool specs and docs,
+  authentic workflow records with license and provenance, independently
+  verified labels.
+- Effective eligible = `accepted` and not `protected_eval`. Rows that are only
+  candidates, quarantined or rejected never count.
+
+## Files
+
+| File | Role |
+|---|---|
+| `recipe.v3.0.json` | the versioned recipe; its sha256 is pinned in `recipe.v3.0.sha256` |
+| `recipe.schema.json` | vocabulary and the invariants (enums are tested against code) |
+| `recipe.py` | validation, benchmark gate, deterministic allocation, candidate order |
+| `registry.py` | manifests, lifecycle, screening, cluster-first split, progress, select |
+| `__main__.py` | CLI |
+| `example/catalog.example.json` | ILLUSTRATIVE placeholder sources, none real |
+| `example/allocation.example.json` | plan from the example catalog: 20,000 planned, 0 acquired |
+
+A changed recipe is a new file (`recipe.v3.1.json`) with its own hash. Do not edit
+`v3.0`; the test fails.
+
+## Allocation
+
+1. Task quotas are exact from the mix (`int(target * share)`).
+2. Per source cap = min(`max_rows`, `available_rows`, 30% of the task quota,
+   10% of the target). Both shares are recipe defaults and a source can lower them.
+3. Quota goes to sources in proportion to `weight`, with largest-remainder
+   rounding and ties broken by source id. A capped source's excess flows to the rest.
+4. A shortfall is reported per task (`--strict` exits 2). It is never filled.
+5. Sources that fail the benchmark gate, the license policy (allowed:
+   permissive, restrictive; unresolved and prohibited get nothing) or are
+   `eval_only` get no quota, and the plan lists each with its gate.
+
+Candidate order: `sha256(seed|source_id|row_id)`. It does not depend on input
+order, and `select` takes the first N per source in that order.
+
+## Batch lifecycle
+
+Row states: `candidate -> accepted | quarantined | rejected`;
+`quarantined -> accepted | rejected`; `accepted -> quarantined | rejected`;
+`rejected` is terminal. Every move needs a reason. Accept needs a cluster id,
+so `screen` runs first.
+
+A manifest holds ids and hashes only. Its `manifest_sha256` covers all other
+fields. Each change writes a new manifest with `parent_sha256` and a `changes`
+list. Writers never overwrite a file, and `verify` re-hashes.
+
+```bash
+python -m data.v3 validate-recipe data/v3/recipe.v3.0.json --denylist benchmark_families.json
+python -m data.v3 allocate --recipe R --catalog C --out plan.json [--strict]
+python -m data.v3 build-batch --recipe R --catalog C --batch-id b1 --intake DIR --out m0.json
+python -m data.v3 screen m0.json --recipe R --protected-hashes protected_hashes.txt \
+    [--known-manifest earlier.json] --out m1.json
+python -m data.v3 transition m1.json --to accepted --all-in-state candidate --reason "..." --out m2.json
+python -m data.v3 split m2.json --recipe R --catalog C --out m3.json
+python -m data.v3 check-split m3.json --catalog C --protected-hashes protected_hashes.txt
+python -m data.v3 progress --recipe R --plan plan.json m3.json
+python -m data.v3 select --recipe R --plan plan.json m3.json
+```
+
+`build-batch` quarantines, with a reason, every row of a source that fails a
+gate and every row that names a `benchmark_family`. `screen` clusters rows (exact
+duplicates, plus intake `cluster_id` hints, merged), rejects exact duplicates
+(first in candidate order wins, also against `--known-manifest`), and
+quarantines a whole cluster that holds a protected hash. Near-duplicate clusters
+stay whole; they are not thinned.
+
+## Split and protected evaluation
+
+The split unit is the cluster. A cluster goes whole to `eval` or `train` by a
+seeded hash of its id (`eval_fraction` 0.05; the fraction is per cluster, so
+row counts are approximate). A cluster that holds any row of an `eval_only`
+source goes whole to `protected_eval`. A split never changes once set.
+`check-split` fails if a cluster or a content hash spans two splits, if an
+`eval_only` source or a protected hash is in train, or if an accepted row has no split.
+
+## Interface with the other V3 workers
+
+Intake directory (frozen with the intake worker): `rows.jsonl`
+(`TypedQuestion.to_dict()`), `meta.jsonl` keyed by `id`, `quarantine.jsonl`,
+`manifest.json`, plus `protected_hashes.txt` and `benchmark_families.json`.
+
+- Registry key: `id` (stored as `row_id`). Content identity: `norm_sha256`.
+- `meta.jsonl` fields read: `source` (= `source_id`), `task_type`, `norm_sha256`,
+  `tool_api` (bool, becomes tag), `cluster_id`, `benchmark_family`,
+  `provenance_tier`. `order_seed` is ignored; order comes from the recipe seed.
+- `license_status` vocabulary: permissive, restrictive, unresolved, prohibited.
+- `quarantine.jsonl` lines need `id`, `source`, `task_type`, `reason`, `norm_sha256`.
+- `validate-recipe --denylist` fails when intake's family list differs from the recipe's.
+- Evaluation holds: the `eval` and `protected_eval` splits, and every benchmark
+  family, are never training data. Evaluation consumers read `split` from the manifests.
+
+The example catalog is a placeholder to exercise the allocator. No source in it
+is real, and "20,000 planned" is not "20,000 acquired".

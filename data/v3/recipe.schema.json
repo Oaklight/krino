@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Krino V3 data recipe and batch registry vocabulary",
+  "description": "Documentation schema. Enforcement is in data/v3/recipe.py; tests/test_v3_registry.py checks that these enums match the code.",
+  "$defs": {
+    "task_type": {"enum": ["choice", "noul", "score"]},
+    "capability_tag": {"enum": ["tool_api"]},
+    "license_verdict": {"enum": ["permissive", "restrictive", "unresolved", "prohibited"]},
+    "provenance_tier": {"enum": ["gold", "execution", "teacher"]},
+    "source_kind": {"enum": ["operational_record", "api_tool_spec", "documentation", "workflow_record", "verified_label_set", "synthetic_derived"]},
+    "benchmark_verdict": {"enum": ["not_benchmark", "benchmark_family", "unknown"]},
+    "row_state": {"enum": ["candidate", "quarantined", "accepted", "rejected"]},
+    "split": {"enum": ["train", "eval", "protected_eval"]}
+  },
+  "type": "object",
+  "required": ["schema_version", "recipe_id", "version", "target_rows", "task_mix", "capability_tags", "default_caps", "license_policy", "benchmark_exclusion", "candidate_order", "exact_dedup", "split", "protected_eval"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "target_rows": {"type": "integer", "minimum": 1},
+    "task_mix": {
+      "type": "object",
+      "description": "Mutually exclusive; shares sum to 1; capability tags are never keys.",
+      "required": ["choice", "noul", "score"],
+      "additionalProperties": false,
+      "properties": {"choice": {"type": "number"}, "noul": {"type": "number"}, "score": {"type": "number"}}
+    },
+    "benchmark_exclusion": {
+      "type": "object",
+      "required": ["fail_closed", "applies_to_all_splits", "derivatives_inherit", "allowed_source_kinds", "denylist_families"],
+      "properties": {"fail_closed": {"const": true}, "applies_to_all_splits": {"const": true}, "derivatives_inherit": {"const": true}}
+    },
+    "split": {"type": "object", "required": ["unit", "eval_fraction", "seed"], "properties": {"unit": {"const": "cluster"}}},
+    "protected_eval": {"type": "object", "required": ["never_in_train"], "properties": {"never_in_train": {"const": true}}}
+  }
+}
