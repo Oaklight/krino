@@ -2021,6 +2021,62 @@ def test_frozen_reference_handles_an_empty_local_shard(tmp_path):
             assert item["block"][kind][1] == expected_block[kind][1]
 
 
+def test_frozen_reference_equal_forwards_pads_dummy_on_short_or_empty_shard(
+    monkeypatch
+):
+    """FSDP2 needs every rank to issue the same forward count; dummy is ignored.
+
+    world=2 over one row leaves rank 1 with an empty shard and world=2 over
+    three rows gives rank 1 a one-row shard while rank 0 has two. Without the
+    equal_forwards guard those ranks skip a forward that FSDP2 all-gathers
+    inside, deadlocking the group. The guard runs an ignored dummy forward on
+    the short rank and never adds it to the loss sums or type counts.
+    """
+    from model.scripts.train_panel2_lora import (
+        frozen_reference_losses, target_loss,
+    )
+
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    monkeypatch.setattr(module.dist, "all_reduce", lambda *a, **k: None)
+    model = _tiny_lm().eval()
+    tokenizer = _CharTokenizer()
+    code_ids = {"+": 0, "-": 1}
+    row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
+
+    calls = []
+    original = model.forward
+
+    def counting(*args, **kwargs):
+        calls.append(tuple(kwargs["input_ids"].shape))
+        return original(*args, **kwargs)
+
+    model.forward = counting
+    rows = _batch_rows(1)
+    mean, block, local_rows = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=1, world=2, equal_forwards=True)
+    assert local_rows == 0
+    assert len(calls) == 1, "empty rank must still issue the FSDP2 forward"
+    assert all(entry[1] == 0 for entry in block.values())
+
+    calls.clear()
+    mean_default, block_default, local_default = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=1, world=2)
+    assert local_default == 0 and len(calls) == 0, (
+        "the non-FSDP2 path keeps its old no-forward empty shard behavior")
+
+    calls.clear()
+    uneven = _batch_rows(3)
+    mean, block, local_rows = frozen_reference_losses(
+        model, tokenizer, uneven, code_ids, "cpu", row_loss,
+        rank=1, world=2, equal_forwards=True)
+    assert local_rows == 1
+    assert len(calls) == 2, "short rank pads up to the longer rank's 2 forwards"
+    assert sum(entry[1] for entry in block.values()) == 1, (
+        "the dummy forward must not enter the loss blocks")
+
+
 def test_chunk_pad_power_of_two_gradients_match_the_serial_path():
     """Power-of-two padded chunks give the same gradient as one-row forwards."""
     import torch
@@ -3458,6 +3514,7 @@ def test_fsdp2_main_skips_manual_reduce_and_records_sharded_state(
     payload = json.loads((tmp_path / "out" / "shard_0.json").read_text())
     assert payload["fsdp2_enabled"] is True
     assert payload["fsdp2"]["strategy"] == "fsdp2"
+    assert payload["frozen_reference"]["equal_rank_forwards"] is True
     assert payload["optimizer_precision"]["fsdp2"] is True
     assert payload["optimizer_precision"]["mode"] == "fp32-master"
     assert payload["optimizer_precision"]["sharding"] == "fsdp2"

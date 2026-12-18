@@ -604,7 +604,8 @@ def next_power_of_two_width(width: int, minimum: int = 16) -> int:
 
 
 def frozen_reference_losses(model, tokenizer, rows, code_ids, device,
-                            row_loss_of, rank: int = 0, world: int = 1):
+                            row_loss_of, rank: int = 0, world: int = 1,
+                            equal_forwards: bool = False):
     """Evaluate the frozen reference sample under no_grad, sharded across ranks.
 
     Every row is forwarded alone at its own exact token width, with the same
@@ -620,13 +621,36 @@ def frozen_reference_losses(model, tokenizer, rows, code_ids, device,
     convention: a padded batch changes the attention kernel's tiling and can
     shift bf16 logits by up to roughly 0.125, so batching the reference is not
     a numerical no-op. Sharding changes only the float64 summation order.
+
+    ``equal_forwards=True`` pads every rank to the same number of model
+    forwards, issuing an ignored dummy forward for the shortfall. FSDP2
+    all-gathers parameters inside each forward, so a rank whose shard is empty
+    or shorter than another rank's must still run the same collective count or
+    the group deadlocks. The dummy row is never added to the loss sums or
+    counts. Under FSDP2 callers must pass ``equal_forwards=True`` whenever
+    ``len(rows)`` is not evenly divisible by ``world`` (including a sample
+    smaller than ``world``); the normal shared-shard case adds no work.
     """
     kinds = sorted({row.q_type for row in rows})
     local_rows = rows[rank::world] if world > 1 else list(rows)
+    total_forwards = (
+        max(len(local_rows), (len(rows) + world - 1) // world)
+        if equal_forwards and world > 1 else len(local_rows)
+    )
+    dummy_row = rows[0] if total_forwards > len(local_rows) and rows else None
     local_sum = 0.0
     block = {kind: [0.0, 0] for kind in kinds}
     with torch.no_grad():
-        for row in local_rows:
+        for index in range(total_forwards):
+            if index >= len(local_rows):
+                # Collective-participation forward only; its logits and loss
+                # are ignored and never enter the sums below.
+                row = dummy_row
+                prompt = prompt_of(row)
+                code_tensor(model, tokenizer, prompt, row.codes, code_ids,
+                            device)
+                continue
+            row = local_rows[index]
             prompt = prompt_of(row)
             encoded = encode_prompt(tokenizer, prompt, device)
             values = code_tensor(model, tokenizer, prompt, row.codes,
@@ -1853,7 +1877,8 @@ def main() -> int:
         frozen_mean, frozen_block, frozen_rows_this_rank = (
             frozen_reference_losses(
                 model, tokenizer, sample, code_ids, device, row_loss,
-                rank=args.rank, world=args.world))
+                rank=args.rank, world=args.world,
+                equal_forwards=bool(args.fsdp2)))
         # The sample's identity, so the three arms' references can be shown
         # comparable rather than assumed to be: same plan, same order, same
         # row ids in the same sequence. The hash and the row count describe
@@ -2847,6 +2872,7 @@ def main() -> int:
                    "exact_row_width": True,
                    "shard_across_ranks": args.world > 1,
                    "rows_this_rank": frozen_rows_this_rank,
+                   "equal_rank_forwards": bool(args.fsdp2),
                    "sample_identity": "global first --frozen-loss-sample "
                                        "train rows in plan order",
                } if frozen_rows_this_rank is not None else None)}
