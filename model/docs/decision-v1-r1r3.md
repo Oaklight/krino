@@ -319,10 +319,55 @@ arms over r1.
   66-81%, far above the expectation, and order-averaged accuracy is near the position
   prior. This is the largest finding: with candidate order fixed during training,
   the single-pass readout mostly keys on position. A candidate-order-shuffled training
-  arm is the obvious next experiment; it was not run.
+  control was then run; see the H4 control section.
 * **Other.** None of the pre-registered branches covered "effect sign depends on
   the population" (H1) or "effect size not stable across seeds" (H2, H3); both are
   reported as observed, without picking the more favourable population.
+
+## H4 control: candidate-order-shuffled training (two seeds)
+
+Same pool, eval file, pins, backbone, 600-step budget, learning rates and seeds as
+above; the only change is `--shuffle-train-candidates` (each training item's
+candidates are permuted anew at every step, a pure function of seed, step and id; the
+gold index and teacher vector follow the permutation; the row order is unchanged;
+eval order is untouched). Code commit c32bf71, outputs in separate run roots, numbers in
+`model/experiments/joint_r1r3_shuffle_control_results.json`. A test that disables the
+shuffle fails (mutation checked).
+
+| Arm | acc fixed (s42 / s43) | acc shuffled (s42 / s43) | order-avg acc fixed | order-avg acc shuffled | flip(rev) fixed | flip(rev) shuffled |
+|---|---|---|---|---|---|---|
+| r1 | 0.436 / 0.433 | 0.415 / 0.405 | 0.384 / 0.405 | 0.416 / 0.412 | 0.77 / 0.68 | 0.47 / 0.71 |
+| r2 | 0.459 / 0.466 | 0.422 / 0.410 | 0.397 / 0.399 | 0.437 / 0.420 | 0.75 / 0.74 | 0.59 / 0.73 |
+| r2_kl | 0.447 / 0.426 | 0.416 / 0.395 | 0.409 / 0.404 | 0.410 / 0.421 | 0.73 / 0.81 | 0.73 / 0.76 |
+| r3 | 0.508 / 0.485 | 0.470 / 0.436 | 0.440 / 0.420 | 0.464 / 0.445 | 0.66 / 0.76 | 0.57 / 0.65 |
+
+Paired, shuffled minus fixed, original-order accuracy on the full set: r1 -2.1 / -2.8
+pp, r2 -3.7 / -5.6, r2_kl -3.1 / -3.1, r3 -3.9 / -4.9; every CI excludes 0 (eval items
+only). On the cluster-disjoint subset the effect is mixed (r3 -7.6 then -0.2 pp, r2
+-1.8 then +0.6, r2_kl -3.1 then -5.4, r1 -5.2 then +0.2).
+
+Reading, within this pool and two seeds:
+
+* Part of the fixed-order accuracy was a positional shortcut. Removing it costs 2-6
+  pp of original-order accuracy in every arm and both seeds. After shuffling, r1,
+  r2 and r2_kl sit at or below the position prior (0.423) on original-order
+  accuracy, so they show no content signal above that prior in this budget; only r3
+  (0.470 / 0.436) is clearly above it in seed 42.
+* The position-neutral measure, order-averaged accuracy, rises with shuffling in 8 of
+  8 arm-seed cells, but r2_kl seed 42 only by 0.06 pp. Gains run from 0.06 to 4 pp,
+  partly inside the seed band.
+* Order dependence is reduced but not removed: reversal flip rate falls in 7 of 8
+  cells (0.77 to 0.47 for r1 seed 42 is the largest drop) but stays at 47-76%. r2_kl
+  barely moves. r2_kl also trains on teacher vectors that were produced for one
+  fixed order, which this control does not test.
+* The H2 ordering holds under shuffling: r3 - r2 is +4.7 and +2.5 pp (CIs exclude 0).
+  The H1 gain disappears: r2 - r1 is +0.7 and +0.5 pp (CIs include 0), which
+  suggests the fixed-order r2 > r1 gap was partly the head exploiting position. The
+  H3 sign repeats (r2_kl - r2 -0.6 and -1.5 pp).
+* This does not show that a causal single-pass readout can be made order-invariant by
+  shuffling at 600 steps; it shows the training-time shortcut is real and that the
+  residual order dependence is large. Untested remedies: longer budget, order-
+  symmetrised inference (average over permutations), or a bidirectional candidate block.
 
 ## Not done / gates
 
@@ -339,9 +384,9 @@ arms over r1.
   exploratory numbers must not be compared with a formal P2 number.
 * Not compared against Track A2's panel-2 readout (a different architecture on the
   Reranker checkpoint); this matrix does not duplicate it.
-* Needed before any stronger claim: more seeds (the band above is two points), an
-  order-shuffled training arm, an lr sweep per arm, and a teacher calibration
-  control.
+* Needed before any stronger claim: more seeds (the band above is two points), a
+  longer-budget shuffled arm, permutation-averaged inference, an lr sweep per arm, and
+  a teacher calibration control.
 
 ## Hypotheses and decision rules (declared before any real-data run)
 
