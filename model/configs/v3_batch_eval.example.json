@@ -1,0 +1,30 @@
+{
+  "schema": "krino.v3.batch_eval_spec/1",
+  "experiment_id": "v3-batch-eval-example",
+  "recipe": {
+    "task_mix": {"choice": "0.45", "noul": "0.30", "score": "0.25"},
+    "eligible_target_rows": 20000,
+    "tool_api_orthogonal": true
+  },
+  "budget": {"optimizer_steps": 300, "tokens_per_step": 65536, "token_tolerance": "0.01"},
+  "seeds": [0, 1, 2],
+  "base_registry_batch_id": "B0",
+  "batches": [
+    {"batch_id": "B1", "kind": "choice", "registry_batch_id": "B1", "budget_fraction": "0.10", "target_metric": "task:choice"},
+    {"batch_id": "B2", "kind": "noul", "registry_batch_id": "B2", "budget_fraction": "0.10", "target_metric": "task:noul"},
+    {"batch_id": "B3", "kind": "score", "registry_batch_id": "B3", "budget_fraction": "0.10", "target_metric": "task:score"},
+    {"batch_id": "B4", "kind": "tool_api", "registry_batch_id": "B4", "budget_fraction": "0.05", "target_metric": "slice:tool_api"}
+  ],
+  "combined": {"batch_id": "B5", "members": ["B1", "B2", "B3", "B4"], "target_metric": "macro"},
+  "modes": ["replace", "expand"],
+  "tokenizer": {"id": "PLACEHOLDER-tokenizer-id", "revision": "PLACEHOLDER-revision"},
+  "evaluation": {
+    "selection_split": "eval",
+    "permutations": ["reverse", "rotate1", "seeded0"],
+    "permuted_tasks": ["choice"],
+    "n_bins": 10,
+    "bootstrap": {"n": 2000, "seed": 0}
+  },
+  "benchmark_denylist": [],
+  "thresholds": {}
+}

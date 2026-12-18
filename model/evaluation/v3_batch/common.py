@@ -1,0 +1,107 @@
+"""Shared constants, errors and hashing for the V3 batch evaluation framework.
+
+Vocabulary matches the registry (``data/v3/recipe.py``): three mutually
+exclusive task types, ``tool_api`` as an orthogonal capability tag that never
+takes task quota, and the split names ``train``, ``eval`` and ``protected_eval``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+TASKS = ("choice", "noul", "score")
+TOOL_TAG = "tool_api"
+IDENTITY_PERM = "identity"
+
+# The only split this framework reads.  ``dev`` is accepted as a spelling of
+# the registry's ``eval`` split for development-set files that predate it.
+DEV_SPLITS = frozenset({"eval", "dev"})
+# Named so a rejected row says why.  Any split not in DEV_SPLITS is refused
+# whether or not it appears here; this list only improves the message.
+SEALED_SPLITS = frozenset({"protected_eval", "heldout", "test", "official", "sealed"})
+
+# Benchmark families are evaluation-only.  This is a floor: a spec may add
+# families, never remove them.  Names are compared after ``normalize_family``.
+BENCHMARK_FAMILY_FLOOR = (
+    "arc",
+    "mmlu",
+    "boolq",
+    "race",
+    "fever",
+    "hellaswag",
+    "piqa",
+    "commonsenseqa",
+    "glue",
+    "sst2",
+    "stsb",
+    "squad",
+    "beir",
+    "bfcl",
+    "jevbench",
+    "banking77",
+    "clinc",
+)
+
+SCHEMA_SPEC = "krino.v3.batch_eval_spec/1"
+SCHEMA_REGISTRY = "krino.v3.batch_registry/1"
+SCHEMA_MANIFEST = "krino.v3.batch_eval_manifest/1"
+SCHEMA_REPORT = "krino.v3.batch_eval_report/1"
+
+
+class V3BatchError(ValueError):
+    """Base error.  Messages join every problem found so one run shows all."""
+
+
+class SpecError(V3BatchError):
+    """The experiment spec is invalid."""
+
+
+class ContractError(V3BatchError):
+    """A registry manifest violates the registry-to-eval contract."""
+
+
+class SealedDataError(V3BatchError):
+    """A row came from a split this framework must never read."""
+
+
+class IngestError(V3BatchError):
+    """A results file is malformed or internally inconsistent."""
+
+
+def canonical_json(obj: Any) -> str:
+    """Canonical JSON text used for every hash; same form as the registry."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256_json(obj: Any) -> str:
+    """sha256 hex digest of ``canonical_json(obj)``."""
+    return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
+
+
+def sha256_bytes(data: bytes) -> str:
+    """sha256 hex digest of raw bytes."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def normalize_family(name: str) -> str:
+    """Lower-case and strip separators so ``Hella-Swag`` equals ``hellaswag``."""
+    return "".join(ch for ch in str(name).lower() if ch.isalnum())
+
+
+def largest_remainder(total: int, weights: dict[str, Any]) -> dict[str, int]:
+    """Split integer ``total`` by ``weights`` exactly, ties broken by key order."""
+    from fractions import Fraction
+
+    fr = {k: Fraction(str(v)) for k, v in weights.items()}
+    weight_sum = sum(fr.values())
+    if weight_sum <= 0:
+        raise V3BatchError("weights must have a positive sum")
+    exact = {k: total * v / weight_sum for k, v in fr.items()}
+    out = {k: int(e) for k, e in exact.items()}
+    leftover = total - sum(out.values())
+    order = sorted(exact, key=lambda k: (-(exact[k] - out[k]), k))
+    for key in order[:leftover]:
+        out[key] += 1
+    return out
