@@ -21,10 +21,12 @@ the real file; adapt ``load_clean_whitelist`` if its format differs.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from data.decision_v1 import DecisionV1Item
 
@@ -209,34 +211,107 @@ def build_split_manifest(
     }
 
 
-def load_clean_whitelist(path: str) -> tuple[set[str], str]:
-    """Read the clean-heldout id whitelist; returns ``(ids, sha256_of_file_bytes)``."""
+WHITELIST_SCHEMA = "krino-clean-eval-whitelist/v1"
+SCOPE_SMOKE = "smoke_fixture"
+SCOPE_EXPLORATORY = "exploratory_clean_subset"
+SCOPE_UNVERIFIED_LIST = "unverified_id_list"
+
+
+class CleanWhitelist(NamedTuple):
+    """Ids plus the evidence needed to say what they are allowed to support."""
+
+    ids: frozenset
+    sha256: str  # of the decompressed file bytes
+    meta: dict
+
+
+def _ids_digest_sorted(ids: list[str]) -> str:
+    return sha256_bytes("\n".join(sorted(ids)).encode("utf-8"))
+
+
+def load_clean_whitelist(
+    path: str,
+    *,
+    set_name: str | None = None,
+    expect_sha256: str | None = None,
+    require_cluster_disjoint: bool = False,
+) -> CleanWhitelist:
+    """Read a clean-heldout whitelist; verify it before trusting any id.
+
+    A ``krino-clean-eval-whitelist/v1`` file (optionally gzipped) must name a
+    ``set_name`` and pass: pinned digest of the decompressed bytes (when
+    ``expect_sha256`` is given), unique ids, ``clean_rows == len(clean_ids)``
+    and the recorded ``clean_ids_sha256``. The file's ``status`` and
+    ``use`` are carried in ``meta`` and decide the evidence scope. A bare JSON
+    ``{"ids": [...]}`` or one-id-per-line file is accepted as an *unverified*
+    list (scope ``unverified_id_list``) and never supports comparisons.
+    """
     with open(path, "rb") as f:
         raw = f.read()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    digest = sha256_bytes(raw)
+    if expect_sha256 is not None and digest != expect_sha256:
+        raise SplitGateError(f"{path}: sha256 {digest} does not match pinned {expect_sha256}")
     text = raw.decode("utf-8")
-    stripped = text.lstrip()
-    if stripped.startswith("{"):
-        ids = json.loads(text)["ids"]
-    else:
+    if not text.lstrip().startswith("{"):
         ids = [line.strip() for line in text.splitlines() if line.strip()]
-    return set(ids), sha256_bytes(raw)
+        return CleanWhitelist(frozenset(ids), digest, {"schema": None, "scope": SCOPE_UNVERIFIED_LIST})
+    payload = json.loads(text)
+    if payload.get("schema") != WHITELIST_SCHEMA:
+        if "ids" in payload:
+            return CleanWhitelist(frozenset(payload["ids"]), digest, {"schema": None, "scope": SCOPE_UNVERIFIED_LIST})
+        raise SplitGateError(f"{path}: unknown whitelist schema {payload.get('schema')!r}")
+    if payload.get("status") != "exploratory":
+        raise SplitGateError(f"{path}: status {payload.get('status')!r}; only 'exploratory' whitelists are understood")
+    if set_name is None or set_name not in payload["sets"]:
+        raise SplitGateError(f"set_name must be one of {sorted(payload['sets'])[:6]}..., got {set_name!r}")
+    entry = payload["sets"][set_name]
+    ids = entry["clean_ids"]
+    if len(set(ids)) != len(ids) or len(ids) != entry["clean_rows"]:
+        raise SplitGateError(f"{set_name}: id list is not unique or disagrees with clean_rows={entry['clean_rows']}")
+    if _ids_digest_sorted(ids) != entry["clean_ids_sha256"]:
+        raise SplitGateError(f"{set_name}: clean_ids_sha256 does not match the listed ids")
+    if require_cluster_disjoint and not payload["cluster_disjoint_from_training"]:
+        raise SplitGateError(f"{path}: cluster_disjoint_from_training is false but the caller requires it")
+    meta = {
+        "schema": payload["schema"],
+        "scope": SCOPE_EXPLORATORY,
+        "set_name": set_name,
+        "set_rows_total": entry["rows"],
+        "clean_ids_sha256": entry["clean_ids_sha256"],
+        "cluster_disjoint_from_training": bool(payload["cluster_disjoint_from_training"]),
+        "source_gate_verdict": payload.get("gate_verdict_of_source_run"),
+        "near_dup_basis": payload.get("gate_near_dup_basis"),
+        "use": payload.get("use"),
+    }
+    return CleanWhitelist(frozenset(ids), digest, meta)
 
 
 @dataclass
 class EvalGate:
-    """Outcome of ``gate_eval_data``; ``comparative_conclusions_allowed`` is the one that matters."""
+    """Outcome of ``gate_eval_data``.
+
+    ``comparative_conclusions_allowed`` means arms may be compared *inside this
+    eval population* and only with the label in ``scope``; it never means a
+    formal P2 result.
+    """
 
     scored_eval_allowed: bool
     comparative_conclusions_allowed: bool
     reason: str
+    scope: str = "blocked"
     whitelist_sha256: str | None = None
+    whitelist: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
             "scored_eval_allowed": self.scored_eval_allowed,
             "comparative_conclusions_allowed": self.comparative_conclusions_allowed,
             "reason": self.reason,
+            "scope": self.scope,
             "whitelist_sha256": self.whitelist_sha256,
+            "whitelist": dict(self.whitelist),
         }
 
 
@@ -244,33 +319,68 @@ def gate_eval_data(
     manifest: dict,
     train: list[DecisionV1Item],
     val: list[DecisionV1Item],
-    whitelist: tuple[set[str], str] | None,
+    whitelist: CleanWhitelist | None,
 ) -> EvalGate:
     """Decide how far the val split may be trusted.
 
     * smoke fixture: scored eval runs for functional checks only; comparative
       conclusions are never allowed from synthetic data.
-    * anything else: scored eval and comparisons require a whitelist that
-      contains every val id and no train id. Without one, scored eval is blocked.
+    * otherwise a whitelist is required, every val id must be in it and no
+      train id may be. A verified v1 whitelist gives scope ``exploratory_clean_subset``
+      (comparison inside that population only); a bare id list gives scored
+      numbers but no comparison.
     """
     if manifest["status"] == STATUS_SMOKE:
+        return EvalGate(True, False, "smoke fixture: functional checks only, no comparative conclusions", SCOPE_SMOKE)
+    if whitelist is None:
+        return EvalGate(False, False, "no verified clean-heldout whitelist: scored eval blocked")
+    missing = [i.id for i in val if i.id not in whitelist.ids]
+    if missing:
+        raise SplitGateError(f"{len(missing)} val ids are not in the clean whitelist, e.g. {missing[:3]}")
+    leaked = [i.id for i in train if i.id in whitelist.ids]
+    if leaked:
+        raise SplitGateError(f"{len(leaked)} train ids are in the clean whitelist, e.g. {leaked[:3]}")
+    info = {**whitelist.meta, "ids_in_whitelist": len(whitelist.ids), "val_rows": len(val)}
+    if whitelist.meta.get("scope") != SCOPE_EXPLORATORY:
         return EvalGate(
             True,
             False,
-            "smoke fixture: functional checks only, no comparative conclusions",
+            "unverified id list: scored numbers only, no comparison",
+            SCOPE_UNVERIFIED_LIST,
+            whitelist.sha256,
+            info,
         )
-    if whitelist is None:
-        return EvalGate(False, False, "no verified clean-heldout whitelist: scored eval blocked")
-    ids, digest = whitelist
-    missing = [i.id for i in val if i.id not in ids]
-    if missing:
-        raise SplitGateError(f"{len(missing)} val ids are not in the clean whitelist, e.g. {missing[:3]}")
-    leaked = [i.id for i in train if i.id in ids]
-    if leaked:
-        raise SplitGateError(f"{len(leaked)} train ids are in the clean whitelist, e.g. {leaked[:3]}")
     return EvalGate(
         True,
         True,
-        "val restricted to verified clean whitelist",
-        whitelist_sha256=digest,
+        "EXPLORATORY comparison inside one post-hoc clean whitelist subset; not a formal P2 result",
+        SCOPE_EXPLORATORY,
+        whitelist.sha256,
+        info,
     )
+
+
+def build_whitelist_split(
+    train_pool: list[DecisionV1Item],
+    eval_items: list[DecisionV1Item],
+    whitelist: CleanWhitelist,
+) -> tuple[list[DecisionV1Item], list[DecisionV1Item], dict]:
+    """Train on ``train_pool``; evaluate on the eval rows that are whitelisted.
+
+    Eval rows the whitelist does not list (the audit's flagged or cluster-dropped
+    rows) are neither evaluated nor trained on, and the training pool may not
+    share any id with the *whole* eval file, not only its whitelisted part.
+    """
+    eval_ids = {i.id for i in eval_items}
+    shared = sorted(eval_ids & {i.id for i in train_pool})
+    if shared:
+        raise SplitGateError(f"{len(shared)} train-pool ids also appear in the eval file, e.g. {shared[:3]}")
+    val = [i for i in eval_items if i.id in whitelist.ids]
+    info = {
+        "eval_rows_in_file": len(eval_items),
+        "eval_rows_whitelisted": len(val),
+        "eval_rows_dropped": len(eval_items) - len(val),
+        "whitelist_ids": len(whitelist.ids),
+        "whitelist_ids_absent_from_eval_file": len(whitelist.ids - eval_ids),
+    }
+    return list(train_pool), val, info

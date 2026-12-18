@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 import pytest
@@ -21,6 +22,7 @@ from data.decision_v1_split import (
     SplitGateError,
     build_fixture,
     build_split_manifest,
+    build_whitelist_split,
     check_split_integrity,
     gate_eval_data,
     gold_index,
@@ -236,7 +238,8 @@ def test_gate_with_whitelist_requires_val_inside_and_train_outside(tmp_path):
     wl = tmp_path / "wl.json"
     wl.write_text(json.dumps({"ids": ["r2"]}))
     g = gate_eval_data(m, tr, va, load_clean_whitelist(str(wl)))
-    assert g.comparative_conclusions_allowed and g.whitelist_sha256
+    assert g.scored_eval_allowed and not g.comparative_conclusions_allowed  # bare list: unverified
+    assert g.whitelist_sha256
     wl.write_text("r1\nr2\n")
     with pytest.raises(SplitGateError):  # train id leaked into the whitelist
         gate_eval_data(m, tr, va, load_clean_whitelist(str(wl)))
@@ -525,7 +528,10 @@ def test_run_arm_writes_provenance_and_respects_gate(tmp_path):
 
 def _fake_result(arm, allowed, wl="w", budget_steps=10):
     return {
-        "gate": {"comparative_conclusions_allowed": allowed, "reason": "r", "whitelist_sha256": wl},
+        "gate": {
+            "comparative_conclusions_allowed": allowed, "reason": "r", "whitelist_sha256": wl,
+            "scope": "exploratory_clean_subset", "whitelist": {"set_name": "s", "val_rows": 3, "cluster_disjoint_from_training": True},
+        },
         "data": {"manifest": {"x": 1}},
         "config": {"budget": {"steps": budget_steps}, "train_markers": True, "trainable": {"total_trainable": 5}},
         "train": {"first_loss": 1.0, "last_loss": 0.5},
@@ -551,3 +557,90 @@ def test_summary_withholds_comparison_unless_all_arms_clean_and_matched():
     assert any("budgets" in b for b in comparison_blockers(mixed))
     other_wl = {"r1": _fake_result("r1", True), "r2": _fake_result("r2", True, wl="z")}
     assert any("whitelists" in b for b in comparison_blockers(other_wl))
+
+
+# ---- verified v1 whitelist (exploratory) -------------------------------------
+
+
+def _write_v1(tmp_path, ids, *, cluster_disjoint=True, gz=False, tamper=None, name="wl.json"):
+    import gzip as _gz
+
+    entry = {
+        "rows": len(ids) + 2,
+        "clean_rows": len(ids),
+        "clean_ids": sorted(ids),
+        "clean_ids_sha256": hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest(),
+    }
+    if tamper:
+        entry.update(tamper)
+    payload = {
+        "schema": "krino-clean-eval-whitelist/v1",
+        "status": "exploratory",
+        "use": "Exploratory clean-subset evaluation only.",
+        "cluster_disjoint_from_training": cluster_disjoint,
+        "gate_verdict_of_source_run": "FAIL",
+        "gate_near_dup_basis": "exact_char5_jaccard",
+        "sets": {"setA": entry},
+    }
+    raw = json.dumps(payload).encode()
+    path = tmp_path / (name + (".gz" if gz else ""))
+    path.write_bytes(_gz.compress(raw) if gz else raw)
+    return str(path), hashlib.sha256(raw).hexdigest()
+
+
+def _mk(i):
+    return DecisionV1Item(id=i, context=f"ctx {i}", candidates=["x", "y"], target={"type": "hard_choice", "index": 0})
+
+
+def test_v1_whitelist_loads_gz_verifies_and_gives_exploratory_scope(tmp_path):
+    path, digest = _write_v1(tmp_path, ["e1", "e2", "e3"], gz=True)
+    wl = load_clean_whitelist(path, set_name="setA", expect_sha256=digest)
+    assert wl.ids == {"e1", "e2", "e3"} and wl.sha256 == digest and wl.meta["cluster_disjoint_from_training"]
+    train, val, info = build_whitelist_split(
+        [_mk("t1"), _mk("t2")], [_mk("e1"), _mk("e2"), _mk("e3"), _mk("eflag")], wl
+    )
+    assert [i.id for i in val] == ["e1", "e2", "e3"] and info["eval_rows_dropped"] == 1
+    g = gate_eval_data(_manifest(train, val, STATUS_UNVERIFIED), train, val, wl)
+    assert g.comparative_conclusions_allowed and g.scope == "exploratory_clean_subset"
+    assert g.to_dict()["whitelist"]["source_gate_verdict"] == "FAIL" and "P2" in g.reason
+
+
+def test_v1_whitelist_rejects_bad_pin_digest_count_set_and_cluster_requirement(tmp_path):
+    path, digest = _write_v1(tmp_path, ["e1", "e2"])
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(path, set_name="setA", expect_sha256="0" * 64)
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(path, set_name="nope", expect_sha256=digest)
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(path, expect_sha256=digest)  # a set must be named
+    bad, d2 = _write_v1(tmp_path, ["e1", "e2"], tamper={"clean_ids_sha256": "0" * 64}, name="b.json")
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(bad, set_name="setA", expect_sha256=d2)
+    bad, d3 = _write_v1(tmp_path, ["e1", "e2"], tamper={"clean_rows": 5}, name="c.json")
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(bad, set_name="setA", expect_sha256=d3)
+    dup, d4 = _write_v1(tmp_path, ["e1", "e2"], tamper={"clean_ids": ["e1", "e1"], "clean_rows": 2}, name="d.json")
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(dup, set_name="setA", expect_sha256=d4)
+    row, d5 = _write_v1(tmp_path, ["e1", "e2"], cluster_disjoint=False, name="r.json")
+    assert load_clean_whitelist(row, set_name="setA").meta["cluster_disjoint_from_training"] is False
+    with pytest.raises(SplitGateError):
+        load_clean_whitelist(row, set_name="setA", require_cluster_disjoint=True)
+
+
+def test_whitelist_split_refuses_train_pool_overlapping_whole_eval_file(tmp_path):
+    path, _ = _write_v1(tmp_path, ["e1"])
+    wl = load_clean_whitelist(path, set_name="setA")
+    with pytest.raises(SplitGateError):  # a flagged, non-whitelisted eval row sits in the train pool
+        build_whitelist_split([_mk("t1"), _mk("eflag")], [_mk("e1"), _mk("eflag")], wl)
+
+
+def test_summary_banner_labels_exploratory_scope_and_blocks_mixed_scopes():
+    from model.scripts.summarize_joint_r1r3 import comparison_blockers, render
+
+    clean = {a: _fake_result(a, True) for a in ("r1", "r2")}
+    text = render(clean)
+    assert "EXPLORATORY_CLEAN_SUBSET" in text and "not a formal P2 result" in text
+    other = {"r1": _fake_result("r1", True), "r2": _fake_result("r2", True)}
+    other["r2"]["gate"]["whitelist"]["set_name"] = "different"
+    assert any("scopes or eval sets" in b for b in comparison_blockers(other))

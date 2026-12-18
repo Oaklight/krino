@@ -35,6 +35,8 @@ def comparison_blockers(results: dict[str, dict]) -> list[str]:
         blockers.append("gate: " + "; ".join(sorted({g["reason"] for g in gates})))
     if len({g.get("whitelist_sha256") for g in gates}) != 1:
         blockers.append("arms used different whitelists")
+    if len({(g.get("scope"), g.get("whitelist", {}).get("set_name")) for g in gates}) != 1:
+        blockers.append("arms used different evidence scopes or eval sets")
     for key, label in (
         ("data", "split manifests"),
         ("config.budget", "budgets"),
@@ -63,7 +65,13 @@ def render(results: dict[str, dict]) -> str:
         lines.append("")
         lines.append("ACCURACY COMPARISON WITHHELD: " + " | ".join(blockers))
         return "\n".join(lines)
+    gate = next(iter(results.values()))["gate"]
+    wl = gate.get("whitelist", {})
     lines += [
+        "",
+        f"{gate['scope'].upper()}: set={wl.get('set_name')} rows={wl.get('val_rows')} "
+        f"cluster_disjoint_from_training={wl.get('cluster_disjoint_from_training')}; "
+        "compare arms inside this population only; not a formal P2 result",
         "",
         "arm      acc     chance-corr  nll     ece10   order-avg-acc  flip(rev)",
     ]

@@ -70,14 +70,50 @@ versions, backbone commit hash).
 ## Evaluation gate
 
 `gate_eval_data` allows scored evaluation only for (a) the synthetic fixture
-(ids must start with `fx-`), flagged `comparative_conclusions_allowed: false`, or
-(b) a split whose eval set is exactly a clean whitelist, with no train id in the
-whitelist. Anything else trains but skips scored evaluation.
-`summarize_joint_r1r3` prints the accuracy table only when every arm is gated
-clean with the same whitelist digest, manifest and budget.
+(ids start with `fx-`; never comparative) or (b) an eval set restricted to a
+clean whitelist, with every val id inside it and no train id inside it.
 
-The whitelist format (`{"ids": [...]}` or one id per line) is an assumption of
-this branch; the leakage audit owns the real file.
+The whitelist adapter reads `krino-clean-eval-whitelist/v1` files (plain or
+`.json.gz`) from the leakage review (`8a9471a`, `research/74-*`). The loader
+refuses a file unless: the decompressed-bytes sha256 equals the pin passed on the
+command line; a set name is given and exists; ids are unique; `clean_rows`
+equals the id count; and `clean_ids_sha256` (sha256 of the sorted ids joined by
+newlines) matches. Verified independently on both committed files: the
+decompressed digests equal the evidence file's (`87abb093…` row, `f182424a…`
+cluster-disjoint), all 37 sets in each file pass the checks above, and every
+cluster-disjoint set is a subset of its row set. The `.gz` container hashes are
+different (`c86105a5…`, `f4e03bc8…`); pin the decompressed digest.
+
+What a verified file buys, and nothing more:
+
+* Scope label `exploratory_clean_subset`. Arms may be compared **inside that one
+  population**; `result.json` and the summary table carry the label, the set
+  name, the row count and the cluster-disjoint flag. It is not a formal P2 result
+  and does not replace a pre-registered population.
+* "Clean" means no overlap found by the review's two methods against the two
+  *active plans* (`plan_a20k`, evaluation-plan train). It does not cover
+  pretraining overlap, and the review says so. The statement holds for this
+  matrix only if the training pool is drawn from those plans; the runner cannot
+  check that, so the training file's provenance must be recorded by whoever
+  builds it.
+* The row whitelist is not cluster-disjoint from training
+  (`cluster_disjoint_from_training: false`); the cluster-disjoint one is.
+  `--require-cluster-disjoint` refuses the former. The source run's gate verdict
+  was `FAIL` on the full sets, which is why only subsets are offered; it is
+  copied into the gate record.
+* A bare id list (the earlier assumed format) still loads but is
+  `unverified_id_list`: scored numbers, no comparison.
+* Eval rows come from a separate pinned eval file. Rows the whitelist drops are
+  neither evaluated nor trained on, and the training pool may not share any id
+  with the whole eval file.
+
+Coverage reported by the review (rows kept of rows in the set), usable for
+planning: `jevbench_public_231` 231/231 and `authored_holdout_255` 255/255 in
+both variants; `dev_800` 751/828 in both; `heldout_6400` 5,482/6,424;
+`abstention_eval_11262` 723 (row) and only 454 (cluster-disjoint) of 11,262;
+`evalplan_val_nonsynthetic` 6,532 (row) and 1,267 (cluster-disjoint) of 9,923.
+Abstention at 454 rows is too small for the abstention comparison this matrix
+does not run anyway (no abstention head).
 
 ## Run
 
@@ -89,14 +125,15 @@ python -m model.scripts.summarize_joint_r1r3 OUT
 python -m model.scripts.bench_joint_r1r3_gpu --output OUT.json
 ```
 
-Real data: `--data-jsonl F --data-sha256 SHA --clean-whitelist W` (decision-v1
-JSONL with hard gold and `metadata.teacher_probs`). No converter from
+Real data: `--data-jsonl TRAIN --data-sha256 SHA --eval-jsonl EVAL --eval-sha256 SHA
+--clean-whitelist W.json.gz --whitelist-set NAME --whitelist-sha256 SHA`
+(decision-v1 JSONL with hard gold and `metadata.teacher_probs`). No converter from
 `TypedQuestion` is written; the item set is still to be decided with the leakage
 audit.
 
 ## Evidence so far
 
-Tests: `tests/test_joint_r1r3.py` (23 tests, CPU, stub backbone) plus the 43
+Tests: `tests/test_joint_r1r3.py` (27 tests, CPU, stub backbone) plus the 43
 existing decision-v1 tests. Checks that each guard fails when disabled (mutation
 run): marker rows ignored, alignment check off, permutation keeping the old gold
 index, gate trusting the fixture, whitelist-leak check off, frozen backbone left
@@ -133,10 +170,48 @@ claim about end-to-end serving latency.
 
 ## Not done / gates
 
-* No comparative accuracy. Blocked on the verified clean-heldout whitelist.
+* No arm metrics of any kind on real data. The whitelist is now available, but
+  comparison also needs a decision-v1 conversion of real items (train pool and
+  eval rows carrying the whitelist's ids) and permission to train beyond the
+  smoke. Neither exists yet.
 * No real-data item set or converter; no real teacher distribution.
 * Single seed; no run-to-run band (Track A's full-FT note puts it near 0.5 pp
   val, so a one-seed arm difference below that is not interpretable).
 * No formal P2 and no full training were launched.
 * Not compared against Track A2's panel-2 readout (a different architecture on
   the Reranker checkpoint); this matrix does not duplicate it.
+
+## Hypotheses and decision rules (declared before any real-data run)
+
+No arm has been trained on real data, so there are **no accuracy metrics for
+these hypotheses**; the only measured numbers are the smoke and latency results
+above. The rules below are fixed now so that the first exploratory run cannot be
+read post hoc. All comparisons are paired, inside one whitelist set, on hard-gold
+accuracy, with exact McNemar and a paired bootstrap CI; NLL and ECE are
+secondary; one seed.
+
+* **H1 head (r2 vs r1).** The frozen backbone's `[CEND]` states already carry
+  what a linear readout needs, so global context adds little. Expectation: no
+  difference beyond noise. A difference is claimed only if the paired CI
+  excludes 0.
+* **H2 backbone adaptation (r3 vs r2).** The frozen backbone is the bottleneck.
+  Expectation: r3 > r2. Same rule. Cost side is already measured: merged LoRA
+  adds no latency, unmerged adds about 14%.
+* **H3 teacher targets (r2_kl vs r2).** Gold-only CE and teacher KL differ in
+  accuracy against gold only if the teacher carries information beyond gold or
+  is biased. Expectation: no gain on accuracy; possible ECE change. The teacher
+  is uncalibrated, so a gain is not attributed to "soft targets" without a
+  calibration control.
+* **H4 order sensitivity (all arms).** Causal readout makes predictions depend
+  on candidate order; the reversed and shuffled flip rates are the measure.
+  Expectation: flip rate well above 0 for every arm. A rate near 0 would point at
+  a degenerate readout, not at order invariance.
+* **Resolution.** The two usable small sets, JevBench 231 and authored holdout
+  255, give a binomial SE near 3.3 pp per arm. A paired difference with a 20%
+  discordant rate has SE about sqrt(0.2/231) = 2.9 pp, so a 95% interval is about
+  +/-6 pp. Differences under roughly 6 pp on these sets are not resolvable with
+  one seed. Larger sets (`heldout_6400` 5,482 rows, `evalplan_val_nonsynthetic`
+  6,532 rows) resolve about 1 pp but have the leakage limits in the review. Prior
+  full-FT runs show a 0.5 pp run-to-run band on val.
+* **Other.** If no hypothesis fires, the result is "no difference detected at
+  this resolution" and is reported as such, not tuned.

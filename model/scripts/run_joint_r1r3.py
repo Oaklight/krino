@@ -4,14 +4,17 @@ Smoke (synthetic fixture, no real data, performance numbers are not evidence):
 
     python -m model.scripts.run_joint_r1r3 --fixture 96 --steps 4 --out-root OUT
 
-Real data requires a pinned file and, for any scored evaluation, a verified
-clean-heldout whitelist:
+Real data needs a pinned training pool. Scored evaluation additionally needs a
+pinned eval file and a clean-heldout whitelist (``krino-clean-eval-whitelist/v1``,
+set name and decompressed-bytes sha256 both pinned):
 
-    python -m model.scripts.run_joint_r1r3 --data-jsonl F --data-sha256 SHA \
-        --clean-whitelist W --out-root OUT
+    python -m model.scripts.run_joint_r1r3 --data-jsonl TRAIN --data-sha256 SHA \
+        --eval-jsonl EVAL --eval-sha256 SHA --clean-whitelist W.json.gz \
+        --whitelist-set jevbench_public_231 --whitelist-sha256 SHA --out-root OUT
 
-Without ``--clean-whitelist`` a real-data run trains but skips scored
-evaluation, and ``comparative_conclusions_allowed`` stays false.
+The result is labelled ``exploratory_clean_subset``: arms may be compared inside
+that population only, and it is not a formal P2 result. Without a whitelist a
+real-data run trains but skips scored evaluation.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from data.decision_v1_split import (
     STATUS_SMOKE,
     STATUS_UNVERIFIED,
     build_fixture,
+    build_whitelist_split,
     build_split_manifest,
     gate_eval_data,
     hash_split,
@@ -62,7 +66,18 @@ def main(argv: list[str] | None = None) -> int:
         help="decision-v1 JSONL with hard gold and metadata.teacher_probs",
     )
     ap.add_argument("--data-sha256", help="pinned sha256 of --data-jsonl")
-    ap.add_argument("--clean-whitelist", help="verified clean-heldout id whitelist")
+    ap.add_argument("--eval-jsonl", help="eval rows (decision-v1 JSONL); required with --clean-whitelist")
+    ap.add_argument("--eval-sha256", help="pinned sha256 of --eval-jsonl")
+    ap.add_argument(
+        "--clean-whitelist", help="clean-heldout whitelist (krino-clean-eval-whitelist/v1, .json or .json.gz)"
+    )
+    ap.add_argument("--whitelist-sha256", help="pinned sha256 of the decompressed whitelist bytes")
+    ap.add_argument("--whitelist-set", help="eval set name inside the whitelist, e.g. jevbench_public_231")
+    ap.add_argument(
+        "--require-cluster-disjoint",
+        action="store_true",
+        help="refuse a whitelist that is not cluster-disjoint from training",
+    )
     args = ap.parse_args(argv)
 
     with open(args.config) as f:
@@ -103,15 +118,25 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    whitelist = load_clean_whitelist(args.clean_whitelist) if args.clean_whitelist else None
-    if whitelist is not None and not args.fixture:
-        # The whitelist defines the eval set; everything else is training data.
-        val_items = [i for i in items if i.id in whitelist[0]]
-        train_items = [i for i in items if i.id not in whitelist[0]]
-        split = {
-            "salt": "whitelist",
-            "val_fraction": len(val_items) / max(len(items), 1),
-        }
+    whitelist = None
+    wl_info: dict = {}
+    if args.clean_whitelist and not args.fixture:
+        if not (args.eval_jsonl and args.eval_sha256 and args.whitelist_set and args.whitelist_sha256):
+            print(
+                "--clean-whitelist needs --eval-jsonl, --eval-sha256, --whitelist-set and --whitelist-sha256",
+                file=sys.stderr,
+            )
+            return 2
+        whitelist = load_clean_whitelist(
+            args.clean_whitelist,
+            set_name=args.whitelist_set,
+            expect_sha256=args.whitelist_sha256,
+            require_cluster_disjoint=args.require_cluster_disjoint,
+        )
+        eval_items, eval_digest = load_items_pinned(args.eval_jsonl, args.eval_sha256)
+        source[args.eval_jsonl] = eval_digest
+        train_items, val_items, wl_info = build_whitelist_split(items, eval_items, whitelist)
+        split = {"salt": "whitelist", "val_fraction": len(val_items) / max(len(items) + len(val_items), 1)}
     else:
         train_items, val_items = hash_split(items, split["val_fraction"], split["salt"])
     manifest = build_split_manifest(
@@ -129,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"note: {gate.reason}", file=sys.stderr)
 
     os.makedirs(args.out_root, exist_ok=True)
-    data_prov = {"manifest": manifest}
+    data_prov = {"manifest": manifest, "whitelist_split": wl_info}
     with open(os.path.join(args.out_root, "split_manifest.json"), "w") as f:
         json.dump(
             {
