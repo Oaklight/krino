@@ -96,6 +96,18 @@ What a verified file buys, and nothing more:
   matrix only if the training pool is drawn from those plans; the runner cannot
   check that, so the training file's provenance must be recorded by whoever
   builds it.
+* **Pool scope (confirmed by the leakage review).** "Clean" covers exactly two
+  sets: `plan_a20k` (plan sha256 `e191cd4c…`, 19,392 usable rows) and the
+  evaluation-plan train usable rows (plan sha256 `6388641e…`, 69,644 rows), over
+  canonical v2 `c4c07861…`. It does not extend to the wider non-heldout canonical
+  pool: 37 of 144 `authored144` ids are pool members, `dev_800` is carved from
+  canonical train rows, JevBench has one borderline item
+  (`hard-opus-c-long_policy-05`, adjudication L19 unsigned), and both plans break
+  the abstention exclusion contract. Which pool R1-R3 trains on is the owner's
+  call and is not decided. A pool outside those two plans needs
+  `scripts/leakage_independent_check.py recheck` with that pool as the training
+  set before any clean label is used. The review will not edit these files in
+  place; a change ships as new files with new digests.
 * The row whitelist is not cluster-disjoint from training
   (`cluster_disjoint_from_training: false`); the cluster-disjoint one is.
   `--require-cluster-disjoint` refuses the former. The source run's gate verdict
