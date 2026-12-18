@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import sys
 
 
@@ -53,7 +54,38 @@ def comparison_blockers(results: dict[str, dict]) -> list[str]:
     return blockers
 
 
-def render(results: dict[str, dict]) -> str:
+PAIRS = (("r2", "r1"), ("r3", "r2"), ("r2_kl", "r2"))
+
+
+def load_predictions(root: str, arm: str) -> list[dict]:
+    with open(os.path.join(root, arm, "eval_predictions.jsonl")) as f:
+        return [json.loads(line) for line in f]
+
+
+def paired_accuracy_diff(a: list[dict], b: list[dict], *, resamples: int = 2000, seed: int = 0) -> dict:
+    """Accuracy(a) - accuracy(b) on the same items, with a bootstrap CI over items.
+
+    The interval covers eval-item sampling only. It does not cover training-seed
+    variance, which this matrix has not measured.
+    """
+    if [r["id"] for r in a] != [r["id"] for r in b]:
+        raise ValueError("arms were not scored on the same items in the same order")
+    ok_a = [max(range(len(r["probs"])), key=r["probs"].__getitem__) == r["gold"] for r in a]
+    ok_b = [max(range(len(r["probs"])), key=r["probs"].__getitem__) == r["gold"] for r in b]
+    n = len(a)
+    d = [int(x) - int(y) for x, y in zip(ok_a, ok_b)]
+    rng = random.Random(seed)
+    boots = sorted(sum(d[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
+    return {
+        "n": n,
+        "diff": sum(d) / n,
+        "ci95": [boots[int(0.025 * resamples)], boots[int(0.975 * resamples) - 1]],
+        "a_only_correct": sum(1 for x in d if x == 1),
+        "b_only_correct": sum(1 for x in d if x == -1),
+    }
+
+
+def render(results: dict[str, dict], root: str | None = None) -> str:
     blockers = comparison_blockers(results)
     lines = ["arm      trainable  loss first->last      checkpoint"]
     for name, r in results.items():
@@ -81,6 +113,30 @@ def render(results: dict[str, dict]) -> str:
             f"{name:<8} {m['accuracy']:.4f}  {m['chance_corrected_accuracy']:.4f}      {m['nll']:.4f}  {m['ece_10bin']:.4f}  "
             f"{m['order_averaged_accuracy']:.4f}         {m['order']['reversed']['argmax_flip_rate']:.4f}"
         )
+    types = sorted({t for r in results.values() for t in r["metrics"].get("by_type", {})})
+    if types:
+        lines += ["", "accuracy by corpus type (n, acc, chance):"]
+        for name, r in results.items():
+            cells = []
+            for t in types:
+                d = r["metrics"]["by_type"].get(t)
+                cells.append(
+                    f"{t}: n={d['n']} {d['accuracy']:.4f} (chance {d['chance_accuracy']:.4f})" if d else f"{t}: -"
+                )
+            lines.append(f"{name:<8} " + "  ".join(cells))
+    if root is not None:
+        lines += ["", "paired accuracy difference (a - b), 95% bootstrap CI over eval items only; no seed band:"]
+        for a, b in PAIRS:
+            if a in results and b in results:
+                try:
+                    p = paired_accuracy_diff(load_predictions(root, a), load_predictions(root, b))
+                except (OSError, ValueError) as e:
+                    lines.append(f"{a} - {b}: unavailable ({e})")
+                    continue
+                lines.append(
+                    f"{a} - {b}: {p['diff']:+.4f}  [{p['ci95'][0]:+.4f}, {p['ci95'][1]:+.4f}]  "
+                    f"n={p['n']}  only-{a}={p['a_only_correct']} only-{b}={p['b_only_correct']}"
+                )
     return "\n".join(lines)
 
 
@@ -89,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 2
-    print(render(load_results(argv[0])))
+    print(render(load_results(argv[0]), argv[0]))
     return 0
 
 

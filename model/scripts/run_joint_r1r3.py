@@ -26,6 +26,7 @@ import sys
 
 import torch
 
+from data.decision_v1_convert import split_by_token_fit
 from data.decision_v1_split import (
     STATUS_SMOKE,
     STATUS_UNVERIFIED,
@@ -66,6 +67,13 @@ def main(argv: list[str] | None = None) -> int:
         help="decision-v1 JSONL with hard gold and metadata.teacher_probs",
     )
     ap.add_argument("--data-sha256", help="pinned sha256 of --data-jsonl")
+    ap.add_argument(
+        "--min-context-tokens",
+        type=int,
+        default=128,
+        help="real data only: drop items whose candidates leave fewer context tokens than this "
+        "within budget.max_length (the same content rule for every arm)",
+    )
     ap.add_argument("--eval-jsonl", help="eval rows (decision-v1 JSONL); required with --clean-whitelist")
     ap.add_argument("--eval-sha256", help="pinned sha256 of --eval-jsonl")
     ap.add_argument(
@@ -139,6 +147,25 @@ def main(argv: list[str] | None = None) -> int:
         split = {"salt": "whitelist", "val_fraction": len(val_items) / max(len(items) + len(val_items), 1)}
     else:
         train_items, val_items = hash_split(items, split["val_fraction"], split["salt"])
+    token_fit: dict = {}
+    if not args.fixture:
+        from transformers import AutoTokenizer
+
+        tok = AutoTokenizer.from_pretrained(args.backbone or cfg["backbone"])
+        n_train, n_val = len(train_items), len(val_items)
+        train_items, drop_train, cut_train = split_by_token_fit(
+            train_items, tok, budget.max_length, args.min_context_tokens
+        )
+        val_items, drop_val, cut_val = split_by_token_fit(val_items, tok, budget.max_length, args.min_context_tokens)
+        token_fit = {
+            "max_length": budget.max_length,
+            "min_context_tokens": args.min_context_tokens,
+            "train": {"before": n_train, "dropped": len(drop_train), "kept_context_truncated": cut_train},
+            "val": {"before": n_val, "dropped": len(drop_val), "kept_context_truncated": cut_val},
+        }
+        if not val_items or not train_items:
+            print("token-fit filter left an empty split", file=sys.stderr)
+            return 2
     manifest = build_split_manifest(
         train_items,
         val_items,
@@ -154,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"note: {gate.reason}", file=sys.stderr)
 
     os.makedirs(args.out_root, exist_ok=True)
-    data_prov = {"manifest": manifest, "whitelist_split": wl_info}
+    data_prov = {"manifest": manifest, "whitelist_split": wl_info, "token_fit": token_fit}
     with open(os.path.join(args.out_root, "split_manifest.json"), "w") as f:
         json.dump(
             {

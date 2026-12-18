@@ -435,6 +435,9 @@ def test_evaluate_reports_order_checks_and_ranges():
     items = build_fixture(12, seed=9)
     res = evaluate(m, items, tok, tuple(_ids(tok)), Budget(max_length=256), "cpu")
     assert 0 <= res["accuracy"] <= 1 and res["nll"] > 0 and 0 <= res["ece_10bin"] <= 1
+    assert sum(d["n"] for d in res["by_type"].values()) == 12  # fixture items carry no corpus_type -> one "all" bucket
+    assert [r["id"] for r in res["per_item"]] == [i.id for i in items]
+    assert all(abs(sum(r["probs"]) - 1) < 1e-4 for r in res["per_item"])
     for k in ("reversed", "shuffled"):
         o = res["order"][k]
         assert 0 <= o["argmax_flip_rate"] <= 1 and 0 <= o["mean_total_variation"] <= 1
@@ -517,6 +520,9 @@ def test_run_arm_writes_provenance_and_respects_gate(tmp_path):
             repo_root=".",
         )
         assert (res["metrics"] is not None) == allowed
+        assert (tmp_path / str(allowed) / "eval_predictions.jsonl").exists() == allowed
+        if allowed:
+            assert "per_item" not in res["metrics"] and len(res["metrics"]["predictions_sha256"]) == 64
         assert res["gate"]["comparative_conclusions_allowed"] is False
         for f in ("config.json", "train_log.jsonl", "checkpoint.pt", "result.json"):
             assert (tmp_path / str(allowed) / f).exists()
@@ -644,3 +650,22 @@ def test_summary_banner_labels_exploratory_scope_and_blocks_mixed_scopes():
     other = {"r1": _fake_result("r1", True), "r2": _fake_result("r2", True)}
     other["r2"]["gate"]["whitelist"]["set_name"] = "different"
     assert any("scopes or eval sets" in b for b in comparison_blockers(other))
+
+
+# --- exploratory-run additions: per-type metrics, saved predictions, paired differences, token-fit filter
+
+
+def test_paired_accuracy_diff_counts_discordant_items_and_checks_alignment():
+    from model.scripts.summarize_joint_r1r3 import paired_accuracy_diff
+
+    def rows(correct):
+        return [{"id": f"i{k}", "gold": 0, "probs": [0.9, 0.1] if ok else [0.1, 0.9]} for k, ok in enumerate(correct)]
+
+    a = rows([True, True, True, False])
+    b = rows([True, False, False, False])
+    p = paired_accuracy_diff(a, b, resamples=200)
+    assert p["diff"] == pytest.approx(0.5) and p["a_only_correct"] == 2 and p["b_only_correct"] == 0
+    assert p["ci95"][0] <= p["diff"] <= p["ci95"][1]
+    assert paired_accuracy_diff(a, a)["diff"] == 0.0
+    with pytest.raises(ValueError, match="same items"):
+        paired_accuracy_diff(a, list(reversed(b)))

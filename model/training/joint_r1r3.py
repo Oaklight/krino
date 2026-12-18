@@ -343,6 +343,20 @@ def evaluate(model, val_items, tokenizer, ids, budget: Budget, device) -> dict:
             "argmax_flip_rate": flips / n,
             "mean_total_variation": shift / n,
         }
+    by_type: dict[str, dict] = {}
+    for it, ok in zip(val_items, correct):
+        t = str(it.metadata.get("corpus_type", "all"))
+        d = by_type.setdefault(t, {"n": 0, "correct": 0, "chance_sum": 0.0})
+        d["n"] += 1
+        d["correct"] += ok
+        d["chance_sum"] += 1.0 / len(it.candidates)
+    metrics["by_type"] = {
+        t: {"n": d["n"], "accuracy": d["correct"] / d["n"], "chance_accuracy": d["chance_sum"] / d["n"]}
+        for t, d in sorted(by_type.items())
+    }
+    metrics["per_item"] = [
+        {"id": it.id, "gold": g, "probs": [round(x, 6) for x in p]} for it, g, p in zip(val_items, gold, base)
+    ]
     metrics["order"] = order
     metrics["order_averaged_accuracy"] = (acc + order["reversed"]["accuracy"] + order["shuffled"]["accuracy"]) / 3
     return metrics
@@ -433,6 +447,13 @@ def run_arm(
 
     if gate["scored_eval_allowed"]:
         metrics = evaluate(model, val_items, tokenizer, ids, budget, device)
+        # per-item probabilities go to their own file so arms can be compared item by item
+        per_item = metrics.pop("per_item")
+        pred_path = os.path.join(out_dir, "eval_predictions.jsonl")
+        with open(pred_path, "w") as f:
+            for row in per_item:
+                f.write(json.dumps(row) + "\n")
+        metrics["predictions_sha256"] = sha256_file(pred_path)
     else:
         metrics = None
     result = {
