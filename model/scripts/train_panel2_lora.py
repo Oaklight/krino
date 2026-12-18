@@ -32,7 +32,6 @@ from model.evaluation.panel2 import (
     choose_option,
     code_token_ids,
     has_exact_tie,
-    option_lines,
     render_panel2,
 )
 from model.src.backbone import load_causal_lm
@@ -1257,6 +1256,16 @@ def main() -> int:
     parser.add_argument("--batch-rows", type=int, default=8)
     parser.add_argument("--rank", type=int, default=int(os.environ.get("RANK", "0")))
     parser.add_argument("--world", type=int, default=int(os.environ.get("WORLD_SIZE", "1")))
+    parser.add_argument(
+        "--model", default="Qwen/Qwen3-Reranker-4B",
+        help="HuggingFace model id or local snapshot for the backbone; "
+             "default preserves the legacy Qwen3-Reranker-4B runs",
+    )
+    parser.add_argument(
+        "--lora-targets", default="q_proj,k_proj,v_proj,o_proj",
+        help="comma-separated module-name suffixes adapted by LoRA; default "
+             "preserves the legacy four-target panel-2 adapters",
+    )
     parser.add_argument("--lora-rank", type=int, default=16)
     parser.add_argument("--lora-alpha", type=int, default=32)
     parser.add_argument("--lora-layers", type=int, default=8)
@@ -1270,6 +1279,16 @@ def main() -> int:
     args.bucket_list = tuple(
         int(value) for value in args.bucket_tokens.split(",") if value.strip()
     ) if args.bucket_tokens else ()
+    args.lora_targets = tuple(
+        ordered for ordered in dict.fromkeys(
+            target.strip() for target in args.lora_targets.split(",")
+            if target.strip()
+        )
+    )
+    if not args.lora_targets:
+        raise SystemExit("--lora-targets must name at least one linear layer")
+    if not args.model.strip():
+        raise SystemExit("--model must name a backbone model id or snapshot")
     if args.bucket_list and (args.chunk_tokens or args.chunk_rows):
         raise SystemExit(
             "--bucket-tokens sets the grouping and padding; drop "
@@ -1484,11 +1503,11 @@ def main() -> int:
           f"plan_sha {plan_sha[:16]}", flush=True)
 
     model, tokenizer = load_causal_lm(
-        "Qwen/Qwen3-Reranker-4B", device=device, dtype=torch.bfloat16,
+        args.model, device=device, dtype=torch.bfloat16,
         freeze=not args.full_ft, flash_attention=False,
     )
     if not args.full_ft:
-        inject_lora(model, targets=("q_proj", "k_proj", "v_proj", "o_proj"),
+        inject_lora(model, targets=args.lora_targets,
                     rank=args.lora_rank, alpha=args.lora_alpha,
                     last_n_layers=args.lora_layers)
     if args.gradient_checkpointing:
@@ -1742,7 +1761,9 @@ def main() -> int:
                     "rank": args.lora_rank,
                     "alpha": args.lora_alpha,
                     "layers": args.lora_layers,
+                    "targets": list(args.lora_targets),
                 },
+                "model": args.model,
                 "row_assignment": (
                     "bucket_cost" if args.bucket_list
                     else "balanced_by_length" if args.balance_rows
@@ -2527,6 +2548,7 @@ def main() -> int:
                "eval_plan": str(args.eval_plan) if args.eval_plan else None,
                "eval_plan_sha256": eval_plan_sha,
                "eval_plan_sha256_expected": args.eval_plan_sha256,
+               "model": args.model,
                "full_ft": args.full_ft, "grad_bucket_mb": args.grad_bucket_mb,
                "optimizer_precision": optimizer_precision_report,
                "optimizer_state_dtypes": sorted({
@@ -2603,7 +2625,7 @@ def main() -> int:
                "lora": None if args.full_ft else {
                    "rank": args.lora_rank, "alpha": args.lora_alpha,
                    "layers": args.lora_layers,
-                   "targets": ["q_proj", "k_proj", "v_proj", "o_proj"]},
+                   "targets": list(args.lora_targets)},
                "split_field": split_field, "noul_gold": args.noul_gold,
                "plan_unpermuted_noul": args.plan_unpermuted_noul,
                "masked_rows": masked, "epochs": args.epochs,

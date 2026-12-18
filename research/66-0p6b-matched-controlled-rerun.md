@@ -1,0 +1,115 @@
+# 66 — 0.6B matched controlled LoRA vs frozen baseline rerun: first-stage design, gate and blocked status
+
+Date: 2026-12-18. **Status:** first-stage code, configuration and tests `已完成` in an isolated worktree; tests `已验证` for the torch-free gate/planner and request validation; torch-dependent trainer-option tests written and `未验证` on the workstation interpreter (no torch); **training `未开始` and `阻塞` on the P0 canonical freeze, owner budget approval, code validation on the design host and GPU idle confirmation.** No host was contacted, no dataset was modified, no GPU job was launched, and nothing was pushed.
+
+Machine-readable pre-registration: `model/configs/exp_0p6b_matched_lora.json`. Gate and launch planner: `model/scripts/matched_rerun.py`. Checkpoint materialiser: `model/scripts/panel2_materialize_hf.py`. Trainer option changes: `model/scripts/train_panel2_lora.py`. Tests: `tests/test_matched_rerun.py`, `tests/test_panel2_materialize_hf.py`, and three torch-dependent tests appended to `tests/test_panel2_lora_rows.py`. Branch: `experiment/0p6b-matched-lora`, created from `main` at `dd23493`.
+
+## 0. Bottom line
+
+1. **No training may start yet.** The pre-registration gate reports `ready: false` with five blocking reasons: `status_not_preregistered`, `pins_unset`, `freeze_manifest_not_supplied`, `budget_not_approved`, `gate_checklist_incomplete` (all five checklist gates false, including `full_ft_memory_preflight`) and the unset data pins. The data-freeze manifest is absent because the P0 canonical freeze has not landed. The 591-row #377 split drift (`research/63`): the two canonical v2 materialisations differ on 565 rows of `split`, and no verified manifest fixes the canonical split variant, plan hash or noul-gold contract.
+2. **The rerun is matched by construction.** All trained arms consume one shared training block: same `Qwen/Qwen3-Reranker-0.6B` backbone, same frozen plan and eval-plan hashes, same split field, same `epochs`, `steps=303`, `batch_rows=8`, `world=8`, `max_row_tokens=4096`, optimizer settings, loss, seeds `[42, 43]` and evaluation. Arms differ only in kind and learning rate.
+3. **The two readouts are kept separate.** `trained_vocab_panel2` is the panel-2 vocabulary-code readout trained in the arm (listwise CE over the K code logits, one forward per item; JevBench natural + reversed). `native_reranker` is Qwen3-Reranker's own per-option P(yes) readout on the base or materialised merged/full-FT weights. It is order-invariant because options are scored independently in separate prompts. Neither is the historical `DecisionModel` trained choice head.
+4. **Compute is bounded and predeclared.** Three trained arms (`lora_lr3e-5`, `lora_lr1e-5`, `fullft_lr1e-5`) plus the frozen baseline. The worst-case envelope is 14.0 GPU-hours including the optional third seed 44 (9.5 GPU-hours for the two initial seeds), at 1.0 GPU-hour per training launch, 0.5 GPU-hour per evaluation launch, and one concurrent GPU job. `owner_approved` is false, so the gate blocks until the operator approves the budget.
+5. **A flat 231-item JevBench cell will not be reported as proof of equivalence.** One JevBench item is 0.4329 pp; the minimum detectable difference at 80% power is about 10.8 pp overall and 15.7 pp on the hard tier (`research/23`, `research/61` §5.2). Per-seed paired deltas and intervals are reported separately; seeds are not pooled as extra items. The 9,923-row benchmark val is the primary endpoint.
+
+## 1. Historical 0.6B code paths and what this rerun changes
+
+The retrospective audit (`research/61`) found no clean 0.6B LoRA method test on the current fixed code. The relevant historical 0.6B paths were:
+
+| historical path | what actually ran | status for this rerun |
+|---|---|---|
+| Round-2 `arch_*` 0.6B LoRA arms | `train_multitask.py` -> `model/training/supervised.py`; `last`/`weighted`/`mean_last_4` readouts, all-target or last-8 LoRA, `q_proj`/`v_proj` or wider targets | pre-`214c26d` accumulation scaling bug affects absolute numbers; direction of the large in-distribution LoRA gains was positive. Not reproduced under this design; the design uses the corrected code and a frozen plan. |
+| Residual `confirm_lora_s43/s44` (0.6B claim not applicable; 4B residual line) | `train_residual.py`; eval JSON records `lora_layers: null` and the trainer at the claimed time had no LoRA path | provenance-compromised (`research/61` §3.2); not cited as a LoRA result. |
+| Merged 0.6B LoRA native readout (`research/13`) | merged adapter scored through Qwen3-Reranker's native yes/no readout: 0.541 vs 0.476 untouched (+6.5 pp), while the trained-head path was 4.3 pp below the native readout | the motivating 0.6B signal, but single-run and on a pre-freeze corpus. This rerun evaluates both readouts on the same frozen data, code and seeds. |
+| Panel-2 readout line (`research/50`, `51`, `53`) | `train_panel2_lora.py`; **4B only**, hardcoded model id and hardcoded `q_proj,k_proj,v_proj,o_proj` targets; LoRA at 3e-5 admissible on 231 items, full-FT at 1e-5 strong on val | model id and targets are now CLI flags with legacy defaults preserved; payload records both. Historical 4B numbers are unchanged and not reinterpreted here. |
+
+The trainer change is deliberately minimal and backward-compatible: `--model` defaults to `Qwen/Qwen3-Reranker-4B`; `--lora-targets` defaults to `q_proj,k_proj,v_proj,o_proj`; both are recorded in the run metadata and shard payload. Empty model ids or target lists are refused before any model load. Historical runs are not rewritten.
+
+## 2. Matched design
+
+| arm | kind | lr | model / data / steps / seeds / eval |
+|---|---|---:|---|
+| `frozen` | frozen base evaluation | — | `Qwen/Qwen3-Reranker-0.6B`, pinned plan and eval plan, both readouts |
+| `lora_lr3e-5` | panel-2 LoRA, last 8 blocks, rank 16, alpha 32, q/k/v/o | 3e-5 | same backbone, plan hashes, split, 303 steps × 2 seeds `[42, 43]`, same val and JevBench |
+| `lora_lr1e-5` | same LoRA config | 1e-5 | matched-lr LoRA cell against `fullft_lr1e-5` (addresses the LR confound in `research/61` §6.4) |
+| `fullft_lr1e-5` | full fine-tune, fp32 master optimizer state | 1e-5 | same shared training block; feasibility gated by memory preflight |
+
+- All arms use `max_row_tokens=4096` so both LoRA and full-FT see the same retained row set; skipped rows are counted by the trainer. Removing the historical full-FT-only row cap as a confound.
+- `steps=303` is derived from the predeclared 19,392 training rows at 64 rows per step (`8 ranks × 8 rows`), matching the historical a20k panel-2 point. The gate recomputes `ceil(plan_train_rows / (batch_rows × world)) × epochs` from the frozen manifest and blocks on any mismatch.
+- The noul-gold contract is not assumed: the frozen manifest must state `noul_gold` (`role` or `position`) and `plan_split_field`; the launch planner emits `--noul-gold role` or `--noul-gold position --plan-unpermuted-noul` accordingly.
+- The optional third seed 44 runs for all trained arms only if seeds 42 and 43 disagree in sign on a primary contrast's benchmark-val paired delta; otherwise the rerun stops at two seeds. The 14.0 GPU-hour envelope covers the third seed.
+- `fullft_lr1e-5` is dropped in an amended pre-registration if the full-FT memory preflight fails; no capacity result is reported against an OOM arm.
+
+### 2.1 Readout distinction
+
+| readout | implementation | JevBench orders | what a difference means |
+|---|---|---|---|
+| `trained_vocab_panel2` | one forward per item; argmax over K single-token option-code logits; same readout used in training with listwise CE | natural and reversed, order-averaged | movement in the trained decision readout; val (9,923 non-synthetic rows) is primary |
+| `native_reranker` | Qwen3-Reranker yes/no prompt per option, P(yes) per option, independent forwards | natural only (order-invariant by construction) | whether adaptation preserved or improved the backbone's own relevance scorer on the materialised weights |
+
+The native readout is scored on a materialised HF directory, not on the training checkpoint: `panel2_materialize_hf.py` folds LoRA into base weights (or loads full-FT weights), saves the model and tokenizer, reloads the saved directory with no adapter, and compares logits on fixed probe prompts against the in-memory model. A merge that loses or double-applies the adapter fails the check and stops before native evaluation. The materialisation manifest records checkpoint sha256, merge count, probe difference, lora config and code commit.
+
+## 3. Data-freeze gate and P0 dependency
+
+The gate (`python -m model.scripts.matched_rerun --spec model/configs/exp_0p6b_matched_lora.json --mode report`) refuses to emit a launch plan unless all of the following hold:
+
+1. **Verified frozen-data manifest** passed with `--freeze-manifest` and pinned by `data_pins.freeze_manifest_sha256` in the spec. Required manifest fields: `schema_version=1`, `state="frozen"`, `verified=true`, `unresolved=[]`, `canonical_sha256`, `split_variant`, `split_decision`, `plan_sha256`, `eval_plan_sha256`, `plan_rows`, `plan_train_rows`, `eval_plan_val_rows`, `plan_split_field`, `noul_gold`.
+2. Every data pin in the spec is set and equals the manifest value. Currently all are `null`; the manifest does not exist.
+3. Spec status is `preregistered` (currently `blocked_on_data_freeze`).
+4. Budget is `owner_approved` and the worst-case envelope is within `max_gpu_hours_total`.
+5. All five pre-launch checklist gates are true: `code_validation_passed`, `gpu_idle_verified`, `no_peer_gpu_job`, `owner_launch_approval`, `full_ft_memory_preflight`.
+
+**Request to the P0 canonical freeze agent:** publish the frozen manifest with the fields above, including the resolved canonical split variant and whether the frozen plan's noul gold is encoded by option role or unpermuted position. Until that manifest is verified and its sha256 is written into `data_pins` in a new commit, this work stays blocked and no training may start.
+
+## 4. Compute budget, stop rules and launch policy
+
+| item | predeclared value |
+|---|---|
+| max GPU-hours total | 14.0 (worst case including optional seed 44); 9.5 for initial two seeds |
+| per training launch | 1.0 GPU-hour ceiling, enforced by wall-clock cap |
+| per evaluation launch | 0.5 GPU-hour ceiling |
+| concurrency | 1 GPU job at a time; no concurrent job with the FSDP engineer; GPU idle check immediately before each launch |
+| stopping | trainer stop on non-finite/negative loss and loss rise; hard GPU-hour cap; stop after two seeds unless the sign-disagreement trigger fires; no new architecture sweeps, no seed fishing, no new datasets |
+| feasibility | full-FT arm requires memory preflight; otherwise drop it in an amended pre-registration |
+
+The ceilings are planning bounds for owner approval, to be tightened by a measured idle-host preflight before launch. This note and the spec do not approve them.
+
+## 5. Uncertainty intervals and JevBench power
+
+- **JevBench public 231 items:** one item = 0.4329 pp. From `research/23` and `research/61` §5.2, a true 2 pp difference has low power on hard-111 and the smallest difference reaching 80% power is about 10.8 pp overall and 15.7 pp hard-only. Order averaging removes option-order noise but not item sampling noise.
+- **Reporting rule:** for every contrast (`lora_lr3e-5 vs frozen`, `lora_lr1e-5 vs frozen`, `lora_lr1e-5 vs fullft_lr1e-5`), report per-seed paired deltas with exact two-sided McNemar p-values and the paired interval screen (`model/scripts/paired_mcnemar.py` / `model/evaluation/gate.py`), plus per-arm Wilson intervals. Report the mean, min and max across seeds; **do not pool seeds as 231 × seeds independent items**.
+- **Interpretation rule:** a flat JevBench cell is reported as underpowered, not as proof of equivalence, unless its interval lies inside the predeclared ±0.5 pp band (two-run repeatability band from `research/51`/`61`) — and even then only for benchmark val, which has 9,923 paired rows and is far better powered than 231 items.
+- **Primary endpoint:** paired accuracy on the 9,923 non-synthetic benchmark-val rows. **Secondary:** JevBench order-averaged accuracy (trained readout) and natural-order native accuracy. A capacity claim requires `fullft_lr1e-5` to beat `lora_lr1e-5` by more than 1.0 pp on the primary endpoint at both initial seeds; any gap inside 0.5 pp is reported as flat/no capacity gap at this resolution.
+
+## 6. Provenance capture
+
+Each launch must write a per-run provenance JSON carrying at least the fields pinned in the spec: git sha, clean-worktree status, canonical/plan/eval-plan/freeze-manifest sha256, split variant, hyperparameters, seed, checkpoint sha256, evaluation-output sha256, environment, lora config, lr, readout orders, run argv and UTC timestamps. The training trainers already record git/config/dataset metadata through `RunLogger`; the planner lists the required fields and each arm/seed command sequence. Host paths stay out of committed research notes; any public summary redacts path prefixes.
+
+## 7. Verification and gate report
+
+Commands run in the isolated worktree:
+
+```text
+python3 -m pytest tests/test_matched_rerun.py -q
+23 passed
+python3 -m pytest tests/test_panel2_materialize_hf.py -q
+7 passed
+python3 -m py_compile model/scripts/matched_rerun.py model/scripts/panel2_materialize_hf.py model/scripts/train_panel2_lora.py tests/test_matched_rerun.py tests/test_panel2_materialize_hf.py tests/test_panel2_lora_rows.py
+passed
+python3 -m model.scripts.matched_rerun --spec model/configs/exp_0p6b_matched_lora.json --mode report
+ready: false; blocked_by: status_not_preregistered, pins_unset, freeze_manifest_not_supplied, budget_not_approved, gate_checklist_incomplete
+python3 -m pytest tests/ -q
+1913 passed, 61 skipped
+ruff check <changed python files>
+All checks passed
+```
+
+Not run on the workstation: `tests/test_panel2_lora_rows.py` and `tests/test_lora_merge.py` are skipped because no torch interpreter is installed here; the three new trainer-option tests and the materialiser GPU path remain `未验证` until run on the designated training interpreter with CUDA hidden or during the gated host code-validation step. `research/60` already records the bounded CUDA smoke on `main` for the training-correctness fixes; this worktree additionally needs the new `--model` / `--lora-targets` path and the materialiser self-check exercised on the training host before `code_validation_passed` can be set true.
+
+## 8. Disposition of historical claims
+
+No historical conclusion is revised by this first stage; the verdict buckets in `research/61` stand. A completed rerun may only change claims tied to its predeclared primary and secondary endpoints, with per-seed intervals and the stated JevBench power limits. The single-run 0.6B native merged-LoRA gain remains a motivating observation until replicated under this frozen, matched design. No blanket "LoRA does not work" statement is supported before or after this stage.
+
+## Status
+
+Design, gate, materialiser, config, tests and historical/provenance review: `已完成`. Torch-free tests: `已验证` (30 passed across the two new files). Torch-dependent trainer/materialiser tests: `未验证` on the workstation (no torch); GPU execution path: `未开始`. Training launch: `阻塞` on the P0 verified canonical freeze manifest, owner budget approval, host code validation and GPU idle/no-peer confirmation. Commit made locally in the isolated worktree; no push.

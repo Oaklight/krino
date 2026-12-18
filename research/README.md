@@ -137,6 +137,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `51-fullft-admission-score.md` | 2026-11-16 | full-parameter arms clear the admission suite at 1e-5; the measured noise band; the score ceiling is high and flat, not untouched | current |
 | `52-leg1-half-epoch.md` | 2026-11-16 | leg 1 of the full-parameter epoch: 543 steps, 31.18% of tokens, admission passed at the exit, a transient agreement dip | current |
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
+| `68-0p6b-matched-controlled-rerun.md` | 2026-12-18 | first-stage matched 0.6B LoRA vs frozen vs full-FT design, gate and tests; training blocked on budget approval and pre-launch gates | current |
 
 ## Numbering collisions
 
