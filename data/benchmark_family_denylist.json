@@ -1,0 +1,1685 @@
+{
+ "allowed": {
+  "families": [
+   "project_synthetic"
+  ],
+  "note": "Only explicitly allowed pure-generation synthetic domains pass; all other known sources/families are denied and all unknown sources/families fail closed.",
+  "sources": [
+   "synthetic"
+  ],
+  "synthetic_domains": [
+   "education_assessment",
+   "game_strategy",
+   "multi_agent_coordination",
+   "navigation_planning",
+   "product_categorization",
+   "resource_management",
+   "safety_moderation",
+   "sequential_action",
+   "spatial_reasoning"
+  ]
+ },
+ "audited_artifact": {
+  "answerable_false_rows": 5765,
+  "audit_elapsed_seconds": 3.595,
+  "audit_workers": 4,
+  "by_disposition": {
+   "allowed": 62421,
+   "denied": 171864,
+   "unknown": 0
+  },
+  "by_family": {
+   "2wiki": 345,
+   "agnews": 987,
+   "anli": 7920,
+   "apigen": 9501,
+   "arc": 7991,
+   "banking77": 2740,
+   "boolq": 7810,
+   "codesearchnet": 7373,
+   "commonsenseqa": 9915,
+   "constructed_abstention": 5765,
+   "contractnli": 10031,
+   "drop": 6806,
+   "fever": 8555,
+   "hellaswag": 2377,
+   "hotpotqa": 7101,
+   "logiqa": 10388,
+   "longbench": 426,
+   "mednli": 8564,
+   "mmlu": 8882,
+   "mmlu_pro": 9961,
+   "mnli": 1626,
+   "multirc": 5021,
+   "musique": 476,
+   "openjev_authored144": 37,
+   "piqa": 1412,
+   "project_synthetic": 62421,
+   "quality": 2374,
+   "race": 2394,
+   "sst2": 1498,
+   "sst5": 1718,
+   "stsb": 1418,
+   "swag": 1734,
+   "tabfact": 8308,
+   "typed_decisions": 7960,
+   "winogrande": 1383,
+   "yelp": 1067
+  },
+  "by_label_kind": {
+   "None": 111314,
+   "fractional": 1903,
+   "level": 27383,
+   "option": 91706,
+   "withheld_gold": 1979
+  },
+  "by_provenance": {
+   "execution": 15266,
+   "gold": 219019
+  },
+  "by_reason": {
+   "benchmark_family": 75974,
+   "pure_generation_no_benchmark_seed": 62421,
+   "row_level:answerable_false": 5765,
+   "seeded_from_benchmark:anli": 6886,
+   "seeded_from_benchmark:arc": 6957,
+   "seeded_from_benchmark:boolq": 6694,
+   "seeded_from_benchmark:codesearchnet": 6980,
+   "seeded_from_benchmark:commonsenseqa": 6798,
+   "seeded_from_benchmark:contractnli": 6231,
+   "seeded_from_benchmark:drop": 6806,
+   "seeded_from_benchmark:fever": 6969,
+   "seeded_from_benchmark:hotpotqa": 6678,
+   "seeded_from_benchmark:logiqa": 6733,
+   "seeded_from_benchmark:mednli": 6519,
+   "seeded_from_benchmark:mmlu": 6891,
+   "seeded_from_benchmark:quality": 2374,
+   "seeded_from_benchmark:tabfact": 6609
+  },
+  "by_source": {
+   "2wiki_long_choice": 345,
+   "agnews": 1113,
+   "anli": 1223,
+   "apigen_policy_compliance": 138,
+   "apigen_tool_action": 411,
+   "apigen_tool_argument": 5210,
+   "apigen_tool_choice": 412,
+   "apigen_tool_next_action": 3330,
+   "arc": 1115,
+   "banking77": 2962,
+   "boolq": 1374,
+   "codesearchnet": 456,
+   "commonsenseqa": 3386,
+   "contractnli": 4603,
+   "fever": 1725,
+   "hellaswag": 2559,
+   "hotpotqa_long_choice": 899,
+   "logiqa": 3960,
+   "longbench_long_choice": 426,
+   "mednli": 2449,
+   "mmlu": 2180,
+   "mmlu_pro_short_reasoning_choice": 9961,
+   "mnli": 1908,
+   "multirc": 5982,
+   "openjev_authored144": 41,
+   "piqa": 1412,
+   "race": 2034,
+   "race_short_passage_choice": 498,
+   "sst2": 1829,
+   "sst5": 1718,
+   "stsb": 1418,
+   "swag": 1877,
+   "synthetic": 152807,
+   "tabfact": 2079,
+   "typed_decisions": 7995,
+   "winogrande": 1383,
+   "yelp": 1067
+  },
+  "by_split": {
+   "test": 15926,
+   "train": 216617,
+   "validation": 1742
+  },
+  "by_synthetic_domain": {
+   "allowed:education_assessment": 6899,
+   "allowed:game_strategy": 6712,
+   "allowed:multi_agent_coordination": 6957,
+   "allowed:navigation_planning": 6972,
+   "allowed:product_categorization": 6985,
+   "allowed:resource_management": 6979,
+   "allowed:safety_moderation": 6980,
+   "allowed:sequential_action": 6978,
+   "allowed:spatial_reasoning": 6959,
+   "denied:academic_reasoning": 6891,
+   "denied:adversarial_inference": 6886,
+   "denied:code_review": 6980,
+   "denied:commonsense_decision": 6798,
+   "denied:content_analysis": 6969,
+   "denied:financial_analysis": 6609,
+   "denied:legal_judgment": 6231,
+   "denied:logical_inference": 6733,
+   "denied:long_document": 2374,
+   "denied:medical_triage": 6519,
+   "denied:multi_hop_reasoning": 6678,
+   "denied:numerical_reasoning": 6806,
+   "denied:passage_decision": 6694,
+   "denied:scientific_reasoning": 6957
+  },
+  "by_type": {
+   "choice": 93685,
+   "noul": 111314,
+   "score": 29286
+  },
+  "bytes": 520309688,
+  "family_attribution": "Each row is attributed to exactly one family. Constructed abstention rows (answerable=false, -abstain- id, or abstention reason) take precedence because their donor state source is unrecorded. Otherwise direct benchmark source or id prefix attributes the row; synthetic rows inherit their domain's seed_source family, and pure-generation domains are project_synthetic. Teacher soft-label fields are counted separately and do not change family attribution.",
+  "ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
+  "name": "krino-canonical-234285.jsonl",
+  "rows": 234285,
+  "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+  "teacher_probs_by_disposition": {
+   "allowed:project_synthetic": 905,
+   "denied:agnews": 987,
+   "denied:anli": 1120,
+   "denied:arc": 1130,
+   "denied:banking77": 2740,
+   "denied:boolq": 1223,
+   "denied:codesearchnet": 494,
+   "denied:commonsenseqa": 3195,
+   "denied:contractnli": 3893,
+   "denied:drop": 133,
+   "denied:fever": 1674,
+   "denied:hellaswag": 2377,
+   "denied:hotpotqa": 114,
+   "denied:logiqa": 3737,
+   "denied:mednli": 2142,
+   "denied:mmlu": 2086,
+   "denied:mnli": 1626,
+   "denied:multirc": 5021,
+   "denied:openjev_authored144": 37,
+   "denied:piqa": 1412,
+   "denied:quality": 49,
+   "denied:race": 1896,
+   "denied:sst2": 1498,
+   "denied:sst5": 1718,
+   "denied:stsb": 1418,
+   "denied:swag": 1734,
+   "denied:tabfact": 1813,
+   "denied:typed_decisions": 659,
+   "denied:winogrande": 1383,
+   "denied:yelp": 1067
+  },
+  "teacher_probs_by_source": {
+   "agnews": 987,
+   "anli": 1034,
+   "arc": 1034,
+   "banking77": 2740,
+   "boolq": 1116,
+   "codesearchnet": 393,
+   "commonsenseqa": 3117,
+   "contractnli": 3800,
+   "fever": 1586,
+   "hellaswag": 2377,
+   "logiqa": 3655,
+   "mednli": 2045,
+   "mmlu": 1991,
+   "mnli": 1626,
+   "multirc": 5021,
+   "openjev_authored144": 37,
+   "piqa": 1412,
+   "race": 1896,
+   "sst2": 1498,
+   "sst5": 1718,
+   "stsb": 1418,
+   "swag": 1734,
+   "synthetic": 2238,
+   "tabfact": 1699,
+   "typed_decisions": 659,
+   "winogrande": 1383,
+   "yelp": 1067
+  },
+  "teacher_probs_rows": 49281,
+  "unknown_rows": 0,
+  "unknown_samples": []
+ },
+ "families": {
+  "2wiki": {
+   "audited_v2_direct_source_rows": 345,
+   "audited_v2_rows": 345,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "2wiki_long_choice",
+    "twowiki_long_choice"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://github.com/Alab-NLP/2WikiMultiHopQA",
+    "note": "no LICENSE in the official repository; the xanhho/2WikiMultihopQA HF mirror states Apache-2.0, but the source actually converted is not recorded",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "agnews": {
+   "audited_v2_direct_source_rows": 1113,
+   "audited_v2_rows": 987,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "agnews"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/fancyzhx/ag_news",
+    "note": "'any other non-commercial activity'",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "anli": {
+   "audited_v2_direct_source_rows": 1223,
+   "audited_v2_rows": 7920,
+   "audited_v2_synthetic_descendant_rows": 6886,
+   "canonical_sources": [
+    "anli"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/facebook/anli",
+    "note": "CC BY-NC 4.0; LICENSE 'cc-4 Attribution-NonCommercial'",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "adversarial_inference"
+   ]
+  },
+  "apigen": {
+   "audited_v2_direct_source_rows": 9501,
+   "audited_v2_rows": 9501,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "apigen_policy_compliance",
+    "apigen_tool_action",
+    "apigen_tool_argument",
+    "apigen_tool_choice",
+    "apigen_tool_next_action"
+   ],
+   "evidence": [
+    "data/tool_call_choice.py (APIGen-MT-5k tool-call dataset)",
+    "research/30-canonical-source-licences.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/Salesforce/APIGen-MT-5k",
+    "note": "CC BY-NC 4.0; 'This release is for research purposes only'",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "arc": {
+   "audited_v2_direct_source_rows": 1115,
+   "audited_v2_rows": 7991,
+   "audited_v2_synthetic_descendant_rows": 6957,
+   "canonical_sources": [
+    "arc"
+   ],
+   "evidence": [
+    "data/pipeline.py:load_arc",
+    "research/30-canonical-source-licences.md",
+    "research/48-near-duplicate-remediation.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/allenai/ai2_arc",
+    "note": "CC BY-SA 4.0; share-alike",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "scientific_reasoning"
+   ]
+  },
+  "authored_holdout": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 0,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "authored_holdout"
+   ],
+   "evidence": [
+    "scripts/build_authored_holdout.py",
+    "research/54-dataset-inventory.md",
+    "research/67-coverage-gaps.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "banking77": {
+   "audited_v2_direct_source_rows": 2962,
+   "audited_v2_rows": 2740,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "banking77"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/legacy-datasets/banking77",
+    "note": "CC BY 4.0",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "boolq": {
+   "audited_v2_direct_source_rows": 1374,
+   "audited_v2_rows": 7810,
+   "audited_v2_synthetic_descendant_rows": 6694,
+   "canonical_sources": [
+    "boolq"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/google/boolq",
+    "note": "CC BY-SA 3.0; share-alike",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "passage_decision"
+   ]
+  },
+  "codesearchnet": {
+   "audited_v2_direct_source_rows": 456,
+   "audited_v2_rows": 7373,
+   "audited_v2_synthetic_descendant_rows": 6980,
+   "canonical_sources": [
+    "codesearchnet"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/code-search-net/code_search_net",
+    "note": "each example comes from a GitHub repository with its own licence; per-example licences are not recorded",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "code_review"
+   ]
+  },
+  "commonsenseqa": {
+   "audited_v2_direct_source_rows": 3386,
+   "audited_v2_rows": 9915,
+   "audited_v2_synthetic_descendant_rows": 6798,
+   "canonical_sources": [
+    "commonsenseqa"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/tau/commonsense_qa",
+    "note": "MIT",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "commonsense_decision"
+   ]
+  },
+  "constructed_abstention": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 5765,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [],
+   "evidence": [
+    "model/scripts/build_abstention_sets.py",
+    "research/30-canonical-source-licences.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "constructed_descendant",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "constructed_from_benchmark_donor_pool",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "contractnli": {
+   "audited_v2_direct_source_rows": 4603,
+   "audited_v2_rows": 10031,
+   "audited_v2_synthetic_descendant_rows": 6231,
+   "canonical_sources": [
+    "contractnli"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/kiddothe2b/contract-nli",
+    "note": "CC BY-NC-SA 4.0",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "legal_judgment"
+   ]
+  },
+  "drop": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 6806,
+   "audited_v2_synthetic_descendant_rows": 6806,
+   "canonical_sources": [
+    "drop"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/ucinlp/drop",
+    "note": "CC BY-SA 4.0; share-alike",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "numerical_reasoning"
+   ]
+  },
+  "execution_or_teacher_label": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 0,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [],
+   "evidence": [
+    "data/provenance.py",
+    "research/30-canonical-source-licences.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "constructed_descendant",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "teacher_or_execution_derived",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "fever": {
+   "audited_v2_direct_source_rows": 1725,
+   "audited_v2_rows": 8555,
+   "audited_v2_synthetic_descendant_rows": 6969,
+   "canonical_sources": [
+    "fever"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/copenlu/fever_gold_evidence",
+    "note": "CC BY-SA 3.0; GPL-3.0 (code)",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "content_analysis"
+   ]
+  },
+  "hellaswag": {
+   "audited_v2_direct_source_rows": 2559,
+   "audited_v2_rows": 2377,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "hellaswag"
+   ],
+   "evidence": [
+    "data/pipeline.py:load_hellaswag",
+    "research/30-canonical-source-licences.md",
+    "research/16-corpus-leakage-audit.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/Rowan/hellaswag",
+    "note": "HF card claims MIT, but the GitHub repository is blocked under a wikiHow DMCA notice dated 2026-09-14; the MIT claim cannot be verified from the blocked repository and the data includes wikiHow text",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "helpsteer": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 0,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "helpsteer"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "hotpotqa": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 7101,
+   "audited_v2_synthetic_descendant_rows": 6678,
+   "canonical_sources": [
+    "hotpotqa_long_choice"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {
+    "hotpotqa": "hotpotqa",
+    "musique": "musique"
+   },
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/hotpotqa/hotpot_qa",
+    "note": "CC BY-SA 4.0; share-alike",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "multi_hop_reasoning"
+   ]
+  },
+  "jevbench": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 0,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "jevbench"
+   ],
+   "evidence": [
+    "data/benchmarks/jevbench/*.jsonl",
+    "research/13-jevbench-public.md",
+    "research/54-dataset-inventory.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "logiqa": {
+   "audited_v2_direct_source_rows": 3960,
+   "audited_v2_rows": 10388,
+   "audited_v2_synthetic_descendant_rows": 6733,
+   "canonical_sources": [
+    "logiqa"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/lucasmccabe/logiqa",
+    "note": "no licence in the HF card or the official lgw863/LogiQA-dataset repository; LogiQA 2.0 is CC BY-NC-SA 4.0 but is a different dataset",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "logical_inference"
+   ]
+  },
+  "longbench": {
+   "audited_v2_direct_source_rows": 426,
+   "audited_v2_rows": 426,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "longbench_long_choice"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://github.com/THUDM/LongBench/blob/main/LICENSE",
+    "note": "MIT",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "mednli": {
+   "audited_v2_direct_source_rows": 2449,
+   "audited_v2_rows": 8564,
+   "audited_v2_synthetic_descendant_rows": 6519,
+   "canonical_sources": [
+    "mednli"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://physionet.org/content/mednli/1.0.0/",
+    "note": "PhysioNet Credentialed Health Data License 1.5.0; DUA; CITI training",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "medical_triage"
+   ]
+  },
+  "mmlu": {
+   "audited_v2_direct_source_rows": 2180,
+   "audited_v2_rows": 8882,
+   "audited_v2_synthetic_descendant_rows": 6891,
+   "canonical_sources": [
+    "mmlu"
+   ],
+   "evidence": [
+    "data/pipeline.py:load_mmlu",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/cais/mmlu",
+    "note": "MIT",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "academic_reasoning"
+   ]
+  },
+  "mmlu_pro": {
+   "audited_v2_direct_source_rows": 9961,
+   "audited_v2_rows": 9961,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "mmlu_pro_short_reasoning_choice"
+   ],
+   "evidence": [
+    "data/long_context_choice.py (mmlu_pro adapter)",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro",
+    "note": "MIT",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "mnli": {
+   "audited_v2_direct_source_rows": 1908,
+   "audited_v2_rows": 1626,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "mnli"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/nyu-mll/multi_nli",
+    "note": "MIT",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "multirc": {
+   "audited_v2_direct_source_rows": 5982,
+   "audited_v2_rows": 5021,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "multirc"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/aps/super_glue",
+    "note": "SuperGLUE: 'our understanding that these licenses allow for their use and redistribution in a research context'",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "musique": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 476,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "musique_long_choice"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {
+    "hotpotqa": "hotpotqa",
+    "musique": "musique"
+   },
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://github.com/StonyBrookNLP/musique/blob/main/LICENSE",
+    "note": "CC BY 4.0",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "openjev_authored144": {
+   "audited_v2_direct_source_rows": 41,
+   "audited_v2_rows": 37,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "openjev_authored144"
+   ],
+   "evidence": [
+    "data/benchmarks/openjev/authored144.jsonl",
+    "research/30-canonical-source-licences.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "scripts/build_authored_holdout.py",
+    "note": "project-authored; repository MIT; no third-party terms found",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "piqa": {
+   "audited_v2_direct_source_rows": 1412,
+   "audited_v2_rows": 1412,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "piqa"
+   ],
+   "evidence": [
+    "data/pipeline.py:load_piqa",
+    "research/30-canonical-source-licences.md",
+    "research/16-corpus-leakage-audit.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://yonatanbisk.com/piqa/",
+    "note": "Academic Free License (AFL) v. 3.0",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "project_synthetic": {
+   "audited_v2_rows": 62421,
+   "canonical_sources": [
+    "synthetic"
+   ],
+   "evidence": [
+    "data/synthetic_templates.py: seed_source is None for these 9 domains",
+    "research/30-canonical-source-licences.md: project row",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "kind": "project_synthetic",
+   "licence": {
+    "evidence": "data/synthetic.py",
+    "note": "project-generated pure-generation domains; repository MIT; generation-provider terms not audited",
+    "verdict": "permissive"
+   },
+   "reason": "pure_generation_no_benchmark_seed",
+   "status": "allowed",
+   "synthetic_domains": [
+    "education_assessment",
+    "game_strategy",
+    "multi_agent_coordination",
+    "navigation_planning",
+    "product_categorization",
+    "resource_management",
+    "safety_moderation",
+    "sequential_action",
+    "spatial_reasoning"
+   ],
+   "uncertainty": "LLM-generated text has unknown pretraining provenance; no benchmark state is seeded into these templates. Kept because the policy excludes benchmark families and their descendants, not project-authored pure generation."
+  },
+  "quality": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 2374,
+   "audited_v2_synthetic_descendant_rows": 2374,
+   "canonical_sources": [
+    "quality"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://github.com/emozilla/quality",
+    "note": "no LICENSE file in the repository",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "long_document"
+   ]
+  },
+  "race": {
+   "audited_v2_direct_source_rows": 2532,
+   "audited_v2_rows": 2394,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "race",
+    "race_short_passage_choice"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/ehovy/race",
+    "note": "'available for non-commercial research purpose only'",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "sst2": {
+   "audited_v2_direct_source_rows": 1829,
+   "audited_v2_rows": 1498,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "sst2"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/stanfordnlp/sst2",
+    "note": "HF card states license: unknown; stanfordnlp/sentiment-treebank has no LICENSE file; the Stanford SST site was unreachable",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "sst5": {
+   "audited_v2_direct_source_rows": 1718,
+   "audited_v2_rows": 1718,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "sst5"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/SetFit/sst5",
+    "note": "no licence field; derived from the Stanford Sentiment Treebank, whose licence is unresolved",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "stsb": {
+   "audited_v2_direct_source_rows": 1418,
+   "audited_v2_rows": 1418,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "stsb"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/nyu-mll/glue",
+    "note": "GLUE refers to the original licences; the STS-B mirror states unknown",
+    "verdict": "unresolved"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "swag": {
+   "audited_v2_direct_source_rows": 1877,
+   "audited_v2_rows": 1734,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "swag"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://github.com/rowanz/swagaf/blob/master/LICENSE",
+    "note": "MIT; the release repository contains the data/ directory. The HF card still says unknown",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "tabfact": {
+   "audited_v2_direct_source_rows": 2079,
+   "audited_v2_rows": 8308,
+   "audited_v2_synthetic_descendant_rows": 6609,
+   "canonical_sources": [
+    "tabfact"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/wenhu/tab_fact",
+    "note": "CC BY 4.0",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": [
+    "financial_analysis"
+   ]
+  },
+  "typed_decisions": {
+   "audited_v2_direct_source_rows": 7995,
+   "audited_v2_rows": 7960,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "typed_decisions"
+   ],
+   "evidence": [
+    "data/pipeline.py:load_typed_decisions (LocalLLaMA community benchmark)",
+    "research/30-canonical-source-licences.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://huggingface.co/datasets/LocalLLaMA/typed-decisions",
+    "note": "Apache-2.0",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "ultrafeedback": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 0,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "ultrafeedback"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "winogrande": {
+   "audited_v2_direct_source_rows": 1383,
+   "audited_v2_rows": 1383,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "winogrande"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://github.com/allenai/winogrande/blob/master/LICENSE",
+    "note": "Apache-2.0",
+    "verdict": "permissive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "wmt_da": {
+   "audited_v2_direct_source_rows": 0,
+   "audited_v2_rows": 0,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "wmt_da"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "research/30-canonical-source-licences.md",
+    "note": "not in data/licence_manifest.json; excluded by benchmark-family mandate",
+    "verdict": "not_audited"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  },
+  "yelp": {
+   "audited_v2_direct_source_rows": 1067,
+   "audited_v2_rows": 1067,
+   "audited_v2_synthetic_descendant_rows": 0,
+   "canonical_sources": [
+    "yelp"
+   ],
+   "evidence": [
+    "data/pipeline.py",
+    "research/30-canonical-source-licences.md",
+    "research/54-dataset-inventory.md",
+    "research/55-dataset-lineage-reconstruction.md"
+   ],
+   "id_prefix_rules": {},
+   "kind": "benchmark_family",
+   "licence": {
+    "evidence": "https://business.yelp.com/data/resources/open-dataset/",
+    "note": "'intended for educational use'; HF tag other, license_details yelp-licence",
+    "verdict": "restrictive"
+   },
+   "reason": "benchmark_family_and_descendants",
+   "status": "denied",
+   "synthetic_domains": []
+  }
+ },
+ "generated_at_utc": "2026-12-18T12:57:16Z",
+ "policy": {
+  "allowed_only_explicit": true,
+  "date": "2026-12-18",
+  "fail_closed": true,
+  "id": "benchmark-family-exclusion",
+  "no_production_bypass": true,
+  "preserve_v2": true,
+  "summary": "Exclude entire benchmark families from future training: all benchmark loader sources, all repurposed choice/noul/score benchmark datasets, and their seeded-synthetic, teacher, abstention, and execution descendants. Exclusion is by provenance family, not near-duplicate similarity to held-out rows."
+ },
+ "related_artifacts": {
+  "canonical_v1": {
+   "name": "krino-canonical-243366.jsonl",
+   "sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6"
+  },
+  "canonical_v2": {
+   "bytes": 520309688,
+   "ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
+   "name": "krino-canonical-234285.jsonl",
+   "rows": 234285,
+   "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+  },
+  "related_notes": [
+   "research/16-corpus-leakage-audit.md",
+   "research/48-near-duplicate-remediation.md",
+   "research/54-dataset-inventory.md",
+   "research/55-dataset-lineage-reconstruction.md",
+   "research/64-decision-model-landscape-2026-12.md",
+   "research/66-canonical-freeze-and-data-governance.md"
+  ]
+ },
+ "row_rules": {
+  "deny_answerable_false": true,
+  "deny_id_contains": [
+   "-abstain-"
+  ],
+  "deny_provenance": [
+   "execution",
+   "teacher"
+  ],
+  "deny_reasons": [
+   "entity_corrupted",
+   "insufficient",
+   "no_applicable_tool",
+   "none_of_these",
+   "out_of_scope",
+   "support_removed"
+  ]
+ },
+ "schema": "krino-benchmark-family-denylist/v1",
+ "source_family": {
+  "2wiki_long_choice": "2wiki",
+  "agnews": "agnews",
+  "anli": "anli",
+  "apigen_policy_compliance": "apigen",
+  "apigen_tool_action": "apigen",
+  "apigen_tool_argument": "apigen",
+  "apigen_tool_choice": "apigen",
+  "apigen_tool_next_action": "apigen",
+  "arc": "arc",
+  "authored_holdout": "authored_holdout",
+  "banking77": "banking77",
+  "boolq": "boolq",
+  "codesearchnet": "codesearchnet",
+  "commonsenseqa": "commonsenseqa",
+  "contractnli": "contractnli",
+  "drop": "drop",
+  "fever": "fever",
+  "hellaswag": "hellaswag",
+  "helpsteer": "helpsteer",
+  "hotpotqa_long_choice": "hotpotqa",
+  "jevbench": "jevbench",
+  "logiqa": "logiqa",
+  "longbench_long_choice": "longbench",
+  "mednli": "mednli",
+  "mmlu": "mmlu",
+  "mmlu_pro_short_reasoning_choice": "mmlu_pro",
+  "mnli": "mnli",
+  "multirc": "multirc",
+  "musique_long_choice": "musique",
+  "openjev_authored144": "openjev_authored144",
+  "piqa": "piqa",
+  "quality": "quality",
+  "race": "race",
+  "race_short_passage_choice": "race",
+  "sst2": "sst2",
+  "sst5": "sst5",
+  "stsb": "stsb",
+  "swag": "swag",
+  "synthetic": "__synthetic__",
+  "tabfact": "tabfact",
+  "twowiki_long_choice": "2wiki",
+  "typed_decisions": "typed_decisions",
+  "ultrafeedback": "ultrafeedback",
+  "winogrande": "winogrande",
+  "wmt_da": "wmt_da",
+  "yelp": "yelp"
+ },
+ "source_prefix_family": {
+  "hotpotqa_long_choice": {
+   "hotpotqa": "hotpotqa",
+   "musique": "musique"
+  }
+ },
+ "synthetic_domains": {
+  "academic_reasoning": {
+   "audited_v2_rows": 6891,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "mmlu",
+   "reason": "seeded_from_benchmark:mmlu",
+   "seed_source": "mmlu",
+   "status": "denied"
+  },
+  "adversarial_inference": {
+   "audited_v2_rows": 6886,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "anli",
+   "reason": "seeded_from_benchmark:anli",
+   "seed_source": "anli",
+   "status": "denied"
+  },
+  "code_review": {
+   "audited_v2_rows": 6980,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "codesearchnet",
+   "reason": "seeded_from_benchmark:codesearchnet",
+   "seed_source": "codesearchnet",
+   "status": "denied"
+  },
+  "commonsense_decision": {
+   "audited_v2_rows": 6798,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "commonsenseqa",
+   "reason": "seeded_from_benchmark:commonsenseqa",
+   "seed_source": "commonsenseqa",
+   "status": "denied"
+  },
+  "content_analysis": {
+   "audited_v2_rows": 6969,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "fever",
+   "reason": "seeded_from_benchmark:fever",
+   "seed_source": "fever",
+   "status": "denied"
+  },
+  "education_assessment": {
+   "audited_v2_rows": 6899,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "financial_analysis": {
+   "audited_v2_rows": 6609,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "tabfact",
+   "reason": "seeded_from_benchmark:tabfact",
+   "seed_source": "tabfact",
+   "status": "denied"
+  },
+  "game_strategy": {
+   "audited_v2_rows": 6712,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "legal_judgment": {
+   "audited_v2_rows": 6231,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "contractnli",
+   "reason": "seeded_from_benchmark:contractnli",
+   "seed_source": "contractnli",
+   "status": "denied"
+  },
+  "logical_inference": {
+   "audited_v2_rows": 6733,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "logiqa",
+   "reason": "seeded_from_benchmark:logiqa",
+   "seed_source": "logiqa",
+   "status": "denied"
+  },
+  "long_document": {
+   "audited_v2_rows": 2374,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "quality",
+   "reason": "seeded_from_benchmark:quality",
+   "seed_source": "quality",
+   "status": "denied"
+  },
+  "medical_triage": {
+   "audited_v2_rows": 6519,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "mednli",
+   "reason": "seeded_from_benchmark:mednli",
+   "seed_source": "mednli",
+   "status": "denied"
+  },
+  "multi_agent_coordination": {
+   "audited_v2_rows": 6957,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "multi_hop_reasoning": {
+   "audited_v2_rows": 6678,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "hotpotqa",
+   "reason": "seeded_from_benchmark:hotpotqa",
+   "seed_source": "hotpotqa",
+   "status": "denied"
+  },
+  "navigation_planning": {
+   "audited_v2_rows": 6972,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "numerical_reasoning": {
+   "audited_v2_rows": 6806,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "drop",
+   "reason": "seeded_from_benchmark:drop",
+   "seed_source": "drop",
+   "status": "denied"
+  },
+  "passage_decision": {
+   "audited_v2_rows": 6694,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "boolq",
+   "reason": "seeded_from_benchmark:boolq",
+   "seed_source": "boolq",
+   "status": "denied"
+  },
+  "product_categorization": {
+   "audited_v2_rows": 6985,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "resource_management": {
+   "audited_v2_rows": 6979,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "safety_moderation": {
+   "audited_v2_rows": 6980,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "scientific_reasoning": {
+   "audited_v2_rows": 6957,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source",
+    "data/synthetic.py:_load_seed_states",
+    "research/30-canonical-source-licences.md: seeded synthetic inherits seed terms"
+   ],
+   "family": "arc",
+   "reason": "seeded_from_benchmark:arc",
+   "seed_source": "arc",
+   "status": "denied"
+  },
+  "sequential_action": {
+   "audited_v2_rows": 6978,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  },
+  "spatial_reasoning": {
+   "audited_v2_rows": 6959,
+   "evidence": [
+    "data/synthetic_templates.py: DOMAIN_TEMPLATES seed_source=None",
+    "research/30-canonical-source-licences.md: 9 pure-generation domains"
+   ],
+   "family": "project_synthetic",
+   "reason": "pure_generation_no_benchmark_seed",
+   "seed_source": null,
+   "status": "allowed"
+  }
+ },
+ "uncertain_candidates": [
+  {
+   "decision": "denied",
+   "reason": "data/pipeline.py calls LocalLLaMA/typed-decisions a community benchmark; repurposed into typed questions.",
+   "source": "typed_decisions"
+  },
+  {
+   "decision": "denied",
+   "reason": "APIGen-MT-5k tool-call dataset repurposed into choice/action/noul items under a research-only licence.",
+   "source": "apigen_*"
+  },
+  {
+   "decision": "denied",
+   "reason": "project-authored public benchmark/eval set; 41 rows were present in canonical v2.",
+   "source": "openjev_authored144"
+  },
+  {
+   "decision": "allowed",
+   "reason": "seed_source is None for these 9 domains and no benchmark state seeds them; flagged because LLM pretraining lineage is unknown. Kept as project_synthetic.",
+   "source": "synthetic pure-generation domains"
+  },
+  {
+   "decision": "allowed",
+   "reason": "soft Jev labels attached to project_synthetic rows are not descendants of a benchmark family; marked provenance gold in canonical v2. Counts are recorded separately.",
+   "source": "teacher_probs on pure-generation domains"
+  }
+ ]
+}

@@ -145,6 +145,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `64-decision-model-landscape-2026-12.md` | 2026-12-17 | commercial and open-source decision-model landscape at 2026-12-17; adjacent routing/reranking/reward/guardrail compare; Krino probes, baselines and coverage audit | current |
 | `66-canonical-freeze-and-data-governance.md` | 2026-12-18 | P0 canonical freeze (v1 8eb3b2a4, v2 c4c07861), split-drift migration map, heldout hash update, authoritative store and verified mirror | current |
 | `66-data-storage-runbook.md` | 2026-12-18 | operations runbook for the content-addressed two-way data store, conflict quarantine, verification and metadata publication | current |
+| `71-benchmark-family-denylist-and-clean-v3.md` | 2026-12-18 | benchmark-family provenance denylist, audited v2 exclusions, clean canonical v3, Bench1 freeze, nested sample ladder and clean plans | current |
 
 ### Training operations
 

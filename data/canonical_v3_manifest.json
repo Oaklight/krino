@@ -1,0 +1,595 @@
+{
+ "artifacts": {
+  "audited_canonical_v2": {
+   "bytes": 520309688,
+   "ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
+   "name": "krino-canonical-234285.jsonl",
+   "preserved_unchanged": true,
+   "rows": 234285,
+   "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+  },
+  "bench1_freeze": {
+   "path": "data/bench1_freeze.json",
+   "sha256": "a7e551c35fbe81dc7f511a1b22dfef18894c830e745e6aab42c269afeb8110cd"
+  },
+  "clean_canonical_v3": {
+   "bytes": 120801184,
+   "ids_sha256": "922b97a56a27cabbe5e0e7541a4ad061924656a764af6f93372cf5cea378ecb3",
+   "name": "krino-canonical-v3-clean.jsonl",
+   "rows": 62421,
+   "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+  },
+  "denylist_manifest": {
+   "path": "data/benchmark_family_denylist.json",
+   "sha256": "e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7"
+  }
+ },
+ "audit": {
+  "v2_abstention_rows": 5765,
+  "v2_allowed": 62421,
+  "v2_by_disposition": {
+   "allowed": 62421,
+   "denied": 171864,
+   "unknown": 0
+  },
+  "v2_denied": 171864,
+  "v2_rows": 234285,
+  "v2_teacher_probs_rows": 49281,
+  "v2_unknown": 0,
+  "v3_build": {
+   "elapsed_seconds": 4.319,
+   "shards": 4,
+   "shards_verified": true,
+   "throughput_rows_per_second": 54245.1,
+   "workers": 4
+  },
+  "v3_by_domain": {
+   "education_assessment": 6899,
+   "game_strategy": 6712,
+   "multi_agent_coordination": 6957,
+   "navigation_planning": 6972,
+   "product_categorization": 6985,
+   "resource_management": 6979,
+   "safety_moderation": 6980,
+   "sequential_action": 6978,
+   "spatial_reasoning": 6959
+  },
+  "v3_by_family": {
+   "project_synthetic": 62421
+  },
+  "v3_by_provenance": {
+   "gold": 62421
+  },
+  "v3_by_source": {
+   "synthetic": 62421
+  },
+  "v3_by_split": {
+   "test": 73,
+   "train": 62348
+  },
+  "v3_by_type": {
+   "choice": 17693,
+   "noul": 35776,
+   "score": 8952
+  },
+  "v3_rows": 62421,
+  "v3_teacher_probs_rows": 905
+ },
+ "bench1": {
+  "krino_unique_ids": 6679,
+  "manifest": "data/bench1_freeze.json",
+  "note": "Public Bench1 and Krino Bench1 are frozen independently; no sampling or derivative overlap is permitted.",
+  "public_unique_ids": 375,
+  "public_vs_krino_overlap": 0,
+  "sha256": "a7e551c35fbe81dc7f511a1b22dfef18894c830e745e6aab42c269afeb8110cd"
+ },
+ "frozen_at_utc": "2026-12-18T13:13:14Z",
+ "plans": {
+  "checks": {
+   "bench1_frozen_before_plans": true,
+   "canonical_v2_untouched": true,
+   "clean_corpus_verified": true,
+   "full_plan_guard_passed": true,
+   "ladder_frozen_before_plans": true,
+   "train_plan_guard_passed": true,
+   "zero_denied_families_or_descendants_in_plans": true
+  },
+  "manifest": "canonical-v3/manifests/plans_manifest.json",
+  "plans": [
+   {
+    "bytes": 220788000,
+    "guard_check": {
+     "by_family": {
+      "project_synthetic": 68624
+     },
+     "rows": 68624,
+     "status": {
+      "allowed": 68624
+     }
+    },
+    "kind": "full",
+    "name": "judgement_plan_v3clean_cap6.jsonl",
+    "prompt_splits": {
+     "external": 273,
+     "train": 37076,
+     "val": 31275
+    },
+    "prompts": 68624,
+    "row_splits": {
+     "external": 73,
+     "train": 10678,
+     "val": 12513
+    },
+    "rows": 23264,
+    "sha256": "0327252989ca841bcb4fac5a2f1379b076b05d83006ef4d91317c00b44a32bf8"
+   },
+   {
+    "bytes": 119486845,
+    "guard_check": {
+     "by_family": {
+      "project_synthetic": 37076
+     },
+     "rows": 37076,
+     "status": {
+      "allowed": 37076
+     }
+    },
+    "kind": "train_only",
+    "name": "judgement_plan_v3clean_cap6_train.jsonl",
+    "prompt_splits": {
+     "train": 37076
+    },
+    "prompts": 37076,
+    "row_splits": {
+     "train": 10678
+    },
+    "rows": 10678,
+    "sha256": "e8c755085ced1c6cdaba974d4089b7c9e1fcec97b5e60626db7f952a77f78aaf"
+   },
+   {
+    "available_capped_train_rows": 10678,
+    "backfill_used": false,
+    "kind": "train_only_a20k",
+    "name": "judgement_plan_v3clean_cap6_a20k.jsonl",
+    "reason": "insufficient_capped_train_rows",
+    "requested_rows": 20000,
+    "shortfall_rows": 9322,
+    "status": "pending"
+   }
+  ],
+  "sha256": "65f1855a3759eef5135050dce322d280ac56485392b3cb9aa3eb63a156084392"
+ },
+ "policy": {
+  "backfill_from_v2_after_deny": 0,
+  "fail_closed": true,
+  "id": "benchmark-family-exclusion-by-provenance",
+  "near_duplicate_rule_only": false,
+  "summary": "Canonical v3 is built from frozen v2 by excluding entire benchmark families and their derived/teacher/synthetic descendants; historical v2 bytes/manifests/plans are unchanged."
+ },
+ "sample_ladder": {
+  "algorithm": {
+   "description": "Rows are keyed by sha256(seed:row_id) within each stratum. Strata are interleaved by exact-rational stride scheduling with a deterministic hash phase: the k-th pick for a stratum of size c occurs at (phase + k) * total / c, with phase in [0,1). Rungs are prefixes of this single global order, so S0 subset S1 subset S2 ... strictly.",
+   "exact_rational": true,
+   "name": "stratified_hash_strides_v1",
+   "stable_seed": 42
+  },
+  "checks": {
+   "all_rows_passed_family_guard": true,
+   "clean_corpus_sha256_verified": true,
+   "no_contaminated_backfill": true,
+   "pending_rungs_explicit": true,
+   "strict_nesting_verified": true,
+   "zero_benchmark_overlap": true
+  },
+  "eligibility": {
+   "backfill_from_contaminated_v2": 0,
+   "bench1_excluded_by_reason": {},
+   "bench1_excluded_rows": 0,
+   "bench1_overlap_in_eligible": {
+    "groups": 0,
+    "ids": 0,
+    "state_keys": 0,
+    "states": 0
+   },
+   "corpus_rows": 62421,
+   "denied_or_unknown_rows": 0,
+   "eligible_clean_rows": 62421
+  },
+  "execution": {
+   "elapsed_seconds": 75.499,
+   "throughput_rows_per_second": 826.8,
+   "workers": 4
+  },
+  "manifest": "canonical-v3/samples/ladder_manifest.json",
+  "pending_rung_names": [
+   "S3",
+   "S4",
+   "full_1m"
+  ],
+  "rungs": [
+   {
+    "bench1_overlap": {
+     "groups": 0,
+     "ids": 0,
+     "near_dup_excluded_before_sampling": 0,
+     "state_keys": 0,
+     "states": 0
+    },
+    "by_difficulty_bucket": {
+     "k2": 586,
+     "k3_4": 213,
+     "k5_8": 225
+    },
+    "by_length_bucket": {
+     "128_255": 260,
+     "256_511": 328,
+     "64_127": 385,
+     "lt64": 51
+    },
+    "by_q_type": {
+     "choice": 303,
+     "noul": 586,
+     "score": 135
+    },
+    "by_task_family": {
+     "education_assessment": 114,
+     "game_strategy": 109,
+     "multi_agent_coordination": 116,
+     "navigation_planning": 116,
+     "product_categorization": 112,
+     "resource_management": 113,
+     "safety_moderation": 115,
+     "sequential_action": 113,
+     "spatial_reasoning": 116
+    },
+    "bytes": 1978372,
+    "ids_sha256": "ab0aee692d7740d8c3b9d669da0c6430dda7193feca6c54763a83c7960e0e2ea",
+    "name": "S0",
+    "nested_in_previous": true,
+    "rows": 1024,
+    "sha256": "8a86cad15806c5da71d07bb4b92ffc7e2036257f86ab7514d19b38eaba39ee44",
+    "status": "produced",
+    "target_rows": 1024,
+    "teacher_coverage": {
+     "agreement_quantiles": {
+      "count": 18,
+      "max": 10000,
+      "mean": 6353.889,
+      "min": 400,
+      "p25": 2500,
+      "p50": 7100,
+      "p75": 8900,
+      "p90": 9700,
+      "p95": 9970,
+      "p99": 10000
+     },
+     "agreement_scale": "quantiles stored scaled by 10000",
+     "by_bucket": {
+      "high": 9,
+      "low": 6,
+      "mid": 3,
+      "none": 1006
+     },
+     "rate": 0.017578,
+     "rows_with_teacher_probs": 18
+    },
+    "token_distribution": {
+     "definition": "whitespace-separated state tokens (proxy; no tokenizer)",
+     "estimate": {
+      "count": 1024,
+      "max": 444,
+      "mean": 191.074,
+      "min": 41,
+      "p25": 99,
+      "p50": 187,
+      "p75": 277,
+      "p90": 332,
+      "p95": 351,
+      "p99": 388
+     },
+     "state_chars": {
+      "count": 1024,
+      "max": 2677,
+      "mean": 1180.542,
+      "min": 235,
+      "p25": 613,
+      "p50": 1102,
+      "p75": 1815,
+      "p90": 2084,
+      "p95": 2224,
+      "p99": 2405
+     }
+    },
+    "zero_benchmark_overlap": true
+   },
+   {
+    "bench1_overlap": {
+     "groups": 0,
+     "ids": 0,
+     "near_dup_excluded_before_sampling": 0,
+     "state_keys": 0,
+     "states": 0
+    },
+    "by_difficulty_bucket": {
+     "k2": 4699,
+     "k3_4": 1684,
+     "k5_8": 1809
+    },
+    "by_length_bucket": {
+     "128_255": 2061,
+     "256_511": 2642,
+     "64_127": 3079,
+     "lt64": 410
+    },
+    "by_q_type": {
+     "choice": 2353,
+     "noul": 4699,
+     "score": 1140
+    },
+    "by_task_family": {
+     "education_assessment": 906,
+     "game_strategy": 880,
+     "multi_agent_coordination": 913,
+     "navigation_planning": 917,
+     "product_categorization": 915,
+     "resource_management": 915,
+     "safety_moderation": 916,
+     "sequential_action": 914,
+     "spatial_reasoning": 916
+    },
+    "bytes": 15846894,
+    "ids_sha256": "66f8ec83e8c56dd7af95d7ce33b3e622e03f12f27fe113329b6320339bf913c4",
+    "name": "S1",
+    "nested_in_previous": true,
+    "rows": 8192,
+    "sha256": "c8ed940634ede31cde6c8eac51b30cfa57ce5ddf819543952b503142d3662d13",
+    "status": "produced",
+    "target_rows": 8192,
+    "teacher_coverage": {
+     "agreement_quantiles": {
+      "count": 112,
+      "max": 10000,
+      "mean": 6234.062,
+      "min": 0,
+      "p25": 2900,
+      "p50": 7100,
+      "p75": 9700,
+      "p90": 10000,
+      "p95": 10000,
+      "p99": 10000
+     },
+     "agreement_scale": "quantiles stored scaled by 10000",
+     "by_bucket": {
+      "high": 52,
+      "low": 42,
+      "mid": 18,
+      "none": 8080
+     },
+     "rate": 0.014038,
+     "rows_with_teacher_probs": 115
+    },
+    "token_distribution": {
+     "definition": "whitespace-separated state tokens (proxy; no tokenizer)",
+     "estimate": {
+      "count": 8192,
+      "max": 468,
+      "mean": 191.126,
+      "min": 40,
+      "p25": 101,
+      "p50": 184,
+      "p75": 277,
+      "p90": 333,
+      "p95": 356,
+      "p99": 397
+     },
+     "state_chars": {
+      "count": 8192,
+      "max": 2840,
+      "mean": 1182.101,
+      "min": 215,
+      "p25": 600,
+      "p50": 1074,
+      "p75": 1800,
+      "p90": 2096,
+      "p95": 2229,
+      "p99": 2470
+     }
+    },
+    "zero_benchmark_overlap": true
+   },
+   {
+    "bench1_overlap": {
+     "groups": 0,
+     "ids": 0,
+     "near_dup_excluded_before_sampling": 0,
+     "state_keys": 0,
+     "states": 0
+    },
+    "by_difficulty_bucket": {
+     "k2": 18781,
+     "k3_4": 6759,
+     "k5_8": 7228
+    },
+    "by_length_bucket": {
+     "128_255": 8249,
+     "256_511": 10570,
+     "64_127": 12301,
+     "lt64": 1648
+    },
+    "by_q_type": {
+     "choice": 9296,
+     "noul": 18781,
+     "score": 4691
+    },
+    "by_task_family": {
+     "education_assessment": 3624,
+     "game_strategy": 3524,
+     "multi_agent_coordination": 3653,
+     "navigation_planning": 3660,
+     "product_categorization": 3667,
+     "resource_management": 3662,
+     "safety_moderation": 3665,
+     "sequential_action": 3659,
+     "spatial_reasoning": 3654
+    },
+    "bytes": 63401736,
+    "ids_sha256": "eef551abc88aba64fc3a9f98dc291575cfb0bc070987c38140961a3b1881bc0f",
+    "name": "S2",
+    "nested_in_previous": true,
+    "rows": 32768,
+    "sha256": "087681d99589a67655ae792614d0b73fbacb199d6f6d7cc93332ba824d6bb4c9",
+    "status": "produced",
+    "target_rows": 32768,
+    "teacher_coverage": {
+     "agreement_quantiles": {
+      "count": 460,
+      "max": 10000,
+      "mean": 6293.793,
+      "min": 0,
+      "p25": 2900,
+      "p50": 7200,
+      "p75": 9700,
+      "p90": 10000,
+      "p95": 10000,
+      "p99": 10000
+     },
+     "agreement_scale": "quantiles stored scaled by 10000",
+     "by_bucket": {
+      "high": 207,
+      "low": 168,
+      "mid": 85,
+      "none": 32308
+     },
+     "rate": 0.014374,
+     "rows_with_teacher_probs": 471
+    },
+    "token_distribution": {
+     "definition": "whitespace-separated state tokens (proxy; no tokenizer)",
+     "estimate": {
+      "count": 32768,
+      "max": 468,
+      "mean": 191.18,
+      "min": 40,
+      "p25": 101,
+      "p50": 184,
+      "p75": 278,
+      "p90": 333,
+      "p95": 356,
+      "p99": 394
+     },
+     "state_chars": {
+      "count": 32768,
+      "max": 2840,
+      "mean": 1182.788,
+      "min": 212,
+      "p25": 599,
+      "p50": 1075,
+      "p75": 1796,
+      "p90": 2088,
+      "p95": 2230,
+      "p99": 2467
+     }
+    },
+    "zero_benchmark_overlap": true
+   },
+   {
+    "available_clean_rows": 62421,
+    "backfill_used": false,
+    "name": "S3",
+    "reason": "insufficient_clean_rows",
+    "shortfall_rows": 68651,
+    "status": "pending",
+    "target_rows": 131072
+   },
+   {
+    "available_clean_rows": 62421,
+    "backfill_used": false,
+    "name": "S4",
+    "reason": "insufficient_clean_rows",
+    "shortfall_rows": 461867,
+    "status": "pending",
+    "target_rows": 524288
+   },
+   {
+    "available_clean_rows": 62421,
+    "backfill_used": false,
+    "name": "full_1m",
+    "reason": "insufficient_clean_rows",
+    "shortfall_rows": 937579,
+    "status": "pending",
+    "target_rows": 1000000
+   }
+  ],
+  "seed": 42,
+  "sha256": "af90d06df46436fa6d791f432b108399eda8884ebe159a9c5c6ca76a3b64e7c1",
+  "stratification": {
+   "difficulty_definition": "answer-space size bucket derived from noul=2 or criteria count",
+   "dimensions": [
+    "task_family (clean synthetic domain)",
+    "source",
+    "difficulty_bucket (answer-space size: k2, k3_4, k5_8, k9plus)",
+    "length_bucket (whitespace state tokens: lt64, 64_127, 128_255, 256_511, ge512)",
+    "teacher_bucket (agreement: none, low<0.5, mid0.5-0.8, high>=0.8)"
+   ],
+   "strata_count": 185,
+   "teacher_agreement_definition": "probability assigned to the gold label by the preferred teacher distribution (nested jev if present, else first nested dict, else flat numeric probs); absent if judge cannot map the gold key",
+   "token_definition": "whitespace-separated state tokens (proxy; no model tokenizer used in this offline data build)"
+  }
+ },
+ "schema": "krino-canonical-v3-freeze/v1",
+ "verification": {
+  "audit_file": "canonical-v3/audit/verification.json",
+  "ladder_checks": {
+   "all_rows_passed_family_guard": true,
+   "clean_corpus_sha256_verified": true,
+   "no_contaminated_backfill": true,
+   "pending_rungs_explicit": true,
+   "strict_nesting_verified": true,
+   "zero_benchmark_overlap": true
+  },
+  "ladder_nested": true,
+  "plans": {
+   "judgement_plan_v3clean_cap6.jsonl": {
+    "hash_valid": true,
+    "overlap": {
+     "bench1_groups": 0,
+     "bench1_ids": 0
+    },
+    "rows": 68624,
+    "sha256": "0327252989ca841bcb4fac5a2f1379b076b05d83006ef4d91317c00b44a32bf8",
+    "target_rows": 23264,
+    "unique_row_ids": 23264
+   },
+   "judgement_plan_v3clean_cap6_a20k.jsonl": {
+    "available_capped_train_rows": 10678,
+    "backfill_used": false,
+    "kind": "train_only_a20k",
+    "name": "judgement_plan_v3clean_cap6_a20k.jsonl",
+    "reason": "insufficient_capped_train_rows",
+    "requested_rows": 20000,
+    "shortfall_rows": 9322,
+    "status": "pending"
+   },
+   "judgement_plan_v3clean_cap6_train.jsonl": {
+    "hash_valid": true,
+    "overlap": {
+     "bench1_groups": 0,
+     "bench1_ids": 0
+    },
+    "rows": 37076,
+    "sha256": "e8c755085ced1c6cdaba974d4089b7c9e1fcec97b5e60626db7f952a77f78aaf",
+    "target_rows": 10678,
+    "unique_row_ids": 10678
+   }
+  },
+  "shards_verified": true,
+  "sidecars": {
+   "bench1_freeze.json": true,
+   "krino-canonical-v3-clean.jsonl": true,
+   "ladder_manifest.json": true,
+   "plans_manifest.json": true
+  },
+  "v2_untouched": true,
+  "v3_hash_valid": true
+ }
+}

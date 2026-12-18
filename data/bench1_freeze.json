@@ -1,0 +1,149 @@
+{
+ "definition_note": "No machine-readable Bench1 roster existed in the repository; Public Bench1 and Krino Bench1 are frozen here from committed evaluation assets. Both are excluded from training sampling and from all their id/state/group/near-duplicate derivatives.",
+ "exclusions": {
+  "name": "bench1_exclusions.json",
+  "sha256": "78d4fdbc8fd531eeec5e49a125f634a6e4b1691123715f7214d7a801619caf07",
+  "union_groups": 335,
+  "union_ids": 7054,
+  "union_state_keys": 1326,
+  "union_states": 1326
+ },
+ "frozen_at_utc": "2026-12-18T12:58:45Z",
+ "overlap": {
+  "overlap_samples": [],
+  "public_vs_krino_groups": 0,
+  "public_vs_krino_ids": 0,
+  "public_vs_krino_states": 0
+ },
+ "schema": "krino-bench1-freeze/v1",
+ "sets": {
+  "krino_bench1": {
+   "components": [
+    {
+     "bytes": 994799,
+     "groups_sha256": "b52e599dfac0ce12ca8c7b8757db55a05455d1ca29750d5a443e89cd2470bbf1",
+     "id": "dev_800",
+     "ids_sha256": "fb16c2ea4bf3a37cc890679ef082115797fd5d235446e6ba041e2bf7b5fd0a1d",
+     "kind": "jsonl",
+     "path": "data/benchmarks/dev/dev_800.jsonl",
+     "rows": 828,
+     "sha256": "3a8af06e0acdd95b2e2ce58d36ffb9fc57c9bc0d2ecf7db05d5aae3622fc6a04",
+     "state_keys_sha256": "ae4ab7c852bd87e9489db827c4c4e6e9c7a1e64ede57bcf0cc0f9d72cb0d494f",
+     "states_sha256": "be4d79cea1959ec04ec2398e10a4ce0b79c39d75523c79976948ec784f80585d",
+     "unique_ids": 828,
+     "unique_states": 789
+    },
+    {
+     "bytes": 120330,
+     "groups_sha256": "971190f181cc0e16b869277a9cb628857d661e9be73ca6927021af4f5fb55dd6",
+     "id": "openjev_authored_holdout",
+     "ids_sha256": "0c84c0be82bb43be603b2ae3c7a54424bc12c4ea96f408fbc58d1c4284e2eeb9",
+     "kind": "jsonl",
+     "path": "data/benchmarks/openjev/authored_holdout.jsonl",
+     "rows": 255,
+     "sha256": "fe83099b27684a828c9fab598f391ca98160b9a237999895fdceaa6ebe05bd38",
+     "state_keys_sha256": "09f24d419d2267d9de1a2fd381d4180ffdfa9fd2815158a966c6cf1631c97d10",
+     "states_sha256": "2285407aa8151b57b76b6ef0c8c002620e521d4605262c98925fe7ea70f35e64",
+     "unique_ids": 255,
+     "unique_states": 198
+    },
+    {
+     "bytes": 250731,
+     "groups_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "id": "heldout_6400",
+     "ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+     "kind": "heldout_json",
+     "path": "model/experiments/canonical/heldout_6400.json",
+     "rows": 6424,
+     "sha256": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221",
+     "state_keys_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "states_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "unique_ids": 6424,
+     "unique_states": 0
+    }
+   ],
+   "groups_sha256": "9c0d90b35fda95bb46441bb3c3d4de5eec90b01de8a0c8f65d10540fa105c7f7",
+   "ids_sha256": "24451c488245e65efa445cfe9705bd55b0744818218ffe09fc67a4931d7e2548",
+   "name": "krino_bench1",
+   "role": "Krino-owned evaluation/held-out assets; never sampled into training",
+   "rows_total_component_sum": 7507,
+   "state_keys_sha256": "fe7742af3f26cc313d0580d91c512a6438c203ca77dc65b5c42b2901fe22c614",
+   "states_sha256": "34cc2c243cf84c5e95b22fcd28b1ff27888fa0e32e72e977cda28af512e41900",
+   "unique_groups": 185,
+   "unique_ids": 6679,
+   "unique_state_keys": 987,
+   "unique_states": 987
+  },
+  "public_bench1": {
+   "components": [
+    {
+     "bytes": 37220,
+     "groups_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "id": "jevbench_easy",
+     "ids_sha256": "d33c2f4d2aa65da5b6aa2859db7dc415b6922849ed90ffe12bf6d5dcd6b489c0",
+     "kind": "jsonl",
+     "path": "data/benchmarks/jevbench/easy.jsonl",
+     "rows": 48,
+     "sha256": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b",
+     "state_keys_sha256": "0c71f5f0023b71e240327009e3ad8902b03e02064a64c69a0e3553bafa91fb4a",
+     "states_sha256": "438491f948acc8d1daef1a3a008bf3aaa9b264fb4221c14905f8a6a883525658",
+     "unique_ids": 48,
+     "unique_states": 48
+    },
+    {
+     "bytes": 651848,
+     "groups_sha256": "49d5ac0d61cd3f5b025a00798022a6b86252d19b109d9bf64830e04490e15a06",
+     "id": "jevbench_hard",
+     "ids_sha256": "49d5ac0d61cd3f5b025a00798022a6b86252d19b109d9bf64830e04490e15a06",
+     "kind": "jsonl",
+     "path": "data/benchmarks/jevbench/hard.jsonl",
+     "rows": 111,
+     "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb",
+     "state_keys_sha256": "daedd04a279b17e07870c041541220fd09f8eb038575654ed84f061abb43c666",
+     "states_sha256": "7d38c72cc55d922619435c39dd296ad568a773feae88b0f594bb816d76beb684",
+     "unique_ids": 111,
+     "unique_states": 111
+    },
+    {
+     "bytes": 57237,
+     "groups_sha256": "c4a95367bb3e3c3bb3bf16cfc2810d38f4d8aed2552ef87169badd590a2e55c5",
+     "id": "jevbench_original",
+     "ids_sha256": "0120497f193bfc082aa0fb0aa9bc6d6cb9fd73dda4543c23003c22b26d673381",
+     "kind": "jsonl",
+     "path": "data/benchmarks/jevbench/original.jsonl",
+     "rows": 72,
+     "sha256": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180",
+     "state_keys_sha256": "c582a8e4c3f22677f6cef916190456581e2a6ba83cbb2627331f6f8e0b40baa1",
+     "states_sha256": "c0ed254dd29372da456dc03df53cd70616f4e82c2cecdce01b493b07cc1d3f4c",
+     "unique_ids": 72,
+     "unique_states": 72
+    },
+    {
+     "bytes": 84971,
+     "groups_sha256": "220db401d28fa7ec5591ebb1a670075de6afdfd3ca68546fe833ee0be378acd3",
+     "id": "openjev_authored144",
+     "ids_sha256": "9ccf472aaa498b096f7bf7cc04205e050c7ba97fe07a80afc6461765fc8960e0",
+     "kind": "jsonl",
+     "path": "data/benchmarks/openjev/authored144.jsonl",
+     "rows": 144,
+     "sha256": "6414a3a3a2434cf4cf3ffc35caf84aec7fe310bd84acd4b6189ccf389f323bbc",
+     "state_keys_sha256": "bf8e70932d0c9c4f02be58449fdab4c13f5d04e9ffa619f2595547aa8028a1f4",
+     "states_sha256": "89be5731a5ff0a889bf9f1afaed6409d7e9d24fa53a4ac10b0020197d10dec32",
+     "unique_ids": 144,
+     "unique_states": 108
+    }
+   ],
+   "groups_sha256": "611a4eca0469a88b88e20b279a593023157b426fd3822d3a9b5ba0db731a743d",
+   "ids_sha256": "526af1f85646bcfad75f69aa71999d4bb983ab392fc2c10bb6af635890909dd2",
+   "name": "public_bench1",
+   "role": "public evaluation assets; never sampled into training",
+   "rows_total_component_sum": 375,
+   "state_keys_sha256": "d0ff8055672ea6b28d32fcf731036d0e000d7c8ca9fcd08cbc79f536244a5659",
+   "states_sha256": "c5713413cf920ba9c1060f743a4ae7ef34350f09b2f866a885f3f81adf5b8970",
+   "unique_groups": 150,
+   "unique_ids": 375,
+   "unique_state_keys": 339,
+   "unique_states": 339
+  }
+ }
+}
