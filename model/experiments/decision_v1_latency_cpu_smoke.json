@@ -1,0 +1,20 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "device": "cpu",
+  "dtype": "float32",
+  "note": "CPU smoke measurement, not a latency claim; see model/docs/decision-v1.md",
+  "results": [
+    {
+      "batch_size": 1,
+      "num_candidates": 2,
+      "context_words_approx": 16,
+      "seq_len_tokens": 57,
+      "tokenizer_ms_p50": 3.859,
+      "tokenizer_ms_p95": 3.859,
+      "forward_ms_p50": 1443.796,
+      "forward_ms_p95": 1443.796,
+      "device": "cpu",
+      "reps": 1
+    }
+  ]
+}
