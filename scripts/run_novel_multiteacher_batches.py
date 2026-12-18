@@ -298,6 +298,12 @@ def main() -> int:
     plan_path = plan_dir / "plan_manifest.json"
     if plan_path.exists() and not args.overwrite_plan:
         plan = load_json(plan_path)
+        completed = int(plan.get("completed_batches") or 0)
+        plan["batches"] = [
+            entry
+            for entry in plan.get("batches", [])
+            if int(entry.get("index", -1)) < completed
+        ]
         plan["process_pid"] = os.getpid()
         plan["started_monotonic"] = time.monotonic() - float(
             plan.get("elapsed_s") or 0.0
@@ -401,7 +407,6 @@ def main() -> int:
                             "seed": seed,
                             "resumed": False,
                         }
-                        plan["batches"].append(entry)
                         aggregate_batch(plan, manifest, entry)
                         plan["last_batch"] = {
                             "index": batch_index,

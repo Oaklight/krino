@@ -746,3 +746,93 @@ def test_cloudflare_5xx_statuses_are_retried():
     )
     data, meta = client.post_json("svc", "https://example.test/v1/systemone", {"x": 1})
     assert data["ok"] and meta["attempts"] == 2 and len(sleeps) == 1
+
+
+def test_plan_driver_resumes_existing_batches_once(tmp_path: Path):
+    import subprocess
+    import sys
+
+    output_root = tmp_path / "teacher-smoke"
+    plan_name = "plan-unit"
+    plan_dir = output_root / plan_name
+    for index in range(2):
+        batch_dir = plan_dir / f"batch-{index:05d}"
+        batch_dir.mkdir(parents=True, exist_ok=True)
+        manifest = {
+            "counts": {
+                "novel_items": 60,
+                "disagreements": 5,
+                "generation_calls": 5,
+                "reconciled": 60,
+                "teacher_label_records": 180,
+                "gold_adjudication_queue": 60,
+            },
+            "agreement": {
+                "teacher_stats": {
+                    "t1": {
+                        "items": 60,
+                        "valid": 60,
+                        "failures": 0,
+                        "tokens_in": 10,
+                        "tokens_out": 5,
+                        "cost_usd": 0.0,
+                        "latency_sum": 6.0,
+                        "latency_max_s": 0.2,
+                    },
+                }
+            },
+            "rate_cost": {
+                "t1": {
+                    "attempts_total": 60,
+                    "responses_ok": 60,
+                    "failures": 0,
+                    "retries": 0,
+                    "tokens_in": 10,
+                    "tokens_out": 5,
+                    "cost_usd": 0.0,
+                    "latency_mean_s": 0.1,
+                    "latency_max_s": 0.2,
+                },
+            },
+            "exclusion": {
+                "benchmark_rows": 10,
+                "benchmark_sources": ["s"],
+                "benchmark_families": ["f"],
+                "accepted": 60,
+                "rejected_total": 0,
+                "exact_state_hits": 0,
+                "minhash_hits": 0,
+                "rejected_by_reason": {},
+            },
+            "secret_scan": {"passed": True},
+        }
+        (batch_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    cmd = [
+        sys.executable,
+        str(
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "run_novel_multiteacher_batches.py"
+        ),
+        "--output-root",
+        str(output_root),
+        "--plan-name",
+        plan_name,
+        "--target-items",
+        "120",
+        "--batch-items",
+        "60",
+        "--local-drex-url",
+        "http://local.test:8097",
+    ]
+    result = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        cwd=str(Path(__file__).resolve().parents[1]),
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    plan = json.loads((plan_dir / "plan_manifest.json").read_text(encoding="utf-8"))
+    assert plan["accepted_items"] == 120 and plan["completed_batches"] == 2
+    assert [b["index"] for b in plan["batches"]] == [0, 1]
+    assert plan["status"] == "completed"
