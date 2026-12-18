@@ -397,7 +397,7 @@ def approx_tokens(rec: dict) -> int:
     return max(1, len(text) // 4)
 
 
-LENGTH_BINS = 8
+LENGTH_BINS = 64
 
 
 def length_edges(rows: list[dict], bins: int = LENGTH_BINS) -> list[int]:
