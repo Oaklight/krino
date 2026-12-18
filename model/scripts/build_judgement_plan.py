@@ -43,6 +43,12 @@ sys.path.insert(0, str(ROOT))
 
 from _vendor import yaml  # noqa: E402
 
+from data.family_denylist import (  # noqa: E402
+    DeniedFamilyError,
+    UnknownProvenanceError,
+    assert_allowed_record,
+    load_manifest,
+)
 from data.pipeline import load_jsonl  # noqa: E402
 from data.sources import load_source_items  # noqa: E402
 from model.src.judgement_objective import build_prompts  # noqa: E402
@@ -74,11 +80,25 @@ def load_ids(path: Path | None) -> set[str]:
 
 
 def plan_items(args, entries, gold_slots=None):
-    """Yield ``(name, item, row_id, split, answerable, prompts)`` for one plan row."""
+    """Yield ``(name, item, row_id, split, answerable, prompts)`` for one plan row.
+
+    Every input row is checked against the benchmark-family denylist before a
+    prompt is built.  The guard is fail-closed: denied families and unknown
+    provenance abort the plan build instead of silently dropping rows.
+    """
+    manifest = getattr(args, "denylist_manifest", None)
+    if manifest is None:
+        manifest = load_manifest(getattr(args, "denylist", None))
     for name, items in entries:
         for item in items:
             split = getattr(item, "split", "train")
             row_id = f"{name}:{item.id}"
+            try:
+                assert_allowed_record(
+                    item, manifest, context=f"plan row {row_id}"
+                )
+            except (DeniedFamilyError, UnknownProvenanceError) as exc:
+                raise SystemExit(f"FAIL CLOSED: {exc}") from exc
             answerable = getattr(item, "answerable", True) is not False
             built = build_prompts(
                 item,
@@ -265,7 +285,14 @@ def main() -> int:
         action="store_true",
         help="deterministically permute each row's option order by row_id",
     )
+    parser.add_argument(
+        "--denylist",
+        type=Path,
+        default=None,
+        help="benchmark-family denylist manifest (default: data/benchmark_family_denylist.json)",
+    )
     args = parser.parse_args()
+    args.denylist_manifest = load_manifest(args.denylist)
     if args.cap_per_template and not args.internal_split:
         parser.error("--cap-per-template requires --internal-split")
     if args.subset_rows and not args.internal_split:

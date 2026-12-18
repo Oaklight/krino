@@ -150,16 +150,17 @@ def test_criteria_bearing_noul_keeps_its_option_order(tmp_path):
     corpus.write_text(
         json.dumps(
             {
-                "id": "agnews-1",
-                "state": "A team won.",
+                "id": "synthetic-spatial_reasoning-0001-choice-0",
+                "state": "A layout was described.",
                 "question": {
                     "type": "noul",
-                    "instructions": "Is it sports?",
+                    "instructions": "Is the layout valid?",
                     "criteria": {"true": "Yes", "false": "No"},
                 },
                 "label": True,
-                "source": "agnews",
+                "source": "synthetic",
                 "split": "train",
+                "group": "synthetic-spatial_reasoning-0001",
             }
         )
         + "\n"
@@ -237,20 +238,21 @@ def test_builder_writes_the_rows_own_source(tmp_path):
     corpus = tmp_path / "corpus.jsonl"
     rows = [
         {
-            "id": "agnews-1",
-            "state": "A team won the match.",
+            "id": "synthetic-spatial_reasoning-0001-choice-0",
+            "state": "A layout was described.",
             "question": {
                 "type": "noul",
-                "instructions": "Is it sports?",
+                "instructions": "Is the layout valid?",
                 "criteria": {"true": "Yes", "false": "No"},
             },
             "label": True,
-            "source": "agnews",
+            "source": "synthetic",
             "split": "train",
+            "group": "synthetic-spatial_reasoning-0001",
         },
         {
-            "id": "synthetic-fam-0001-choice-0",
-            "state": "A synthetic situation.",
+            "id": "synthetic-game_strategy-0001-choice-0",
+            "state": "A game position was described.",
             "question": {
                 "type": "choice",
                 "instructions": "Pick one.",
@@ -259,7 +261,7 @@ def test_builder_writes_the_rows_own_source(tmp_path):
             "label": "b",
             "source": "synthetic",
             "split": "train",
-            "group": "synthetic-fam-0001",
+            "group": "synthetic-game_strategy-0001",
         },
     ]
     corpus.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
@@ -280,9 +282,11 @@ def test_builder_writes_the_rows_own_source(tmp_path):
         capture_output=True,
     )
     records = [json.loads(line) for line in out.read_text().splitlines()]
-    assert {record["source"] for record in records} == {"agnews", "synthetic"}
-    synthetic = [record for record in records if record["source"] == "synthetic"]
-    assert {record["family"] for record in synthetic} == {"fam"}
+    assert {record["source"] for record in records} == {"synthetic"}
+    assert {record["family"] for record in records} == {
+        "spatial_reasoning",
+        "game_strategy",
+    }
     assert {record["internal_split"] for record in records} <= {"train", "val", "external"}
     assert all("internal_split" in record for record in records)
 
@@ -294,3 +298,46 @@ def test_builder_writes_the_rows_own_source(tmp_path):
         k = prompts[0]["n_options"]
         assert len(prompts) == k, row_id
         assert sorted(prompt["option_index"] for prompt in prompts) == list(range(k))
+
+
+@needs_torch
+def test_builder_fails_closed_on_denied_family_or_seeded_descendant(tmp_path):
+    for row_id, source, group in (
+        ("arc-train-00001", "arc", "arc-challenge"),
+        ("synthetic-academic_reasoning-0001-choice-0", "synthetic",
+         "synthetic-academic_reasoning-0001"),
+    ):
+        corpus = tmp_path / f"{source}.jsonl"
+        corpus.write_text(
+            json.dumps(
+                {
+                    "id": row_id,
+                    "state": "A benchmark or seeded state.",
+                    "question": {
+                        "type": "choice",
+                        "instructions": "Pick one.",
+                        "criteria": {"a": "First", "b": "Second"},
+                    },
+                    "label": "a",
+                    "source": source,
+                    "split": "train",
+                    "group": group,
+                }
+            )
+            + "\n"
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "model/scripts/build_judgement_plan.py"),
+                "--corpus",
+                str(corpus),
+                "--out",
+                str(tmp_path / f"{source}.plan.jsonl"),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0
+        assert "FAIL CLOSED" in (result.stdout + result.stderr)

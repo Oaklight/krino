@@ -117,6 +117,10 @@ def test_no_public_hostnames_or_operator_paths_in_new_governance_docs():
         "research/66-canonical-migration-map.json",
         "research/66-canonical-freeze-and-data-governance.md",
         "research/66-data-storage-runbook.md",
+        "research/71-benchmark-family-denylist-and-clean-v3.md",
+        "data/benchmark_family_denylist.json",
+        "data/bench1_freeze.json",
+        "data/canonical_v3_manifest.json",
     ]
     forbidden = ("lambda10.cels", "rbh101.cels", "/home/pding", "/homes/pding", "/nfs/ml_lab")
     for rel in files:

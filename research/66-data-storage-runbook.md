@@ -173,3 +173,15 @@ derived objects, then publish only through an owner-reviewed pull request or a
 token with commit rights. The 2026-12-18 attempt with the available token was
 refused with HTTP 403 (main-branch commits require `create_pr=1`); no remote
 metadata was changed.
+
+## 12. Clean canonical v3 namespace and storage boundary
+
+Persistent clean v3 outputs live only under the shared `krino-data` root in the
+versioned `canonical-v3/` namespace (corpus, bench1 freeze/exclusions, samples,
+plans, manifests, audit, and bounded shard directories). The CPU host is compute
+only; its local home holds bounded temporary shards and scratch code, never the
+sole copy of an authoritative data artifact. Canonical v2 objects, manifests,
+and plans stay unchanged. The nested sample ladder and clean-plan manifests are
+pinned in `data/canonical_v3_manifest.json`; full manifests and artifacts remain
+under the shared namespace and are verified by SHA-256 before use. No push,
+merge, or HF publish was performed.
