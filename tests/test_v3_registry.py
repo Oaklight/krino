@@ -260,7 +260,7 @@ def test_manifest_hash_independent_of_row_order(recipe, catalog):
 
 
 def test_lifecycle_edges(recipe, catalog):
-    m = G.screen(batch(recipe, catalog, [row("a"), row("b")]), recipe)
+    m = G.screen(batch(recipe, catalog, [row("a"), row("b")]), recipe, allow_unprotected=True)
     m2 = G.transition(m, ["a"], "accepted", "ok")
     assert m2["parent_sha256"] == m["manifest_sha256"]
     assert m["rows"][0]["state"] == "candidate"  # parent is untouched
@@ -303,7 +303,7 @@ def test_screen_exact_dup_protected_and_known(recipe, catalog):
 
 
 def _accepted(recipe, catalog, rows):
-    m = G.screen(batch(recipe, catalog, rows), recipe)
+    m = G.screen(batch(recipe, catalog, rows), recipe, allow_unprotected=True)
     ids = [r["row_id"] for r in m["rows"] if r["state"] == "candidate"]
     return G.transition(m, ids, "accepted", "ok")
 
@@ -341,7 +341,7 @@ def test_eval_only_cluster_goes_to_protected_eval(recipe, catalog):
     # an eval-only source that passes the other gates, to test the split rule
     ev = next(s for s in cat["sources"] if s["source_id"] == "example_eval_only")
     rows = [row("p", "example_eval_only", text="shared", cluster_id="k"), row("q", text="other", cluster_id="k")]
-    m = G.screen(G.new_batch("b", recipe, cat, [G.normalise_row(r) for r in rows]), recipe)
+    m = G.screen(G.new_batch("b", recipe, cat, [G.normalise_row(r) for r in rows]), recipe, allow_unprotected=True)
     # build-time quarantine keeps eval_only rows out of acceptance; force the edge via manifest edit
     m = json.loads(json.dumps(m))
     for r in m["rows"]:
@@ -423,7 +423,8 @@ def test_cli_end_to_end(recipe, tmp_path, capsys):
     )
     t = tmp_path
     assert main(["build-batch", "--recipe", rec, "--catalog", cat, "--batch-id", "e2e", "--rows", str(rows), "--out", str(t / "m0.json")]) == 0
-    assert main(["screen", str(t / "m0.json"), "--recipe", rec, "--out", str(t / "m1.json")]) == 0
+    assert main(["screen", str(t / "m0.json"), "--recipe", rec, "--out", str(t / "m1.json")]) == 1  # no protected hashes: fail closed
+    assert main(["screen", str(t / "m0.json"), "--recipe", rec, "--allow-unprotected", "--out", str(t / "m1.json")]) == 0
     assert main(["transition", str(t / "m1.json"), "--to", "accepted", "--all-in-state", "candidate", "--reason", "gate ok", "--out", str(t / "m2.json")]) == 0
     assert main(["split", str(t / "m2.json"), "--recipe", rec, "--catalog", cat, "--out", str(t / "m3.json")]) == 0
     assert main(["verify", str(t / "m3.json")]) == 0
@@ -445,3 +446,11 @@ def test_cli_strict_shortfall(tmp_path):
     p = tmp_path / "c.json"
     p.write_text(json.dumps(cat))
     assert main(["allocate", "--recipe", str(RECIPE_PATH), "--catalog", str(p), "--strict", "--out", str(tmp_path / "o.json")]) == 2
+
+
+def test_screen_fails_closed_without_protected_hashes(recipe, catalog):
+    m = batch(recipe, catalog, [row("a")])
+    with pytest.raises(G.RegistryError, match="protect nothing"):
+        G.screen(m, recipe)
+    out = G.screen(m, recipe, allow_unprotected=True)
+    assert out["screening"]["unprotected"] is True

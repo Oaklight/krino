@@ -255,6 +255,7 @@ def screen(
     protected_hashes: Iterable[str] = (),
     known_hashes: Iterable[str] = (),
     cluster_method: str = "intake_cluster_id+exact",
+    allow_unprotected: bool = False,
 ) -> dict[str, Any]:
     """Assign clusters, reject exact duplicates, quarantine protected overlap.
 
@@ -264,6 +265,11 @@ def screen(
     the split. A cluster that holds a protected hash is quarantined whole.
     """
     protected = set(protected_hashes)
+    if not protected and not allow_unprotected:
+        raise RegistryError(
+            "no protected hashes given: screening would protect nothing "
+            "(pass a real list, or allow_unprotected=True to record an unprotected batch)"
+        )
     known = set(known_hashes)
     seed = recipe["candidate_order"]["seed"]
     child = _child(m)
@@ -315,6 +321,7 @@ def screen(
         "exact_dedup": True,
         "cluster_method": cluster_method,
         "protected_hash_count": len(protected),
+        "unprotected": not protected,
         "protected_hashes_sha256": hashlib.sha256("\n".join(sorted(protected)).encode()).hexdigest(),
         "known_hash_count": len(known),
     }

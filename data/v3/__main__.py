@@ -79,6 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--recipe", required=True)
     p.add_argument("--protected-hashes")
     p.add_argument("--known-manifest", action="append", default=[])
+    p.add_argument(
+        "--allow-unprotected",
+        action="store_true",
+        help="screen with no protected hashes; the manifest records unprotected=true",
+    )
     p.add_argument("--out", required=True)
 
     p = sub.add_parser("transition")
@@ -162,7 +167,13 @@ def _run(a: argparse.Namespace) -> int:
             for r in _manifest(p)["rows"]
             if r["state"] == "accepted"
         ]
-        m = G.screen(_manifest(a.manifest), rec, _lines(a.protected_hashes), known)
+        m = G.screen(
+            _manifest(a.manifest),
+            rec,
+            _lines(a.protected_hashes),
+            known,
+            allow_unprotected=a.allow_unprotected,
+        )
         G.write_manifest(m, a.out)
         print(f"wrote {a.out} sha256={m['manifest_sha256']} counts={m['counts']['by_state']}")
         return 0
