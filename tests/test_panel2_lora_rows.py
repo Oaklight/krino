@@ -2176,6 +2176,123 @@ def test_chunk_pad_power_of_two_requires_chunk_flags(tmp_path, monkeypatch):
         module.main()
 
 
+def test_chunked_and_serial_two_step_trajectories_match_fp32():
+    """Two optimizer steps serial vs power-of-two chunks: same weights.
+
+    The one-step gradient test cannot see an optimizer-state or accumulation
+    difference between paths. This steps the same tiny model twice with lr >
+    0, applying each step's losses with the nominal row divisor, and checks
+    both the losses and the resulting parameters agree.
+    """
+    import torch
+    from model.scripts.train_panel2_lora import (
+        chunk_code_logits, chunk_inputs, chunk_loss, next_power_of_two_width,
+        target_loss,
+    )
+
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    tokenizer = _CharTokenizer()
+    rows = _batch_rows(6)
+    code_ids = {"+": 0, "-": 1}
+    nominal = len(rows)
+    row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
+
+    def train(chunked):
+        torch.manual_seed(11)
+        model = _tiny_lm(seed=11)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=0.05,
+                                      weight_decay=0.01)
+        losses = []
+        for _ in range(2):
+            optimizer.zero_grad(set_to_none=True)
+            if chunked:
+                prompts = [module.prompt_of(row) for row in rows]
+                encoded = tokenizer(prompts, return_tensors="pt",
+                                    padding=True, add_special_tokens=False)
+                width = next_power_of_two_width(
+                    int(encoded["input_ids"].shape[1]))
+                inputs = chunk_inputs(tokenizer, rows, "cpu", width=width,
+                                      encoded=encoded)
+                values = chunk_code_logits(model, tokenizer, rows, code_ids,
+                                           "cpu", encoded=inputs)
+                loss = chunk_loss(rows, values, row_loss, nominal)
+            else:
+                total = None
+                for row in rows:
+                    prompt = module.prompt_of(row)
+                    encoded = tokenizer(prompt, return_tensors="pt",
+                                        add_special_tokens=False)
+                    values = chunk_code_logits(model, tokenizer, [row],
+                                               code_ids, "cpu",
+                                               encoded=chunk_inputs(
+                                                   tokenizer, [row], "cpu",
+                                                   encoded=encoded))
+                    term = row_loss(row, values[0]) / nominal
+                    total = term if total is None else total + term
+                loss = total
+            loss.backward()
+            optimizer.step()
+            losses.append(float(loss.detach()))
+        state = {name: parameter.detach().clone()
+                 for name, parameter in model.named_parameters()}
+        return losses, state
+
+    serial_losses, serial_state = train(False)
+    chunked_losses, chunked_state = train(True)
+    assert chunked_losses == pytest.approx(serial_losses, rel=1e-5,
+                                           abs=1e-6)
+    for name in serial_state:
+        assert torch.allclose(chunked_state[name], serial_state[name],
+                              atol=1e-5, rtol=1e-4), name
+
+
+def test_a_short_row_in_a_padded_chunk_keeps_its_own_tokens_and_loss():
+    """Padded chunk rows keep their token counts, positions and per-row loss."""
+    import torch
+    from model.scripts.train_panel2_lora import (
+        chunk_code_logits, chunk_inputs, target_loss,
+    )
+
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    model = _tiny_lm().eval()
+    tokenizer = _CharTokenizer()
+    rows = _batch_rows(3, growth=4)  # row 0 shortest, row 2 longest
+    code_ids = {"+": 0, "-": 1}
+    inputs = chunk_inputs(tokenizer, rows, "cpu")
+    input_ids, attention, positions = inputs
+    # Right padding: each row's real count equals its own prompt length.
+    expected_counts = []
+    for row in rows:
+        prompt = module.prompt_of(row)
+        encoded = tokenizer(prompt, return_tensors="pt",
+                            add_special_tokens=False)
+        expected_counts.append(int(encoded["attention_mask"].sum()))
+    assert attention.sum(-1).tolist() == expected_counts
+    for index, count in enumerate(expected_counts):
+        assert positions[index][:count].tolist() == list(range(count))
+        # No real token after the row's own count; pads are masked.
+        assert int(attention[index, count:].sum()) == 0
+    with torch.no_grad():
+        chunk_values = chunk_code_logits(model, tokenizer, rows, code_ids,
+                                         "cpu", encoded=inputs)
+        single_values = []
+        for row in rows:
+            prompt = module.prompt_of(row)
+            encoded = tokenizer(prompt, return_tensors="pt",
+                                add_special_tokens=False)
+            single_values.append(chunk_code_logits(
+                model, tokenizer, [row], code_ids, "cpu",
+                encoded=chunk_inputs(tokenizer, [row], "cpu",
+                                     encoded=encoded))[0])
+    for row, chunk_value, single_value in zip(rows, chunk_values,
+                                              single_values):
+        assert chunk_value.shape[0] == len(row.codes)
+        chunk_loss_value = float(target_loss(chunk_value, row.gold, "onehot"))
+        single_loss_value = float(target_loss(single_value, row.gold, "onehot"))
+        assert chunk_loss_value == pytest.approx(single_loss_value, rel=1e-5,
+                                                 abs=1e-5)
+
+
 def test_frozen_reference_reduction_does_not_depend_on_world_division(tmp_path,
                                                                      monkeypatch):
     """The epoch reference reduce must not divide an already-global block.
