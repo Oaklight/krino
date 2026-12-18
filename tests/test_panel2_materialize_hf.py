@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
 
 from model.scripts import panel2_materialize_hf as mat
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_parse_targets_dedupes_and_drops_empty():
@@ -156,3 +163,33 @@ def test_cli_fails_before_importing_torch_on_invalid_request(tmp_path, capsys):
     ])
     assert code == 2
     assert "trainer output is not a directory" in capsys.readouterr().err
+
+
+def test_direct_script_invocation_imports_repo_modules(tmp_path):
+    """Running the script by path from another cwd must reach model modules."""
+    pytest.importorskip("torch")
+    trainer = tmp_path / "trainer"
+    trainer.mkdir()
+    (trainer / "lora.pt").write_bytes(b"not-a-real-state-dict")
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "CUDA_VISIBLE_DEVICES": "",
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "model/scripts/panel2_materialize_hf.py"),
+            "--base-model", "missing-model",
+            "--base-snapshot", str(tmp_path / "missing-snapshot"),
+            "--trainer-output", str(trainer),
+            "--kind", "lora",
+            "--output", str(tmp_path / "merged"),
+            "--device", "cpu",
+        ],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode != 0
+    assert "No module named 'model" not in result.stderr
+    assert "ModuleNotFoundError" not in result.stderr
