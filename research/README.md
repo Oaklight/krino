@@ -151,6 +151,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | note | date | what it settles | status |
 |---|---|---|---|
 | `65-multigpu-training-plan.md` | 2026-12-17 | read-only audit of current single/multi-GPU training paths and a gated plan for 1/2/4/8-GPU scaling on the 8-GPU host; no GPU benchmark run | current |
+| `68-0p6b-matched-controlled-rerun.md` | 2026-12-18 | first-stage matched 0.6B LoRA vs frozen vs full-FT design, gate and tests; training blocked on budget approval and pre-launch gates | current |
 
 ## Numbering collisions
 

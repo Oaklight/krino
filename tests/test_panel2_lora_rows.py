@@ -2779,3 +2779,95 @@ def test_the_recorded_step_loss_uses_the_gradient_divisor(tmp_path,
     assert paired == pytest.approx([value / 2, 3 * value / 2], rel=1e-6)
     strided = [run(rank, False) for rank in (0, 1)]
     assert strided == pytest.approx([value, value], rel=1e-6)
+
+
+def test_model_and_lora_targets_are_cli_configurable_and_recorded(tmp_path,
+                                                                  monkeypatch):
+    """The 0.6B matched rerun drives the trainer's model and target scope."""
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    records = [
+        _record(f"corpus:m{index}", option, 1 if option == 0 else 0, "choice",
+                CHOICE_PREFIX, f"Option {option}.", 2)
+        for index in range(4) for option in (0, 1)
+    ]
+    plan = _write(tmp_path, records)
+    fake = _fake_training_modules(module, monkeypatch)
+    seen = {}
+
+    def load(model_name, *args, **kwargs):
+        seen["model"] = model_name
+        seen["freeze"] = kwargs.get("freeze")
+        return fake, fake.tokenizer
+
+    def inject(model, **kwargs):
+        seen["lora"] = kwargs
+        return 0
+
+    monkeypatch.setattr(module, "load_causal_lm", load)
+    monkeypatch.setattr(module, "inject_lora", inject)
+    monkeypatch.setattr(sys, "argv", [
+        "train_panel2_lora.py", "--plan", str(plan),
+        "--output", str(tmp_path / "out"), "--world", "1", "--device", "cpu",
+        "--lr", "0", "--epochs", "1", "--batch-rows", "2",
+        "--model", "Qwen/Qwen3-Reranker-0.6B",
+        "--lora-targets", "q_proj,v_proj", "--lora-layers", "4",
+        "--plan-unpermuted-noul", "--frozen-loss-sample", "2",
+    ])
+    assert module.main() == 0
+    assert seen["model"] == "Qwen/Qwen3-Reranker-0.6B"
+    assert seen["freeze"] is True
+    assert seen["lora"]["targets"] == ("q_proj", "v_proj")
+    assert seen["lora"]["last_n_layers"] == 4
+    payload = json.loads((tmp_path / "out" / "shard_0.json").read_text())
+    assert payload["model"] == "Qwen/Qwen3-Reranker-0.6B"
+    assert payload["lora"]["targets"] == ["q_proj", "v_proj"]
+    assert payload["lora"]["layers"] == 4
+
+
+def test_default_model_and_targets_preserve_legacy_panel2_runs(tmp_path,
+                                                               monkeypatch):
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    records = [
+        _record(f"corpus:d{index}", option, 1 if option == 0 else 0, "choice",
+                CHOICE_PREFIX, f"Option {option}.", 2)
+        for index in range(4) for option in (0, 1)
+    ]
+    plan = _write(tmp_path, records)
+    fake = _fake_training_modules(module, monkeypatch)
+    seen = {}
+
+    def load(model_name, *args, **kwargs):
+        seen["model"] = model_name
+        return fake, fake.tokenizer
+
+    def inject(model, **kwargs):
+        seen["lora"] = kwargs
+        return 0
+
+    monkeypatch.setattr(module, "load_causal_lm", load)
+    monkeypatch.setattr(module, "inject_lora", inject)
+    monkeypatch.setattr(sys, "argv", [
+        "train_panel2_lora.py", "--plan", str(plan),
+        "--output", str(tmp_path / "out"), "--world", "1", "--device", "cpu",
+        "--lr", "0", "--epochs", "1", "--batch-rows", "2",
+        "--plan-unpermuted-noul", "--frozen-loss-sample", "2",
+    ])
+    assert module.main() == 0
+    assert seen["model"] == "Qwen/Qwen3-Reranker-4B"
+    assert seen["lora"]["targets"] == (
+        "q_proj", "k_proj", "v_proj", "o_proj",
+    )
+
+
+def test_empty_model_or_lora_targets_are_refused(tmp_path, monkeypatch):
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    base = [
+        "train_panel2_lora.py", "--plan", str(tmp_path / "plan.jsonl"),
+        "--output", str(tmp_path / "out"), "--world", "1", "--device", "cpu",
+    ]
+    monkeypatch.setattr(sys, "argv", base + ["--lora-targets", " , "])
+    with pytest.raises(SystemExit, match="--lora-targets"):
+        module.main()
+    monkeypatch.setattr(sys, "argv", base + ["--model", "  "])
+    with pytest.raises(SystemExit, match="--model"):
+        module.main()

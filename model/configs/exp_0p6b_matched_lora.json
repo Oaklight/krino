@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "experiment": "0p6b_matched_lora_rerun",
+  "status": "blocked_on_budget",
+  "preregistered_date": "2026-12-18",
+  "hypothesis": "On one frozen canonical plan, a Qwen3-Reranker-0.6B LoRA adapter and a matched full-fine-tune comparator improve the trained panel-2 readout on benchmark validation over the frozen base, and the native reranker readout on the merged weights separates backbone adaptation from trained-readout effects.",
+  "model": {
+    "id": "Qwen/Qwen3-Reranker-0.6B",
+    "dtype": "bfloat16",
+    "native_max_length": 8192,
+    "tokenizer_code_form": "space"
+  },
+  "data_pins": {
+    "freeze_manifest_sha256": "443dc533a21a443c66917d5662f4a7422c2ba1e5b0437f4829b13862a1d06342",
+    "canonical_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "split_variant": "published_v1_split",
+    "split_decision": "Authoritative canonical v1 is published 8eb3b2a4; authoritative canonical v2 is c4c07861 built on the published v1 split. The rejected rebuilt-split v2 768c4e53 and pre-#260 v1 07600293 are preserved as immutable archives; the rebuilt v1 artifact 63b0f62b is absent and retained only as a 591-row split diff.",
+    "plan_sha256": "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844",
+    "eval_plan_sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+    "plan_rows": 20000,
+    "plan_train_rows": 19392,
+    "eval_plan_val_rows": 9923,
+    "plan_split_field": "internal_split",
+    "noul_gold": "role",
+    "freeze_handoff_commit": "312c90ccbad6699fe3ad03c4c5b4f6832fe73e07"
+  },
+  "training": {
+    "plan": "frozen_canonical_plan",
+    "epochs": 1,
+    "batch_rows": 8,
+    "world": 8,
+    "steps": 303,
+    "max_row_tokens": 4096,
+    "optimizer": "AdamW",
+    "optimizer_precision": "fp32-master",
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "warmup_fraction": 0.0,
+    "score_loss": "ce",
+    "score_target": "onehot",
+    "seeds": [
+      42,
+      43
+    ],
+    "optional_seed": 44,
+    "matched_fields_note": "All trained arms consume one Python spec object: same model id, plan and eval-plan hashes, split, epochs, steps, batch_rows, world, max_row_tokens, optimizer settings, loss, seeds and evaluation readouts. Arms differ only in kind and learning rate."
+  },
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "layers": 8,
+    "targets": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ],
+    "dropout": 0.0
+  },
+  "arms": [
+    {
+      "name": "frozen",
+      "kind": "frozen"
+    },
+    {
+      "name": "lora_lr3e-5",
+      "kind": "lora",
+      "lr": 3e-05
+    },
+    {
+      "name": "lora_lr1e-5",
+      "kind": "lora",
+      "lr": 1e-05
+    },
+    {
+      "name": "fullft_lr1e-5",
+      "kind": "full_ft",
+      "lr": 1e-05
+    }
+  ],
+  "readouts": [
+    {
+      "name": "trained_vocab_panel2",
+      "class": "trained_readout",
+      "script": "model/scripts/eval_jevbench_panel2.py",
+      "orders": [
+        "natural",
+        "reversed"
+      ],
+      "description": "Panel-2 vocabulary-code readout: one forward per item, argmax over the K option-code logits after the final prompt position; the same readout and listwise CE trained in the arm. It is not the historical DecisionModel choice head."
+    },
+    {
+      "name": "native_reranker",
+      "class": "native_reranker_readout",
+      "script": "model/scripts/eval_jevbench_reranker.py",
+      "orders": [
+        "natural"
+      ],
+      "order_invariant": true,
+      "description": "Qwen3-Reranker native P(yes) per option on the frozen base and on the materialised merged/full-FT backbone. Options are scored independently in separate prompts, so option presentation order cannot affect the score."
+    }
+  ],
+  "eval": {
+    "benchmark_val_rows": 9923,
+    "benchmark_val_population": "non-synthetic val rows",
+    "jevbench_items": 231,
+    "primary_endpoint": "benchmark_val_paired_accuracy",
+    "secondary_endpoint": "jevbench_order_averaged_accuracy",
+    "paired_test": "exact_mcnemar_two_sided",
+    "interval": "paired_screen_95",
+    "seeds_pooled_as_items": false,
+    "eval_world": 1,
+    "power": {
+      "jevbench_n": 231,
+      "jevbench_one_item_pp": 0.4329004329,
+      "jevbench_detectable_80pct_overall_pp": 10.8,
+      "jevbench_detectable_80pct_hard_pp": 15.7,
+      "source": "research/23 and research/61 section 5.2"
+    }
+  },
+  "budget": {
+    "max_gpu_hours_total": 14.0,
+    "max_gpu_hours_per_training_arm": 1.0,
+    "max_gpu_hours_per_evaluation": 0.5,
+    "max_concurrent_jobs": 1,
+    "owner_approved": false,
+    "basis": "Worst-case envelope across three initial seeds for three trained arms (nine training launches plus ten evaluation launches) at the per-launch ceilings; initial two-seed envelope is 9.5 GPU-h. Ceilings are planning bounds to be tightened by a measured idle-host preflight before owner approval."
+  },
+  "stop_rules": {
+    "stop_on_non_finite": true,
+    "stop_on_loss_rise": true,
+    "max_gpu_hours_enforced": true,
+    "flat_band_val_pp": 0.5,
+    "capacity_gap_val_pp": 1.0,
+    "third_seed_trigger": "Run optional_seed 44 for all trained arms only if seeds 42 and 43 disagree in sign on at least one primary contrast benchmark-val paired delta; stop at two seeds when both initial seeds agree in sign or when any launch reaches its GPU-hour cap.",
+    "primary_contrasts": [
+      "lora_lr3e-5_vs_frozen",
+      "lora_lr1e-5_vs_frozen",
+      "lora_lr1e-5_vs_fullft_lr1e-5"
+    ],
+    "full_ft_infeasible_action": "If the full-FT memory preflight fails, drop the fullft_lr1e-5 arm in an amended preregistration and report no capacity result; never compare LoRA with an OOM arm."
+  },
+  "uncertainty": {
+    "per_seed_reported": true,
+    "seed_aggregation": "Report each seed paired delta and the mean/min/max across seeds; do not pool seeds as extra JevBench items.",
+    "jevbench_caveat": "A 231-item cell cannot resolve differences below about 10.8 pp at 80% power; report the observed interval and treat a flat cell as underpowered, not proof of equivalence, unless the interval lies inside the predeclared flat band.",
+    "val_caveat": "The 9,923-row benchmark val is the well-powered endpoint; JevBench is a secondary proxy and veto-style diagnostic."
+  },
+  "provenance": {
+    "required_fields": [
+      "git_sha",
+      "worktree_clean",
+      "canonical_sha256",
+      "plan_sha256",
+      "eval_plan_sha256",
+      "split_variant",
+      "freeze_manifest_sha256",
+      "hyperparameters",
+      "seed",
+      "checkpoint_sha256",
+      "eval_output_sha256",
+      "environment",
+      "lora_config",
+      "lr",
+      "readout_orders",
+      "run_argv",
+      "started_utc",
+      "finished_utc"
+    ],
+    "record_after_each_launch": "Write one provenance JSON per training arm and per evaluation output, including the sha256 of the checkpoint and evaluation files; keep host paths out of committed research notes."
+  },
+  "gates": {
+    "code_validation_passed": false,
+    "gpu_idle_verified": false,
+    "no_peer_gpu_job": false,
+    "owner_launch_approval": false,
+    "full_ft_memory_preflight": false
+  },
+  "coordination": {
+    "depends_on": "P0 canonical freeze manifest (verified canonical split variant, plan hash and noul-gold contract)",
+    "peer_gpu_owner": "FSDP engineer",
+    "gpu_policy": "Do not launch while a peer GPU job is active; check GPU idle state (nvidia-smi and process list) immediately before each launch and release the host after it finishes."
+  }
+}
