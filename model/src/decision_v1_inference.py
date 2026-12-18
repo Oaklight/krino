@@ -26,7 +26,9 @@ def _as_item(record: Any) -> DecisionV1Item:
     if isinstance(record, DecisionV1Item):
         return record
     payload = dict(record)
-    payload.setdefault("target", {"type": "hard_choice", "index": 0})
+    # ``"task": "score"`` marks a rubric item; the placeholder target is never read.
+    is_score = payload.pop("task", None) == "score"
+    payload.setdefault("target", {"type": "score", "value": 0.0} if is_score else {"type": "hard_choice", "index": 0})
     return DecisionV1Item.from_dict(payload)
 
 
@@ -66,6 +68,10 @@ def predict_batch(
             "id": item.id,
             "candidate_probs": [float(p) for p in outputs["cand_probs"][i, :n].tolist()],
         }
+        if item.is_score:
+            record["task"] = "score"
+            record["level_probs"] = record["candidate_probs"]
+            record["expected_level"] = float(outputs["expected_level"][i])
         if "abstain_prob" in outputs:
             record["abstain_prob"] = float(outputs["abstain_prob"][i])
             record["joint_candidate_probs"] = [

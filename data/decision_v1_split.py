@@ -94,6 +94,8 @@ def with_teacher_target(item: DecisionV1Item) -> DecisionV1Item:
 def permute_item(item: DecisionV1Item, perm: list[int]) -> DecisionV1Item:
     """New candidate ``j`` is old candidate ``perm[j]``; target and teacher follow."""
     n = len(item.candidates)
+    if item.is_score:
+        raise ValueError(f"item {item.id!r} is a score item: rubric level order is meaningful and cannot be permuted")
     if sorted(perm) != list(range(n)):
         raise ValueError(f"perm {perm} is not a permutation of range({n})")
     if item.target["type"] == "hard_choice":

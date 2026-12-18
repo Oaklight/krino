@@ -40,7 +40,8 @@ code" below for why these are not merged.
 ```
 
 - `candidates`: list of >= 2 strings. NoUL is the two-candidate special case
-  (e.g. `["yes", "no"]`) -- there is no separate bool/score head.
+  (e.g. `["yes", "no"]`) -- there is no separate bool/score head. Score is
+  an ordered-rubric target on the same scorer; see `decision-v1-score.md`.
 - `target.type` is `hard_choice` (an index) or `soft_distribution` (a
   probability vector that must sum to 1 within 1e-3 and have the same length
   as `candidates`).

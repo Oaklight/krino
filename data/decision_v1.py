@@ -18,6 +18,17 @@ Field meaning:
   target: either
     {"type": "hard_choice", "index": <int in range(len(candidates))>}
     {"type": "soft_distribution", "probs": <list[float], len == len(candidates), sums to 1>}
+    {"type": "score", "value": <float in [0, len(candidates) - 1]>}
+        The ordered-rubric case: candidates are rubric LEVEL DESCRIPTIONS in
+        ascending level order (position i is level i) and ``value`` is the
+        gold expected level. An integer value is a hard level; a non-integer
+        value is a fractional expected level (a mean, not a distribution).
+        Order is meaningful for score items and must never be permuted.
+        Level i is simply the i-th description; the rubric, not the schema,
+        says whether a higher level is good ("quality") or bad ("risk"). An
+        optional ``metadata["score_polarity"]`` in SCORE_POLARITIES records
+        that for reporting. It is never read by the collator, loss or model,
+        and nothing ever flips or negates a level because of it.
   abstain: True, False, or None. None means "no abstention label" and must
     never be treated as a negative (not-abstain) label downstream -- the
     collator and loss both carry a separate mask for this.
@@ -27,10 +38,15 @@ Field meaning:
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
-_VALID_TARGET_TYPES = ("hard_choice", "soft_distribution")
+TARGET_HARD_CHOICE = "hard_choice"
+TARGET_SOFT = "soft_distribution"
+TARGET_SCORE = "score"
+SCORE_POLARITIES = ("higher_is_better", "higher_is_worse", "unspecified")
+_VALID_TARGET_TYPES = (TARGET_HARD_CHOICE, TARGET_SOFT, TARGET_SCORE)
 _PROB_SUM_TOL = 1e-3
 
 
@@ -69,6 +85,29 @@ class DecisionV1Item:
             abstain=abstain,
             metadata=metadata or {},
         )
+
+    @staticmethod
+    def score(
+        id: str,
+        context: str,
+        levels: list[str],
+        value: float,
+        abstain: bool | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> "DecisionV1Item":
+        """Ordered rubric: ``levels[i]`` describes level i; ``value`` is the gold (maybe fractional) level."""
+        return DecisionV1Item(
+            id=id,
+            context=context,
+            candidates=list(levels),
+            target={"type": TARGET_SCORE, "value": value},
+            abstain=abstain,
+            metadata=metadata or {},
+        )
+
+    @property
+    def is_score(self) -> bool:
+        return self.target.get("type") == TARGET_SCORE
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -109,7 +148,15 @@ def validate_decision_v1(item: DecisionV1Item) -> None:
         raise DecisionV1ValidationError(
             f"target.type must be one of {_VALID_TARGET_TYPES}"
         )
-    if target["type"] == "hard_choice":
+    if target["type"] == TARGET_SCORE:
+        value = target.get("value")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise DecisionV1ValidationError(f"target.value must be a finite number, got {value!r}")
+        if not 0.0 <= value <= float(n - 1):
+            raise DecisionV1ValidationError(
+                f"target.value must be within [0, {n - 1}] (level index range), got {value!r}"
+            )
+    elif target["type"] == TARGET_HARD_CHOICE:
         index = target.get("index")
         if not isinstance(index, int) or not (0 <= index < n):
             raise DecisionV1ValidationError(
@@ -129,6 +176,9 @@ def validate_decision_v1(item: DecisionV1Item) -> None:
                 f"target.probs must sum to 1 (+/- {_PROB_SUM_TOL}), got sum={total}"
             )
 
+    polarity = item.metadata.get("score_polarity") if isinstance(item.metadata, dict) else None
+    if polarity is not None and polarity not in SCORE_POLARITIES:
+        raise DecisionV1ValidationError(f"metadata.score_polarity must be one of {SCORE_POLARITIES}, got {polarity!r}")
     if item.abstain is not None and not isinstance(item.abstain, bool):
         raise DecisionV1ValidationError("abstain must be true, false, or null")
     if not isinstance(item.metadata, dict):
@@ -150,3 +200,11 @@ def dump_decision_v1_jsonl(items: list[DecisionV1Item], path: str) -> None:
     with open(path, "w", encoding="utf-8") as f:
         for item in items:
             f.write(json.dumps(item.to_dict()) + "\n")
+
+
+def score_label_kind(item: DecisionV1Item) -> str:
+    """``"level"`` for an integer score target, ``"fractional"`` otherwise (same cut as ``data.labels``)."""
+    if not item.is_score:
+        raise ValueError(f"item {item.id!r} is not a score item")
+    value = float(item.target["value"])
+    return "level" if abs(value - round(value)) < 1e-9 else "fractional"

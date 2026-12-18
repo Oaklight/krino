@@ -21,6 +21,11 @@ embedding rows start at the model's default init and are not pretrained on
 these markers' positions -- expect them to need as much fine-tuning as any
 newly initialized head.
 
+One readout serves all three task types: choice scores each candidate, NoUL
+scores "yes"/"no", and score scores the ordered rubric level descriptions and
+adds ``expected_level`` (the softmax-weighted level index). There is no separate
+regression or ordinal head.
+
 Softmax over candidates is NOT a calibrated probability by construction, and
 the readout sees the full left-to-right prompt so candidate order can affect
 its logits by ordinary causal-attention position effects (it is not
@@ -169,7 +174,15 @@ class JointDecisionModel(nn.Module):
         cand_logits = cand_logits.masked_fill(~candidate_mask, float("-inf"))
         cand_probs = masked_softmax(cand_logits, candidate_mask)
 
-        result = {"cand_logits": cand_logits, "cand_probs": cand_probs}
+        # Expected position under the candidate softmax. Meaningful only for
+        # score items, whose candidates are rubric levels in ascending order;
+        # it is derived from the same shared candidate scorer, not a second head.
+        levels = torch.arange(n_max, device=cand_probs.device, dtype=cand_probs.dtype)
+        result = {
+            "cand_logits": cand_logits,
+            "cand_probs": cand_probs,
+            "expected_level": (cand_probs * levels).sum(dim=-1),
+        }
 
         if self.abstention_head is not None:
             abstain_logit = self.abstention_head(decide_hidden)

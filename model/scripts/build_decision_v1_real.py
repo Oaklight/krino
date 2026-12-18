@@ -78,6 +78,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--whitelist-set", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--require-teacher", action="store_true")
+    ap.add_argument(
+        "--include-score",
+        action="store_true",
+        help="also convert score rows (ordered rubric items; they carry no teacher vector, so combine "
+        "with --require-teacher only if the eval file is the sole consumer). Off by default.",
+    )
     args = ap.parse_args(argv)
 
     if os.path.isdir(args.out_dir) and os.listdir(args.out_dir):
@@ -110,8 +116,8 @@ def main(argv: list[str] | None = None) -> int:
     if missing_pool or missing_eval:
         raise SplitGateError(f"ids absent from the pinned corpus: pool {len(missing_pool)}, eval {len(missing_eval)}")
 
-    train_items, train_stats = convert_rows((rows[i] for i in sorted(pool_ids)), require_teacher=args.require_teacher)
-    eval_items, eval_stats = convert_rows((rows[i] for i in sorted(eval_ids)), require_teacher=False)
+    train_items, train_stats = convert_rows((rows[i] for i in sorted(pool_ids)), require_teacher=args.require_teacher, include_score=args.include_score)
+    eval_items, eval_stats = convert_rows((rows[i] for i in sorted(eval_ids)), require_teacher=False, include_score=args.include_score)
 
     shared = {i.id for i in train_items} & {i.id for i in eval_items}
     eval_in_xplan_train = eval_ids & xplan_train_ids
@@ -152,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         "plan": pool_info,
         "xcheck_plan": xplan_info,
         "require_teacher": args.require_teacher,
+        "include_score": args.include_score,
         "train": {"path": "train.jsonl", "sha256": train_sha, **train_stats},
         "eval": {
             "path": "eval.jsonl",

@@ -27,6 +27,21 @@ largest candidate count in the batch):
                                                a missing label is NEVER a
                                                negative, it is excluded
   ids                  list[str]              item ids, for traceability
+
+Score items (ordered rubric; ``target.type == "score"``) add four tensors:
+
+  score_mask           BoolTensor [B]         True on score rows
+  score_values         FloatTensor [B]        gold (maybe fractional) level; 0 elsewhere
+  fractional_mask      BoolTensor [B]         score rows whose value is not an integer
+  ce_mask              BoolTensor [B]         rows with a distribution target for the
+                                               cross-entropy: every row except fractional
+                                               score rows. A fractional mean does not
+                                               determine a distribution, so no
+                                               ``target_probs`` is fabricated for it
+                                               (its row stays all-zero) and the loss
+                                               matches the model's expected level instead.
+
+An integer score value is a hard level: ``target_probs`` is one-hot at that level.
 """
 
 from __future__ import annotations
@@ -35,7 +50,7 @@ from dataclasses import dataclass
 
 import torch
 
-from data.decision_v1 import DecisionV1Item
+from data.decision_v1 import DecisionV1Item, score_label_kind
 
 DEFAULT_CEND_TOKEN = "[CEND]"
 DEFAULT_DECIDE_TOKEN = "[DECIDE]"
@@ -53,6 +68,10 @@ class DecisionV1Batch:
     abstain_labels: torch.Tensor
     abstain_mask: torch.Tensor
     ids: list[str]
+    score_mask: torch.Tensor | None = None
+    score_values: torch.Tensor | None = None
+    fractional_mask: torch.Tensor | None = None
+    ce_mask: torch.Tensor | None = None
 
     def to(self, device) -> "DecisionV1Batch":
         return DecisionV1Batch(
@@ -66,6 +85,10 @@ class DecisionV1Batch:
             abstain_labels=self.abstain_labels.to(device),
             abstain_mask=self.abstain_mask.to(device),
             ids=self.ids,
+            score_mask=None if self.score_mask is None else self.score_mask.to(device),
+            score_values=None if self.score_values is None else self.score_values.to(device),
+            fractional_mask=None if self.fractional_mask is None else self.fractional_mask.to(device),
+            ce_mask=None if self.ce_mask is None else self.ce_mask.to(device),
         )
 
 
@@ -152,6 +175,10 @@ def collate_decision_v1(
     target_mask = torch.zeros((batch_size, n_max), dtype=torch.bool)
     abstain_labels = torch.zeros((batch_size,), dtype=torch.float32)
     abstain_mask = torch.zeros((batch_size,), dtype=torch.bool)
+    score_mask = torch.zeros((batch_size,), dtype=torch.bool)
+    score_values = torch.zeros((batch_size,), dtype=torch.float32)
+    fractional_mask = torch.zeros((batch_size,), dtype=torch.bool)
+    ce_mask = torch.ones((batch_size,), dtype=torch.bool)
 
     for row, (item, (ids, positions, decision_position)) in enumerate(zip(items, built)):
         length = len(ids)
@@ -165,6 +192,15 @@ def collate_decision_v1(
 
         if item.target["type"] == "hard_choice":
             target_probs[row, item.target["index"]] = 1.0
+        elif item.target["type"] == "score":
+            value = float(item.target["value"])
+            score_mask[row] = True
+            score_values[row] = value
+            if score_label_kind(item) == "level":
+                target_probs[row, int(round(value))] = 1.0
+            else:
+                fractional_mask[row] = True
+                ce_mask[row] = False
         else:
             target_probs[row, :n] = torch.tensor(item.target["probs"], dtype=torch.float32)
 
@@ -183,4 +219,8 @@ def collate_decision_v1(
         abstain_labels=abstain_labels,
         abstain_mask=abstain_mask,
         ids=[item.id for item in items],
+        score_mask=score_mask,
+        score_values=score_values,
+        fractional_mask=fractional_mask,
+        ce_mask=ce_mask,
     )

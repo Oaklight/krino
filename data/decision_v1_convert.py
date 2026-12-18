@@ -7,8 +7,13 @@ Mapping (one rule per question type, no fallbacks):
 * ``choice``: candidates are ``question.criteria`` values in file order; gold is
   the criteria key named by ``label``.
 * ``noul``: two candidates ``["yes", "no"]``; ``label`` True (or the exact string ``"true"``) is index 0.
-* ``score``: not converted. A score row is an ordinal level, not a choice among
-  candidates, and its metric (RPS) differs from the accuracy this matrix reports.
+* ``score``: converted only when ``include_score`` is set (default off, so the pinned
+  R1-R3 pool is unchanged). Candidates are the rubric level descriptions in level order
+  and the target is ``{"type": "score", "value": label}``; ``data.labels.label_kind``
+  decides ``level`` vs ``fractional`` and rejects a non-numeric or out-of-range label.
+  A fractional label stays a single expected level. Score rows carry no teacher vector.
+  Score rows are evaluated by RPS / expected-level error, not by the accuracy this
+  matrix reports.
 
 Teacher: ``teacher_probs["jev"]`` is the recorded Jev prediction. It is kept only
 when its keys match the option keys exactly, every value is a finite number >= 0
@@ -26,7 +31,8 @@ import math
 from collections import Counter
 from typing import Any
 
-from data.decision_v1 import DecisionV1Item
+from data.decision_v1 import SCORE_POLARITIES, DecisionV1Item
+from data.labels import LabelError, label_kind
 
 TEACHER = "jev"
 PROB_SUM_TOL = 5e-3
@@ -41,6 +47,7 @@ REASON_FEW = "fewer_than_two_options"
 REASON_EMPTY = "empty_candidate_text"
 REASON_NO_TEACHER = "no_teacher_probs"
 REASON_BAD_TEACHER = "malformed_teacher_probs"
+REASON_POLARITY = "invalid_score_polarity"
 
 
 def _teacher_vector(row: dict[str, Any], keys: list[str]) -> tuple[list[float] | None, str | None]:
@@ -62,7 +69,46 @@ def _teacher_vector(row: dict[str, Any], keys: list[str]) -> tuple[list[float] |
     return [v / total for v in vec], None
 
 
-def convert_row(row: dict[str, Any]) -> tuple[DecisionV1Item | None, str | None, str | None]:
+def _convert_score(row: dict[str, Any], q: dict[str, Any]):
+    criteria = q.get("criteria")
+    if not isinstance(criteria, list) or len(criteria) < 2:
+        return None, REASON_FEW, None
+    levels = [str(c) for c in criteria]
+    if any(not c.strip() for c in levels):
+        return None, REASON_EMPTY, None
+    try:
+        kind = label_kind(row)
+    except LabelError:
+        return None, REASON_LABEL, None
+    # Polarity is carried only when the row states it; it is never inferred from the rubric wording.
+    polarity = row.get("score_polarity", q.get("score_polarity"))
+    if polarity is not None and polarity not in SCORE_POLARITIES:
+        return None, REASON_POLARITY, None
+    instructions = (q.get("instructions") or "").strip()
+    state = str(row.get("state") or "")
+    context = f"{state}\n\n{instructions}" if instructions else state
+    metadata = {
+        "source": row.get("source"),
+        "group": row.get("group"),
+        "corpus_type": "score",
+        "label_provenance": row.get("provenance"),
+        "label_kind": kind,
+    }
+    if polarity is not None:
+        metadata["score_polarity"] = polarity
+    item = DecisionV1Item.score(
+        id=str(row["id"]),
+        context=context,
+        levels=levels,
+        value=float(row["label"]),
+        metadata=metadata,
+    )
+    return item, None, REASON_NO_TEACHER
+
+
+def convert_row(
+    row: dict[str, Any], *, include_score: bool = False
+) -> tuple[DecisionV1Item | None, str | None, str | None]:
     """Return ``(item, skip_reason, teacher_reason)``.
 
     ``item`` is None iff ``skip_reason`` is set. ``teacher_reason`` is set when the
@@ -71,6 +117,8 @@ def convert_row(row: dict[str, Any]) -> tuple[DecisionV1Item | None, str | None,
     q = row.get("question") or {}
     qtype = q.get("type")
     if qtype == "score":
+        if include_score:
+            return _convert_score(row, q)
         return None, REASON_SCORE, None
     if qtype not in ("choice", "noul"):
         return None, REASON_TYPE, None
@@ -124,7 +172,7 @@ def convert_row(row: dict[str, Any]) -> tuple[DecisionV1Item | None, str | None,
     return item, None, teacher_reason
 
 
-def convert_rows(rows, *, require_teacher: bool) -> tuple[list[DecisionV1Item], dict[str, Any]]:
+def convert_rows(rows, *, require_teacher: bool, include_score: bool = False) -> tuple[list[DecisionV1Item], dict[str, Any]]:
     """Convert an iterable of corpus rows; report what was dropped and why."""
     items: list[DecisionV1Item] = []
     dropped: Counter[str] = Counter()
@@ -134,7 +182,7 @@ def convert_rows(rows, *, require_teacher: bool) -> tuple[list[DecisionV1Item], 
     kept_source: Counter[str] = Counter()
     no_teacher_source: Counter[str] = Counter()
     for row in rows:
-        item, skip, treason = convert_row(row)
+        item, skip, treason = convert_row(row, include_score=include_score)
         if item is None:
             dropped[skip] += 1
             continue
