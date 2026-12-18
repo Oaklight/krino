@@ -42,6 +42,19 @@ BENCHMARK_FAMILY_FLOOR = (
     "jevbench",
     "banking77",
     "clinc",
+    "sst",
+    "sst5",
+    "anli",
+    "mnli",
+    "winogrande",
+    "multirc",
+    "logiqa",
+    "swag",
+    "tabfact",
+    "agnews",
+    "yelp",
+    "hotpotqa",
+    "longbench",
 )
 
 SCHEMA_SPEC = "krino.v3.batch_eval_spec/1"
@@ -88,6 +101,24 @@ def sha256_bytes(data: bytes) -> str:
 def normalize_family(name: str) -> str:
     """Lower-case and strip separators so ``Hella-Swag`` equals ``hellaswag``."""
     return "".join(ch for ch in str(name).lower() if ch.isalnum())
+
+
+def family_hits(name: str, denylist: set[str] | frozenset[str]) -> bool:
+    """True if ``name`` is, or contains as whole tokens, a denylisted family.
+
+    ``mmlu_train``, ``squad-v2``, ``Hella Swag`` and ``HellaSwag`` all hit.
+    Tokens are alphanumeric runs; runs of up to three adjacent tokens are also
+    joined, so ``common_sense_qa`` matches ``commonsenseqa``.  A substring
+    inside a longer word does not hit (``research`` is not ``arc``).
+    """
+    import re
+
+    tokens = [t for t in re.split(r"[^a-z0-9]+", str(name).lower()) if t]
+    for i in range(len(tokens)):
+        for width in (1, 2, 3):
+            if i + width <= len(tokens) and "".join(tokens[i : i + width]) in denylist:
+                return True
+    return normalize_family(name) in denylist
 
 
 def largest_remainder(total: int, weights: dict[str, Any]) -> dict[str, int]:
