@@ -180,8 +180,8 @@ def test_valid_manifest_and_preregistered_spec_pass_all_gates(tmp_path):
     assert report["ready"] is True, report
     assert report["blocked_by"] == []
     assert report["expected_steps"] == 303
-    assert report["budget_initial_gpu_hours"] == pytest.approx(9.5)
-    assert report["budget_worst_case_gpu_hours"] == pytest.approx(14.0)
+    assert report["budget_initial_gpu_hours"] == pytest.approx(55.0)
+    assert report["budget_worst_case_gpu_hours"] == pytest.approx(82.0)
 
 
 def test_launch_plan_is_matched_across_arms(tmp_path):

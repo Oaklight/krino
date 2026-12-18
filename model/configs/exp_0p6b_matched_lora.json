@@ -119,12 +119,12 @@
     }
   },
   "budget": {
-    "max_gpu_hours_total": 14.0,
-    "max_gpu_hours_per_training_arm": 1.0,
-    "max_gpu_hours_per_evaluation": 0.5,
+    "max_gpu_hours_total": 82.0,
+    "max_gpu_hours_per_training_arm": 8.0,
+    "max_gpu_hours_per_evaluation": 1.0,
     "max_concurrent_jobs": 1,
     "owner_approved": false,
-    "basis": "Worst-case envelope across three initial seeds for three trained arms (nine training launches plus ten evaluation launches) at the per-launch ceilings; initial two-seed envelope is 9.5 GPU-h. Ceilings are planning bounds to be tightened by a measured idle-host preflight before owner approval.",
+    "basis": "Amended 2026-12-18 after measured stage-1 host preflight and bounded 4-GPU smoke (research/70): registered world=8, batch_rows=8, 303 steps at measured ~11.5 s/step projects ~58.1 min wall and ~7.75 GPU-hours per training launch on 8 GPUs; per-training cap set to 8.0 GPU-hours with ~3% margin and 60 min wall cap, per-evaluation cap 1.0 GPU-hour. Initial two-seed envelope: 6 training launches x 8.0 + 7 evaluation launches x 1.0 = 55.0 GPU-hours. Optional seed 44 adds 3 training + 3 evaluation = 27.0, worst case 82.0 GPU-hours. Supersedes the pre-measurement 1.0/0.5/14.0 caps.",
     "owner_authorization": {
       "status": "satisfied",
       "scope": "rbh101 entire dedicated 8x H100 server for Krino",
@@ -134,7 +134,22 @@
         "lora": "0-3",
         "fsdp2": "4-7"
       },
-      "note": "Server dedication satisfies the GPU-hour approval gate. The predeclared per-launch GPU-hour ceilings remain enforced as stop limits."
+      "note": "Server dedication satisfies the GPU-hour approval gate. The predeclared per-launch GPU-hour ceilings remain enforced as stop limits.",
+      "measured_budget_amendment": {
+        "evidence": "research/70-0p6b-stage1-preflight-and-smoke.md; host stage-1 summary 2026-12-18",
+        "amended_caps_gpu_hours": {
+          "per_training_launch": 8.0,
+          "per_evaluation_launch": 1.0,
+          "initial_two_seed_total": 55.0,
+          "worst_case_with_optional_seed": 82.0
+        },
+        "registered_configuration_unchanged": {
+          "model": "Qwen/Qwen3-Reranker-0.6B",
+          "world": 8,
+          "batch_rows": 8,
+          "steps": 303
+        }
+      }
     }
   },
   "stop_rules": {
@@ -149,7 +164,9 @@
       "lora_lr1e-5_vs_frozen",
       "lora_lr1e-5_vs_fullft_lr1e-5"
     ],
-    "full_ft_infeasible_action": "If the full-FT memory preflight fails, drop the fullft_lr1e-5 arm in an amended preregistration and report no capacity result; never compare LoRA with an OOM arm."
+    "full_ft_infeasible_action": "If the full-FT memory preflight fails, drop the fullft_lr1e-5 arm in an amended preregistration and report no capacity result; never compare LoRA with an OOM arm.",
+    "max_wall_minutes_per_training_launch": 60,
+    "max_wall_minutes_per_evaluation_launch": 60
   },
   "uncertainty": {
     "per_seed_reported": true,
