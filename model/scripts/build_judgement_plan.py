@@ -22,7 +22,7 @@ kept out of the train split.
 
 Usage:
     python model/scripts/build_judgement_plan.py \\
-        --corpus data/benchmarks/krino-canonical-234285.jsonl \\
+        --corpus data/canonical/krino-canonical-234285.jsonl \\
         --holdout-ids heldout_6400.json \\
         --out data/benchmarks/judgement_plan.jsonl
 """
@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT))
 
 from _vendor import yaml  # noqa: E402
 
+from data.canonical_policy import require_active_canonical  # noqa: E402
 from data.pipeline import load_jsonl  # noqa: E402
 from data.sources import load_source_items  # noqa: E402
 from model.src.judgement_objective import build_prompts  # noqa: E402
@@ -164,6 +165,7 @@ def internal_labels(args, entries):
 def corpus_items(args, rng: random.Random) -> list[tuple[str, list]]:
     """The two input modes as ``(source name, items)`` pairs."""
     if args.corpus:
+        require_active_canonical(args.corpus)
         items = load_jsonl(args.corpus)
         holdout = load_ids(args.holdout_ids)
         if holdout:

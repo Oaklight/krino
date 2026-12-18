@@ -12,8 +12,8 @@ output so the committed census carries no machine-specific path.
 
 Usage:
     python model/scripts/census_answerable.py \
-        --items /path/to/krino-canonical-243366.jsonl \
-        --sha256 07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53 \
+        --items data/canonical/krino-canonical-234285.jsonl \
+        --sha256 c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5 \
         --out results/abstention/canonical_answerable_census.json
 """
 
@@ -25,6 +25,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from data.canonical_policy import require_active_canonical  # noqa: E402
 
 
 def _options(question: dict) -> list[str]:
@@ -86,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sha256", default=None)
     parser.add_argument("--max-examples", type=int, default=24)
     args = parser.parse_args(argv)
+
+    require_active_canonical(args.items)
 
     answerable_values: Counter = Counter()
     by_source: Counter = Counter()

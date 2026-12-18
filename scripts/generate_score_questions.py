@@ -10,7 +10,7 @@ only, because teacher records are not eligible for a hard-label loss.
 
 Usage:
     python scripts/generate_score_questions.py \
-        --corpus /path/krino-canonical-243366.jsonl \
+        --corpus data/canonical/krino-canonical-234285.jsonl \
         --target 2000 --max-candidates 3000 --concurrency 8 \
         --out /path/scoregen-pilot.jsonl --report /path/scoregen-pilot.report.json
 
@@ -41,6 +41,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "probing" / "scripts"))
 
+from data.canonical_policy import require_active_canonical  # noqa: E402
 from data.score_generation import (  # noqa: E402
     Candidate,
     build_item,
@@ -319,6 +320,7 @@ def main() -> int:
     if not args.dry_run and args.out is None:
         parser.error("--out is required unless --dry-run")
 
+    require_active_canonical(args.corpus)
     started = time.time()
     items = list(read_jsonl(args.corpus))
     score_states = {

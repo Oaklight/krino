@@ -3,7 +3,7 @@
 
 The instrument is a paired set: one answerable donor and one unanswerable
 variant per pair.  It is drawn from whole ``(source, group)`` clusters that are
-disjoint from the frozen held-out v1 clusters, so no instrument item can share
+disjoint from the frozen held-out clusters, so no instrument item can share
 a group with an acceptance-gate item.
 
 Existing abstention rows in the canonical corpus supply most pairs: each row
@@ -20,7 +20,7 @@ canonical artifact.
 
 Usage:
     python scripts/build_abstention_eval.py \
-        --canonical research/krino-canonical-243366.jsonl \
+        --canonical data/canonical/krino-canonical-234285.jsonl \
         --heldout model/experiments/canonical/heldout_6400.json \
         --out research/237-abstention-eval-selection.json \
         --jsonl-out research/abstention-eval-11600.jsonl
@@ -39,6 +39,7 @@ from typing import Any, Iterator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from data.canonical_policy import require_active_canonical
 from data.format import TypedQuestion
 
 ABSTAIN_INFIX = "-abstain-"
@@ -229,6 +230,7 @@ def build(
     rows_floor: int,
     seed: int,
 ) -> dict[str, Any]:
+    require_active_canonical(canonical)
     heldout = load_heldout(heldout_path)
     heldout_clusters = {
         (str(cluster["source"]), cluster.get("group")) for cluster in heldout["clusters"]

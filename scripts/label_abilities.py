@@ -60,6 +60,7 @@ from typing import Any, Iterator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from data.canonical_policy import require_active_canonical
 from data.abilities import (
     ABILITIES,
     ABILITY_COOKBOOK,
@@ -645,6 +646,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.canonical is None:
         parser.error("--canonical is required")
+    require_active_canonical(args.canonical)
     if args.sample_out is not None:
         write_sample(args.canonical, args.sample_out, args.sample_size, args.seed)
         print(f"wrote {args.sample_out}")

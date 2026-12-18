@@ -19,7 +19,7 @@ later reader can reproduce the set without the corpus.
 Usage::
 
     python model/experiments/dev_set/build_dev_set.py \\
-        data/canonical/krino-canonical-243366.jsonl \\
+        data/canonical/krino-canonical-234285.jsonl \\
         --out data/benchmarks/dev/dev_800.jsonl \\
         --manifest data/benchmarks/dev/dev_800.json
 
@@ -27,7 +27,7 @@ The defaults reproduce the first pass.  An all-held-out set with a different
 stratification and a cluster-size cap uses::
 
     python model/experiments/dev_set/build_dev_set.py \\
-        data/canonical/krino-canonical-243366.jsonl \\
+        data/canonical/krino-canonical-234285.jsonl \\
         --out data/benchmarks/dev/dev_800.jsonl \\
         --manifest data/benchmarks/dev/dev_800.json \\
         --targets noul=375,choice=330,score=95 --no-authored \\
@@ -39,8 +39,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+
+from data.canonical_policy import require_active_canonical  # noqa: E402
 
 # Held-out records to draw, by type, proportional to the canonical corpus
 # (noul 113,594 / choice 100,257 / score 29,515).
@@ -100,6 +106,8 @@ def main() -> int:
         "target total, so one source cannot carry a type block",
     )
     args = parser.parse_args()
+
+    require_active_canonical(args.corpus)
 
     targets = dict(HELDOUT_TARGETS)
     if args.targets:
