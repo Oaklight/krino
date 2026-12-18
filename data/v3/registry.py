@@ -70,9 +70,11 @@ def normalise_row(rec: Mapping[str, Any]) -> dict[str, Any]:
         "tags": sorted(set(tags)),
         "state": "candidate",
     }
-    for k in ("cluster_id", "benchmark_family", "provenance_tier"):
+    for k in ("cluster_id", "benchmark_family", "provenance_tier", "source_row_id", "raw_sha256"):
         if rec.get(k):
             row[k] = str(rec[k])
+    if rec.get("fabricated"):
+        row["fabricated"] = True
     return row
 
 
@@ -464,3 +466,110 @@ def select(
             if len(take) < spec["rows"]:
                 short[sid] = spec["rows"] - len(take)
     return {"selected": chosen, "shortfall_by_source": short, "selected_rows": len(chosen)}
+
+
+EVAL_SCHEMA = "krino.v3.batch_registry/1"
+
+
+def batch_content_sha256(rows: Sequence[Mapping[str, Any]]) -> str:
+    """Digest of a batch: the sorted (row_id, content hash) pairs."""
+    return sha256_json(sorted([r["row_id"], r["content_sha256"]] for r in rows))
+
+
+def export_eval(
+    recipe: Mapping[str, Any],
+    catalog: Mapping[str, Any],
+    manifests: Sequence[Mapping[str, Any]],
+    batch_roles: Mapping[str, str],
+    assignment: Mapping[str, str],
+    token_counts: Mapping[str, int],
+    tokenizer: Mapping[str, str],
+    protected_hashes: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Build the ``krino.v3.batch_registry/1`` document for the evaluation agent.
+
+    ``assignment`` maps row_id to an evaluation batch id and is an explicit
+    input; the registry never guesses membership. Only accepted rows in the
+    ``train`` split can be assigned. Token counts come from the caller's
+    tokenizer, because the registry stores no row text. A missing count, an
+    unknown row or a role mismatch raises, so nothing is padded or guessed.
+    Audit fields are recomputed from the rows, not asserted.
+    """
+    by_src = {s["source_id"]: s for s in catalog["sources"]}
+    all_rows = {}
+    for m in manifests:
+        for r in m["rows"]:
+            if r["row_id"] in all_rows:
+                raise RegistryError(f"row_id {r['row_id']} appears in more than one manifest")
+            all_rows[r["row_id"]] = r
+    eval_hashes = {
+        r["content_sha256"] for r in all_rows.values() if r["state"] == "accepted" and r.get("split") == "eval"
+    }
+    prot_hashes = {
+        r["content_sha256"]
+        for r in all_rows.values()
+        if r["state"] == "accepted" and r.get("split") == "protected_eval"
+    } | set(protected_hashes)
+    members: dict[str, list[Mapping[str, Any]]] = {b: [] for b in batch_roles}
+    for rid, bid in sorted(assignment.items()):
+        if bid not in members:
+            raise RegistryError(f"row {rid}: unknown batch {bid}")
+        r = all_rows.get(rid)
+        if r is None:
+            raise RegistryError(f"row {rid}: not in any manifest")
+        if r["state"] != "accepted" or r.get("split") != "train":
+            raise RegistryError(f"row {rid}: only accepted train-split rows can be batched")
+        if rid not in token_counts:
+            raise RegistryError(f"row {rid}: no token count (registry will not guess)")
+        members[bid].append(r)
+    docs = []
+    hashes = {b: {r["content_sha256"] for r in rs} for b, rs in members.items()}
+    for bid, role in batch_roles.items():
+        rs = members[bid]
+        for r in rs:
+            if role in TASK_TYPES and r["task_type"] != role:
+                raise RegistryError(f"row {r['row_id']}: task {r['task_type']} in {role} batch {bid}")
+            if role == "tool_api" and "tool_api" not in r.get("tags", []):
+                raise RegistryError(f"row {r['row_id']}: untagged row in tool_api batch {bid}")
+        rows = {t: sum(1 for r in rs if r["task_type"] == t) for t in TASK_TYPES}
+        tokens = {
+            t: sum(int(token_counts[r["row_id"]]) for r in rs if r["task_type"] == t) for t in TASK_TYPES
+        }
+        gate_bad = sum(
+            1
+            for r in rs
+            if r.get("benchmark_family") or benchmark_gate(by_src[r["source_id"]], recipe, by_src)
+        )
+        docs.append(
+            {
+                "batch_id": bid,
+                "role": role,
+                "content_sha256": batch_content_sha256(rs),
+                "eligible_rows": len(rs),
+                "rows": rows,
+                "tokens": tokens,
+                "tool_api_rows": sum(1 for r in rs if "tool_api" in r.get("tags", [])),
+                "source_families": sorted(
+                    {by_src[r["source_id"]].get("source_family") or r["source_id"] for r in rs}
+                ),
+                "benchmark_family_audit": {"checked": True, "benchmark_family_rows": gate_bad},
+                "lineage": {
+                    "rows_without_lineage": sum(1 for r in rs if not r.get("source_row_id")),
+                    "synthetic_without_source_lineage": sum(
+                        1
+                        for r in rs
+                        if by_src[r["source_id"]].get("source_kind") == "synthetic_derived"
+                        and (not r.get("source_row_id") or not by_src[r["source_id"]].get("derived_from"))
+                    ),
+                },
+                "fabricated_rows": sum(1 for r in rs if r.get("fabricated")),
+                "overlap": {
+                    "eval_rows": sum(1 for r in rs if r["content_sha256"] in eval_hashes),
+                    "protected_eval_rows": sum(1 for r in rs if r["content_sha256"] in prot_hashes),
+                    "other_batches": {
+                        o: len(hashes[bid] & hashes[o]) for o in sorted(batch_roles) if o != bid
+                    },
+                },
+            }
+        )
+    return {"schema": EVAL_SCHEMA, "tokenizer": dict(tokenizer), "batches": docs}

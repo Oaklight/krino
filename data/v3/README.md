@@ -113,3 +113,17 @@ Intake directory (frozen with the intake worker): `rows.jsonl`
 
 The example catalog is a placeholder to exercise the allocator. No source in it
 is real, and "20,000 planned" is not "20,000 acquired".
+
+## Evaluation export
+
+`python -m data.v3 export-eval` emits `krino.v3.batch_registry/1` for the
+evaluation worker (`model/docs/v3-batch-evaluation.md` on `feat/v3-batch-evaluation`).
+Inputs it will not guess: `--assignment` (row_id to evaluation batch id),
+`--batch-role ID=ROLE`, and `--token-counts` (made with the spec tokenizer, since
+the registry holds no text). Only accepted `train`-split rows can be batched. A
+missing token count, an unknown row, a task or tag mismatch with the batch role
+all raise. Audit fields (benchmark gate count, lineage, overlap with `eval`,
+`protected_eval` and other batches by content hash) are recomputed from the
+rows. `content_sha256` is the digest of the batch's sorted (row_id, content
+hash) pairs. Lineage means the row carries `source_row_id`; `fabricated_rows`
+counts rows that intake flagged `fabricated`, so it is only as good as that flag.

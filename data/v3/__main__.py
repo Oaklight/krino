@@ -117,6 +117,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out")
     p.add_argument("manifest", nargs="+")
 
+    p = sub.add_parser("export-eval", help="emit krino.v3.batch_registry/1 for the evaluation agent")
+    p.add_argument("--recipe", required=True)
+    p.add_argument("--catalog", required=True)
+    p.add_argument("--batch-role", action="append", required=True, metavar="ID=ROLE")
+    p.add_argument("--assignment", required=True, help='JSONL {"row_id","batch_id"}')
+    p.add_argument("--token-counts", required=True, help='JSONL {"row_id","tokens"} from the spec tokenizer')
+    p.add_argument("--tokenizer-id", required=True)
+    p.add_argument("--tokenizer-revision", required=True)
+    p.add_argument("--protected-hashes")
+    p.add_argument("--out")
+    p.add_argument("manifest", nargs="+")
+
     a = ap.parse_args(argv)
     try:
         return _run(a)
@@ -208,6 +220,20 @@ def _run(a: argparse.Namespace) -> int:
     if a.cmd == "select":
         res = G.select(R.load_recipe(a.recipe), R.load_json(a.plan), [_manifest(p) for p in a.manifest])
         _emit(res, a.out)
+        return 0
+    if a.cmd == "export-eval":
+        roles = dict(x.split("=", 1) for x in a.batch_role)
+        doc = G.export_eval(
+            R.load_recipe(a.recipe),
+            R.load_json(a.catalog),
+            [_manifest(p) for p in a.manifest],
+            roles,
+            {r["row_id"]: r["batch_id"] for r in G.read_jsonl(a.assignment)},
+            {r["row_id"]: r["tokens"] for r in G.read_jsonl(a.token_counts)},
+            {"id": a.tokenizer_id, "revision": a.tokenizer_revision},
+            _lines(a.protected_hashes),
+        )
+        _emit(doc, a.out)
         return 0
     return 1
 
