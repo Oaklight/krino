@@ -454,3 +454,98 @@ def test_screen_fails_closed_without_protected_hashes(recipe, catalog):
         G.screen(m, recipe)
     out = G.screen(m, recipe, allow_unprotected=True)
     assert out["screening"]["unprotected"] is True
+
+
+# ---- evaluation export ------------------------------------------------------
+
+
+def _export_inputs(recipe, catalog, n=12):
+    rows = []
+    for i in range(n):
+        rows.append(
+            row(
+                f"c{i}",
+                text=f"c{i}",
+                cluster_id=f"cl{i}",
+                source_row_id=f"s{i}",
+                tags=["tool_api"] if i < 4 else [],
+            )
+        )
+    m = G.screen(batch(recipe, catalog, rows), recipe, allow_unprotected=True)
+    m = G.transition(m, [r["row_id"] for r in m["rows"]], "accepted", "ok")
+    m = G.assign_split(m, recipe, catalog)
+    train = [r["row_id"] for r in m["rows"] if r["split"] == "train"]
+    return m, train
+
+
+def test_export_eval_shape_and_audits(recipe, catalog):
+    m, train = _export_inputs(recipe, catalog, 60)
+    tagged = [r["row_id"] for r in m["rows"] if r["split"] == "train" and "tool_api" in r["tags"]]
+    plain = [t for t in train if t not in tagged]
+    assign = {t: "B1" for t in plain[:5]} | {t: "B4" for t in tagged}
+    tok = {t: 10 for t in assign}
+    doc = G.export_eval(
+        recipe, catalog, [m], {"B1": "choice", "B4": "tool_api"}, assign, tok, {"id": "tk", "revision": "r"}
+    )
+    assert doc["schema"] == "krino.v3.batch_registry/1" and doc["tokenizer"] == {"id": "tk", "revision": "r"}
+    b1, b4 = doc["batches"]
+    assert b1["eligible_rows"] == 5 == sum(b1["rows"].values()) and b1["tokens"]["choice"] == 50
+    assert b4["tool_api_rows"] == b4["eligible_rows"] == len(tagged)
+    assert b1["overlap"]["other_batches"] == {"B4": 0}
+    assert b1["benchmark_family_audit"] == {"checked": True, "benchmark_family_rows": 0}
+    assert b1["lineage"]["rows_without_lineage"] == 0 and b1["fabricated_rows"] == 0
+    assert len(b1["content_sha256"]) == 64 and b1["content_sha256"] != b4["content_sha256"]
+    assert doc == G.export_eval(
+        recipe, catalog, [m], {"B1": "choice", "B4": "tool_api"}, assign, tok, {"id": "tk", "revision": "r"}
+    )
+
+
+def test_export_eval_fails_closed(recipe, catalog):
+    m, train = _export_inputs(recipe, catalog, 60)
+    tk = {"id": "t", "revision": "r"}
+    roles = {"B1": "choice"}
+    with pytest.raises(G.RegistryError, match="no token count"):
+        G.export_eval(recipe, catalog, [m], roles, {train[0]: "B1"}, {}, tk)
+    ev = next(r["row_id"] for r in m["rows"] if r["split"] == "eval")
+    with pytest.raises(G.RegistryError, match="train-split"):
+        G.export_eval(recipe, catalog, [m], roles, {ev: "B1"}, {ev: 1}, tk)
+    with pytest.raises(G.RegistryError, match="unknown batch"):
+        G.export_eval(recipe, catalog, [m], roles, {train[0]: "B9"}, {train[0]: 1}, tk)
+    untagged = next(t for t in train if "tool_api" not in next(r for r in m["rows"] if r["row_id"] == t)["tags"])
+    with pytest.raises(G.RegistryError, match="untagged"):
+        G.export_eval(recipe, catalog, [m], {"B4": "tool_api"}, {untagged: "B4"}, {untagged: 1}, tk)
+    with pytest.raises(G.RegistryError, match="task"):
+        G.export_eval(recipe, catalog, [m], {"B2": "noul"}, {train[0]: "B2"}, {train[0]: 1}, tk)
+
+
+def test_export_eval_counts_cross_batch_overlap(recipe, catalog):
+    # two rows with one content hash (a different row_id each) in two batches
+    rows = [row("a", text="dup", cluster_id="k1", source_row_id="x"), row("b", text="dup", cluster_id="k2", source_row_id="y")]
+    m = batch(recipe, catalog, rows)
+    m = G.screen(m, recipe, allow_unprotected=True)
+    # exact dup was rejected by screen, so force both accepted to model a bad registry state
+    m = json.loads(json.dumps(m))
+    for r in m["rows"]:
+        r["state"], r["reason"], r["split"] = "accepted", "t", "train"
+    m = G.seal(m)
+    doc = G.export_eval(
+        recipe, catalog, [m], {"B1": "choice", "B2": "choice"}, {"a": "B1", "b": "B2"}, {"a": 1, "b": 1}, {"id": "t", "revision": "r"}
+    )
+    assert doc["batches"][0]["overlap"]["other_batches"] == {"B2": 1}
+
+
+def test_export_eval_reports_missing_lineage(recipe, catalog):
+    rows = [row(f"n{i}", text=f"n{i}", cluster_id=f"q{i}") for i in range(60)]  # no source_row_id
+    m = G.assign_split(
+        G.transition(
+            G.screen(batch(recipe, catalog, rows), recipe, allow_unprotected=True),
+            [f"n{i}" for i in range(60)],
+            "accepted",
+            "ok",
+        ),
+        recipe,
+        catalog,
+    )
+    t = next(r["row_id"] for r in m["rows"] if r["split"] == "train")
+    doc = G.export_eval(recipe, catalog, [m], {"B1": "choice"}, {t: "B1"}, {t: 3}, {"id": "t", "revision": "r"})
+    assert doc["batches"][0]["lineage"]["rows_without_lineage"] == 1  # reported, not hidden
