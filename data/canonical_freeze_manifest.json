@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "state": "frozen",
+ "verified": true,
+ "unresolved": [],
+ "frozen_at": "2026-12-18",
+ "canonical_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+ "canonical_v1_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+ "split_variant": "published_v1_split",
+ "split_decision": "Authoritative canonical v1 is published 8eb3b2a4; authoritative canonical v2 is c4c07861 built on the published v1 split. The rejected rebuilt-split v2 768c4e53 and pre-#260 v1 07600293 are preserved as immutable archives; the rebuilt v1 artifact 63b0f62b is absent and retained only as a 591-row split diff.",
+ "plan_sha256": "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844",
+ "eval_plan_sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+ "plan_rows": 20000,
+ "plan_train_rows": 19392,
+ "eval_plan_val_rows": 9923,
+ "plan_split_field": "internal_split",
+ "noul_gold": "role",
+ "archived_variants": {
+  "pre260_v1_sha256": "07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53",
+  "rebuilt_v1_sha256": "63b0f62b839330a4ca184db3fb1a078bb11524374d99386d1597411ba0c98cc5",
+  "rebuilt_v1_split_v2_sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7"
+ },
+ "migration_map": "research/66-canonical-migration-map.json",
+ "heldout_ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+ "heldout_corpus_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6"
+}
