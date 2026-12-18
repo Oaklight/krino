@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT))
 
 from _vendor import yaml  # noqa: E402
 
+from data.benchmark_gate import GateError, exclude_benchmark_items  # noqa: E402
 from data.pipeline import load_jsonl  # noqa: E402
 from data.sources import load_source_items  # noqa: E402
 from model.src.judgement_objective import build_prompts  # noqa: E402
@@ -59,6 +60,42 @@ from model.training.group_split import (  # noqa: E402
     split_items_by_group,
     state_key,
 )
+
+
+DEFAULT_BENCHMARK_MANIFESTS = (
+    ROOT / "data" / "benchmarks" / "public_bench_1" / "manifest.json",
+    ROOT / "data" / "benchmarks" / "krino_bench_1" / "manifest.json",
+)
+
+
+def filter_benchmark_entries(entries):
+    """Fail-closed exclusion of benchmark clusters/items from a future plan.
+
+    Every entry item is checked against both frozen benchmark manifests (id,
+    normalized state key, and source/group cluster).  A missing or malformed
+    manifest, or any unexcludable overlap, raises GateError; there is no bypass
+    flag.  Whole clusters selected by Krino Bench 1 are removed before prompts
+    are built, so no sibling can enter a new train plan.
+    """
+    try:
+        filtered = []
+        for name, items in entries:
+            kept, report = exclude_benchmark_items(
+                items, manifest_paths=DEFAULT_BENCHMARK_MANIFESTS
+            )
+            if report["dropped"]:
+                print(
+                    f"benchmark gate: excluded {report['dropped']} row(s) from "
+                    f"source {name} (id={report['dropped_by_id']}, "
+                    f"state={report['dropped_by_state']}, "
+                    f"source_group={report['dropped_by_source_group']})",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            filtered.append((name, kept))
+        return filtered
+    except GateError as exc:
+        raise SystemExit(f"FAIL CLOSED benchmark gate: {exc}") from exc
 
 
 def load_yaml(path: Path) -> dict:
@@ -172,7 +209,7 @@ def corpus_items(args, rng: random.Random) -> list[tuple[str, list]]:
         if args.sample:
             rng.shuffle(items)
             items = items[: args.sample]
-        return [("corpus", items)]
+        return filter_benchmark_entries([("corpus", items)])
 
     config = load_yaml(args.config)
     sources: dict[str, dict] = config.get("sources", {})
@@ -189,7 +226,7 @@ def corpus_items(args, rng: random.Random) -> list[tuple[str, list]]:
         if args.max_rows_per_source is not None:
             items = items[: args.max_rows_per_source]
         loaded.append((name, items))
-    return loaded
+    return filter_benchmark_entries(loaded)
 
 
 def main() -> int:

@@ -31,3 +31,8 @@ web/.next/
 web/out/
 web/screenshots/
 machines.md
+
+# Benchmark artifacts are large and live on shared storage; only manifests and
+# their sha256 pins are tracked.
+data/benchmarks/public_bench_1/*.jsonl
+data/benchmarks/krino_bench_1/*.jsonl
