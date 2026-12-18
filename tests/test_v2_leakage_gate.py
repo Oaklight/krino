@@ -221,3 +221,131 @@ def test_gate_cli_fails_closed_on_bad_json(tmp_path):
     assert proc.returncode == 1
     out = json.loads((tmp_path / "out.json").read_text())
     assert out["verdict"] == "FAIL"
+
+
+# ---------------------------------------------------------------------------
+# Hardening regressions (research/74): each test pins one defect found in review.
+# ---------------------------------------------------------------------------
+
+BOILER = "alpha bravo charlie delta echo foxtrot golf hotel"  # exactly one 8-word shingle
+
+
+def _fresh_words(prefix: str, n: int = 30) -> str:
+    return " ".join(f"{prefix}{i}" for i in range(n))
+
+
+def _plan_with_train_rows(fx, rows: list[dict]):
+    """Replace canonical train rows and rebuild plan/eval-plan/config pins."""
+    canon_rows = [json.loads(line) for line in fx["canon"].read_text().splitlines()]
+    canon_rows = [r for r in canon_rows if r["id"] not in {"c-train-1", "c-train-2"}] + rows
+    write_jsonl(fx["canon"], canon_rows)
+    write_jsonl(fx["plan"], [{"row_id": f"corpus:{r['id']}", "answerable": True,
+                              "internal_split": "train"} for r in rows])
+    write_jsonl(fx["eval_plan"], [{"row_id": f"corpus:{r['id']}", "answerable": True,
+                                   "internal_split": "train"} for r in rows] + [
+        {"row_id": "corpus:c-val-1", "answerable": True, "internal_split": "val"},
+        {"row_id": "corpus:c-ext-1", "answerable": True, "internal_split": "external"}])
+    fx["config"]["canonical"]["sha256"] = sha_file(fx["canon"])
+    fx["config"]["plans"][0]["sha256"] = sha_file(fx["plan"])
+    fx["config"]["eval_plan"]["sha256"] = sha_file(fx["eval_plan"])
+
+
+def _jev_item(state: str) -> dict:
+    return {"id": "easy-b", "state": state,
+            "question": {"type": "choice", "instructions": "Pick.", "criteria": {"a": "Alpha", "b": "Beta"}},
+            "expected": "a"}
+
+
+def test_jevbench_boilerplate_shingle_repeated_in_train_is_one_shared_shingle(tmp_path):
+    """One 8-word boilerplate shingle in 5 training rows is 1 shared shingle, not 5."""
+    fx = base_fixture(tmp_path)
+    rows = [{"id": f"c-b{i}", "state": f"{BOILER} {_fresh_words(f'u{i}x')}",
+             "question": make_question("noul"), "label": True, "source": "toy",
+             "split": "train", "group": f"toy-b{i}"} for i in range(5)]
+    _plan_with_train_rows(fx, rows)
+    write_jsonl(fx["jev_dir"] / "easy.jsonl", [_jev_item(f"{BOILER} {_fresh_words('jev')}")])
+    result = run_gate(fx["config"], workers=1)
+    jev = result["jevbench_shingle"]["jevbench_public"]["plan_a20k"]
+    assert jev["contaminated_items"] == 0, jev
+    assert jev["max_shared_shingles"] == 1
+    assert jev["max_shared_shingle_occurrences"] == 5  # the old, inflated count
+    assert result["verdict"] == "PASS", result["failures"]
+
+
+def test_jevbench_distinct_shared_shingles_report_details(tmp_path):
+    fx = base_fixture(tmp_path)
+    shared = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"  # 3 shingles
+    rows = [{"id": "c-d1", "state": f"{shared} {_fresh_words('t')}",
+             "question": make_question("noul"), "label": True, "source": "toy",
+             "split": "train", "group": "toy-d1"}]
+    _plan_with_train_rows(fx, rows)
+    write_jsonl(fx["jev_dir"] / "easy.jsonl", [_jev_item(f"{shared} {_fresh_words('j')}")])
+    result = run_gate(fx["config"], workers=1)
+    assert result["verdict"] == "FAIL"
+    detail = result["jevbench_shingle"]["jevbench_public"]["plan_a20k"]["item_details"][0]
+    assert detail["id"] == "easy-b" and detail["distinct_shared_shingles"] == 3
+    assert detail["train_ids_sample"] == ["c-d1"]
+    assert 0 < detail["containment"] < 1
+
+
+def test_estimate_basis_is_refused_without_explicit_opt_in(tmp_path):
+    fx = base_fixture(tmp_path)
+    fx["config"]["policy"]["near_dup"]["require_exact_jaccard"] = False
+    with pytest.raises(GateError, match="allow_estimate_basis"):
+        run_gate(fx["config"], workers=1)
+    fx["config"]["policy"]["near_dup"]["allow_estimate_basis"] = True
+    result = run_gate(fx["config"], workers=1)
+    assert result["near_dup"]["basis"] == "minhash_estimate"
+
+
+def test_exact_basis_is_recorded_by_default(tmp_path):
+    fx = base_fixture(tmp_path)
+    result = run_gate(fx["config"], workers=1)
+    assert result["near_dup"]["basis"] == "exact_char5_jaccard"
+
+
+def test_near_dup_exposed_eval_ids_are_persisted(tmp_path):
+    fx = base_fixture(tmp_path)
+    write_jsonl(fx["dev"], [{"id": "dev-near", "state": LONG_NEAR,
+                              "question": make_question("score", ["low", "high"]),
+                              "label": 1.0, "source": "dev", "split": "test"}])
+    result = run_gate(fx["config"], workers=1)
+    res = result["near_dup"]["results"]["dev_800"]["plan_a20k"]
+    assert res["eval_ids_exposed"] == ["dev-near"]
+
+
+def test_canonical_ids_manifest_with_unknown_id_fails_closed(tmp_path):
+    fx = base_fixture(tmp_path)
+    manifest = tmp_path / "heldout2.json"
+    manifest.write_text(json.dumps({"ids": ["c-ext-1", "id-not-in-canonical"]}))
+    fx["config"]["eval_sets"]["heldout"] = {"kind": "canonical_ids", "path": str(manifest)}
+    with pytest.raises(GateError, match="not in canonical"):
+        run_gate(fx["config"], workers=1)
+
+
+def test_empty_eval_set_fails_closed(tmp_path):
+    fx = base_fixture(tmp_path)
+    fx["config"]["eval_sets"]["dev_800"]["split"] = "typo-split"
+    with pytest.raises(GateError, match="zero rows"):
+        run_gate(fx["config"], workers=1)
+
+
+def test_expected_rows_pin_is_enforced(tmp_path):
+    fx = base_fixture(tmp_path)
+    fx["config"]["eval_sets"]["dev_800"]["expected_rows"] = 2
+    with pytest.raises(GateError, match="expected 2"):
+        run_gate(fx["config"], workers=1)
+
+
+def test_group_and_template_hits_gate_only_when_capped(tmp_path):
+    fx = base_fixture(tmp_path)
+    write_jsonl(fx["dev"], [{"id": "dev-group", "state": "an unrelated state about weather patterns",
+                              "question": make_question("noul"), "label": True,
+                              "source": "toy", "split": "test", "group": "toy-1"}])
+    result = run_gate(fx["config"], workers=1)
+    assert result["verdict"] == "PASS", result["failures"]
+    assert result["exact"]["dev_800"]["plan_a20k"]["group_hits"] == 1
+    fx["config"]["policy"]["exact"]["max_group_hits"] = 0
+    result = run_gate(fx["config"], workers=1)
+    assert result["verdict"] == "FAIL"
+    assert any("group_hits" in f for f in result["failures"])

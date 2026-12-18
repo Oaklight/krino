@@ -289,6 +289,15 @@ def load_jevbench_dir(directory: Path) -> list[dict[str, Any]]:
     return metas
 
 
+def _check_set_size(name: str, metas: list[dict[str, Any]], spec: dict[str, Any]) -> None:
+    """An empty or mis-sized scored set must not pass by having nothing to compare."""
+    if not metas:
+        raise GateError(f"eval set {name} has zero rows (wrong split or path?)")
+    expected = spec.get("expected_rows")
+    if expected is not None and len(metas) != int(expected):
+        raise GateError(f"eval set {name} has {len(metas)} rows, expected {expected}")
+
+
 def load_eval_config(config: dict[str, Any], canonical: dict[str, dict],
                      eval_plan_sets: dict[str, set[str]]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     sets: dict[str, list[dict[str, Any]]] = {}
@@ -314,10 +323,16 @@ def load_eval_config(config: dict[str, Any], canonical: dict[str, dict],
         elif kind == "canonical_ids":
             ids_doc = json.loads(path.read_text())
             ids = {str(x) for x in ids_doc.get("ids", [])}
-            metas = [canonical[i] for i in sorted(ids) if i in canonical]
+            missing = sorted(i for i in ids if i not in canonical)
+            if missing:
+                raise GateError(
+                    f"eval set {name}: {len(missing)} ids not in canonical v2 "
+                    f"(first: {missing[:3]}); a silently shrunken set cannot pass")
+            metas = [canonical[i] for i in sorted(ids)]
             sha = sha256_file(path)
         else:
             raise GateError(f"unknown eval set kind {kind!r} for {name}")
+        _check_set_size(name, metas, spec)
         sets[name] = metas
         provenance[name] = {"kind": kind, "path": str(path), "sha256": sha,
                             "rows": len(metas),
@@ -330,6 +345,7 @@ def load_eval_config(config: dict[str, Any], canonical: dict[str, dict],
         metas = [canonical[i] for i in sorted(ids) if canonical.get(i)]
         if exclude_sources:
             metas = [m for m in metas if m["source"] not in exclude_sources]
+        _check_set_size(name, metas, spec if isinstance(spec, dict) else {})
         sets[name] = metas
         provenance[name] = {"kind": "eval_plan_split", "split": split, "rows": len(metas),
                             "exclude_sources": sorted(exclude_sources),
@@ -422,7 +438,15 @@ def word_shingles(text: str, n: int = 8) -> set[str]:
 
 
 def jevbench_shingle_check(jev: list[dict[str, Any]],
-                           train_metas: list[dict[str, Any]]) -> dict[str, Any]:
+                           train_metas: list[dict[str, Any]],
+                           min_shared: int = 3) -> dict[str, Any]:
+    """Flag JevBench items sharing >= ``min_shared`` DISTINCT 8-word shingles.
+
+    The count is of distinct shingles. A shingle repeated in many training rows
+    (boilerplate) is one shared shingle, not many; the raw occurrence count is
+    reported separately as ``max_shared_shingle_occurrences`` for diagnosis.
+    ``containment`` is distinct shared shingles over the item's own shingles.
+    """
     target_shingles: set[str] = set()
     jev_sets: list[set[str]] = []
     for m in jev:
@@ -430,22 +454,41 @@ def jevbench_shingle_check(jev: list[dict[str, Any]],
         jev_sets.append(shingles)
         target_shingles |= shingles
     if not target_shingles:
-        return {"contaminated_items": 0, "contaminated_ids": [], "max_shared_shingles": 0}
-    counts = [0] * len(jev)
+        return {"contaminated_items": 0, "contaminated_ids": [],
+                "max_shared_shingles": 0, "max_shared_shingle_occurrences": 0,
+                "min_shared": min_shared, "item_details": []}
+    shared: list[set[str]] = [set() for _ in jev]
+    occurrences = [0] * len(jev)
+    train_ids: list[set[str]] = [set() for _ in jev]
     index: dict[str, list[int]] = defaultdict(list)
     for position, shingles in enumerate(jev_sets):
         for shingle in shingles:
-            if shingle in target_shingles:
-                index[shingle].append(position)
+            index[shingle].append(position)
     for m in train_metas:
         for shingle in word_shingles(m.get("state_text", "")):
             for position in index.get(shingle, ()):
-                counts[position] += 1
-    contaminated = [i for i, count in enumerate(counts) if count >= 3]
+                shared[position].add(shingle)
+                occurrences[position] += 1
+                if len(train_ids[position]) < 20:
+                    train_ids[position].add(m["id"])
+    counts = [len(s) for s in shared]
+    contaminated = [i for i, count in enumerate(counts) if count >= min_shared]
+    details = [{
+        "id": jev[i]["id"],
+        "item_shingles": len(jev_sets[i]),
+        "distinct_shared_shingles": counts[i],
+        "shared_shingle_occurrences": occurrences[i],
+        "containment": round(counts[i] / len(jev_sets[i]), 6) if jev_sets[i] else 0.0,
+        "train_ids_sample": sorted(train_ids[i])[:10],
+        "shared_shingles_sample": sorted(shared[i])[:5],
+    } for i in contaminated]
     return {
         "contaminated_items": len(contaminated),
         "contaminated_ids": [jev[i]["id"] for i in contaminated],
         "max_shared_shingles": max(counts, default=0),
+        "max_shared_shingle_occurrences": max(occurrences, default=0),
+        "min_shared": min_shared,
+        "item_details": details,
     }
 
 
@@ -697,6 +740,10 @@ def run_near_dup(eval_sets: dict[str, list[dict[str, Any]]],
     # shard large evaluation sets so one cluster-heavy set cannot occupy a worker
     shard_size = int(policy.get("shard_size", 200))
     require_exact = bool(policy.get("require_exact_jaccard", True))
+    if not require_exact and not policy.get("allow_estimate_basis", False):
+        raise GateError(
+            "near_dup.require_exact_jaccard=false needs near_dup.allow_estimate_basis=true; "
+            "estimate-basis counts are not verified Jaccard pairs")
     tasks: list[tuple[str, str, list[int], int, float, bool]] = []
     for ename, positions in eval_state_positions.items():
         for tname in train_sets:
@@ -762,12 +809,16 @@ def run_near_dup(eval_sets: dict[str, list[dict[str, Any]]],
                 "candidate_state_pairs": cur["candidate_state_pairs"],
                 "minhash_estimate_ge_threshold_pairs": cur["minhash_estimate_ge_threshold_pairs"],
                 "verified_near_dup_state_pairs": cur["verified_near_dup_state_pairs"],
+                "basis": "exact_char5_jaccard" if require_exact else "minhash_estimate",
                 "eval_rows_exposed": len(cur["eval_ids_exposed"]),
                 "train_rows_exposed": len(cur["train_ids_exposed"]),
+                "eval_ids_exposed": sorted(cur["eval_ids_exposed"]),
                 "answer_exposed_pairs": cur["answer_exposed_pairs"],
                 "pairs_sample": cur["pairs_sample"],
             }
-    return {"signature_seconds": sig_time, "unique_states": len(keys), "results": final}
+    return {"signature_seconds": sig_time, "unique_states": len(keys),
+            "basis": "exact_char5_jaccard" if require_exact else "minhash_estimate",
+            "results": final}
 
 
 def _check_allowance(kind: str, counts: dict[str, int], allowance: Any) -> list[str]:
@@ -840,6 +891,11 @@ def run_gate(config: dict[str, Any], workers: int = 1) -> dict[str, Any]:
     max_ident = int(exact_policy.get("max_identical_items", 0))
     max_conflict = int(exact_policy.get("max_label_conflicts", 0))
     max_state_rate = float(exact_policy.get("max_state_repeat_rate", 0.0))
+    # group/template hits are always measured; they gate only when a cap is given
+    max_group = exact_policy.get("max_group_hits")
+    max_group = None if max_group is None else int(max_group)
+    max_template = exact_policy.get("max_template_hits")
+    max_template = None if max_template is None else int(max_template)
     jev_policy = policy.get("jevbench") or {}
     max_jev = int(jev_policy.get("max_contaminated_items", 0))
     near_policy = policy.get("near_dup") or {}
@@ -859,6 +915,10 @@ def run_gate(config: dict[str, Any], workers: int = 1) -> dict[str, Any]:
                 failures.append(f"{ename} vs {tname}: identical_items={res['identical_items']} > {max_ident}")
             if res["label_conflicts"] > max_conflict:
                 failures.append(f"{ename} vs {tname}: label_conflicts={res['label_conflicts']} > {max_conflict}")
+            if max_group is not None and res["group_hits"] > max_group:
+                failures.append(f"{ename} vs {tname}: group_hits={res['group_hits']} > {max_group}")
+            if max_template is not None and res["template_hits"] > max_template:
+                failures.append(f"{ename} vs {tname}: template_hits={res['template_hits']} > {max_template}")
             if res["state_repeat_rate"] > max_state_rate:
                 failures.append(f"{ename} vs {tname}: state_repeat_rate={res['state_repeat_rate']:.6f} > {max_state_rate}")
 
@@ -868,7 +928,7 @@ def run_gate(config: dict[str, Any], workers: int = 1) -> dict[str, Any]:
     for jname, jmetas in jev_sets.items():
         jev_results[jname] = {}
         for tname, tmetas in train_sets.items():
-            res = jevbench_shingle_check(jmetas, tmetas)
+            res = jevbench_shingle_check(jmetas, tmetas, int(jev_policy.get("min_shared_shingles", 3)))
             jev_results[jname][tname] = res
             if res["contaminated_items"] > max_jev:
                 errs = _check_allowance(
