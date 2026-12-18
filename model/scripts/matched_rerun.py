@@ -29,12 +29,15 @@ FREEZE_MANIFEST_SCHEMA_VERSION = 1
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 ALLOWED_STATUSES = {
     "blocked_on_data_freeze",
+    "blocked_on_budget",
     "preregistered",
     "running",
     "complete",
     "abandoned",
 }
+SPEC_ONLY_PINS = ("freeze_handoff_commit",)
 REQUIRED_PINS = (
+    "freeze_handoff_commit",
     "freeze_manifest_sha256",
     "canonical_sha256",
     "split_variant",
@@ -174,7 +177,7 @@ def validate_freeze_manifest(manifest: Any, pins: dict) -> list[str]:
         errors.append("freeze manifest plan_train_rows exceeds plan_rows")
     # Every pin must be set and agree with the manifest.
     for key in REQUIRED_PINS:
-        if key == "freeze_manifest_sha256":
+        if key == "freeze_manifest_sha256" or key in SPEC_ONLY_PINS:
             continue
         pinned = pins.get(key)
         if pinned is None:
@@ -226,6 +229,14 @@ def validate_spec(spec: Any) -> list[str]:
                        "freeze_manifest_sha256"):
                 if not _is_hex64(value):
                     errors.append(f"spec data_pins.{key} must be a 64-hex sha256")
+            elif key == "freeze_handoff_commit":
+                if not isinstance(value, str) or not re.fullmatch(
+                    r"[0-9a-f]{40}", value
+                ):
+                    errors.append(
+                        "spec data_pins.freeze_handoff_commit must be a "
+                        "40-hex commit"
+                    )
             elif key in ("plan_rows", "plan_train_rows", "eval_plan_val_rows"):
                 if not _is_int(value) or value <= 0:
                     errors.append(
@@ -714,6 +725,11 @@ def evaluate_gates(spec: dict, freeze_manifest_path: Path | None = None) -> dict
     checks["pins_missing"] = unset
     if unset:
         blocked.append("pins_unset")
+
+    handoff = pins.get("freeze_handoff_commit")
+    checks["freeze_handoff_commit"] = handoff
+    if handoff is None:
+        blocked.append("freeze_handoff_missing")
 
     manifest = None
     manifest_sha = None

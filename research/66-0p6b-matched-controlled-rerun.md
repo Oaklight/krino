@@ -1,12 +1,12 @@
 # 66 — 0.6B matched controlled LoRA vs frozen baseline rerun: first-stage design, gate and blocked status
 
-Date: 2026-12-18. **Status:** first-stage code, configuration and tests `已完成` in an isolated worktree; tests `已验证` for the torch-free gate/planner and request validation; torch-dependent trainer-option tests written and `未验证` on the workstation interpreter (no torch); **training `未开始` and `阻塞` on the P0 canonical freeze, owner budget approval, code validation on the design host and GPU idle confirmation.** No host was contacted, no dataset was modified, no GPU job was launched, and nothing was pushed.
+Date: 2026-12-18. **Status:** first-stage code, configuration and tests `已完成` in an isolated worktree; a P0 freeze manifest candidate is available, its values are pinned only as a dry-run reference, and the handoff commit pin stays null until the P0 owner commits and hands it off; tests `已验证` for the torch-free gate/planner and request validation; torch-dependent trainer-option tests written and `未验证` on the workstation interpreter (no torch); **training `未开始` and `阻塞` on the P0 freeze handoff commit, owner budget approval, code validation on the design host and GPU idle confirmation.** No host was contacted, no dataset was modified, no GPU job was launched, and nothing was pushed.
 
 Machine-readable pre-registration: `model/configs/exp_0p6b_matched_lora.json`. Gate and launch planner: `model/scripts/matched_rerun.py`. Checkpoint materialiser: `model/scripts/panel2_materialize_hf.py`. Trainer option changes: `model/scripts/train_panel2_lora.py`. Tests: `tests/test_matched_rerun.py`, `tests/test_panel2_materialize_hf.py`, and three torch-dependent tests appended to `tests/test_panel2_lora_rows.py`. Branch: `experiment/0p6b-matched-lora`, created from `main` at `dd23493`.
 
 ## 0. Bottom line
 
-1. **No training may start yet.** The pre-registration gate reports `ready: false` with five blocking reasons: `status_not_preregistered`, `pins_unset`, `freeze_manifest_not_supplied`, `budget_not_approved`, `gate_checklist_incomplete` (all five checklist gates false, including `full_ft_memory_preflight`) and the unset data pins. The data-freeze manifest is absent because the P0 canonical freeze has not landed. The 591-row #377 split drift (`research/63`): the two canonical v2 materialisations differ on 565 rows of `split`, and no verified manifest fixes the canonical split variant, plan hash or noul-gold contract.
+1. **No training may start yet.** The P0 freeze owner reports a manifest candidate (`data/canonical_freeze_manifest.json`, sha256 `443dc533a21a443c66917d5662f4a7422c2ba1e5b0437f4829b13862a1d06342`) that validates against the gate schema, and the integration coordinator states it is **not yet committed or handed off** on the data-governance branch. Its values are pinned in the spec only as a dry-run reference (`published_v1_split`; canonical `c4c07861…`; a20k plan `e191cd4c…`; full eval plan `6388641e…`; 20,000 rows / 19,392 train rows / 9,923 non-synthetic val rows; `internal_split`; `noul_gold=role`), and the spec remains `blocked_on_data_freeze` with `freeze_handoff_commit: null`. With the candidate manifest supplied, the gate reports `ready: false` with five blocking reasons: `status_not_preregistered`, `pins_unset` (`freeze_handoff_commit` only), `freeze_handoff_missing`, `budget_not_approved` (`owner_approved=false`), and `gate_checklist_incomplete` (all five checklist gates false, including `full_ft_memory_preflight`). The 303-step count matches the candidate plan.
 2. **The rerun is matched by construction.** All trained arms consume one shared training block: same `Qwen/Qwen3-Reranker-0.6B` backbone, same frozen plan and eval-plan hashes, same split field, same `epochs`, `steps=303`, `batch_rows=8`, `world=8`, `max_row_tokens=4096`, optimizer settings, loss, seeds `[42, 43]` and evaluation. Arms differ only in kind and learning rate.
 3. **The two readouts are kept separate.** `trained_vocab_panel2` is the panel-2 vocabulary-code readout trained in the arm (listwise CE over the K code logits, one forward per item; JevBench natural + reversed). `native_reranker` is Qwen3-Reranker's own per-option P(yes) readout on the base or materialised merged/full-FT weights. It is order-invariant because options are scored independently in separate prompts. Neither is the historical `DecisionModel` trained choice head.
 4. **Compute is bounded and predeclared.** Three trained arms (`lora_lr3e-5`, `lora_lr1e-5`, `fullft_lr1e-5`) plus the frozen baseline. The worst-case envelope is 14.0 GPU-hours including the optional third seed 44 (9.5 GPU-hours for the two initial seeds), at 1.0 GPU-hour per training launch, 0.5 GPU-hour per evaluation launch, and one concurrent GPU job. `owner_approved` is false, so the gate blocks until the operator approves the budget.
@@ -51,15 +51,17 @@ The native readout is scored on a materialised HF directory, not on the training
 
 ## 3. Data-freeze gate and P0 dependency
 
+Status update (2026-12-18): the P0 freeze owner reports the decision is nearly ready and will commit on `data/storage-audit-reconcile` for explicit handoff; the integration coordinator states no handoff has landed yet. The candidate manifest records authoritative v1 `8eb3b2a4…`, authoritative v2 `c4c07861…` on the published v1 split (`published_v1_split`), archived rebuilt-split v2 `768c4e53…`, the plan pair a20k `e191cd4c…` (20,000 rows, 19,392 train) and full eval `6388641e…` (9,923 non-synthetic val rows), with `noul_gold=role`. The candidate sha256 is pinned in `data_pins.freeze_manifest_sha256` so any edit blocks the gate, but the freeze is not treated as confirmed until the handoff commit lands: `data_pins.freeze_handoff_commit` must be filled with that 40-hex commit before the gate can pass. If the committed manifest bytes differ, the manifest sha pin must be refreshed deliberately in a new commit.
+
 The gate (`python -m model.scripts.matched_rerun --spec model/configs/exp_0p6b_matched_lora.json --mode report`) refuses to emit a launch plan unless all of the following hold:
 
 1. **Verified frozen-data manifest** passed with `--freeze-manifest` and pinned by `data_pins.freeze_manifest_sha256` in the spec. Required manifest fields: `schema_version=1`, `state="frozen"`, `verified=true`, `unresolved=[]`, `canonical_sha256`, `split_variant`, `split_decision`, `plan_sha256`, `eval_plan_sha256`, `plan_rows`, `plan_train_rows`, `eval_plan_val_rows`, `plan_split_field`, `noul_gold`.
-2. Every data pin in the spec is set and equals the manifest value. Currently all are `null`; the manifest does not exist.
+2. Every data pin in the spec is set and equals the manifest value, and `freeze_handoff_commit` is the 40-hex commit that handed off the frozen manifest. The data values match the candidate manifest; the handoff commit pin is still null.
 3. Spec status is `preregistered` (currently `blocked_on_data_freeze`).
 4. Budget is `owner_approved` and the worst-case envelope is within `max_gpu_hours_total`.
 5. All five pre-launch checklist gates are true: `code_validation_passed`, `gpu_idle_verified`, `no_peer_gpu_job`, `owner_launch_approval`, `full_ft_memory_preflight`.
 
-**Request to the P0 canonical freeze agent:** publish the frozen manifest with the fields above, including the resolved canonical split variant and whether the frozen plan's noul gold is encoded by option role or unpermuted position. Until that manifest is verified and its sha256 is written into `data_pins` in a new commit, this work stays blocked and no training may start.
+**Dependency state:** the candidate manifest is present and validates, but the P0 handoff commit has not landed; do not treat it as frozen confirmation yet. When the P0 owner commits and the coordinator relays the exact commit, fill `freeze_handoff_commit`, re-check the manifest sha256 (refresh the pin if the bytes changed), and move the status to `preregistered`. The remaining gate is then budget approval plus the pre-launch checklist (host code validation, GPU idle, no peer job, full-FT memory preflight, owner launch approval). This work stays blocked and no training may start until those gates are true.
 
 ## 4. Compute budget, stop rules and launch policy
 
@@ -90,16 +92,14 @@ Each launch must write a per-run provenance JSON carrying at least the fields pi
 Commands run in the isolated worktree:
 
 ```text
-python3 -m pytest tests/test_matched_rerun.py -q
-23 passed
-python3 -m pytest tests/test_panel2_materialize_hf.py -q
-7 passed
+python3 -m pytest tests/test_matched_rerun.py tests/test_panel2_materialize_hf.py -q
+32 passed
 python3 -m py_compile model/scripts/matched_rerun.py model/scripts/panel2_materialize_hf.py model/scripts/train_panel2_lora.py tests/test_matched_rerun.py tests/test_panel2_materialize_hf.py tests/test_panel2_lora_rows.py
 passed
-python3 -m model.scripts.matched_rerun --spec model/configs/exp_0p6b_matched_lora.json --mode report
-ready: false; blocked_by: status_not_preregistered, pins_unset, freeze_manifest_not_supplied, budget_not_approved, gate_checklist_incomplete
+python3 -m model.scripts.matched_rerun --spec model/configs/exp_0p6b_matched_lora.json --freeze-manifest data/canonical_freeze_manifest.json --mode report
+ready: false; blocked_by: status_not_preregistered, pins_unset, freeze_handoff_missing, budget_not_approved, gate_checklist_incomplete
 python3 -m pytest tests/ -q
-1913 passed, 61 skipped
+1915 passed, 61 skipped
 ruff check <changed python files>
 All checks passed
 ```
@@ -112,4 +112,4 @@ No historical conclusion is revised by this first stage; the verdict buckets in 
 
 ## Status
 
-Design, gate, materialiser, config, tests and historical/provenance review: `已完成`. Torch-free tests: `已验证` (30 passed across the two new files). Torch-dependent trainer/materialiser tests: `未验证` on the workstation (no torch); GPU execution path: `未开始`. Training launch: `阻塞` on the P0 verified canonical freeze manifest, owner budget approval, host code validation and GPU idle/no-peer confirmation. Commit made locally in the isolated worktree; no push.
+Design, gate, materialiser, config, tests and historical/provenance review: `已完成`. Candidate freeze manifest schema check and dry-run pinning: `已完成` (`443dc533…`, manifest errors empty, steps 303/303), handoff commit `未确认`. Torch-free tests: `已验证` (32 passed across the two new files; full suite 1915 passed, 61 skipped). Torch-dependent trainer/materialiser tests: `未验证` on the workstation (no torch); GPU execution path: `未开始`. Training launch: `阻塞` on the P0 freeze handoff commit, owner budget approval, host code validation and GPU idle/no-peer confirmation. Commit made locally in the isolated worktree; no push.

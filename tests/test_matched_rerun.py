@@ -27,6 +27,7 @@ HEX_D = "d" * 64
 def _pins() -> dict:
     return {
         "freeze_manifest_sha256": None,
+        "freeze_handoff_commit": "e" * 40,
         "canonical_sha256": HEX_A,
         "split_variant": "published_v1_split",
         "split_decision": "owner decision recorded in freeze manifest",
@@ -82,10 +83,29 @@ def test_shipped_spec_is_valid_and_starts_blocked():
     assert report["ready"] is False
     assert "status_not_preregistered" in report["blocked_by"]
     assert "pins_unset" in report["blocked_by"]
+    assert report["pins_missing"] == ["freeze_handoff_commit"]
+    assert "freeze_handoff_missing" in report["blocked_by"]
     assert "freeze_manifest_not_supplied" in report["blocked_by"]
     assert "budget_not_approved" in report["blocked_by"]
     assert "gate_checklist_incomplete" in report["blocked_by"]
     assert "full_ft_memory_preflight" in report["gates_false"]
+
+
+def test_shipped_spec_pins_match_the_frozen_manifest_contract():
+    spec = mr.load_json(SPEC_PATH)
+    pins = spec["data_pins"]
+    assert pins["freeze_handoff_commit"] is None
+    assert mr.validate_freeze_manifest(_manifest(pins), pins) == []
+    assert pins["split_variant"] == "published_v1_split"
+    assert pins["plan_split_field"] == "internal_split"
+    assert pins["noul_gold"] == "role"
+    assert pins["plan_rows"] == 20000
+    assert pins["plan_train_rows"] == 19392
+    assert pins["eval_plan_val_rows"] == 9923
+    assert len(pins["freeze_manifest_sha256"]) == 64
+    assert len(pins["canonical_sha256"]) == 64
+    assert len(pins["plan_sha256"]) == 64
+    assert len(pins["eval_plan_sha256"]) == 64
 
 
 def test_shipped_spec_exports_power_and_readout_contract():
@@ -190,6 +210,15 @@ def test_launch_plan_is_matched_across_arms(tmp_path):
         ]
     assert len(signatures) == 1, "all trained arms must share every matched field"
     assert [a["seed"] for a in trained] == [42, 43, 44, 42, 43, 44, 42, 43, 44]
+
+
+def test_missing_handoff_commit_blocks_even_with_a_valid_manifest(tmp_path):
+    spec, manifest_path = _ready_spec(tmp_path)
+    spec["data_pins"]["freeze_handoff_commit"] = None
+    report = mr.evaluate_gates(spec, manifest_path)
+    assert report["ready"] is False
+    assert "freeze_handoff_missing" in report["blocked_by"]
+    assert "freeze_handoff_commit" in report["pins_missing"]
 
 
 def test_manifest_hash_mismatch_blocks(tmp_path):

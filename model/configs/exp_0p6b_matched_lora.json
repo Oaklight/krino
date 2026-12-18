@@ -11,17 +11,18 @@
     "tokenizer_code_form": "space"
   },
   "data_pins": {
-    "freeze_manifest_sha256": null,
-    "canonical_sha256": null,
-    "split_variant": null,
-    "split_decision": null,
-    "plan_sha256": null,
-    "eval_plan_sha256": null,
-    "plan_rows": null,
-    "plan_train_rows": null,
-    "eval_plan_val_rows": null,
-    "plan_split_field": null,
-    "noul_gold": null
+    "freeze_manifest_sha256": "443dc533a21a443c66917d5662f4a7422c2ba1e5b0437f4829b13862a1d06342",
+    "canonical_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "split_variant": "published_v1_split",
+    "split_decision": "Authoritative canonical v1 is published 8eb3b2a4; authoritative canonical v2 is c4c07861 built on the published v1 split. The rejected rebuilt-split v2 768c4e53 and pre-#260 v1 07600293 are preserved as immutable archives; the rebuilt v1 artifact 63b0f62b is absent and retained only as a 591-row split diff.",
+    "plan_sha256": "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844",
+    "eval_plan_sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+    "plan_rows": 20000,
+    "plan_train_rows": 19392,
+    "eval_plan_val_rows": 9923,
+    "plan_split_field": "internal_split",
+    "noul_gold": "role",
+    "freeze_handoff_commit": null
   },
   "training": {
     "plan": "frozen_canonical_plan",
@@ -37,7 +38,10 @@
     "warmup_fraction": 0.0,
     "score_loss": "ce",
     "score_target": "onehot",
-    "seeds": [42, 43],
+    "seeds": [
+      42,
+      43
+    ],
     "optional_seed": 44,
     "matched_fields_note": "All trained arms consume one Python spec object: same model id, plan and eval-plan hashes, split, epochs, steps, batch_rows, world, max_row_tokens, optimizer settings, loss, seeds and evaluation readouts. Arms differ only in kind and learning rate."
   },
@@ -45,28 +49,53 @@
     "rank": 16,
     "alpha": 32,
     "layers": 8,
-    "targets": ["q_proj", "k_proj", "v_proj", "o_proj"],
+    "targets": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ],
     "dropout": 0.0
   },
   "arms": [
-    {"name": "frozen", "kind": "frozen"},
-    {"name": "lora_lr3e-5", "kind": "lora", "lr": 3e-05},
-    {"name": "lora_lr1e-5", "kind": "lora", "lr": 1e-05},
-    {"name": "fullft_lr1e-5", "kind": "full_ft", "lr": 1e-05}
+    {
+      "name": "frozen",
+      "kind": "frozen"
+    },
+    {
+      "name": "lora_lr3e-5",
+      "kind": "lora",
+      "lr": 3e-05
+    },
+    {
+      "name": "lora_lr1e-5",
+      "kind": "lora",
+      "lr": 1e-05
+    },
+    {
+      "name": "fullft_lr1e-5",
+      "kind": "full_ft",
+      "lr": 1e-05
+    }
   ],
   "readouts": [
     {
       "name": "trained_vocab_panel2",
       "class": "trained_readout",
       "script": "model/scripts/eval_jevbench_panel2.py",
-      "orders": ["natural", "reversed"],
+      "orders": [
+        "natural",
+        "reversed"
+      ],
       "description": "Panel-2 vocabulary-code readout: one forward per item, argmax over the K option-code logits after the final prompt position; the same readout and listwise CE trained in the arm. It is not the historical DecisionModel choice head."
     },
     {
       "name": "native_reranker",
       "class": "native_reranker_readout",
       "script": "model/scripts/eval_jevbench_reranker.py",
-      "orders": ["natural"],
+      "orders": [
+        "natural"
+      ],
       "order_invariant": true,
       "description": "Qwen3-Reranker native P(yes) per option on the frozen base and on the materialised merged/full-FT backbone. Options are scored independently in separate prompts, so option presentation order cannot affect the score."
     }
