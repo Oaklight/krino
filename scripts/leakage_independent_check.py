@@ -406,9 +406,14 @@ def gate_flagged_ids(gate_result: dict[str, Any]) -> dict[str, set[str]]:
 
 
 def build_whitelist(config: dict[str, Any], gate_result: dict[str, Any],
-                    check_result: dict[str, Any]) -> dict[str, Any]:
-    """Rows clean under BOTH methods, minus whole (source, group) clusters holding any flagged row."""
-    _, evals = build_sets(config)
+                    check_result: dict[str, Any], *, cluster_disjoint: bool = False) -> dict[str, Any]:
+    """Rows clean under BOTH methods, minus whole (source, group) clusters holding any flagged row.
+
+    With ``cluster_disjoint`` a row is also dropped when its (source, group) cluster holds any
+    row of any active training set (the held-out-cluster contract of the abstention instrument).
+    """
+    train, evals = build_sets(config)
+    train_clusters = {(m["source"], m["group"]) for rows in train.values() for m in rows if m["group"]}
     gate_ids = gate_flagged_ids(gate_result)
     sets: dict[str, Any] = {}
     for ename, rows in evals.items():
@@ -418,18 +423,23 @@ def build_whitelist(config: dict[str, Any], gate_result: dict[str, Any],
         b = set(check_result["sets"][ename]["flagged_ids"])
         bad = a | b
         bad_clusters = {(m["source"], m["group"]) for m in rows if m["id"] in bad and m["group"]}
+        in_train_cluster = {m["id"] for m in rows
+                            if cluster_disjoint and m["group"] and (m["source"], m["group"]) in train_clusters}
         clean = [m["id"] for m in rows
-                 if m["id"] not in bad and not (m["group"] and (m["source"], m["group"]) in bad_clusters)]
+                 if m["id"] not in bad and m["id"] not in in_train_cluster
+                 and not (m["group"] and (m["source"], m["group"]) in bad_clusters)]
         sets[ename] = {
             "rows": len(rows), "clean_rows": len(clean),
             "dropped": {"method_a_flagged": len(a), "method_b_flagged": len(b),
                         "flagged_by_both": len(a & b), "only_a": len(a - b), "only_b": len(b - a),
-                        "cluster_propagation": len(rows) - len(clean) - len(bad)},
+                        "cluster_propagation": len(rows) - len(clean) - len(bad | in_train_cluster),
+                        "in_training_cluster": len(in_train_cluster)},
             "clean_ids_sha256": ids_sha256(clean), "clean_ids": sorted(clean),
         }
     return {"schema": WHITELIST_SCHEMA, "status": "exploratory",
             "use": ("Exploratory clean-subset evaluation only. Not a formal P2 pre-registered set; "
                     "a post-hoc filtered subset must not replace a pre-registered evaluation population."),
+            "cluster_disjoint_from_training": cluster_disjoint,
             "gate_verdict_of_source_run": gate_result.get("verdict"),
             "gate_near_dup_basis": (gate_result.get("near_dup") or {}).get("basis"),
             "independent_check_basis": {k: check_result[k] for k in ("method", "near_n", "near_threshold")},
@@ -448,6 +458,8 @@ def main() -> int:
     parser.add_argument("--gate-result", type=Path)
     parser.add_argument("--check-result", type=Path, help="whitelist mode: reuse a check output")
     parser.add_argument("--whitelist", type=Path, help="recheck mode: whitelist to verify")
+    parser.add_argument("--cluster-disjoint", action="store_true",
+                        help="whitelist mode: also drop rows whose (source, group) cluster holds any training row")
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--word-n", type=int, default=4)
     parser.add_argument("--jaccard", type=float, default=0.5)
@@ -462,7 +474,8 @@ def main() -> int:
                 parser.error("whitelist needs --gate-result")
             check = (json.loads(args.check_result.read_text()) if args.check_result else
                      run_check(config, n=args.word_n, threshold=args.jaccard, workers=args.workers))
-            result = build_whitelist(config, json.loads(args.gate_result.read_text()), check)
+            result = build_whitelist(config, json.loads(args.gate_result.read_text()), check,
+                                     cluster_disjoint=args.cluster_disjoint)
         else:
             if not args.whitelist:
                 parser.error("recheck needs --whitelist")

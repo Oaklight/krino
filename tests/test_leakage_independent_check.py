@@ -172,3 +172,16 @@ def test_cli_recheck_fails_closed_on_missing_config(tmp_path):
                            "--config", str(tmp_path / "nope.json"), "--out", str(tmp_path / "o.json")],
                           capture_output=True, text=True)
     assert proc.returncode != 0
+
+
+def test_cluster_disjoint_option_drops_rows_in_training_clusters(tmp_path):
+    fx = base_fixture(tmp_path)
+    _add_dev(fx, [
+        _dev(1, "unrelated aquarium maintenance state number one", source="toy", group="toy-1"),  # train cluster
+        _dev(2, "unrelated mountaineering state number two", source="toy", group="g-free"),
+    ])
+    gate, check = _gate_and_check(fx)
+    base = build_whitelist(fx["config"], gate, check)["sets"]["dev_800"]
+    strict = build_whitelist(fx["config"], gate, check, cluster_disjoint=True)["sets"]["dev_800"]
+    assert base["clean_ids"] == ["dev-1", "dev-2"]
+    assert strict["clean_ids"] == ["dev-2"] and strict["dropped"]["in_training_cluster"] == 1
