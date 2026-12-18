@@ -94,7 +94,7 @@ def test_shipped_spec_is_valid_and_starts_blocked():
 def test_shipped_spec_pins_match_the_frozen_manifest_contract():
     spec = mr.load_json(SPEC_PATH)
     pins = spec["data_pins"]
-    assert pins["freeze_handoff_commit"] == "4fca27c3f0237655afa55b78ecbf53fb3a3cc447"
+    assert pins["freeze_handoff_commit"] == "312c90ccbad6699fe3ad03c4c5b4f6832fe73e07"
     assert mr.validate_freeze_manifest(_manifest(pins), pins) == []
     assert pins["split_variant"] == "published_v1_split"
     assert pins["plan_split_field"] == "internal_split"
