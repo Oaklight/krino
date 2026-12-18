@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "experiment": "0p6b_matched_lora_rerun",
-  "status": "blocked_on_budget",
+  "status": "preregistered",
   "preregistered_date": "2026-12-18",
   "hypothesis": "On one frozen canonical plan, a Qwen3-Reranker-0.6B LoRA adapter and a matched full-fine-tune comparator improve the trained panel-2 readout on benchmark validation over the frozen base, and the native reranker readout on the merged weights separates backbone adaptation from trained-readout effects.",
   "model": {
@@ -124,7 +124,18 @@
     "max_gpu_hours_per_evaluation": 0.5,
     "max_concurrent_jobs": 1,
     "owner_approved": false,
-    "basis": "Worst-case envelope across three initial seeds for three trained arms (nine training launches plus ten evaluation launches) at the per-launch ceilings; initial two-seed envelope is 9.5 GPU-h. Ceilings are planning bounds to be tightened by a measured idle-host preflight before owner approval."
+    "basis": "Worst-case envelope across three initial seeds for three trained arms (nine training launches plus ten evaluation launches) at the per-launch ceilings; initial two-seed envelope is 9.5 GPU-h. Ceilings are planning bounds to be tightened by a measured idle-host preflight before owner approval.",
+    "owner_authorization": {
+      "status": "satisfied",
+      "scope": "rbh101 entire dedicated 8x H100 server for Krino",
+      "evidence": "owner authorization relayed 2026-12-18; board KRINO-3; coordinator confirmed GPU-hour approval gate satisfied",
+      "recorded_date": "2026-12-18",
+      "gpu_partition": {
+        "lora": "0-3",
+        "fsdp2": "4-7"
+      },
+      "note": "Server dedication satisfies the GPU-hour approval gate. The predeclared per-launch GPU-hour ceilings remain enforced as stop limits."
+    }
   },
   "stop_rules": {
     "stop_on_non_finite": true,
@@ -170,10 +181,10 @@
     "record_after_each_launch": "Write one provenance JSON per training arm and per evaluation output, including the sha256 of the checkpoint and evaluation files; keep host paths out of committed research notes."
   },
   "gates": {
-    "code_validation_passed": false,
+    "code_validation_passed": true,
     "gpu_idle_verified": false,
     "no_peer_gpu_job": false,
-    "owner_launch_approval": false,
+    "owner_launch_approval": true,
     "full_ft_memory_preflight": false
   },
   "coordination": {

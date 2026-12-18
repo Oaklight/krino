@@ -75,20 +75,64 @@ def _ready_spec(tmp_path: Path) -> tuple[dict, Path]:
     return spec, manifest_path
 
 
-def test_shipped_spec_is_valid_and_starts_blocked():
+def test_shipped_spec_is_preregistered_with_owner_authorization():
     spec = mr.load_json(SPEC_PATH)
     assert mr.validate_spec(spec) == []
-    assert spec["status"] == "blocked_on_budget"
+    assert spec["status"] == "preregistered"
+    assert spec["budget"]["owner_approved"] is False
+    auth = spec["budget"]["owner_authorization"]
+    assert auth["status"] == "satisfied"
+    assert "8x H100" in auth["scope"]
+    assert spec["gates"]["code_validation_passed"] is True
     report = mr.evaluate_gates(spec, None)
     assert report["ready"] is False
-    assert "status_not_preregistered" in report["blocked_by"]
+    assert "status_not_preregistered" not in report["blocked_by"]
     assert "pins_unset" not in report["blocked_by"]
     assert report["pins_missing"] == []
     assert "freeze_handoff_missing" not in report["blocked_by"]
     assert "freeze_manifest_not_supplied" in report["blocked_by"]
-    assert "budget_not_approved" in report["blocked_by"]
+    assert "budget_not_approved" not in report["blocked_by"]
     assert "gate_checklist_incomplete" in report["blocked_by"]
     assert "full_ft_memory_preflight" in report["gates_false"]
+    assert "gpu_idle_verified" in report["gates_false"]
+    assert "no_peer_gpu_job" in report["gates_false"]
+    assert "code_validation_passed" not in report["gates_false"]
+    assert "owner_launch_approval" not in report["gates_false"]
+
+
+def test_runtime_evidence_can_satisfy_technical_gates(tmp_path):
+    spec, manifest_path = _ready_spec(tmp_path)
+    spec["gates"]["full_ft_memory_preflight"] = False
+    spec["gates"]["gpu_idle_verified"] = False
+    spec["gates"]["no_peer_gpu_job"] = False
+    evidence = {
+        "full_ft_memory_preflight": {"passed": True},
+        "gpu_idle": {"all_idle": True, "checked_utc": "2026-12-18T10:00:00Z"},
+        "no_peer_gpu_job": {"clear": True, "checked_utc": "2026-12-18T10:00:00Z"},
+    }
+    report = mr.evaluate_gates(spec, manifest_path, evidence)
+    assert report["ready"] is True, report
+    assert report["gates_false"] == []
+    assert report["runtime_gate_evidence"]
+    # Missing timestamp keeps the gate blocked.
+    evidence["gpu_idle"]["checked_utc"] = ""
+    blocked = mr.evaluate_gates(spec, manifest_path, evidence)
+    assert "gate_checklist_incomplete" in blocked["blocked_by"]
+    assert "gpu_idle_verified" in blocked["gates_false"]
+
+
+def test_owner_authorization_must_be_complete_when_owner_approved_is_false(tmp_path):
+    spec, manifest_path = _ready_spec(tmp_path)
+    spec["budget"]["owner_approved"] = False
+    del spec["budget"]["owner_authorization"]
+    report = mr.evaluate_gates(spec, manifest_path)
+    assert "budget_not_approved" in report["blocked_by"]
+    assert "spec_invalid" in report["blocked_by"]
+
+    spec["budget"]["owner_authorization"] = {
+        "status": "satisfied", "scope": "", "evidence": "x", "recorded_date": "2026-12-18"
+    }
+    assert mr.validate_spec(spec)
 
 
 def test_shipped_spec_pins_match_the_frozen_manifest_contract():
@@ -271,6 +315,7 @@ def test_steps_must_follow_frozen_plan_rows(tmp_path):
 def test_budget_must_be_approved_and_within_total(tmp_path):
     spec, manifest_path = _ready_spec(tmp_path)
     spec["budget"]["owner_approved"] = False
+    spec["budget"].pop("owner_authorization", None)
     report = mr.evaluate_gates(spec, manifest_path)
     assert "budget_not_approved" in report["blocked_by"]
 
