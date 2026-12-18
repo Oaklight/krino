@@ -19,6 +19,7 @@ Detailed survey documents:
 - [reproductions.md](reproductions.md) — Open Jev reproductions (NanoJev, OpenJev, jevlike, Nimble, etc.)
 - [decision-models.md](decision-models.md) — Alternative decision/classification models and approaches
 - [community.md](community.md) — Awesome lists, trackers, benchmarks, and community resources
+- [training-datasets.md](training-datasets.md) — Cited table of decision-model, adjacent-system and benchmark training-dataset provenance, sizes, public vs undisclosed status, recipes and licences (source date 2026-12-17; survey 2026-09-19)
 
 ## Sources
 
