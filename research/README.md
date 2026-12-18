@@ -137,8 +137,14 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `51-fullft-admission-score.md` | 2026-11-16 | full-parameter arms clear the admission suite at 1e-5; the measured noise band; the score ceiling is high and flat, not untouched | current |
 | `52-leg1-half-epoch.md` | 2026-11-16 | leg 1 of the full-parameter epoch: 543 steps, 31.18% of tokens, admission passed at the exit, a transient agreement dip | current |
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
+| `54-dataset-inventory.md` | 2026-12-17 | source-of-truth dataset inventory, lineage matrix, lock gaps, mirror status and data-side benchmark risks | current |
+| `55-dataset-lineage-reconstruction.md` | 2026-12-17 | why each dataset was created, which question/run used it, what was validated (owner-control labels; no new data) | current |
+| `56-coverage-gaps.md` | 2026-12-17 | multidimensional coverage report: HF/lock/mirror, task representation/diversity, experiment utilization; true vs metadata vs untested gaps | current |
 | `61-lora-retrospective-audit.md` | 2026-12-17 | LoRA retrospective forensic audit: run matrix, bug exposure by code path, data provenance, statistical reading, verdict buckets and minimal follow-ups | current |
+| `63-storage-reconciliation.md` | 2026-12-17 | host/path/hash inventory, canonical v1/v2 split discrepancy, storage plan and correction that listwise includes noul since #264 | current |
 | `64-decision-model-landscape-2026-12.md` | 2026-12-17 | commercial and open-source decision-model landscape at 2026-12-17; adjacent routing/reranking/reward/guardrail compare; Krino probes, baselines and coverage audit | current |
+| `66-canonical-freeze-and-data-governance.md` | 2026-12-18 | P0 canonical freeze (v1 8eb3b2a4, v2 c4c07861), split-drift migration map, heldout hash update, authoritative store and verified mirror | current |
+| `66-data-storage-runbook.md` | 2026-12-18 | operations runbook for the content-addressed two-way data store, conflict quarantine, verification and metadata publication | current |
 
 ### Training operations
 
@@ -164,6 +170,7 @@ the files stay. This table is the authority for what each number means.
 | 29 | `29-corpus-data-card`, `29-lora-throughput-244` | the data card; LoRA throughput |
 | 30 | `30-canonical-source-licences`, `30-abstention-eval-instrument` | licences; abstention evaluation |
 | 31 | `31-score-question-pilot`, `31-suite-freeze-reproducibility` | the pilot; the freeze retrospective |
+| 56 | `56-training-observability.md`, `56-coverage-gaps.md` | training observability audit and MVP; dataset coverage-gaps report |
 
 Issue-numbered notes (`235-`, `247-`, `314-`) are unambiguous: the number is
 the issue they answer.

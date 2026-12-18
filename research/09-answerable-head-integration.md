@@ -135,12 +135,14 @@ is not the abstention mask.
 
 Every trainer that reads the field masks in the loss. `train_residual.py`
 masks all 6,000. `train_listwise.py` has no abstain head, so it skips an
-`answerable is False` row at the top of `item_loss`. On the canonical artifact
-that guard is redundant (the 4,000 noul rows are outside `TRAINED_TYPES` and
-the 2,000 choice rows have a label outside their options), but on the paired
-corpus it is not: `support_removed` and `entity_corrupted` keep the question
-and the label, so `gold >= 0` and the CE would train. A trainer that does not
-read the field must not be given abstention rows.
+`answerable is False` row at the top of `item_loss`. Since #264 noul is in
+`TRAINED_TYPES` (`("noul", "choice", "score")`); on the canonical artifact the
+6,000 `answerable is False` rows are excluded explicitly by `training_set()`
+(4,000 noul and 2,000 choice), and the 2,000 choice rows also have a label
+outside their options. On the paired corpus the flag is still required:
+`support_removed` and `entity_corrupted` keep the question and the label, so
+`gold >= 0` and the CE would train. A trainer that does not read the field
+must not be given abstention rows.
 
 Training is one backward and one step per row, so the task gradients are
 identical whether a row is masked or dropped. The two differ only in the

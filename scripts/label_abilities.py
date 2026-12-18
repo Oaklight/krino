@@ -17,12 +17,16 @@ source) and licence single points (that source is not permissive), so a
 6,000 records of coverage.  ``--predictions`` joins a per-item prediction file
 to the labels and adds accuracy and chance-corrected accuracy by ability.
 
-Gradient eligibility is reported separately because the listwise and pairwise
-trainers filter ``TRAINED_TYPES = ("choice", "score")`` and therefore take no
-gradient from any noul row.  The per-option residual trainer does train noul
-with its fixed two options.  A choice or score item with fewer than two options
-has a one-element softmax, whose log is identically zero, and is not eligible
-in either trainer.
+Gradient eligibility is reported separately for the listwise, pairwise and
+residual trainers.  ``train_listwise.TRAINED_TYPES`` includes noul since #264
+(``("noul", "choice", "score")``), so the listwise trainer does train noul
+through its two-option ``["no", "yes"]`` set; ``train_pairwise.TRAINED_TYPES``
+is ``("choice", "score")`` and excludes noul.  Both trainers exclude
+``answerable is False`` rows (listwise in ``training_set``; pairwise skips a
+choice whose label is outside the option keys), and the residual trainer masks
+answerable-false rows in the loss.  A choice or score item with fewer than two
+options has a one-element softmax, whose log is identically zero, and is not
+eligible in any trainer.
 
 Usage:
     python scripts/build_canonical_corpus.py --build full \
@@ -105,12 +109,17 @@ def option_count(question: dict[str, Any]) -> int:
 def gradient_eligible(question: dict[str, Any], trainers: str) -> bool:
     """Whether the named trainer can take a gradient from this question.
 
-    ``listwise_pairwise`` mirrors ``TRAINED_TYPES`` in those scripts.  The
-    ``residual`` trainer also trains noul, but every question still needs at
-    least two options for a non-zero softmax.
+    ``listwise`` mirrors ``train_listwise.TRAINED_TYPES``, which includes noul
+    (two-option no/yes set); ``pairwise`` mirrors ``train_pairwise.TRAINED_TYPES``,
+    which is choice and score only.  ``residual`` trains all three types with
+    the mask applied separately to ``answerable is False`` rows.  Every trainer
+    still needs at least two options for a non-zero softmax.  Eligibility here
+    is per question; :class:`Coverage` combines it with the answerable flag.
     """
+    if trainers not in ("listwise", "pairwise", "residual"):
+        raise ValueError(f"unknown trainer group: {trainers!r}")
     q_type = question.get("type")
-    if trainers == "listwise_pairwise" and q_type == "noul":
+    if trainers == "pairwise" and q_type == "noul":
         return False
     return option_count(question) >= 2
 
@@ -142,7 +151,11 @@ class Coverage:
         }
         self.gradient: collections.Counter[str] = collections.Counter()
         self.gradient_by_type: collections.Counter[str] = collections.Counter()
+        self.gradient_pairwise: collections.Counter[str] = collections.Counter()
+        self.gradient_pairwise_by_type: collections.Counter[str] = collections.Counter()
         self.gradient_residual: collections.Counter[str] = collections.Counter()
+        self.answerable: collections.Counter[str] = collections.Counter()
+        self.answerable_by_type: collections.Counter[str] = collections.Counter()
         self.methods: collections.Counter[str] = collections.Counter()
         self.rules: collections.Counter[str] = collections.Counter()
         self.sources: dict[str, dict[str, Any]] = {}
@@ -183,11 +196,17 @@ class Coverage:
                 self.excluded[build][ability] += 1
 
         question = item.get("question") or {}
-        eligible = gradient_eligible(question, "listwise_pairwise")
-        if eligible:
+        answerable = item.get("answerable", True) is not False
+        if answerable:
+            self.answerable[ability] += 1
+            self.answerable_by_type[q_type] += 1
+        if answerable and gradient_eligible(question, "listwise"):
             self.gradient[ability] += 1
             self.gradient_by_type[q_type] += 1
-        if gradient_eligible(question, "residual"):
+        if answerable and gradient_eligible(question, "pairwise"):
+            self.gradient_pairwise[ability] += 1
+            self.gradient_pairwise_by_type[q_type] += 1
+        if answerable and gradient_eligible(question, "residual"):
             self.gradient_residual[ability] += 1
         if q_type in ("choice", "score") and option_count(question) < 2:
             self.small_option_items[q_type] += 1
@@ -259,9 +278,21 @@ class Coverage:
                 - self.excluded["exclude_restrictive"][ability],
                 "after_exclude_restrictive_and_unresolved": total
                 - self.excluded["exclude_restrictive_and_unresolved"][ability],
+                "answerable_records": self.answerable[ability],
                 "gradient_eligible_listwise": self.gradient[ability],
                 "gradient_share": (
                     round(self.gradient[ability] / total, 6) if total else 0.0
+                ),
+                "gradient_share_of_answerable": (
+                    round(self.gradient[ability] / self.answerable[ability], 6)
+                    if self.answerable[ability]
+                    else 0.0
+                ),
+                "gradient_eligible_pairwise": self.gradient_pairwise[ability],
+                "gradient_share_pairwise": (
+                    round(self.gradient_pairwise[ability] / total, 6)
+                    if total
+                    else 0.0
                 ),
                 "top_source": top_source,
                 "single_source": single_source,
@@ -295,7 +326,9 @@ class Coverage:
             "types": {
                 q_type: {
                     "records": self.types[q_type],
+                    "answerable_records": self.answerable_by_type[q_type],
                     "gradient_eligible_listwise": self.gradient_by_type[q_type],
+                    "gradient_eligible_pairwise": self.gradient_pairwise_by_type[q_type],
                 }
                 for q_type in ("noul", "choice", "score")
             },
@@ -312,21 +345,33 @@ class Coverage:
             },
             "small_option_items": dict(self.small_option_items),
             "trainers": {
-                "listwise_pairwise": {
-                    "trained_types": ["choice", "score"],
+                "listwise": {
+                    "trained_types": ["noul", "choice", "score"],
                     "note": (
-                        "noul rows are filtered out before training; they are "
-                        "labelled here but take no gradient"
+                        "train_listwise.TRAINED_TYPES includes noul since #264; "
+                        "noul trains through the two-option no/yes readout. "
+                        "answerable=false rows are excluded in training_set."
                     ),
                     "eligible_rows": sum(self.gradient.values()),
+                },
+                "pairwise": {
+                    "trained_types": ["choice", "score"],
+                    "note": (
+                        "train_pairwise.TRAINED_TYPES excludes noul; choice rows "
+                        "whose label is outside the option keys are skipped at "
+                        "label lookup, which includes answerable=false rows."
+                    ),
+                    "eligible_rows": sum(self.gradient_pairwise.values()),
                 },
                 "residual": {
                     "trained_types": ["noul", "choice", "score"],
                     "note": (
-                        "noul uses the fixed two-option no/yes set; a "
-                        "single-option question would have zero gradient"
+                        "answerable=false rows stay in the batch and are masked "
+                        "in the loss; noul uses the fixed two-option no/yes set; "
+                        "a single-option question would have zero gradient"
                     ),
                     "eligible_rows": sum(self.gradient_residual.values()),
+                    "batch_rows": self.total,
                 },
             },
         }
@@ -560,9 +605,11 @@ def demand_report(
             (
                 f"Verification is {counts[VERIFICATION]} of {total} acceptance "
                 f"items ({counts[VERIFICATION] / total:.1%}) and 13.4% of the "
-                "corpus, but only 2,762 of its 32,532 corpus records (1.1% of "
-                "the corpus) are listwise-eligible, so the corpus contributes "
-                "little gradient to an ability the set measures at this size."
+                "corpus. Of its 32,532 canonical v1 records, 29,179 (89.7%) are "
+                "listwise-eligible: 29,770 are noul (trained through the "
+                "two-option listwise readout since #264), 2,762 are choice, and "
+                "3,353 are answerable=false. An earlier note understated this "
+                "by applying train_pairwise.TRAINED_TYPES to train_listwise."
             ),
         ],
     }
