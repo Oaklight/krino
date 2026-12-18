@@ -48,6 +48,7 @@ from model.training.joint_r1r3 import (
     load_checkpoint,
     run_arm,
     save_checkpoint,
+    train,
     verify_batch_alignment,
 )
 from tests._decision_v1_stub import StubTokenizer
@@ -685,3 +686,38 @@ def test_subset_report_uses_only_whitelisted_saved_predictions(tmp_path):
     out = subset_report(str(tmp_path / "run"), {"r1": {}, "r2": {}}, wl, sha, "setA")
     assert "2 of 4 evaluated rows" in out and "1 whitelist ids were not evaluated" in out
     assert "r2 - r1: +1.0000" in out  # on {b, c} r2 is right twice, r1 never
+
+
+# --- H4 control: candidate-order-shuffled training
+
+
+def test_shuffled_train_items_follow_gold_and_teacher_and_are_deterministic():
+    from model.training.joint_r1r3 import shuffled_train_items
+
+    base = []
+    for k in range(40):
+        it = DecisionV1Item(
+            f"s{k}", "ctx", [f"cand{j}" for j in range(5)], {"type": "hard_choice", "index": k % 5},
+            metadata={"teacher_probs": [0.1, 0.2, 0.3, 0.1, 0.3]},
+        )  # fmt: skip
+        base.append(it)
+    a = shuffled_train_items(base, seed=1, step=0)
+    assert [i.candidates for i in a] == [i.candidates for i in shuffled_train_items(base, seed=1, step=0)]
+    assert [i.candidates for i in a] != [i.candidates for i in shuffled_train_items(base, seed=1, step=1)]
+    assert sum(i.candidates != o.candidates for i, o in zip(a, base)) > 20  # most items really move
+    for o, n in zip(base, a):
+        assert n.candidates[n.target["index"]] == o.candidates[o.target["index"]]  # the gold text is unchanged
+        gold_text = o.candidates[o.target["index"]]
+        assert n.metadata["teacher_probs"][n.candidates.index(gold_text)] == o.metadata["teacher_probs"][o.candidates.index(gold_text)]
+
+
+def test_training_with_shuffle_changes_what_the_model_sees_but_not_the_row_order(tmp_path):
+    items = build_fixture(24, seed=3)
+    seen = {}
+    for flag in (False, True):
+        m, tok = _model("r2")
+        b = Budget(steps=3, batch_size=4, max_length=256, seed=5, shuffle_train_candidates=flag, lr_head=1e-2)
+        train(m, ARMS["r2"], items, tok, tuple(_ids(tok)), b, "cpu", str(tmp_path / f"{flag}.jsonl"))
+        seen[flag] = [json.loads(line) for line in open(tmp_path / f"{flag}.jsonl")]
+    assert [r["rows"] for r in seen[False]] == [r["rows"] for r in seen[True]]  # same row order
+    assert [r["loss"] for r in seen[False]] != [r["loss"] for r in seen[True]]  # different inputs

@@ -54,6 +54,8 @@ class Budget:
     grad_clip: float = 1.0
     max_length: int = 1024
     seed: int = 42
+    # H4 control: permute each training item's candidates anew at every step (eval order is untouched)
+    shuffle_train_candidates: bool = False
 
 
 @dataclass
@@ -165,6 +167,11 @@ def _optimizer(model, budget: Budget):
     return torch.optim.AdamW(spec, weight_decay=budget.weight_decay)
 
 
+def shuffled_train_items(items, seed: int, step: int):
+    """Per-step candidate permutation; gold and teacher probabilities follow it. Pure function of (seed, step, id)."""
+    return [permute_item(it, shuffle_perm(len(it.candidates), seed, f"train|{step}|{it.id}")) for it in items]
+
+
 def train(
     model,
     arm: ArmSpec,
@@ -187,6 +194,8 @@ def train(
     with open(log_path, "w", encoding="utf-8") as log:
         for step, rows in enumerate(_row_order(len(train_view), budget.steps, budget.batch_size, budget.seed)):
             items = [train_view[r] for r in rows]
+            if budget.shuffle_train_candidates:
+                items = shuffled_train_items(items, budget.seed, step)
             batch = _collate(items, tokenizer, budget.max_length, device, cend_id, decide_id)
             out = model(
                 batch.input_ids,

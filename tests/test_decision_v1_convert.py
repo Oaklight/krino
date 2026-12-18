@@ -278,3 +278,24 @@ def test_position_prior_baseline_uses_train_majority_position_only():
     assert position_prior_accuracy(train, evals)["all"] == {"n": 4, "accuracy": 0.5}
     # a (type, n_candidates) cell unseen in training falls back to position 0, never to eval labels
     assert position_prior_accuracy(train, [mk(20, 1, n=4), mk(21, 0, n=4)])["all"]["accuracy"] == 0.5
+
+
+def test_compare_runs_pairs_arms_across_two_roots(tmp_path):
+    from model.scripts.compare_joint_r1r3_runs import compare
+
+    def write(root, arm, oks, flip):
+        d = tmp_path / root / arm
+        d.mkdir(parents=True)
+        with open(d / "eval_predictions.jsonl", "w") as f:
+            for k, ok in enumerate(oks):
+                f.write(json.dumps({"id": f"i{k}", "gold": 0, "probs": [0.9, 0.1] if ok else [0.1, 0.9]}) + "\n")
+        (d / "result.json").write_text(
+            json.dumps({"metrics": {"order": {"reversed": {"argmax_flip_rate": flip}}, "order_averaged_accuracy": 0.5}})
+        )
+
+    write("A", "r2", [1, 1, 1, 0], 0.2)
+    write("B", "r2", [1, 0, 0, 0], 0.7)
+    write("A", "r3", [1, 1, 1, 1], 0.1)  # r3 absent from B: skipped
+    rows = compare(str(tmp_path / "A"), str(tmp_path / "B"))
+    assert [r["arm"] for r in rows] == ["r2"]
+    assert rows[0]["diff"] == 0.5 and rows[0]["flip_a"] == 0.2 and rows[0]["flip_b"] == 0.7

@@ -64,6 +64,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--split-salt", help="override split.salt of the in-pool hash split (pilot runs without a whitelist)"
     )
+    ap.add_argument(
+        "--shuffle-train-candidates",
+        action="store_true",
+        help="H4 control: permute each training item's candidates at every step (eval order unchanged)",
+    )
     ap.add_argument("--seed", type=int, help="override budget.seed (row order, head init, shuffle checks)")
     ap.add_argument("--backbone", help="override config backbone (e.g. a local tiny model)")
     src = ap.add_mutually_exclusive_group(required=True)
@@ -104,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
         budget.batch_size = args.batch_size
     if args.seed is not None:
         budget.seed = args.seed
+    if args.shuffle_train_candidates:
+        budget.shuffle_train_candidates = True
     for lr_name in ("lr_head", "lr_marker", "lr_lora"):
         if getattr(args, lr_name) is not None:
             setattr(budget, lr_name, getattr(args, lr_name))
