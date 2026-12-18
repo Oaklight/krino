@@ -155,6 +155,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `70-0p6b-stage1-preflight-and-smoke.md` | 2026-12-18 | 0.6B LoRA host validation, full-FT memory preflight and bounded 4-GPU smoke; measured budget amendment before the registered full arm | current |
 | `73-canonical-v2-leakage-audit.md` | 2026-12-18 | canonical v2 leakage audit: exact/near overlap traces, STS-B sentinel status, JevBench discrepancy, fail-closed gate (FAIL) and remediation | current |
 | `74-canonical-v2-leakage-remediation-review.md` | 2026-12-18 | independent review of the v2 leakage audit: reproduced and corrected counts, abstention exclusion-contract violation, hardened gate, exploratory clean-eval whitelist, ledger | current |
+| `74-abstention-contract-options.md` | 2026-12-18 | abstention exclusion contract: exclusion vs reselection options with retained counts, L19/L21/L22 review, formal-P2 gate proposal | current |
 
 ## Numbering collisions
 

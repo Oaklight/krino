@@ -7,7 +7,10 @@
   "audit_evidence": "research/73-canonical-v2-leakage-gate.json",
   "audit_evidence_sha256": "cb7528d16821d55b83ef8b8658ecb22b405ee448ad5cb8c5e9cbcc087e29d757",
   "evidence": "research/74-leakage-remediation-evidence.json",
-  "evidence_sha256": "bcea38fdbcbc7a63c7ac91c5d4822f05d1e590f31129ccfbd3f23ceeb8f0b2ad"
+  "evidence_sha256": "bcea38fdbcbc7a63c7ac91c5d4822f05d1e590f31129ccfbd3f23ceeb8f0b2ad",
+  "options_evidence": "research/74-abstention-options-evidence.json",
+  "options_evidence_sha256": "076ac1ea07dae9c2d231db05a6e3a531ccbc134bb2b021e0e414632185a91055",
+  "p2_subset": "research/74-p2-sensitivity-subset-plan-a20k.json.gz"
  },
  "statuses": [
   "reproduced",
@@ -398,6 +401,166 @@
    "method": "policy statement; no artifact changed",
    "approval_required": true,
    "proposed_action": "Owner decides whether any pinned plan, evaluation population or P2 prereg is amended."
+  },
+  {
+   "id": "L36",
+   "topic": "abstention_options",
+   "status": "new_finding",
+   "claim": "option A0 (drop the 1,071 evaluation ids from plan_a20k): retained usable rows (of 19,392)",
+   "method": "scripts/abstention_contract_options.py",
+   "approval_required": true,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "abstention_options.option_a.plan_a20k.A0_drop_eval_ids.retained_rows",
+   "reverified_value": 18321,
+   "proposed_action": "Not recommended: any plan row removal changes the pinned plan hash that the P2 prereg names."
+  },
+  {
+   "id": "L37",
+   "topic": "abstention_options",
+   "status": "new_finding",
+   "claim": "option A1 (drop every plan_a20k row in the instrument's 1,744 clusters): retained usable rows",
+   "method": "same",
+   "approval_required": true,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "abstention_options.option_a.plan_a20k.A1_drop_instrument_clusters.retained_rows",
+   "reverified_value": 11230,
+   "proposed_action": "Not recommended: removes 42% of the plan and changes the pinned plan hash."
+  },
+  {
+   "id": "L38",
+   "topic": "abstention_options",
+   "status": "new_finding",
+   "claim": "option A1: retained noul rows (the plan holds 5,934 usable noul rows)",
+   "method": "same",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "abstention_options.option_a.plan_a20k.A1_drop_instrument_clusters.retained.by_qtype.noul",
+   "reverified_value": 2489
+  },
+  {
+   "id": "L39",
+   "topic": "abstention_options",
+   "status": "new_finding",
+   "claim": "option B1 (reselect avoiding plan_a20k clusters): rows the instrument's own pair selection can supply from existing pairs (floor is 8,000)",
+   "method": "same",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "abstention_options.option_b.B1_avoid_plan_a20k_clusters.selected_rows",
+   "reverified_value": 1223
+  },
+  {
+   "id": "L40",
+   "topic": "abstention_options",
+   "status": "new_finding",
+   "claim": "option B2 (reselect avoiding both plans' clusters): rows from existing pairs",
+   "method": "same",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "abstention_options.option_b.B2_avoid_both_plans_clusters.selected_rows",
+   "reverified_value": 548
+  },
+  {
+   "id": "L41",
+   "topic": "abstention_options",
+   "status": "new_finding",
+   "claim": "reselection does not make the rows content-clean: B2 rows whose state repeats an evaluation-plan train state despite zero shared clusters",
+   "method": "hardened gate + independent check on the reselected rows",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "reselection_check.sets.B2_rows.evalplan_train_usable.state_hits",
+   "reverified_value": 73
+  },
+  {
+   "id": "L42",
+   "topic": "jevbench",
+   "status": "adjudication_proposed",
+   "claim": "L19 re-review: the full 10-word phrase occurs in no canonical row; the 3 shingles come from 9, 79 and 8 different rows (ContractNLI and synthetic); the longest contiguous run shared with any of them is 9 words",
+   "method": "scripts/review_flagged_rows.py",
+   "approval_required": true,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.l19.canonical_rows_containing_full_phrase",
+   "reverified_value": 0,
+   "proposed_action": "Owner sign-off: JevBench item hard-opus-c-long_policy-05 is boilerplate overlap, not contamination."
+  },
+  {
+   "id": "L43",
+   "topic": "heldout_and_dev",
+   "status": "adjudication_proposed",
+   "claim": "L21: of the 44 flagged heldout rows, 33 are short template stems; 5 share a long policy preamble with differing question and label; 2 are near-identical sst2 sentences with the same label (answer-visible)",
+   "method": "scripts/review_flagged_rows.py",
+   "approval_required": true,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.heldout_dev.heldout_6400.by_category.short_template_stem",
+   "reverified_value": 33,
+   "proposed_action": "Owner decision: keep heldout_6400 unchanged and record the 2 sst2 rows as known near-duplicates, or drop them in a new named manifest."
+  },
+  {
+   "id": "L44",
+   "topic": "heldout_and_dev",
+   "status": "adjudication_proposed",
+   "claim": "L21: heldout rows that are near-identical and carry the same label",
+   "method": "scripts/review_flagged_rows.py",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.heldout_dev.heldout_6400.answer_visible_pairs",
+   "reverified_value": 2
+  },
+  {
+   "id": "L45",
+   "topic": "heldout_and_dev",
+   "status": "adjudication_proposed",
+   "claim": "L22: dev_800 flagged rows that are near-identical and carry the same label (3 preamble, 3 stem, 1 tabfact paraphrase)",
+   "method": "scripts/review_flagged_rows.py",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.heldout_dev.dev_800.answer_visible_pairs",
+   "reverified_value": 0
+  },
+  {
+   "id": "L46",
+   "topic": "p2_prereg",
+   "status": "new_finding",
+   "claim": "the P2 primary population (non-synthetic val, 9,923 rows) against plan_a20k, the only training set the P2 arms consume: rows flagged by either method and either rule",
+   "method": "scripts/review_flagged_rows.py",
+   "approval_required": true,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.p2.flagged_union",
+   "reverified_value": 1052,
+   "proposed_action": "Owner decision on a pre-declared sensitivity analysis (L48) before any P2 result is read."
+  },
+  {
+   "id": "L47",
+   "topic": "p2_prereg",
+   "status": "new_finding",
+   "claim": "of those flagged rows, apigen_tool_next_action rows that share the airline-policy preamble",
+   "method": "scripts/review_flagged_rows.py",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.p2.flagged_by_source.apigen_tool_next_action",
+   "reverified_value": 710
+  },
+  {
+   "id": "L48",
+   "topic": "p2_prereg",
+   "status": "exploratory_only",
+   "claim": "proposed sensitivity subset: P2 val rows with no exact hit against plan_a20k",
+   "method": "scripts/review_flagged_rows.py; ids in research/74-p2-sensitivity-subset-plan-a20k.json.gz",
+   "approval_required": true,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.p2.subset_exact_clean.rows",
+   "reverified_value": 9907,
+   "proposed_action": "Pre-declare the exact-clean and both-methods subsets as sensitivity analyses; the primary population stays as registered."
+  },
+  {
+   "id": "L49",
+   "topic": "p2_prereg",
+   "status": "exploratory_only",
+   "claim": "proposed sensitivity subset: P2 val rows clean under both methods with flagged clusters dropped",
+   "method": "same",
+   "approval_required": false,
+   "reverified_doc": "options_evidence",
+   "reverified_ref": "flagged_review.p2.subset_clean_both_methods_cluster_propagated.rows",
+   "reverified_value": 6835
   }
  ]
 }

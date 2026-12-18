@@ -1,0 +1,1145 @@
+{
+ "abstention_options": {
+  "instrument": {
+   "clusters": 1744,
+   "pairs": 5800,
+   "rows": 11262
+  },
+  "option_a": {
+   "evalplan_train": {
+    "A0_drop_eval_ids": {
+     "dropped": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 1400,
+       "noul": 2468
+      },
+      "by_source_top10": {
+       "boolq": 168,
+       "commonsenseqa": 174,
+       "contractnli": 599,
+       "fever": 181,
+       "logiqa": 215,
+       "mednli": 242,
+       "mnli": 223,
+       "multirc": 686,
+       "sst2": 188,
+       "tabfact": 210
+      },
+      "rows": 3868,
+      "sources": 21,
+      "synthetic_rows": 27
+     },
+     "dropped_rows": 3868,
+     "retained": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 33353,
+       "noul": 19395,
+       "score": 13028
+      },
+      "by_source_top10": {
+       "apigen_tool_argument": 5205,
+       "apigen_tool_next_action": 2620,
+       "banking77": 1656,
+       "commonsenseqa": 1893,
+       "contractnli": 2297,
+       "hellaswag": 1506,
+       "logiqa": 2206,
+       "multirc": 2412,
+       "synthetic": 25782,
+       "typed_decisions": 4713
+      },
+      "rows": 65776,
+      "sources": 31,
+      "synthetic_rows": 25782
+     },
+     "retained_fraction": 0.9445,
+     "retained_rows": 65776
+    },
+    "A1_drop_instrument_clusters": {
+     "dropped": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 14386,
+       "noul": 12696,
+       "score": 2387
+      },
+      "by_source_top10": {
+       "banking77": 1704,
+       "commonsenseqa": 2011,
+       "contractnli": 2896,
+       "logiqa": 2352,
+       "mednli": 1318,
+       "mmlu": 1410,
+       "multirc": 3033,
+       "race": 1376,
+       "synthetic": 1461,
+       "typed_decisions": 4740
+      },
+      "rows": 29469,
+      "sources": 21,
+      "synthetic_rows": 1461
+     },
+     "dropped_rows": 29469,
+     "retained": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 20367,
+       "noul": 9167,
+       "score": 10641
+      },
+      "by_source_top10": {
+       "apigen_tool_argument": 5205,
+       "apigen_tool_next_action": 2620,
+       "piqa": 865,
+       "sst5": 1081,
+       "stsb": 858,
+       "swag": 944,
+       "synthetic": 24348,
+       "tabfact": 742,
+       "winogrande": 901,
+       "yelp": 640
+      },
+      "rows": 40175,
+      "sources": 21,
+      "synthetic_rows": 24348
+     },
+     "retained_fraction": 0.5769,
+     "retained_rows": 40175
+    },
+    "prompts": 383662,
+    "usable_rows": 69644
+   },
+   "plan_a20k": {
+    "A0_drop_eval_ids": {
+     "dropped": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 396,
+       "noul": 675
+      },
+      "by_source_top10": {
+       "banking77": 52,
+       "boolq": 41,
+       "commonsenseqa": 44,
+       "contractnli": 160,
+       "fever": 47,
+       "logiqa": 59,
+       "mednli": 74,
+       "mnli": 69,
+       "multirc": 187,
+       "tabfact": 57
+      },
+      "rows": 1071,
+      "sources": 21,
+      "synthetic_rows": 8
+     },
+     "dropped_rows": 1071,
+     "retained": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 9492,
+       "noul": 5259,
+       "score": 3570
+      },
+      "by_source_top10": {
+       "apigen_tool_argument": 1509,
+       "apigen_tool_next_action": 728,
+       "banking77": 482,
+       "commonsenseqa": 548,
+       "contractnli": 611,
+       "hellaswag": 423,
+       "logiqa": 602,
+       "multirc": 654,
+       "synthetic": 7094,
+       "typed_decisions": 1309
+      },
+      "rows": 18321,
+      "sources": 31,
+      "synthetic_rows": 7094
+     },
+     "retained_fraction": 0.9448,
+     "retained_rows": 18321
+    },
+    "A1_drop_instrument_clusters": {
+     "dropped": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 4087,
+       "noul": 3445,
+       "score": 630
+      },
+      "by_source_top10": {
+       "banking77": 501,
+       "commonsenseqa": 578,
+       "contractnli": 771,
+       "hellaswag": 370,
+       "logiqa": 645,
+       "mmlu": 394,
+       "multirc": 820,
+       "race": 393,
+       "synthetic": 379,
+       "typed_decisions": 1319
+      },
+      "rows": 8162,
+      "sources": 21,
+      "synthetic_rows": 379
+     },
+     "dropped_rows": 8162,
+     "retained": {
+      "abstention_variant_rows": 0,
+      "by_qtype": {
+       "choice": 5801,
+       "noul": 2489,
+       "score": 2940
+      },
+      "by_source_top10": {
+       "apigen_tool_argument": 1509,
+       "apigen_tool_next_action": 728,
+       "piqa": 249,
+       "sst5": 322,
+       "stsb": 227,
+       "swag": 271,
+       "synthetic": 6723,
+       "tabfact": 201,
+       "winogrande": 257,
+       "yelp": 173
+      },
+      "rows": 11230,
+      "sources": 21,
+      "synthetic_rows": 6723
+     },
+     "retained_fraction": 0.5791,
+     "retained_rows": 11230
+    },
+    "prompts": 109606,
+    "usable_rows": 19392
+   }
+  },
+  "option_b": {
+   "B0_heldout_only": {
+    "constructible_donor_rows_upper_bound": 8148,
+    "eligible_clusters": 1556,
+    "eligible_existing_pairs": 4973,
+    "meets_row_floor_with_existing_pairs": true,
+    "meets_target_with_existing_pairs": false,
+    "overlap_with_current_instrument_rows": 9798,
+    "rows_floor": 8000,
+    "selected_by_qtype": {
+     "choice": 1809,
+     "noul": 3164
+    },
+    "selected_by_reason": {
+     "insufficient": 1689,
+     "none_of_these": 1809,
+     "out_of_scope": 1475
+    },
+    "selected_pairs": 4973,
+    "selected_rows": 9798,
+    "selected_sources": 22,
+    "target_pairs": 5800,
+    "training_rows_in_selected_clusters_evalplan_train": 28553,
+    "training_rows_in_selected_clusters_plan_a20k": 7927
+   },
+   "B1_avoid_plan_a20k_clusters": {
+    "constructible_donor_rows_upper_bound": 612,
+    "eligible_clusters": 488,
+    "eligible_existing_pairs": 623,
+    "meets_row_floor_with_existing_pairs": false,
+    "meets_target_with_existing_pairs": false,
+    "overlap_with_current_instrument_rows": 1223,
+    "rows_floor": 8000,
+    "selected_by_qtype": {
+     "choice": 185,
+     "noul": 438
+    },
+    "selected_by_reason": {
+     "insufficient": 245,
+     "none_of_these": 185,
+     "out_of_scope": 193
+    },
+    "selected_pairs": 623,
+    "selected_rows": 1223,
+    "selected_sources": 10,
+    "target_pairs": 5800,
+    "training_rows_in_selected_clusters_evalplan_train": 708,
+    "training_rows_in_selected_clusters_plan_a20k": 0
+   },
+   "B2_avoid_both_plans_clusters": {
+    "constructible_donor_rows_upper_bound": 381,
+    "eligible_clusters": 186,
+    "eligible_existing_pairs": 279,
+    "meets_row_floor_with_existing_pairs": false,
+    "meets_target_with_existing_pairs": false,
+    "overlap_with_current_instrument_rows": 548,
+    "rows_floor": 8000,
+    "selected_by_qtype": {
+     "choice": 57,
+     "noul": 222
+    },
+    "selected_by_reason": {
+     "insufficient": 125,
+     "none_of_these": 57,
+     "out_of_scope": 97
+    },
+    "selected_pairs": 279,
+    "selected_rows": 548,
+    "selected_sources": 8,
+    "target_pairs": 5800,
+    "training_rows_in_selected_clusters_evalplan_train": 0,
+    "training_rows_in_selected_clusters_plan_a20k": 0
+   }
+  },
+  "schema": "krino-abstention-contract-options/v1"
+ },
+ "artifacts": {
+  "gate_b": {
+   "bytes": 157676,
+   "sha256": "a2c820ff2da6e1e6bae822989117b46f3a781d63fd6ad6f3c3652894e51de93d"
+  },
+  "indep_b": {
+   "bytes": 120541,
+   "sha256": "d5a5467c65f53ec978c24f56ae34d986fc7cdcaaed110fa7bcd98af05d1a83aa"
+  },
+  "options": {
+   "bytes": 6835,
+   "sha256": "43813b090bedbeef9a52f5bc6456e809a0ea013a8fe3c87d1c262c0754652653"
+  },
+  "review": {
+   "bytes": 21492,
+   "sha256": "d316a168c29be287e2ab14aafd99833c1c39abcc99ec31007973f7bcad5d1b4a"
+  }
+ },
+ "flagged_review": {
+  "heldout_dev": {
+   "dev_800": {
+    "answer_visible_pairs": 0,
+    "by_category": {
+     "partial_overlap": 1,
+     "shared_long_preamble": 3,
+     "short_template_stem": 3
+    },
+    "by_source": {
+     "apigen_tool_argument": 3,
+     "banking77": 1,
+     "sst2": 1,
+     "sst5": 1,
+     "tabfact": 1
+    },
+    "flagged_rows": 7,
+    "reviewed": 7,
+    "rows": [
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00150-nonfree_baggages",
+      "eval_words": 1266,
+      "longest_shared_run_words": 1025,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00126",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6973
+     },
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00686-nonfree_baggages",
+      "eval_words": 1341,
+      "longest_shared_run_words": 1026,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00295",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6662
+     },
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00687-nonfree_baggages",
+      "eval_words": 1356,
+      "longest_shared_run_words": 1026,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00295",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.663
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "banking77-train-06406",
+      "eval_words": 8,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "banking77-train-06377",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6667
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst2-train-25574",
+      "eval_words": 14,
+      "longest_shared_run_words": 14,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "sst5-train-00063",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst5-train-07715",
+      "eval_words": 11,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "sst2-train-62516",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "partial_overlap",
+      "eval_id": "tabfact-train-51983",
+      "eval_words": 105,
+      "longest_shared_run_words": 87,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "synthetic-financial_analysis-0119-para-state-score-0",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.6562
+     }
+    ]
+   },
+   "heldout_6400": {
+    "answer_visible_pairs": 2,
+    "by_category": {
+     "near_identical_state": 2,
+     "partial_overlap": 4,
+     "shared_long_preamble": 5,
+     "short_template_stem": 33
+    },
+    "by_source": {
+     "apigen_tool_argument": 5,
+     "banking77": 5,
+     "commonsenseqa": 3,
+     "logiqa": 1,
+     "mednli": 16,
+     "mmlu": 1,
+     "piqa": 1,
+     "sst2": 6,
+     "sst5": 2,
+     "stsb": 2,
+     "swag": 1,
+     "tabfact": 1
+    },
+    "flagged_rows": 44,
+    "reviewed": 44,
+    "rows": [
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00150-nonfree_baggages",
+      "eval_words": 1266,
+      "longest_shared_run_words": 1025,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00126",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6973
+     },
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00686-cabin",
+      "eval_words": 1341,
+      "longest_shared_run_words": 1026,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00295",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6662
+     },
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00686-nonfree_baggages",
+      "eval_words": 1341,
+      "longest_shared_run_words": 1026,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00295",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6662
+     },
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00687-cabin",
+      "eval_words": 1356,
+      "longest_shared_run_words": 1026,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00295",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.663
+     },
+     {
+      "category": "shared_long_preamble",
+      "eval_id": "apigen-arg-00687-nonfree_baggages",
+      "eval_words": 1356,
+      "longest_shared_run_words": 1026,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "apigen-next-00295",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.663
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "banking77-train-00574",
+      "eval_words": 11,
+      "longest_shared_run_words": 9,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "banking77-train-00680",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5455
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "banking77-train-01681",
+      "eval_words": 11,
+      "longest_shared_run_words": 9,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "banking77-train-03029",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "banking77-train-03747",
+      "eval_words": 9,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "banking77-train-06987",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5714
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "banking77-train-04876",
+      "eval_words": 6,
+      "longest_shared_run_words": 5,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "banking77-train-03660",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "banking77-train-06406",
+      "eval_words": 8,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "banking77-train-06377",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6667
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "commonsenseqa-train-00404",
+      "eval_words": 9,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "commonsenseqa-train-00451",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "commonsenseqa-train-00404-abstain-none_of_these",
+      "eval_words": 9,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "commonsenseqa-train-00451",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "commonsenseqa-train-07165",
+      "eval_words": 6,
+      "longest_shared_run_words": 5,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "commonsenseqa-train-09480",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "partial_overlap",
+      "eval_id": "logiqa-train-04126",
+      "eval_words": 60,
+      "longest_shared_run_words": 29,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "logiqa-train-00470",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5278
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-00074",
+      "eval_words": 16,
+      "longest_shared_run_words": 13,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-00072",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5263
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-00576",
+      "eval_words": 14,
+      "longest_shared_run_words": 11,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-00578",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5333
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-00864-abstain-insufficient",
+      "eval_words": 7,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-00865",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-00914",
+      "eval_words": 16,
+      "longest_shared_run_words": 14,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-00912",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6471
+     },
+     {
+      "category": "partial_overlap",
+      "eval_id": "mednli-train-01441",
+      "eval_words": 24,
+      "longest_shared_run_words": 22,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-01440",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.6333
+     },
+     {
+      "category": "partial_overlap",
+      "eval_id": "mednli-train-02457",
+      "eval_words": 21,
+      "longest_shared_run_words": 18,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-02459",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6818
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-02707",
+      "eval_words": 9,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-02708",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-03014",
+      "eval_words": 20,
+      "longest_shared_run_words": 16,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-03013",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.619
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-06626",
+      "eval_words": 19,
+      "longest_shared_run_words": 16,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-06625",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6842
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-07157",
+      "eval_words": 11,
+      "longest_shared_run_words": 9,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-07156",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5455
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-07707",
+      "eval_words": 19,
+      "longest_shared_run_words": 15,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-07709",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6316
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-07707-abstain-insufficient",
+      "eval_words": 13,
+      "longest_shared_run_words": 13,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-07709",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6667
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-08941",
+      "eval_words": 14,
+      "longest_shared_run_words": 10,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-08940",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5385
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-09714",
+      "eval_words": 14,
+      "longest_shared_run_words": 10,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-09715",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-10014",
+      "eval_words": 14,
+      "longest_shared_run_words": 11,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-10016",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5333
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mednli-train-10614",
+      "eval_words": 17,
+      "longest_shared_run_words": 14,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mednli-train-10616",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5789
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "mmlu-validation-00604",
+      "eval_words": 8,
+      "longest_shared_run_words": 6,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "mmlu-auxiliary_train-04396",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "piqa-train-07683",
+      "eval_words": 6,
+      "longest_shared_run_words": 5,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "piqa-train-00773",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst2-train-00354",
+      "eval_words": 11,
+      "longest_shared_run_words": 11,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "sst2-train-04779",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst2-train-12135",
+      "eval_words": 12,
+      "longest_shared_run_words": 12,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "sst5-train-00442",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5625
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst2-train-17749",
+      "eval_words": 18,
+      "longest_shared_run_words": 18,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "sst2-train-66637",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6522
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst2-train-25574",
+      "eval_words": 14,
+      "longest_shared_run_words": 14,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "sst5-train-00063",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "near_identical_state",
+      "eval_id": "sst2-train-28043",
+      "eval_words": 10,
+      "longest_shared_run_words": 10,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "sst2-train-54778",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.7
+     },
+     {
+      "category": "near_identical_state",
+      "eval_id": "sst2-train-39861",
+      "eval_words": 10,
+      "longest_shared_run_words": 8,
+      "same_group": false,
+      "same_label": true,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "sst2-train-66108",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.7143
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst5-train-07598",
+      "eval_words": 9,
+      "longest_shared_run_words": 6,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "sst2-train-43552",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "sst5-train-07715",
+      "eval_words": 11,
+      "longest_shared_run_words": 7,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "sst2-train-62516",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.5
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "stsb-train-00024",
+      "eval_words": 15,
+      "longest_shared_run_words": 12,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "stsb-train-00466",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.6429
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "stsb-validation-00149",
+      "eval_words": 16,
+      "longest_shared_run_words": 13,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": true,
+      "train_id": "stsb-train-00360",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5882
+     },
+     {
+      "category": "short_template_stem",
+      "eval_id": "swag-train-48093",
+      "eval_words": 9,
+      "longest_shared_run_words": 8,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "hellaswag-train-06346",
+      "train_set": "evalplan_train_usable",
+      "word_jaccard": 0.5556
+     },
+     {
+      "category": "partial_overlap",
+      "eval_id": "tabfact-train-51983",
+      "eval_words": 105,
+      "longest_shared_run_words": 87,
+      "same_group": false,
+      "same_label": false,
+      "same_question": false,
+      "same_source": false,
+      "train_id": "synthetic-financial_analysis-0119-para-state-score-0",
+      "train_set": "plan_a20k",
+      "word_jaccard": 0.6562
+     }
+    ]
+   }
+  },
+  "l19": {
+   "canonical_rows_containing_full_phrase": 0,
+   "distinct_shared_shingles": 3,
+   "item": "hard-opus-c-long_policy-05",
+   "item_words": 1928,
+   "longest_run_shared_with_any_such_row_words": 9,
+   "per_shingle": {
+    "controlled by or under common control with the": {
+     "by_source": {
+      "synthetic": 9
+     },
+     "canonical_rows": 9
+    },
+    "controlling controlled by or under common control with": {
+     "by_source": {
+      "contractnli": 49,
+      "mednli": 1,
+      "synthetic": 29
+     },
+     "canonical_rows": 79
+    },
+    "entities controlling controlled by or under common control": {
+     "by_source": {
+      "contractnli": 8
+     },
+     "canonical_rows": 8
+    }
+   },
+   "phrase": "entities controlling controlled by or under common control with the",
+   "phrase_words": 10,
+   "rows_containing_any_shingle": 79
+  },
+  "p2": {
+   "flagged": {
+    "exact_either_method": 16,
+    "near_char5_gate": 1025,
+    "near_word_independent": 915
+   },
+   "flagged_by_source": {
+    "apigen_tool_next_action": 710,
+    "arc": 5,
+    "banking77": 3,
+    "commonsenseqa": 6,
+    "contractnli": 128,
+    "mednli": 1,
+    "mmlu": 9,
+    "race": 6,
+    "sst2": 3,
+    "sst5": 2,
+    "typed_decisions": 175,
+    "winogrande": 3
+   },
+   "flagged_union": 1052,
+   "rows": 9923,
+   "set": "evalplan_val_nonsynthetic",
+   "subset_clean_both_methods_cluster_propagated": {
+    "ids_sha256": "4d003b0baa950dc6720cfa91f54a582582b4b5ec44c523f7585fb4e173462e52",
+    "rows": 6835
+   },
+   "subset_exact_clean": {
+    "ids_sha256": "4efd884b8b6d8d0cda6b9afcc0cac31ecf760c34902a1835fb5cf39c0fcffab6",
+    "rows": 9907
+   },
+   "training_set": "plan_a20k"
+  },
+  "rules": {
+   "near_identical_jaccard": 0.7,
+   "shared_long_preamble_min_run_words": 100,
+   "short_template_stem_max_words": 20
+  },
+  "schema": "krino-flagged-row-review/v1"
+ },
+ "reselection_check": {
+  "gate_verdict": "FAIL",
+  "near_basis": "exact_char5_jaccard",
+  "sets": {
+   "B1_rows": {
+    "evalplan_train_usable": {
+     "group_hits": 675,
+     "id_hits": 262,
+     "independent_exact_state": 528,
+     "independent_near_word_rows": 572,
+     "near_char5_rows_exposed": 99,
+     "rows": 1223,
+     "state_hits": 528
+    },
+    "plan_a20k": {
+     "group_hits": 0,
+     "id_hits": 0,
+     "independent_exact_state": 40,
+     "independent_near_word_rows": 67,
+     "near_char5_rows_exposed": 30,
+     "rows": 1223,
+     "state_hits": 40
+    }
+   },
+   "B2_rows": {
+    "evalplan_train_usable": {
+     "group_hits": 0,
+     "id_hits": 0,
+     "independent_exact_state": 73,
+     "independent_near_word_rows": 73,
+     "near_char5_rows_exposed": 19,
+     "rows": 548,
+     "state_hits": 73
+    },
+    "plan_a20k": {
+     "group_hits": 0,
+     "id_hits": 0,
+     "independent_exact_state": 19,
+     "independent_near_word_rows": 26,
+     "near_char5_rows_exposed": 10,
+     "rows": 548,
+     "state_hits": 19
+    }
+   }
+  }
+ },
+ "schema": "krino-abstention-options-evidence/v1"
+}
