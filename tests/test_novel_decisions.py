@@ -718,3 +718,31 @@ def test_generation_batches_and_records_failures(tmp_path: Path):
             max_rounds=1,
         )
     assert "empty content" in str(exc.value)
+
+
+def test_cloudflare_5xx_statuses_are_retried():
+    calls = {"n": 0}
+
+    def responder(url, payload, idx):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return 521, {"error": "origin down"}, {}
+        return (
+            200,
+            {
+                "ok": True,
+                "model": "m",
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+            {},
+        )
+
+    sleeps: list[float] = []
+    client = ApiClient(
+        transport=FakeTransport(responder),
+        max_attempts=3,
+        sleeper=lambda d: sleeps.append(d),
+        rate_limits={"svc": 0.0},
+    )
+    data, meta = client.post_json("svc", "https://example.test/v1/systemone", {"x": 1})
+    assert data["ok"] and meta["attempts"] == 2 and len(sleeps) == 1

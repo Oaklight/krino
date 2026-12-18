@@ -638,7 +638,22 @@ def _header_int(headers: Mapping[str, str], *names: str) -> int | None:
 class ApiClient:
     """Synchronous JSON client with retries, backoff, rate limits and ledger."""
 
-    RETRY_STATUSES = (408, 409, 425, 429, 500, 502, 503, 504)
+    RETRY_STATUSES = (
+        408,
+        409,
+        425,
+        429,
+        500,
+        502,
+        503,
+        504,
+        520,
+        521,
+        522,
+        523,
+        524,
+        529,
+    )
 
     def __init__(
         self,

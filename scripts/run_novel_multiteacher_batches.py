@@ -324,12 +324,18 @@ def main() -> int:
             run_id = f"{args.plan_name}/batch-{batch_index:05d}"
             batch_dir = plan_dir / f"batch-{batch_index:05d}"
             batch_manifest_path = batch_dir / "manifest.json"
+            manifest_ok = False
+            manifest = None
             if batch_manifest_path.exists():
                 manifest = load_json(batch_manifest_path)
-                if not manifest.get("secret_scan", {}).get("passed"):
-                    raise SystemExit(
-                        f"existing batch manifest failed secret scan: {batch_manifest_path}"
-                    )
+                stats = (manifest.get("agreement") or {}).get("teacher_stats") or {}
+                manifest_ok = (
+                    bool(manifest.get("secret_scan", {}).get("passed"))
+                    and int((manifest.get("counts") or {}).get("novel_items") or 0)
+                    == batch_count
+                    and all(int(s.get("failures") or 0) == 0 for s in stats.values())
+                )
+            if manifest_ok:
                 plan["batches"].append(
                     {
                         "index": batch_index,
@@ -374,10 +380,15 @@ def main() -> int:
                 plan["current_batch_index"] = None
                 if returncode == 0 and batch_manifest_path.exists():
                     manifest = load_json(batch_manifest_path)
+                    stats = (manifest.get("agreement") or {}).get("teacher_stats") or {}
+                    complete = all(
+                        int(s.get("failures") or 0) == 0 for s in stats.values()
+                    )
                     if (
                         manifest.get("secret_scan", {}).get("passed")
                         and int(manifest.get("counts", {}).get("novel_items") or 0)
                         == batch_count
+                        and complete
                     ):
                         entry = {
                             "index": batch_index,
