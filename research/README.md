@@ -140,6 +140,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `54-dataset-inventory.md` | 2026-12-17 | source-of-truth dataset inventory, lineage matrix, lock gaps, mirror status and data-side benchmark risks | current |
 | `55-dataset-lineage-reconstruction.md` | 2026-12-17 | why each dataset was created, which question/run used it, what was validated (owner-control labels; no new data) | current |
 | `56-coverage-gaps.md` | 2026-12-17 | multidimensional coverage report: HF/lock/mirror, task representation/diversity, experiment utilization; true vs metadata vs untested gaps | current |
+| `63-storage-reconciliation.md` | 2026-12-17 | host/path/hash inventory, canonical v1/v2 split discrepancy, storage plan and correction that listwise includes noul since #264 | current |
 
 ## Numbering collisions
 

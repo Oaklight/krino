@@ -3,7 +3,7 @@
  "generated_at": "2026-12-17",
  "base_commit": "22bf97d2921a322887d2eafc5782f98b904a9706",
  "owner_question": "Why extensive dataset work still has coverage gaps?",
- "one_line_answer": "The gap is not a shortage of text or of generated rows. It is a mismatch between what was built (65% synthetic canonical share, capped raw conversions), what each trainer can consume (noul dropped by listwise/pairwise), what the benchmark measures (5 of 10 abilities; 18 score items), and what was actually run/validated (only abstention has a confirmed positive arm).",
+ "one_line_answer": "The gap is not a shortage of text or of generated rows. It is a mismatch between what was built (65% synthetic canonical share, capped raw conversions), what the pairwise trainer can consume (noul excluded by pairwise; listwise includes noul since #264) compared with what the listwise/residual trainers consume, what the benchmark measures (5 of 10 abilities; 18 score items), and what was actually run/validated (only abstention has a confirmed positive arm).",
  "dimension_a_inventory": {
   "hf_remote_files": 280,
   "hf_revision": "c87b59e9eee6e4bfa1f080bca2759f7b74c6a80e",
@@ -36,7 +36,19 @@
    "training_rows": 227861,
    "removed": 9081,
    "kept_ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
-   "artifact_committed": false
+   "artifact_committed": false,
+   "materialisations": [
+    {
+     "host": "gpu",
+     "sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+     "split": "rebuilt"
+    },
+    {
+     "host": "cpu",
+     "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+     "split": "published"
+    }
+   ]
   },
   "heldout": {
    "ids": 6424,
@@ -50,14 +62,17 @@
    "plan_files_committed": false
   },
   "host_mirrors": {
-   "workstation": "0 of 273 lock files present; tracked eval files present",
-   "cpu_host": "28 raw benchmark conversions + 230 synthetic files; no teacher_labels or derived files; hashes not recomputed",
+   "workstation": "0 of 273 lock files present; 4.7 MB of tracked eval JSON/JSONL fixtures; no source corpora and no HF dataset snapshot in cache",
+   "cpu_host": "271 of 273 lock entries verified on both $HOME/krino-cpu and shared ml_lab home copy; 0 missing; 2 stale synthetic family files (education_assessment sha256 2cbbdf4d vs 7a974a0c; game_strategy 1,585,110 B / 2372ad2e vs 1,585,108 B / b86a60c6)",
    "gpu_host": {
+    "root": "$HOME/projects/krino-v3",
     "lock_files_verified": 236,
     "lock_files_total": 273,
     "missing": 35,
     "stale_synthetic_files": 2,
-    "missing_scope": "all derived/* plus abstention_train_20k"
+    "missing_scope": "35 derived/* entries (the 4 noul_repair union files are present flat); all teacher_labels present",
+    "secondary_root": "$HOME/projects/open-decisions: 230 verified, 43 missing (all 39 derived + 4 teacher_labels), 0 stale",
+    "shared_volume_mounted": false
    }
   }
  },
@@ -84,10 +99,10 @@
    "total": 227861
   },
   "listwise_eligible_v1": {
-   "noul": 0,
-   "choice": 100257,
+   "noul": 109594,
+   "choice": 98257,
    "score": 29515,
-   "total": 129772
+   "total": 237366
   },
   "jevbench_type_demand": {
    "noul": 74,
@@ -105,64 +120,72 @@
     "ability": "Classification",
     "corpus_v1": 150571,
     "corpus_v1_share": 0.618702,
-    "listwise_eligible_v1": 69446,
-    "listwise_eligible_share": 0.535139,
+    "listwise_eligible_v1": 148052,
+    "listwise_eligible_share": 0.623729,
     "jevbench_demand": 108,
     "jevbench_demand_share": 0.467532,
     "corpus_v2": 149111,
     "top_source": "synthetic",
     "top_source_share": 0.732027,
     "flags": [],
-    "cookbook": "demonstrated (Hierarchical classification)"
+    "cookbook": "demonstrated (Hierarchical classification)",
+    "pairwise_eligible_v1": 67701,
+    "pairwise_eligible_share": 0.529858
    },
    {
     "ability": "Detection",
     "corpus_v1": 4650,
     "corpus_v1_share": 0.019107,
-    "listwise_eligible_v1": 2868,
-    "listwise_eligible_share": 0.0221,
+    "listwise_eligible_v1": 4633,
+    "listwise_eligible_share": 0.019518,
     "jevbench_demand": 0,
     "jevbench_demand_share": 0.0,
     "corpus_v2": 4642,
     "top_source": "synthetic",
     "top_source_share": 0.739355,
     "flags": [],
-    "cookbook": "demonstrated (Twitch chat filter; Guardrails for LLMs)"
+    "cookbook": "demonstrated (Twitch chat filter; Guardrails for LLMs)",
+    "pairwise_eligible_v1": 2864,
+    "pairwise_eligible_share": 0.022415
    },
    {
     "ability": "Scoring",
     "corpus_v1": 29515,
     "corpus_v1_share": 0.121278,
     "listwise_eligible_v1": 29515,
-    "listwise_eligible_share": 0.227437,
+    "listwise_eligible_share": 0.124344,
     "jevbench_demand": 18,
     "jevbench_demand_share": 0.077922,
     "corpus_v2": 29286,
     "top_source": "synthetic",
     "top_source_share": 0.747891,
     "flags": [],
-    "cookbook": "demonstrated (Re-ranking; Intelliprompter; entity alignment)"
+    "cookbook": "demonstrated (Re-ranking; Intelliprompter; entity alignment)",
+    "pairwise_eligible_v1": 29515,
+    "pairwise_eligible_share": 0.230997
    },
    {
     "ability": "Routing",
     "corpus_v1": 19033,
     "corpus_v1_share": 0.078207,
-    "listwise_eligible_v1": 18124,
-    "listwise_eligible_share": 0.13966,
+    "listwise_eligible_v1": 18989,
+    "listwise_eligible_share": 0.079999,
     "jevbench_demand": 37,
     "jevbench_demand_share": 0.160173,
     "corpus_v2": 14396,
     "top_source": "synthetic",
     "top_source_share": 0.415436,
     "flags": [],
-    "cookbook": "demonstrated (Function calling; Skill suggestion)"
+    "cookbook": "demonstrated (Function calling; Skill suggestion)",
+    "pairwise_eligible_v1": 18087,
+    "pairwise_eligible_share": 0.141557
    },
    {
     "ability": "Search",
     "corpus_v1": 479,
     "corpus_v1_share": 0.001968,
-    "listwise_eligible_v1": 479,
-    "listwise_eligible_share": 0.003691,
+    "listwise_eligible_v1": 412,
+    "listwise_eligible_share": 0.001736,
     "jevbench_demand": 0,
     "jevbench_demand_share": 0.0,
     "corpus_v2": 456,
@@ -173,7 +196,9 @@
      "single_source",
      "licence_single_point"
     ],
-    "cookbook": "demonstrated (Line-by-line search)"
+    "cookbook": "demonstrated (Line-by-line search)",
+    "pairwise_eligible_v1": 412,
+    "pairwise_eligible_share": 0.003224
    },
    {
     "ability": "Retrieval",
@@ -189,7 +214,9 @@
     "flags": [
      "unsupported"
     ],
-    "cookbook": "not demonstrated as the model's job; cookbooks retrieve in code (BM25 shortlists) and ask Jev to score or rank the candidates"
+    "cookbook": "not demonstrated as the model's job; cookbooks retrieve in code (BM25 shortlists) and ask Jev to score or rank the candidates",
+    "pairwise_eligible_v1": 0,
+    "pairwise_eligible_share": 0.0
    },
    {
     "ability": "Ranking",
@@ -205,21 +232,25 @@
     "flags": [
      "unsupported"
     ],
-    "cookbook": "demonstrated (Re-ranking; Skill suggestion top-3 rerank)"
+    "cookbook": "demonstrated (Re-ranking; Skill suggestion top-3 rerank)",
+    "pairwise_eligible_v1": 0,
+    "pairwise_eligible_share": 0.0
    },
    {
     "ability": "Verification",
     "corpus_v1": 32532,
     "corpus_v1_share": 0.133675,
-    "listwise_eligible_v1": 2762,
-    "listwise_eligible_share": 0.021283,
+    "listwise_eligible_v1": 29179,
+    "listwise_eligible_share": 0.122928,
     "jevbench_demand": 44,
     "jevbench_demand_share": 0.190476,
     "corpus_v2": 31173,
     "top_source": "synthetic",
     "top_source_share": 0.329429,
     "flags": [],
-    "cookbook": "demonstrated (Double-checking citations; SDE cascade field checks)"
+    "cookbook": "demonstrated (Double-checking citations; SDE cascade field checks)",
+    "pairwise_eligible_v1": 2615,
+    "pairwise_eligible_share": 0.020466
    },
    {
     "ability": "ML Feature Extraction",
@@ -235,14 +266,16 @@
     "flags": [
      "unsupported"
     ],
-    "cookbook": "demonstrated (Autoresearch feature discovery: free text to numeric features for a CatBoost regressor)"
+    "cookbook": "demonstrated (Autoresearch feature discovery: free text to numeric features for a CatBoost regressor)",
+    "pairwise_eligible_v1": 0,
+    "pairwise_eligible_share": 0.0
    },
    {
     "ability": "Structured Data Extraction",
     "corpus_v1": 6586,
     "corpus_v1_share": 0.027062,
-    "listwise_eligible_v1": 6578,
-    "listwise_eligible_share": 0.050689,
+    "listwise_eligible_v1": 6586,
+    "listwise_eligible_share": 0.027746,
     "jevbench_demand": 24,
     "jevbench_demand_share": 0.103896,
     "corpus_v2": 5221,
@@ -252,7 +285,9 @@
      "single_source",
      "licence_single_point"
     ],
-    "cookbook": "demonstrated (SDE cascade; Date extraction; Pre-parsed value extraction; Shopping cart)"
+    "cookbook": "demonstrated (SDE cascade; Date extraction; Pre-parsed value extraction; Shopping cart)",
+    "pairwise_eligible_v1": 6578,
+    "pairwise_eligible_share": 0.051482
    }
   ],
   "jevbench_zero_abilities": [
@@ -398,10 +433,19 @@
    "dev_800_eval_only": 828
   },
   "listwise_eligible_v2": {
-   "v2_including_heldout": 122971,
-   "training_rows_excluding_heldout": 119542,
+   "v2_including_heldout": 228520,
+   "pairwise_including_heldout": 120992,
+   "listwise_training_rows_excluding_heldout": 222809,
+   "pairwise_training_rows_excluding_heldout": 117733,
    "heldout_choice_score_dropped": 3429
-  }
+  },
+  "pairwise_eligible_v1": {
+   "noul": 0,
+   "choice": 98257,
+   "score": 29515,
+   "total": 127772
+  },
+  "listwise_note": "answerable rows only: 109,594 noul (trained through the two-option listwise readout since #264), 98,257 choice, 29,515 score; 6,000 answerable=false rows excluded. Pairwise still excludes noul."
  },
  "dimension_c_utilization": {
   "residual_manifest": {
@@ -458,9 +502,22 @@
    "constant_answer_original_items": 24
   },
   "trainer_eligibility": {
-   "listwise_pairwise_drops_noul": 113594,
-   "fraction_of_v1": 0.4667,
-   "listwise_eligible_v1": 129772
+   "listwise_trained_types": [
+    "noul",
+    "choice",
+    "score"
+   ],
+   "pairwise_trained_types": [
+    "choice",
+    "score"
+   ],
+   "listwise_eligible_v1": 237366,
+   "pairwise_eligible_v1": 127772,
+   "listwise_eligible_v2_including_heldout": 228520,
+   "pairwise_eligible_v2_including_heldout": 120992,
+   "listwise_eligible_v2_training_excluding_heldout": 222809,
+   "pairwise_eligible_v2_training_excluding_heldout": 117733,
+   "note": "noul is dropped by pairwise only; train_listwise.TRAINED_TYPES includes noul since #264. answerable=false rows are excluded in both trainers and masked in residual."
   },
   "evidence": [
    "research/24-v3-closeout.md",
@@ -503,11 +560,12 @@
   "metadata_identity_gaps": [
    "derived/manifest.json 26 of 39 entries",
    "7 remote files outside hf.lock (6 docs/metadata/legacy + .gitattributes)",
-   "canonical v1 split drift #377 (591 rows; published 8eb3b2a4 vs rebuilt 63b0f62b)",
-   "v2 identity is kept-id hash, artifact not committed",
+   "canonical v1 split drift #377 (591 rows; published 8eb3b2a4 vs rebuilt 63b0f62b); rebuilt v1 file not found on checked hosts; input abstention_train_30k matches published split on all 591 rows",
+   "canonical v2 has two host materialisations differing in split on 565 rows (GPU 768c4e53 vs CPU c4c07861)",
+   "v2 identity is kept-id hash, artifacts not committed",
    "heldout metadata stale corpus_sha256 07600293",
-   "plans/PROVENANCE and SUITE_CELLS/reversed passes off-repo",
-   "GPU-host mirror 35 missing derived/abstention_train_20k + 2 stale synthetic family files",
+   "plans/PROVENANCE and SUITE_CELLS/reversed passes off-repo; two v3 plan files verified under $HOME/data/canonical/plan_v3_cap6 on GPU host",
+   "GPU-host mirrors: krino-v3 35 derived missing + 2 stale synthetic family files; open-decisions 43 missing (39 derived + 4 teacher_labels) + 0 stale; CPU host both roots 2 stale synthetic family files",
    "teacher_probs schema heterogeneity (650 residual rows without jev; 488/1,128 mixed keys)",
    "augmented synthetic label sidecars 35,789 rows with unjoined ids",
    "synthetic count discrepancy 154,091 vs 154,369",
@@ -526,28 +584,28 @@
    "authored_holdout 255 items unscored",
    "full cap-6 plan leg 2",
    "Detection 4,650 records and Search 479 records exercised by zero JevBench items",
-   "Verification 29,770 noul records dropped by listwise/pairwise (only 2,762 eligible)",
+   "Verification: 29,770 noul records are pairwise-ineligible but listwise-eligible since #264; 2,615 choice records are pairwise-eligible; 3,353 rows are answerable=false",
    "long-context items 1,670 + mmlu_pro 9,965 + race_short 498 with no isolated hard-tier gain",
    "abstention_train_30k not on HF/lock"
   ],
   "representation_utilization_mismatch": [
-   "Corpus v1 Classification 61.9% vs demand 46.8%; listwise-eligible share Classification 53.5% vs demand 46.8%",
-   "Verification corpus 13.4% vs demand 19.0%, but listwise-eligible share 2.1% (9x underweighted)",
-   "Scoring listwise-eligible share 22.7% vs demand 7.8% (2.9x overweighted)",
-   "SDE listwise-eligible 5.1% vs demand 10.4% (2x underweighted), 99.8% one source",
-   "Routing listwise-eligible 14.0% vs demand 16.0%, v2 near-dup removal cuts 24.4%",
-   "noul 46.7% of corpus, 0% listwise-eligible, demand 32.0%",
+   "Corpus v1 Classification 61.9% vs demand 46.8%; listwise-eligible share Classification 62.4% vs demand 46.8%",
+   "Verification corpus 13.4% vs demand 19.0%, listwise-eligible share 12.3% (no longer 9x underweighted); pairwise-eligible share 2.0%",
+   "Scoring listwise-eligible share 12.4% vs demand 7.8%; pairwise-eligible share 23.1% vs demand 7.8%",
+   "SDE listwise-eligible 2.8% vs demand 10.4%; pairwise-eligible 5.1%; 99.8% one source",
+   "Routing listwise-eligible 8.0% vs demand 16.0%; pairwise-eligible 14.2%; v2 near-dup removal cuts 24.4%",
+   "noul 46.7% of corpus, 0% pairwise-eligible, 46.2% listwise-eligible, demand 32.0%",
    "synthetic 63.4% of canonical v1 and 65.2% of v2 training rows",
    "70% of Classification is heuristic-labelled synthetic free-form"
   ]
  },
  "why_work_still_has_gaps": [
   "Volume was expanded faster than alignment: canonical v2 is 65.2% synthetic, while 1.8M raw benchmark rows exist and only 59,807 (3.3%) of the 25-source conversion set entered canonical v2.",
-  "The trainer filters: listwise/pairwise drop all 113,594 noul records, so Verification (44/231 demand items) has only 2,762 eligible records.",
+  "Pairwise excludes all 113,594 noul records; listwise includes noul since #264 (237,366 answerable eligible v1 rows), while 6,000 answerable=false rows are excluded from both and masked in residual. Verification has 44/231 demand items, 29,179 listwise-eligible (12.3% of v1) and 2,615 pairwise-eligible (2.0%) records.",
   "Capability taxonomy is broader than the benchmark: 3 abilities are zero in the corpus and 5 in JevBench demand; two abilities in demand are single-source and one is 99.8% one apigen file.",
   "Near-duplicate remediation intentionally cut the concentrated tool-call source (6,580 apigen rows, Routing -24.4%, SDE -20.7%).",
   "Measurement resolution: JevBench 231 has MDE ~10.8 pp (hard 15.7 pp); Scoring has 18 items; 24 original items are constant-answer. A 2-4 item gain is inside noise.",
   "Existing data is stranded: 3 score sources (83,981 rows), 4,000 generated score rows, K-augment, score-form, authored_holdout, soft-target arms, full cap-6 leg 2 and mix50/agree variants were never trained/validated.",
-  "Bootstrap/identity bookkeeping lagged: v1 split drift, off-repo plans/artifacts, stale derived manifest, mirror drift, and a lock that omitted the two primary teacher corpora until this audit. These are metadata gaps, not data shortages."
+  "Bootstrap/identity bookkeeping lagged: v1 split drift (591 rows, two v2 materialisations 565 rows apart), off-repo plans/artifacts, stale derived manifest, mirror drift (2 stale synthetic files and missing derived on GPU mirrors), and a lock that omitted the two primary teacher corpora until this audit. These are metadata gaps, not data shortages."
  ]
 }

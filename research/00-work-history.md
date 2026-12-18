@@ -402,7 +402,7 @@ is redrawn for v4 (#267).
 | 2026-11-06 | #244 | closed | GDN training throughput: recover the 10x lost to gradient re-encoding |  |
 | 2026-11-06 | #245 | open | Adapter inference: keep the 89 ms path with a LoRA merged into the weights |  |
 | 2026-11-06 | #247 | closed | Ability labels for the canonical corpus, and the coverage map they produce | #207 (part of) |
-| 2026-11-06 | #251 | open | The listwise trainer excludes noul, dropping 113,594 canonical records from training |  |
+| 2026-11-06 | #251 | open | The listwise trainer excludes noul, dropping 113,594 canonical records from training | superseded by #264 (2026-11-06): `train_listwise.TRAINED_TYPES` now includes noul; pairwise still excludes noul |
 | 2026-11-06 | #254 | open | The listwise trainer has no answerable mask and is safe on the canonical artifact only by accident |  |
 | 2026-11-06 | #257 | closed | Enforce a mutation check for mask and exclusion tests in CI |  |
 | 2026-11-07 | #263 | closed | JevBench admissibility: replace the point non-regression clause with a pre-specified non-inferiority margin |  |
