@@ -97,6 +97,14 @@ Where to look:
   fresh optimizer state.
 - Add a CPU multi-process or tiny CUDA test when changing normalization or
   optimizer precision; do not use a full scaling run to debug these formulas.
+- Panel-2 `--fsdp2` is a guarded full-FT prototype for the plain causal LM: it
+  requires `--full-ft` and `--world > 1`, shards decoder blocks and the root
+  with FSDP2, keeps fp32 sharded master parameters with bf16 compute and fp32
+  gradient reduction, skips the manual DP gradient all-reduce, synchronizes
+  validation forwards, and gathers a rank-0 full state dict for checkpoints.
+  The DP path remains the default. Tiny 2-GPU smoke and CPU gloo tests live in
+  `tests/test_fsdp2_training.py`; see `research/69-fsdp2-full-ft-prototype.md`
+  for measured scope, limitations and the gate decision.
 
 ## 5. CUDA correctness smoke before a GPU run
 
