@@ -9,7 +9,7 @@ decision models and adjacent routing, classification, ranking/reranking,
 reward/scoring, and closed-choice yes/no systems, as of 2026-12-17. Vendor claims
 are labelled as vendor claims. Disclosed facts, inferred hypotheses, and
 undisclosed details are kept apart. Local Krino evidence comes from the committed
-and working-tree notes `research/00`–`research/56`; this report does not add new
+and working-tree notes `research/00`–`research/67`; this report does not add new
 experiments.
 
 ## Answer first
@@ -1211,5 +1211,5 @@ Primary sources fetched 2026-12-17 (unless a publication date is given).
 - [K13] `research/53-score-loss-arms.md` — score-loss arms and ECE/renormalisation caveats, 2026-11-16.
 - [K14] `research/54-dataset-inventory.md` — dataset inventory, lock, lineage and risks, 2026-12-17.
 - [K15] `research/55-dataset-lineage-reconstruction.md` — lineage and validation status, 2026-12-17.
-- [K16] `research/56-coverage-gaps.md` — demand/supply/eligibility coverage report, 2026-12-17.
+- [K16] `research/67-coverage-gaps.md` — demand/supply/eligibility coverage report, 2026-12-17.
 - [K17] `research/37-gate-policy.md` — which instrument may conclude what, 2026-11-08.
