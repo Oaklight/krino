@@ -67,15 +67,15 @@ The gate (`python -m model.scripts.matched_rerun --spec model/configs/exp_0p6b_m
 
 | item | predeclared value |
 |---|---|
-| max GPU-hours total | 14.0 (worst case including optional seed 44); 9.5 for initial two seeds |
-| per training launch | 1.0 GPU-hour ceiling, enforced by wall-clock cap |
-| per evaluation launch | 0.5 GPU-hour ceiling |
+| max GPU-hours total | 82.0 (amended after measured stage-1 preflight/smoke, see `research/70`); 55.0 for initial two seeds; supersedes the pre-measurement 14.0/9.5 caps |
+| per training launch | 8.0 GPU-hour ceiling and 60 min wall cap on 8 GPUs (amended from 1.0 after measured ~11.5 s/step; `research/70`) |
+| per evaluation launch | 1.0 GPU-hour ceiling and 60 min wall cap (amended from 0.5; `research/70`) |
 | concurrency | 1 GPU job at a time; P2 LoRA owns GPUs 0-3 and P1 FSDP2 owns GPUs 4-7 (coordinated with krino-training); GPU idle check on assigned devices immediately before each launch |
 | owner authorization | dedicated 8x H100 server for Krino, recorded in `budget.owner_authorization` with evidence and `status=satisfied`; `owner_approved` remains false as a separate field |
 | stopping | trainer stop on non-finite/negative loss and loss rise; hard GPU-hour cap; stop after two seeds unless the sign-disagreement trigger fires; no new architecture sweeps, no seed fishing, no new datasets |
 | feasibility | full-FT arm requires memory preflight; otherwise drop it in an amended pre-registration |
 
-The ceilings remain hard stop limits on the dedicated server and will be tightened by the measured preflight before the full rerun. The owner authorization satisfies the GPU-hour approval gate; it does not bypass the technical gates.
+The ceilings remain hard stop limits on the dedicated server. The measured stage-1 preflight and bounded smoke are recorded in `research/70`, which is the authority for the amended measured-derived caps. The owner authorization satisfies the GPU-hour approval gate; it does not bypass the technical gates.
 
 ## 5. Uncertainty intervals and JevBench power
 
