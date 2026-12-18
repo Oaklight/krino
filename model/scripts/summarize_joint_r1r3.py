@@ -140,12 +140,47 @@ def render(results: dict[str, dict], root: str | None = None) -> str:
     return "\n".join(lines)
 
 
+def subset_report(root: str, results: dict[str, dict], whitelist_path: str, sha256: str, set_name: str) -> str:
+    """Re-score every arm on the part of its saved predictions that a second pinned whitelist keeps.
+
+    No retraining and no new forward pass: the subset must lie inside the evaluated rows.
+    """
+    from data.decision_v1_split import load_clean_whitelist
+
+    wl = load_clean_whitelist(whitelist_path, set_name=set_name, expect_sha256=sha256, require_cluster_disjoint=False)
+    preds = {a: load_predictions(root, a) for a in results}
+    first = next(iter(preds.values()))
+    keep = [i for i, r in enumerate(first) if r["id"] in wl.ids]
+    lines = [
+        "",
+        f"SUBSET (second whitelist {wl.sha256[:12]}, set={set_name}, "
+        f"cluster_disjoint_from_training={wl.meta.get('cluster_disjoint_from_training')}): "
+        f"{len(keep)} of {len(first)} evaluated rows are in it; {len(wl.ids) - len(keep)} whitelist ids were not evaluated "
+        "(score rows, token-fit drops, duplicate-candidate rows)",
+    ]
+    sub = {a: [p[i] for i in keep] for a, p in preds.items()}
+    for a, rows in sub.items():
+        acc = sum(max(range(len(r["probs"])), key=r["probs"].__getitem__) == r["gold"] for r in rows) / len(rows)
+        chance = sum(1 / len(r["probs"]) for r in rows) / len(rows)
+        lines.append(f"{a:<8} n={len(rows)} acc={acc:.4f} chance={chance:.4f}")
+    for a, b in PAIRS:
+        if a in sub and b in sub:
+            p = paired_accuracy_diff(sub[a], sub[b])
+            lines.append(f"{a} - {b}: {p['diff']:+.4f}  [{p['ci95'][0]:+.4f}, {p['ci95'][1]:+.4f}]  n={p['n']}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1:
-        print(__doc__, file=sys.stderr)
+    root, extra = (argv[0], argv[1:]) if argv else (None, [])
+    if root is None or len(extra) not in (0, 3):
+        print(__doc__ + "\nOptional subset: OUT_ROOT WHITELIST SHA256 SET_NAME", file=sys.stderr)
         return 2
-    print(render(load_results(argv[0]), argv[0]))
+    results = load_results(root)
+    text = render(results, root)
+    if extra and not comparison_blockers(results):
+        text += subset_report(root, results, *extra)
+    print(text)
     return 0
 
 

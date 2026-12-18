@@ -669,3 +669,19 @@ def test_paired_accuracy_diff_counts_discordant_items_and_checks_alignment():
     assert paired_accuracy_diff(a, a)["diff"] == 0.0
     with pytest.raises(ValueError, match="same items"):
         paired_accuracy_diff(a, list(reversed(b)))
+
+
+def test_subset_report_uses_only_whitelisted_saved_predictions(tmp_path):
+    from model.scripts.summarize_joint_r1r3 import subset_report
+
+    ids = ["a", "b", "c", "d"]
+    for arm, ok in (("r1", [1, 0, 0, 0]), ("r2", [1, 1, 1, 0])):
+        d = tmp_path / "run" / arm
+        d.mkdir(parents=True)
+        with open(d / "eval_predictions.jsonl", "w") as f:
+            for i, o in zip(ids, ok):
+                f.write(json.dumps({"id": i, "gold": 0, "probs": [0.8, 0.2] if o else [0.2, 0.8]}) + "\n")
+    wl, sha = _write_v1(tmp_path, ["b", "c", "zzz"], name="sub.json")
+    out = subset_report(str(tmp_path / "run"), {"r1": {}, "r2": {}}, wl, sha, "setA")
+    assert "2 of 4 evaluated rows" in out and "1 whitelist ids were not evaluated" in out
+    assert "r2 - r1: +1.0000" in out  # on {b, c} r2 is right twice, r1 never

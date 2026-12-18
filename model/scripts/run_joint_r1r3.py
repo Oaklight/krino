@@ -61,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--batch-size", type=int, help="override budget.batch_size")
     for lr_name in ("lr-head", "lr-marker", "lr-lora"):
         ap.add_argument(f"--{lr_name}", type=float, help=f"override budget.{lr_name.replace('-', '_')} for every arm")
+    ap.add_argument(
+        "--split-salt", help="override split.salt of the in-pool hash split (pilot runs without a whitelist)"
+    )
     ap.add_argument("--backbone", help="override config backbone (e.g. a local tiny model)")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--fixture", type=int, metavar="N", help="synthetic smoke fixture with N items")
@@ -112,7 +115,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     # --- data: one pinned split shared by every arm
-    split = cfg["split"]
+    split = dict(cfg["split"])
+    if args.split_salt:
+        split["salt"] = args.split_salt
     if args.fixture:
         items = build_fixture(args.fixture, seed=budget.seed)
         status, source = (
