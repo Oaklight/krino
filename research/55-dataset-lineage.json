@@ -505,7 +505,7 @@
     "status": "built and used; contamination clean; no JevBench gain from canonical training; v1 identity unresolved",
     "findings": [
      "235 exact contamination 0/243,366 against JevBench 231; near-dup 5,734 clusters; 48 v2 removes 9,081 (3.7%), held-out direct exposure 0, 20 held-out rows share a cluster with below-threshold kept rows",
-     "247 coverage: Classification 61.9%, Ranking/MLFE 0, SDE 99.8% one source; listwise/pairwise drop 113,594 noul",
+     "247 coverage: Classification 61.9%, Ranking/MLFE 0, SDE 99.8% one source; pairwise drops 113,594 noul; listwise includes noul since #264",
      "judgement full corpus arm C regressed on JevBench (135/231 vs frozen 149; p=.0161), 20k arm A 150/231",
      "panel-2/full-FT a20k runs moved benchmark val 0.5696->0.5822 (3e-5) / 0.6833 (1e-5) while JevBench averaged 157.0-165.5 vs frozen 159.0; no arm shows a clear JevBench gain beyond noise",
      "score-loss B null, C RPS-only/no exact trigger (research/53)",
@@ -515,7 +515,8 @@
     "gaps": [
      "v1 cannot be rebuilt byte-identically from main",
      "full cap-6 plan not completed (leg 1 543/1,086 steps, leg 2 skipped; no epoch result)",
-     "v2 held-out metadata uses stale corpus hash 07600293"
+     "v2 held-out metadata uses stale corpus hash 07600293",
+     "canonical v2 has two byte-different host materialisations differing in split on 565 rows (GPU rebuilt split 768c4e53 vs CPU published split c4c07861); not reconciled"
     ]
    },
    "evidence": [
@@ -780,5 +781,47 @@
   "RQ2_replication_attempts": "Benchmark loaders, residual/target, synthetic, apigen/long-context/typed-decisions, canonical v1/v2, v3 plans; no JevBench gain over zero-shot readouts.",
   "RQ3_why_training_does_not_improve": "Scaling/band/teacher ablations, synthetic benchmark-only ablation, ability coverage, near-duplicate remediation, score pilot; mostly negative or diagnostic.",
   "RQ4_reproducibility": "research/54 inventory plus this lineage note; run-to-data mapping, off-repo plans and v1 split drift recorded as gaps."
+ },
+ "storage_reconciliation": {
+  "date": "2026-12-17",
+  "cpu_host": {
+   "roots": [
+    "$HOME/krino-cpu",
+    "<shared-volume>/homes/<user>/krino-cpu"
+   ],
+   "verified": 271,
+   "mismatched": 2,
+   "missing": 0
+  },
+  "gpu_host": {
+   "krino_v3": {
+    "verified": 236,
+    "missing": 35,
+    "mismatched": 2
+   },
+   "open_decisions": {
+    "verified": 230,
+    "missing": 43,
+    "mismatched": 0
+   },
+   "shared_volume_mounted": false
+  },
+  "workstation": {
+   "lock_files_present": 0,
+   "note": "metadata and eval fixtures only; no source corpora"
+  },
+  "canonical_v2_materialisations": [
+   {
+    "host": "gpu",
+    "sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+    "split": "rebuilt"
+   },
+   {
+    "host": "cpu",
+    "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "split": "published"
+   }
+  ],
+  "reproducibility_link": "See research/54-dataset-inventory.md for lock/manifest gaps, canonical v1 split drift (#377), host mirror status, storage plan and top data risks."
  }
 }

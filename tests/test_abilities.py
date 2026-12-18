@@ -269,25 +269,55 @@ def test_coverage_counts_exclusions_and_gradient():
     assert "single_source" in report["abilities"][VERIFICATION]["flags"]
     assert "licence_single_point" in report["abilities"][VERIFICATION]["flags"]
     assert report["abilities"][CLASSIFICATION]["cookbook"].startswith("demonstrated")
-    assert report["abilities"][VERIFICATION]["gradient_eligible_listwise"] == 0
-    assert report["abilities"][VERIFICATION]["gradient_share"] == 0.0
+    assert report["abilities"][VERIFICATION]["gradient_eligible_listwise"] == 1
+    assert report["abilities"][VERIFICATION]["gradient_share"] == 1.0
+    assert report["abilities"][VERIFICATION]["gradient_eligible_pairwise"] == 0
+    assert report["abilities"][VERIFICATION]["gradient_share_pairwise"] == 0.0
     assert report["abilities"][CLASSIFICATION]["gradient_share"] == 1.0
     assert "under_2000" in report["abilities"][CLASSIFICATION]["flags"]
-    assert "no_listwise_gradient" in report["abilities"][VERIFICATION]["flags"]
-    assert report["types"]["noul"]["gradient_eligible_listwise"] == 0
-    assert report["trainers"]["listwise_pairwise"]["eligible_rows"] == 1
+    assert "no_listwise_gradient" not in report["abilities"][VERIFICATION]["flags"]
+    assert report["types"]["noul"]["gradient_eligible_listwise"] == 1
+    assert report["types"]["noul"]["gradient_eligible_pairwise"] == 0
+    assert report["trainers"]["listwise"]["trained_types"] == ["noul", "choice", "score"]
+    assert report["trainers"]["listwise"]["eligible_rows"] == 2
+    assert report["trainers"]["pairwise"]["trained_types"] == ["choice", "score"]
+    assert report["trainers"]["pairwise"]["eligible_rows"] == 1
 
 
 def test_option_count_and_gradient_eligibility():
     assert option_count({"type": "noul"}) == 2
     assert option_count({"type": "choice", "criteria": {"a": "A"}}) == 1
     assert option_count({"type": "score", "criteria": ["low", "high"]}) == 2
-    assert gradient_eligible({"type": "noul"}, "listwise_pairwise") is False
+    assert gradient_eligible({"type": "noul"}, "listwise") is True
+    assert gradient_eligible({"type": "noul"}, "pairwise") is False
     assert gradient_eligible({"type": "noul"}, "residual") is True
     assert (
         gradient_eligible({"type": "choice", "criteria": {"a": "A"}}, "residual")
         is False
     )
+    with pytest.raises(ValueError, match="unknown trainer group"):
+        gradient_eligible({"type": "noul"}, "mystery")
+
+
+def test_unanswerable_rows_are_not_gradient_eligible():
+    coverage = Coverage(_manifest())
+    coverage.add(
+        {
+            "id": "a-1",
+            "source": "banking77",
+            "question": _question("noul", "Does the premise entail?"),
+            "answerable": False,
+        },
+        VERIFICATION,
+        SOURCE_RULE,
+        "upstream_source:banking77",
+    )
+    report = coverage.report(Path("canonical.jsonl"), "0" * 64)
+    assert report["abilities"][VERIFICATION]["gradient_eligible_listwise"] == 0
+    assert report["abilities"][VERIFICATION]["gradient_eligible_pairwise"] == 0
+    assert report["types"]["noul"]["gradient_eligible_listwise"] == 0
+    assert report["trainers"]["listwise"]["eligible_rows"] == 0
+    assert report["trainers"]["residual"]["batch_rows"] == 1
 
 
 def test_labeler_end_to_end(tmp_path: Path):

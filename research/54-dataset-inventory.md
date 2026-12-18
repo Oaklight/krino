@@ -52,9 +52,9 @@ the lock. Seven remote files still sit outside the lock: `derived/manifest.json`
 | derived long-context | hotpotqa 423, musique 476, longbench 426, mmlu_pro 9,965, race 498, twowiki 345 | gold | source group; RACE 498 questions over 144 passage ids | in `data/hf.lock` | HF `derived/long_context/*` | pinned; 6 of 12 files absent from derived manifest |
 | derived tool-call (apigen) | 16,081: policy 803, action 1,980, argument 6,575, choice 1,937, next_action 4,786 | execution; CC BY-NC 4.0 (restrictive) | first recorded function call / program classification | in `data/hf.lock` | HF `derived/tool_call/apigen/*` | pinned; argument and next_action absent from derived manifest |
 | derived noul-repair union | 38,892 / 36,014 | gold; ablation variants | union of 30K + 20K noul | in `data/hf.lock` | HF `derived/noul_repair/union/*` | ablation only; do not use with both primaries |
-| canonical v1 | 243,366 | 221,285 gold, 22,081 execution, 0 teacher | id dedup, RACE ids suffixed; split by cluster in downstream plan | published `8eb3b2a4…`; rebuilt `63b0f62b…` (issue #377) | off-repo artifact; build from `scripts/build_canonical_corpus.py` | reproducible id set and aggregates; **split bytes differ** |
+| canonical v1 | 243,366 | 221,285 gold, 22,081 execution, 0 teacher | id dedup, RACE ids suffixed; split by cluster in downstream plan | published `8eb3b2a4…`; rebuilt `63b0f62b…` (issue #377) | CPU host `$HOME/krino-cpu/canonical/krino-canonical-243366.jsonl`; shared ml_lab home copy; GPU host `$HOME/data/canonical/krino-canonical-243366.jsonl` (all `8eb3b2a4…`); pre-#260 archive `07600293…` on shared ml_lab | reproducible id set and aggregates; **split bytes differ**; the rebuilt file was not found on checked hosts |
 | frozen held-out | 6,424 ids / 928 clusters | same | whole (source, group) clusters | ids `492ee0af…`; manifest `b2cde7f4…` | `model/experiments/canonical/heldout_6400.json` | selection reproduces; metadata corpus hash stale |
-| canonical v2 | 234,285 (227,861 training) | same | per-row near-dup rule vs held-out; no threshold exposure | kept ids `85096d0e…`; removed `984d0355…`; local artifact `768c4e53…` | `research/48-near-duplicate-remove-manifest.json`; artifact off-repo | identity is the id hash, not file hash |
+| canonical v2 | 234,285 (227,861 training) | same | per-row near-dup rule vs held-out; no threshold exposure | kept ids `85096d0e…`; removed `984d0355…`; two materialisations: GPU `768c4e53…`, CPU `c4c07861…` | `research/48-near-duplicate-remove-manifest.json`; artifacts off-repo | same ids, 565 rows differ in `split` between the two hosts; owner decision required |
 | training plans | v3 cap-6 full 130,701 rows / 677,369 prompts; v3 a20k 20,000 rows | n/a | length-ordered; option permutation | 7 sha256 values in `research/50-plans.json` | run host only | **not reproducible from main** |
 
 Per-type totals in canonical v1: noul 113,594 / choice 100,257 / score 29,515.
@@ -64,8 +64,8 @@ between builds). 1,905 of 29,515 score rows are fractional expected levels.
 
 ## 3. Training-ready dataset manifests (hashes and versions)
 
-Verified directly on the GPU-host mirror and against HF LFS metadata on
-2026-12-17:
+Verified directly on the CPU-host and GPU-host mirrors and against HF LFS
+metadata on 2026-12-17:
 
 | dataset | file | rows | sha256 | bytes | HF status |
 |---|---|---:|---|---:|---|
@@ -76,8 +76,8 @@ Verified directly on the GPU-host mirror and against HF LFS metadata on
 | target base | `data/benchmarks/label_target_30k.jsonl` | 30,000 | `c809ec847768f6116e33db3c8470e05e720ebcaca0b7c44f98fb1a91f2c10037` | — | host mirror; unlabelled base |
 | canonical v1 | `krino-canonical-243366.jsonl` | 243,366 | `8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6` | — | off-repo; build from v1 sources |
 | canonical v1 ability sidecar | `krino-canonical-243366.ability.jsonl` | 243,366 | `5933f899a3660d529bdad39d7226a6bad1d7605e0fabfa872db7a8bc1c606670` | — | off-repo |
-| canonical v2 identity | (id set) | 234,285 | kept ids `85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2` | — | off-repo; artifact hash at build `768c4e53…` |
-| canonical v2 ability sidecar | — | 234,285 | `18133beb3607cef9a60f42e39e09451c85899de375c2f6d338dd02a688924a9f` | — | off-repo |
+| canonical v2 identity | (id set) | 234,285 | kept ids `85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2` | — | off-repo; GPU artifact `768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7`; CPU artifact `c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5` |
+| canonical v2 ability sidecar | — | 234,285 | `18133beb3607cef9a60f42e39e09451c85899de375c2f6d338dd02a688924a9f` | — | off-repo; verified on CPU host and shared ml_lab copy |
 | frozen held-out | `model/experiments/canonical/heldout_6400.json` | 6,424 | file `b2cde7f4012fa02e0fb186a761f6863b76f4b60ebfba8137b064049efd812628`; ids `492ee0af…` | 250,327 | tracked in git |
 
 All 39 `derived/*` files are pinned in `data/hf.lock` with sha256 and bytes;
@@ -98,18 +98,62 @@ copied to the JSON manifest. The v3 a20k plan (`fa83a43f…` / equivalent
 (`6dd503cc…` restricted, parent `e5c8faeb…`) shares the 20,000 ids. Plan files
 themselves are not committed.
 
-## 4. Host mirror status (sanitised labels)
+## 4. Host mirror status and storage reconciliation (2026-12-17)
 
-- **Workstation:** 0 of 273 lock files present; tracked eval files present;
-  `data/benchmarks/synthetic/synthetic.jsonl` is a zero-byte placeholder.
-- **CPU-host mirror:** 28 flat raw benchmark conversions and 230 synthetic files
-  present; no `teacher_labels/`, no `derived/`; hashes not recomputed here.
-- **GPU-host mirror:** 236 of the 273 lock entries verified byte-for-byte (232 of
-  the original 269 plus the 4 newly pinned `teacher_labels/*`); 35 missing (all
-  `derived/*` plus `abstention_train_20k`); 2 synthetic files stale
-  (`education_assessment_families.jsonl` old `2cbbdf4d…`, size 1,464,812;
-  `game_strategy_families.jsonl` old `2372ad2e…`, size 1,585,110 vs 1,585,108).
-  The teacher-label and typed-decisions hashes match.
+Every `hf.lock` entry was hashed on both hosts on 2026-12-17. Because the lock
+maps `derived/*` and `teacher_labels/*` to flat `data/benchmarks/*.jsonl` local
+paths, all 273 entries resolve on the CPU host even though it has no
+`derived/` or `teacher_labels/` subdirectory.
+
+- **Workstation (laptop / editing):** 0 of 273 lock files present; tracked eval
+  files present (`data/` is 4.7 MB, JSON/JSONL fixtures only); a sibling
+  `krino-cpu/255-val-base/` holds a 1.4 MB prediction file. The HF cache has
+  only lock files for `oaklight/krino-data`. No source corpora belong here;
+  `synthetic.jsonl` is a zero-byte placeholder. Nothing was copied here.
+- **CPU host (designated data machine):** both `$HOME/krino-cpu` (local NVMe
+  home) and the shared ml_lab home copy resolve 273 of 273 lock entries; 271
+  match sha256/bytes and 2 are stale copies of the synthetic family files
+  (`education_assessment_families.jsonl` sha256 `2cbbdf4d…` vs lock `7a974a0c…`,
+  1,464,812 B; `game_strategy_families.jsonl` 1,585,110 B / `2372ad2e…` vs lock
+  1,585,108 B / `b86a60c6…`). Non-lock copies also exist under `$HOME/krino-cpu`
+  (e.g. the pre-#260 v1 archive `07600293…` and old `canonical*.jsonl` files in
+  historical work directories). The shared `ml_lab` volume is the shared storage mount; its projects share is writable by the account.
+- **GPU host (training):** the shared ml_lab mount is not mounted on this host
+  (NFS target is reachable but there is no fstab entry and no passwordless
+  sudo). Primary mirror `$HOME/projects/krino-v3`: 236 of 273 verified, 35
+  missing (all `derived/*` except the 4 `derived/noul_repair/union/*` files
+  present flat), 2 stale synthetic files (`education_assessment` old
+  `2cbbdf4d…`; `game_strategy` 1,585,110 B / `2372ad2e…`). Secondary mirror
+  `$HOME/projects/open-decisions`: 230 of 273 verified, 43 missing (all 39
+  `derived/*` and 4 `teacher_labels/*`), 0 stale. `teacher_labels/*` and
+  `typed_decisions` match in `krino-v3`. No GPU job was run.
+- **HF remote @ `c87b59e9…`:** 280 files; all 273 lock entries agree with the
+  remote size and LFS sha256 (10 LFS files matched); 7 remote files are outside
+  the lock (`.gitattributes`, 3 top READMEs, `derived/README.md`,
+  `derived/manifest.json`, legacy `synthetic.jsonl`). `derived/manifest.json`
+  (sha256 `d326b6fe…`) lists 26 of 39 derived files, all matching the lock; 13
+  locked derived files are absent from it.
+
+### Canonical v2 materialisation split
+
+Two byte-different canonical v2 files exist, both with the same 234,285 ids and
+kept-id hash `85096d0e…`:
+
+| host / path | sha256 | manifest sha256 | split |
+|---|---|---|---|
+| GPU `$HOME/data/canonical/krino-canonical-234285.jsonl` | `768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7` | `3ca8c3cd6bf4a625898febb286af6ab7ec6e45539cf763f5545dd7b7f30307f7` | rebuilt v1 split |
+| CPU `$HOME/krino-cpu/canonical/krino-canonical-234285.jsonl` | `c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5` | `75cf65539063af384e3b52a0a5ea66a418ca728b9dd28a3e684b69edfebc7005` | published v1 split |
+
+The two files differ only in `split` on 565 rows, all among the 591 #377 drift
+rows; the other 26 drift rows were removed by v2. The CPU host's
+`abstention_train_30k.jsonl` matches the published split on all 591 rows
+(`580f905e…`, 4,694,951 B; not in the lock or on HF). The rebuilt v1 file with
+sha256 `63b0f62b…` was not found on the CPU host, shared ml_lab home, GPU host,
+or open-decisions host. 311 of the 591 drift rows appear in the v3 full plan
+(`row_id` has no split field; `internal_split` values differ on 122 rows). The
+CPU host canonical directory also holds the v2 ability sidecar (sha256
+`18133beb…`) and the ability-coverage JSON; the GPU host has no v2 ability
+sidecar.
 
 ## 5. Orphaned and untracked assets
 
@@ -150,11 +194,14 @@ themselves are not committed.
    99.8% one source (`apigen_tool_argument`), Search is one source
    (`codesearchnet`), and v2 removes 41% of apigen rows and 24.4% of Routing.
    A benchmark gain on those abilities would rest on few sources or few rows.
-3. **Listwise/pairwise training never sees 46.7% of the corpus.** The trainer's
-   `TRAINED_TYPES = ("choice", "score")` drops all 113,594 noul rows (issue
-   #251); Verification falls to 2,762 listwise-eligible rows out of 32,532.
-   Any noul improvement must come from the residual trainer (fixed no/yes
-   options), not from the 154K-item corpus weight in the plan.
+3. **Pairwise training never sees 46.7% of the corpus; listwise does.** The
+   pairwise trainer's `TRAINED_TYPES = ("choice", "score")` drops all 113,594
+   noul rows, while `train_listwise.TRAINED_TYPES` includes noul since #264
+   (`("noul", "choice", "score")`; two-option no/yes readout). Verified on
+   main: listwise has 237,366 answerable eligible rows (109,594 noul, 98,257
+   choice, 29,515 score), pairwise 127,772, and Verification has 29,179
+   listwise-eligible (2,615 pairwise-eligible) rows of 32,532. The earlier
+   claim that listwise excluded noul was false and is corrected in research/247.
 4. **Teacher labels are noisy soft targets, not ground truth.** Jev agreement is
    only 74.4% on target-30K (score 54.2% exact, 93.7% within one level) and
    83.6% on residual-20K; 650 residual noul rows carry no `jev` key. Distillation
@@ -201,13 +248,27 @@ derived manifest against the lock when supplied, and that every sha256 in
   whether `derived/manifest.json`, `derived/README.md` and legacy `synthetic.jsonl`
   should be locked or removed, and rerun the contamination gate without
   `--allow-missing` once the CI lock is merged.
-- Resolve issue #377 (canonical v1 split drift) and republish `heldout_6400.json`
-  metadata with the reconciled `corpus_sha256`.
+- Resolve issue #377 (canonical v1 split drift): choose which split variant is
+  authoritative, reconcile the two canonical v2 materialisations on CPU and GPU
+  hosts, and republish `heldout_6400.json` metadata with the reconciled
+  `corpus_sha256`. The rebuilt v1 artifact `63b0f62b…` is not present on checked
+  hosts, so choosing that variant would need an owner-approved rebuild.
 - Replace `derived/manifest.json` with a complete 39-entry manifest generated
   from the same tool that writes `data/hf.lock`; then drop the duplicated
   manifest format.
-- Refresh the GPU-host mirror's two stale synthetic family files and add the 13
-  missing derived files if that mirror is still used for training.
+- Refresh the two stale synthetic family files on the GPU-host mirrors and add
+  the 35 missing derived files in `krino-v3` (43 in `open-decisions`) if those
+  mirrors stay in use, or replace them with a verified read path onto the shared
+  ml_lab canonical root.
+- Proposed canonical root (not created; owner approval needed):
+  `<shared-volume>/projects/ml_lab/<owner>/krino-data/` with immutable versioned
+  snapshots `hf/<lock-revision>/`, `canonical/v1-8eb3b2a4/` and a v2 snapshot,
+  `plans/<plan_sha256>/` and a `manifests/` directory with SHA256SUMS and
+  provenance. Owner: operator account on the CPU data host. Write policy: CPU
+  data host only, no in-place overwrites, no cache as source of truth. GPU
+  access: operator adds the ml_lab NFS mount to the GPU host (or stages a
+  verified rsync copy), with a read-only group. No directory was created and no
+  data was moved or deleted in this audit.
 - Train-side follow-ups (not changed here): row split in `train_residual.py`
   must use the near-duplicate cluster (research/48 residual risk 1), and
   published result provenance needs a licence/version field (issue #281).

@@ -17,11 +17,13 @@ three axes:
    raw rows across 25 converted benchmark sources materialised in the inventory,
    and only 59,807 (3.3%) of those same sources entered canonical v2. The huge
    raw supply is capped, sourced under a different mix, and mostly untested.
-2. **Each trainer sees only part of what exists.** Listwise/pairwise training
-   drops all 113,594 noul rows (46.7% of v1); Verification has 44 of 231
-   JevBench demand items but only 2,762 listwise-eligible records (2.1% of
-   eligible rows). The corpus is 61.9% Classification while the acceptance set
-   is 46.8% Classification.
+2. **Each trainer sees only part of what exists.** Pairwise training drops all
+   113,594 noul rows (46.7% of v1); the listwise trainer includes noul since
+   #264 (`TRAINED_TYPES` = noul/choice/score, two-option readout) and has
+   237,366 answerable eligible rows in v1. Verification has 44 of 231 JevBench
+   demand items; its 32,532 corpus records include 29,179 listwise-eligible
+   rows (12.3% of v1; 2,615 pairwise-eligible, 2.0%). The corpus is 61.9%
+   Classification while the acceptance set is 46.8% Classification.
 3. **The benchmark and taxonomy do not close the loop.** Seven of ten abilities
    have canonical records and three have zero; JevBench public provides items
    for five abilities and zero for the other five (Detection, Search, Retrieval,
@@ -51,17 +53,21 @@ and hashing the 2 stats files from the fetched content.
 | remote files outside lock | 11 | 7 (`.gitattributes`, 3 top READMEs, `derived/README.md`, `derived/manifest.json`, legacy root `synthetic.jsonl`) |
 | remote LFS files matching lock | 8 of 10 | **10 of 10** |
 | `derived/manifest.json` coverage | 26 of 39 derived files | unchanged (13 locked derived files absent) |
-| GPU-host mirror lock entries verified | 232 of 269 | **236 of 273**; 35 missing (all `derived/*` + `abstention_train_20k`), 2 stale synthetic family files |
-| workstation lock files present | 0 of 269 | 0 of 273; tracked eval files present |
-| CPU-host mirror | 28 raw benchmark conversions + 230 synthetic files | no `teacher_labels/` or `derived/`; hashes not recomputed |
+| GPU-host mirror (`krino-v3`) lock entries verified | 232 of 269 | **236 of 273**; 35 missing (35 `derived/*` entries; the 4 `noul_repair` union files are present flat), 2 stale synthetic family files |
+| GPU-host secondary mirror (`open-decisions`) | not audited | 230 of 273 verified; 43 missing (all 39 `derived/*` + 4 `teacher_labels/*`), 0 stale |
+| workstation lock files present | 0 of 269 | 0 of 273; tracked eval files present (4.7 MB, no source corpora) |
+| CPU-host mirror (both `$HOME/krino-cpu` and shared ml_lab home copy) | 28 raw benchmark conversions + 230 synthetic files | **271 of 273 verified on both roots**, 0 missing, 2 stale synthetic family files |
 
 Identity/provenance inconsistencies not fixable by a safe local edit:
 
 - Canonical v1: published `8eb3b2a4…` vs rebuilt `63b0f62b…`, 591 abstention
-  rows differ in `split` (#377).
+  rows differ in `split` (#377); the rebuilt file was not found on checked
+  hosts; the input `abstention_train_30k.jsonl` matches the published split on
+  all 591 rows.
 - Canonical v2: 234,285 records (227,861 training), identity is kept-id hash
-  `85096d0e…`; artifact is not committed and its file hash is
-  materialisation-local.
+  `85096d0e…`; artifact is not committed and has two host materialisations
+  that differ in `split` on 565 rows (GPU `768c4e53…` rebuilt split vs CPU
+  `c4c07861…` published split).
 - Held-out: 6,424 ids / 928 clusters reproduce (`492ee0af…`), but
   `heldout_6400.json` records the stale `corpus_sha256` `07600293…`.
 - Training plans: 7 sha256 values in `research/50-plans.json`; plan files,
@@ -74,8 +80,8 @@ Identity/provenance inconsistencies not fixable by a safe local edit:
 - Synthetic augmented label sidecars: 35,789 rows (17,904 + 17,885) carry a
   `-llm` suffix that does not join assembled ids.
 - `research/235-corpus-audit.json:file_hashes` predates commit `9d07cac` for
-  `education_assessment` and `game_strategy`; the GPU-host mirror still holds
-  those two old files.
+  `education_assessment` and `game_strategy`; both CPU-host roots and the GPU
+  `krino-v3` mirror still hold those two old files.
 
 **Verdict (A):** mostly metadata/identity gaps. The only physical data
 shortage in the lock was the 4 teacher-label files; that is now fixed. The
@@ -85,16 +91,19 @@ remaining gaps are stale manifests, off-repo artifacts and mirror drift.
 
 ### B1. Type totals vs JevBench demand and trainer eligibility
 
-| type | canonical v1 | v1 share | v2 kept | v2 training rows | listwise eligible v1 | JevBench demand | demand share |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| noul | 113,594 | 46.7% | 111,314 | 108,319 | **0** | 74 | 32.0% |
-| choice | 100,257 | 41.2% | 93,685 | 91,042 | 100,257 | 139 | 60.2% |
-| score | 29,515 | 12.1% | 29,286 | 28,500 | 29,515 | 18 | 7.8% |
-| **total** | **243,366** | **100%** | **234,285** | **227,861** | **129,772** | **231** | **100%** |
+| type | canonical v1 | v1 share | v2 kept | v2 training rows | listwise eligible v1 | pairwise eligible v1 | JevBench demand | demand share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| noul | 113,594 | 46.7% | 111,314 | 108,319 | 109,594 | **0** | 74 | 32.0% |
+| choice | 100,257 | 41.2% | 93,685 | 91,042 | 98,257 | 98,257 | 139 | 60.2% |
+| score | 29,515 | 12.1% | 29,286 | 28,500 | 29,515 | 29,515 | 18 | 7.8% |
+| **total** | **243,366** | **100%** | **234,285** | **227,861** | **237,366** | **127,772** | **231** | **100%** |
 
-The type mix that reaches listwise/pairwise training is only choice + score
-(53.3% of v1 records; 119,542 training-eligible rows in v2 after held-out
-exclusion), while JevBench is 60.2% choice, 32.0% noul and 7.8% score.
+The listwise trainer (`TRAINED_TYPES` = noul/choice/score since #264) sees 97.5%
+of v1 (all but 6,000 answerable=false rows); the pairwise trainer excludes noul
+and sees only choice + score (52.5% of v1, 127,772 rows). In v2, answerable
+rows number 228,520 including held-out (222,809 training rows after held-out
+exclusion) for listwise, and 120,992 including held-out (117,733 training rows)
+for pairwise. JevBench is 60.2% choice, 32.0% noul and 7.8% score.
 
 ### B2. Ability coverage: canonical v1, v2, listwise-eligible and demand
 
@@ -102,18 +111,18 @@ Counts are from `research/247-ability-coverage.json` (v1) and
 `research/48-near-duplicate-remove-manifest.json` (v2 ability totals; v2
 includes the 6,424 held-out rows).
 
-| ability | canonical v1 | v1 share | v2 kept | listwise-eligible v1 | eligible share | JevBench n | demand share | top source / flags |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Classification | 150,571 | 61.9% | 149,111 | 69,446 | 53.5% | 108 | 46.8% | synthetic 73.2% |
-| Detection | 4,650 | 1.9% | 4,642 | 2,868 | 2.2% | **0** | 0% | synthetic 73.9% |
-| Scoring | 29,515 | 12.1% | 29,286 | 29,515 | 22.7% | 18 | 7.8% | synthetic 74.8% |
-| Routing | 19,033 | 7.8% | 14,396 | 18,124 | 14.0% | 37 | 16.0% | synthetic 41.5% |
-| Search | 479 | 0.2% | 456 | 479 | 0.4% | **0** | 0% | codesearchnet 100%; under_2000, single_source |
-| Retrieval | **0** | 0% | 0 | 0 | 0% | **0** | 0% | unsupported |
-| Ranking | **0** | 0% | 0 | 0 | 0% | **0** | 0% | unsupported |
-| Verification | 32,532 | 13.4% | 31,173 | 2,762 | 2.1% | 44 | 19.0% | synthetic 32.9%; 91.5% listwise-ineligible (noul) |
-| ML Feature Extraction | **0** | 0% | 0 | 0 | 0% | **0** | 0% | unsupported |
-| Structured Data Extraction | 6,586 | 2.7% | 5,221 | 6,578 | 5.1% | 24 | 10.4% | apigen_tool_argument 99.83%; single_source |
+| ability | canonical v1 | v1 share | v2 kept | listwise-eligible v1 | eligible share of v1 | pairwise-eligible v1 | JevBench n | demand share | top source / flags |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Classification | 150,571 | 61.9% | 149,111 | 148,052 | 62.4% | 67,701 | 108 | 46.8% | synthetic 73.2% |
+| Detection | 4,650 | 1.9% | 4,642 | 4,633 | 2.0% | 2,864 | **0** | 0% | synthetic 73.9% |
+| Scoring | 29,515 | 12.1% | 29,286 | 29,515 | 12.4% | 29,515 | 18 | 7.8% | synthetic 74.8% |
+| Routing | 19,033 | 7.8% | 14,396 | 18,989 | 8.0% | 18,087 | 37 | 16.0% | synthetic 41.5% |
+| Search | 479 | 0.2% | 456 | 412 | 0.2% | 412 | **0** | 0% | codesearchnet 100%; under_2000, single_source |
+| Retrieval | **0** | 0% | 0 | 0 | 0% | 0 | **0** | 0% | unsupported |
+| Ranking | **0** | 0% | 0 | 0 | 0% | 0 | **0** | 0% | unsupported |
+| Verification | 32,532 | 13.4% | 31,173 | 29,179 | 12.3% | 2,615 | 44 | 19.0% | synthetic 32.9%; 29,770 noul are listwise-eligible, pairwise-ineligible |
+| ML Feature Extraction | **0** | 0% | 0 | 0 | 0% | 0 | **0** | 0% | unsupported |
+| Structured Data Extraction | 6,586 | 2.7% | 5,221 | 6,586 | 2.7% | 6,578 | 24 | 10.4% | apigen_tool_argument 99.83%; single_source |
 
 Zero-in-canonical vs zero-anywhere:
 
@@ -229,10 +238,12 @@ product-level Jev use-case vocabulary, but it is broader than JevBench public:
   *not* a model-trained gap per cookbook evidence.
 - **Coverage hidden from the benchmark**: Detection (4,650 corpus records) and
   Search (479; one unresolved-licence source) have zero JevBench items.
-- **Thin or mismatched demand**: Verification is 19.0% of demand but only
-  2.1% of listwise-eligible records; SDE is 10.4% of demand but 99.8% one
-  restrictive source and 5.1% of eligible records; Scoring is 22.7% of
-  eligible records but only 7.8% of demand (18 items, ±~23 pp).
+- **Thin or mismatched demand**: Verification is 19.0% of demand and 12.3% of
+  listwise-eligible records (2.0% of pairwise-eligible records because noul is
+  excluded by pairwise); SDE is 10.4% of demand but 99.8% one restrictive
+  source and 2.7% of listwise-eligible records (5.1% pairwise); Scoring is
+  12.4% of listwise-eligible records (23.1% pairwise) but only 7.8% of demand
+  (18 items, ±~23 pp).
 - The JevBench demand labels themselves needed review: all 231 were reviewed
   and 90 changed from Classification (36 Routing, 42 Verification, 12 SDE).
 
@@ -261,8 +272,11 @@ product-level Jev use-case vocabulary, but it is broader than JevBench public:
 - Plans, `PROVENANCE.json`, `SUITE_CELLS.json`, reversed passes and run payloads
   are off-repo; only 7 plan hashes are committed; the host run->plan mapping
   exists only in the research-lead read-only check.
-- GPU-host mirror: 35 lock entries missing (`derived/*` + `abstention_train_20k`),
-  2 stale synthetic family files; workstation: 0 lock files present.
+- GPU-host mirrors: `krino-v3` has 35 derived lock entries missing, 2 stale
+  synthetic family files; `open-decisions` has 43 missing (39 derived + 4
+  teacher_labels), 0 stale; CPU-host both roots have 2 stale synthetic family
+  files; workstation: 0 lock files present. The shared ml_lab mount is not
+  present on the GPU host.
 - Teacher-probs schema heterogeneity, unjoinable augmented sidecars, synthetic
   count discrepancy (154,091 vs 154,369), stale 235 file hashes for 2 synthetic
   files, implicit `answerable` default, missing licence in six published-head
@@ -277,7 +291,8 @@ product-level Jev use-case vocabulary, but it is broader than JevBench public:
 - K-augmentation, score-form conversion, soft-target score arms, `mix50` /
   `noul_agree` variants, `authored_holdout` 255, full cap-6 leg 2.
 - Detection 4,650 and Search 479 records not exercised by any JevBench item;
-  Verification 29,770 noul records dropped by listwise/pairwise; Routing/SDE
+  Verification 29,770 noul records are pairwise-ineligible but listwise-eligible
+  since #264 (29,179 v1 listwise-eligible, 2,615 pairwise-eligible); Routing/SDE
   rows removed by v2 near-duplicate policy.
 - `abstention_train_30k` on host mirror but unpublished.
 
@@ -285,9 +300,11 @@ product-level Jev use-case vocabulary, but it is broader than JevBench public:
 
 - Corpus share vs demand: Classification 61.9% vs 46.8%; Verification 13.4% vs
   19.0%; Scoring 12.1% vs 7.8%; SDE 2.7% vs 10.4%; Routing 7.8% vs 16.0%.
-- Listwise-eligible share vs demand: Classification 53.5% vs 46.8%; Routing
-  14.0% vs 16.0%; Scoring 22.7% vs 7.8%; SDE 5.1% vs 10.4%; Verification
-  2.1% vs 19.0% (about 9x underweighted).
+- Listwise-eligible share vs demand: Classification 62.4% vs 46.8%; Routing
+  8.0% vs 16.0%; Scoring 12.4% vs 7.8%; SDE 2.7% vs 10.4%; Verification
+  12.3% vs 19.0%. Pairwise-eligible share: Classification 53.0%, Routing 14.2%,
+  Scoring 23.1%, SDE 5.1%, Verification 2.0% (9x underweighted because noul is
+  pairwise-ineligible).
 - 65.2% of canonical v2 training rows are synthetic-derived; 73–75% of
   Classification, Detection and Scoring are synthetic; single-source Search and
   SDE; v2 removed 24.4% of Routing and 20.7% of SDE.
@@ -296,13 +313,22 @@ product-level Jev use-case vocabulary, but it is broader than JevBench public:
 
 - `data/hf.lock`: added 4 verified `teacher_labels/*` files (269 -> 273). No
   other agent files staged; remote repo not modified; no data generated.
+- 2026-12-17 storage reconciliation: re-hashed all 273 lock entries on the CPU
+  host (both roots: 271 verified, 2 stale) and GPU host (krino-v3: 236 verified,
+  35 missing, 2 stale; open-decisions: 230 verified, 43 missing, 0 stale);
+  checked HF remote index (273/273 match, 7 outside lock); found two canonical
+  v2 materialisations 565 split rows apart; corrected false listwise-excludes-noul
+  claims across research/54, 55, 56, 247, 09, 48, 00; regenerated
+  `research/247-ability-coverage.json` with the corrected labeler on the CPU host.
 - Updated `research/54-dataset-inventory.md/.json` lock/mirror counts and status
   to match the verified lock; `research/55-dataset-lineage-reconstruction.md`
   updated to distinguish post-fix lock state.
 - Checks (`已验证`): `python scripts/check_dataset_inventory.py --verify-local`
   -> 0 errors, 0 warnings; `python -m data.hf_sync --list --only
   'teacher_labels/*'` lists all 4 mappings; `python -m pytest
-  tests/test_dataset_inventory.py -q` -> 9 passed.
+  tests/test_abilities.py tests/test_dataset_inventory.py tests/test_hf_sync.py -q`
+  -> 56 passed; `python -m data.hf_sync --check` on the workstation reports
+  273 missing / 0 mismatched as expected.
 
 ## Reproduce
 
