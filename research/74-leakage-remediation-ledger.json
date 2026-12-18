@@ -1,0 +1,403 @@
+{
+ "schema": "krino-leakage-remediation-ledger/v1",
+ "date": "2026-12-18",
+ "base": {
+  "audit_commit": "e0b7dec",
+  "audit_note": "research/73-canonical-v2-leakage-audit.md",
+  "audit_evidence": "research/73-canonical-v2-leakage-gate.json",
+  "audit_evidence_sha256": "cb7528d16821d55b83ef8b8658ecb22b405ee448ad5cb8c5e9cbcc087e29d757",
+  "evidence": "research/74-leakage-remediation-evidence.json",
+  "evidence_sha256": "bcea38fdbcbc7a63c7ac91c5d4822f05d1e590f31129ccfbd3f23ceeb8f0b2ad"
+ },
+ "statuses": [
+  "reproduced",
+  "refined",
+  "refuted_as_stated",
+  "new_finding",
+  "open_review",
+  "adjudication_proposed",
+  "fixed_in_tooling",
+  "exploratory_only",
+  "proposed"
+ ],
+ "entries": [
+  {
+   "id": "L01",
+   "topic": "abstention",
+   "status": "reproduced",
+   "claim": "abstention eval ids that are also in plan_a20k usable rows",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.abstention_eval_11262.exact.plan_a20k.id_hits",
+   "audit_value": 1071,
+   "reverified_ref": "independent.sets.abstention_eval_11262.per_train.plan_a20k.id",
+   "reverified_value": 1071
+  },
+  {
+   "id": "L02",
+   "topic": "abstention",
+   "status": "reproduced",
+   "claim": "abstention eval rows whose normalised state repeats a plan_a20k state",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.abstention_eval_11262.exact.plan_a20k.state_hits",
+   "audit_value": 1899,
+   "reverified_ref": "independent.sets.abstention_eval_11262.per_train.plan_a20k.state",
+   "reverified_value": 1899
+  },
+  {
+   "id": "L03",
+   "topic": "abstention",
+   "status": "refined",
+   "claim": "identical items vs plan_a20k: the audit count includes state+option-key matches whose instruction text differs; with the full question in the key the count is lower",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.abstention_eval_11262.exact.plan_a20k.identical_items",
+   "audit_value": 1128,
+   "reverified_ref": "independent.sets.abstention_eval_11262.per_train.plan_a20k.identical",
+   "reverified_value": 1077,
+   "note": "audit used a criteria-only fallback key; for noul rows the criteria are empty, so the fallback matches on state alone"
+  },
+  {
+   "id": "L04",
+   "topic": "abstention",
+   "status": "refined",
+   "claim": "label conflicts vs plan_a20k: same cause as L03; 4 are conflicts on the full question",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.abstention_eval_11262.exact.plan_a20k.label_conflicts",
+   "audit_value": 71,
+   "reverified_ref": "independent.sets.abstention_eval_11262.per_train.plan_a20k.conflict",
+   "reverified_value": 4
+  },
+  {
+   "id": "L05",
+   "topic": "abstention",
+   "status": "new_finding",
+   "claim": "plan_a20k usable rows inside the 1,744 clusters that the abstention instrument declares excluded from training",
+   "method": "scripts/check_abstention_cluster_contract.py against research/237-abstention-eval-selection.json",
+   "approval_required": true,
+   "reverified_ref": "extra.abstention_contract.plans.plan_a20k.train.in_excluded_clusters",
+   "reverified_value": 8162,
+   "proposed_action": "Filter the active training plans by the instrument's cluster list, or re-select the instrument against the plans' clusters. Either changes a pinned plan or instrument and needs owner approval."
+  },
+  {
+   "id": "L06",
+   "topic": "abstention",
+   "status": "new_finding",
+   "claim": "evalplan train usable rows inside the abstention-excluded clusters",
+   "method": "scripts/check_abstention_cluster_contract.py",
+   "approval_required": true,
+   "reverified_ref": "extra.abstention_contract.plans.eval_plan.train.in_excluded_clusters",
+   "reverified_value": 29469,
+   "proposed_action": "Same decision as L05 for the evaluation plan's train split; the plan is pinned, so any change needs owner approval."
+  },
+  {
+   "id": "L07",
+   "topic": "evalplan_val",
+   "status": "reproduced",
+   "claim": "evalplan val state repeats vs plan_a20k",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.evalplan_val.exact.plan_a20k.state_hits",
+   "audit_value": 136,
+   "reverified_ref": "independent.sets.evalplan_val.per_train.plan_a20k.state",
+   "reverified_value": 136
+  },
+  {
+   "id": "L08",
+   "topic": "evalplan_val",
+   "status": "reproduced",
+   "claim": "evalplan val state repeats vs evalplan train",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.evalplan_val.exact.evalplan_train_usable.state_hits",
+   "audit_value": 440,
+   "reverified_ref": "independent.sets.evalplan_val.per_train.evalplan_train_usable.state",
+   "reverified_value": 440
+  },
+  {
+   "id": "L09",
+   "topic": "evalplan_val",
+   "status": "refined",
+   "claim": "identical items vs plan_a20k: the 9 audit hits are same-state noul rows with a different instruction; none is identical on the full question",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.evalplan_val.exact.plan_a20k.identical_items",
+   "audit_value": 9,
+   "reverified_ref": "independent.sets.evalplan_val.per_train.plan_a20k.identical",
+   "reverified_value": 0
+  },
+  {
+   "id": "L10",
+   "topic": "evalplan_val",
+   "status": "refined",
+   "claim": "near-duplicate rows exposed vs plan_a20k: exact char-5 Jaccard confirms the leakage class but at a lower count than the MinHash estimate",
+   "method": "hardened gate, exact char-5 Jaccard (method A)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.evalplan_val.near_dup_minhash_estimate_ge_0p7.plan_a20k.eval_rows_exposed",
+   "audit_value": 2230,
+   "reverified_ref": "gate_exact_jaccard.sets.evalplan_val.plan_a20k.near_eval_rows_exposed",
+   "reverified_value": 2140
+  },
+  {
+   "id": "L11",
+   "topic": "evalplan_external",
+   "status": "reproduced",
+   "claim": "evalplan external state repeats vs plan_a20k",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.evalplan_external.exact.plan_a20k.state_hits",
+   "audit_value": 71,
+   "reverified_ref": "independent.sets.evalplan_external.per_train.plan_a20k.state",
+   "reverified_value": 71
+  },
+  {
+   "id": "L12",
+   "topic": "evalplan_external",
+   "status": "refined",
+   "claim": "identical items vs plan_a20k (full question)",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.evalplan_external.exact.plan_a20k.identical_items",
+   "audit_value": 7,
+   "reverified_ref": "independent.sets.evalplan_external.per_train.plan_a20k.identical",
+   "reverified_value": 6
+  },
+  {
+   "id": "L13",
+   "topic": "source_tests",
+   "status": "reproduced",
+   "claim": "28 source test files: identical items vs plan_a20k",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "source_aggregate_28_files.exact.plan_a20k.identical_items",
+   "audit_value": 13,
+   "reverified_ref": "independent.source_totals.plan_a20k.identical",
+   "reverified_value": 13
+  },
+  {
+   "id": "L14",
+   "topic": "source_tests",
+   "status": "reproduced",
+   "claim": "28 source test files: label conflicts vs plan_a20k",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "source_aggregate_28_files.exact.plan_a20k.label_conflicts",
+   "audit_value": 2,
+   "reverified_ref": "independent.source_totals.plan_a20k.conflict",
+   "reverified_value": 2
+  },
+  {
+   "id": "L15",
+   "topic": "source_tests",
+   "status": "reproduced",
+   "claim": "28 source test files: state repeats vs plan_a20k",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "source_aggregate_28_files.exact.plan_a20k.state_hits",
+   "audit_value": 50,
+   "reverified_ref": "independent.source_totals.plan_a20k.state",
+   "reverified_value": 50
+  },
+  {
+   "id": "L16",
+   "topic": "source_tests",
+   "status": "proposed",
+   "claim": "legacy source-eval path scores rows that repeat a training state",
+   "method": "exclusion manifest derived from the whitelist builder",
+   "approval_required": true,
+   "proposed_action": "Add an exclusion manifest for the flagged source-test rows to the legacy source-eval path. No raw file is edited."
+  },
+  {
+   "id": "L17",
+   "topic": "jevbench",
+   "status": "refuted_as_stated",
+   "claim": "JevBench items reaching >=3 shared 8-word shingles vs plan_a20k; the audit's 15 and 54 were occurrence counts (a shingle repeated in many training rows counted once per row). Distinct shared shingles peak at 2 on both active plans.",
+   "method": "hardened gate, exact char-5 Jaccard (method A); distinct-shingle count",
+   "approval_required": false,
+   "audit_ref": "jevbench_shingle_rule.jevbench_public_231.plan_a20k.contaminated_items",
+   "audit_value": 1,
+   "reverified_ref": "gate_exact_jaccard.jevbench.jevbench_public_231.plan_a20k.contaminated_items",
+   "reverified_value": 0
+  },
+  {
+   "id": "L18",
+   "topic": "jevbench",
+   "status": "reproduced",
+   "claim": "JevBench exact and char-5 near-duplicate overlap vs plan_a20k is zero; the independent word-4-gram join also finds none",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.jevbench_public_231.near_dup_minhash_estimate_ge_0p7.plan_a20k.verified_near_dup_state_pairs",
+   "audit_value": 0,
+   "reverified_ref": "independent.sets.jevbench_public_231.flagged_rows",
+   "reverified_value": 0
+  },
+  {
+   "id": "L19",
+   "topic": "jevbench",
+   "status": "adjudication_proposed",
+   "claim": "vs the full non-heldout canonical pool one item reaches 3 distinct shingles; they are three overlapping 8-grams of one 10-word contract definition shared with ContractNLI NDAs (containment 0.16%)",
+   "method": "hardened gate, exact char-5 Jaccard (method A) with item_details",
+   "approval_required": true,
+   "reverified_ref": "pool_gate.jevbench.jevbench_public_231.canon_v2_nonheldout_pool.contaminated_items",
+   "reverified_value": 1,
+   "proposed_action": "Owner sign-off that the shared phrase is licence boilerplate, not leakage."
+  },
+  {
+   "id": "L20",
+   "topic": "heldout_and_dev",
+   "status": "reproduced",
+   "claim": "heldout_6400, dev_800, authored_holdout, authored144: zero exact and zero char-5 near overlap vs the active plans",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "audit_ref": "eval_sets.heldout_6400.exact.plan_a20k.state_hits",
+   "audit_value": 0,
+   "reverified_ref": "independent.sets.heldout_6400.per_train.plan_a20k.state",
+   "reverified_value": 0
+  },
+  {
+   "id": "L21",
+   "topic": "heldout_and_dev",
+   "status": "open_review",
+   "claim": "independent word-4-gram join (Jaccard>=0.5) flags 44 heldout rows vs evalplan train; samples are shared premises, template stems and one banking paraphrase. Not leakage under the audit's definition, not verified clean at word level.",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": true,
+   "reverified_ref": "independent.sets.heldout_6400.per_train.evalplan_train_usable.near_word_rows",
+   "reverified_value": 44,
+   "proposed_action": "Owner review of the 44 rows before any claim that heldout_6400 is near-duplicate clean."
+  },
+  {
+   "id": "L22",
+   "topic": "heldout_and_dev",
+   "status": "open_review",
+   "claim": "same join flags 7 dev_800 rows vs evalplan train: a shared airline-policy preamble, an sst5/sst2 sentence pair and a table paraphrased by a synthetic row",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "reverified_ref": "independent.sets.dev_800.per_train.evalplan_train_usable.near_word_rows",
+   "reverified_value": 7
+  },
+  {
+   "id": "L23",
+   "topic": "heldout_and_dev",
+   "status": "new_finding",
+   "claim": "authored144 is a member of the canonical pool: 37 of its 144 ids are in the non-heldout canonical v2 rows. It is clean only against the two active plans.",
+   "method": "independent: NFKC/SHA-1 exact keys + exact prefix-filter join (method B)",
+   "approval_required": false,
+   "reverified_ref": "pool_independent.sets.authored144_144.per_train.canon_v2_nonheldout_pool.id",
+   "reverified_value": 37
+  },
+  {
+   "id": "L24",
+   "topic": "stsb",
+   "status": "reproduced",
+   "claim": "STS-B raw source test split holds 1,379 test-prefix rows, all with label 0.0 (canonical v2 holds 175 zero labels, none test-prefix)",
+   "method": "direct count over the source file and canonical v2 on the CPU host",
+   "approval_required": true,
+   "audit_ref": "stsb.detail.stsb_test_prefix_zero_count",
+   "audit_value": 1379,
+   "reverified_ref": "extra.stsb.source_test_zero_labels_by_id_prefix.test",
+   "reverified_value": 1379,
+   "proposed_action": "Fence the raw stsb test split in the legacy source-eval path."
+  },
+  {
+   "id": "L25",
+   "topic": "gate",
+   "status": "fixed_in_tooling",
+   "claim": "JevBench shingle rule counted occurrences, not distinct shingles",
+   "method": "tests/test_v2_leakage_gate.py::test_jevbench_boilerplate_shingle_repeated_in_train_is_one_shared_shingle (mutation: fails when the count reverts)",
+   "approval_required": false
+  },
+  {
+   "id": "L26",
+   "topic": "gate",
+   "status": "fixed_in_tooling",
+   "claim": "estimate-basis near-duplicate counts were labelled verified; the gate now refuses require_exact_jaccard=false without allow_estimate_basis and records the basis",
+   "method": "tests/test_v2_leakage_gate.py::test_estimate_basis_is_refused_without_explicit_opt_in",
+   "approval_required": false
+  },
+  {
+   "id": "L27",
+   "topic": "gate",
+   "status": "fixed_in_tooling",
+   "claim": "a canonical_ids manifest with unknown ids silently shrank the scored set; an empty or mis-sized scored set passed",
+   "method": "tests: test_canonical_ids_manifest_with_unknown_id_fails_closed, test_empty_eval_set_fails_closed, test_expected_rows_pin_is_enforced",
+   "approval_required": false
+  },
+  {
+   "id": "L28",
+   "topic": "gate",
+   "status": "fixed_in_tooling",
+   "claim": "group and template hits were measured but never gated; they gate when a cap is configured",
+   "method": "tests/test_v2_leakage_gate.py::test_group_and_template_hits_gate_only_when_capped",
+   "approval_required": false
+  },
+  {
+   "id": "L29",
+   "topic": "gate",
+   "status": "fixed_in_tooling",
+   "claim": "near-duplicate exposed eval ids were dropped from the result, so no row-level whitelist could be built from it",
+   "method": "tests/test_v2_leakage_gate.py::test_near_dup_exposed_eval_ids_are_persisted",
+   "approval_required": false
+  },
+  {
+   "id": "L30",
+   "topic": "whitelist",
+   "status": "exploratory_only",
+   "claim": "row whitelist: evalplan_val rows clean under both methods after cluster propagation",
+   "method": "scripts/leakage_independent_check.py whitelist; recheck verdict PASS (zero residual flags)",
+   "approval_required": false,
+   "reverified_ref": "whitelist.row.sets.evalplan_val.clean_rows",
+   "reverified_value": 34620
+  },
+  {
+   "id": "L31",
+   "topic": "whitelist",
+   "status": "exploratory_only",
+   "claim": "row whitelist: abstention eval rows clean under both methods",
+   "method": "same",
+   "approval_required": false,
+   "reverified_ref": "whitelist.row.sets.abstention_eval_11262.clean_rows",
+   "reverified_value": 723
+  },
+  {
+   "id": "L32",
+   "topic": "whitelist",
+   "status": "exploratory_only",
+   "claim": "cluster-disjoint whitelist: abstention eval rows whose cluster holds no training row",
+   "method": "same, --cluster-disjoint",
+   "approval_required": false,
+   "reverified_ref": "whitelist.cluster_disjoint.sets.abstention_eval_11262.clean_rows",
+   "reverified_value": 454
+  },
+  {
+   "id": "L33",
+   "topic": "whitelist",
+   "status": "exploratory_only",
+   "claim": "whitelist recheck verdict (row version)",
+   "method": "independent re-run on the whitelisted ids only",
+   "approval_required": false,
+   "reverified_ref": "recheck.row.verdict",
+   "reverified_value": "PASS"
+  },
+  {
+   "id": "L34",
+   "topic": "whitelist",
+   "status": "exploratory_only",
+   "claim": "whitelist recheck verdict (cluster-disjoint version)",
+   "method": "same",
+   "approval_required": false,
+   "reverified_ref": "recheck.cluster_disjoint.verdict",
+   "reverified_value": "PASS"
+  },
+  {
+   "id": "L35",
+   "topic": "p2_prereg",
+   "status": "proposed",
+   "claim": "formal P2 stays on its pre-registered populations; a filtered subset is a separate exploratory report and does not replace them",
+   "method": "policy statement; no artifact changed",
+   "approval_required": true,
+   "proposed_action": "Owner decides whether any pinned plan, evaluation population or P2 prereg is amended."
+  }
+ ]
+}
