@@ -535,7 +535,8 @@ def deal_rows_by_bucket_cost(rows, token_counts, world: int, batch_rows: int,
     return loads
 
 
-def chunk_inputs(tokenizer, rows, device, width=None, pad_rows=None):
+def chunk_inputs(tokenizer, rows, device, width=None, pad_rows=None,
+                 encoded=None):
     """Padded ids, attention mask and per-row position ids for one chunk.
 
     Rows are separate batch elements, so no row can attend to another; the
@@ -546,11 +547,14 @@ def chunk_inputs(tokenizer, rows, device, width=None, pad_rows=None):
 
     ``width`` and ``pad_rows`` fix the two shape dimensions: the ids are padded
     to that width and filled out with masked dummy rows to that batch size, so
-    a bucket's forward always presents the same shape and stays warm.
+    a bucket's forward always presents the same shape and stays warm. A caller
+    that has already encoded the same rows may pass ``encoded`` so the prompts
+    are tokenised once.
     """
-    prompts = [prompt_of(row) for row in rows]
-    encoded = tokenizer(prompts, return_tensors="pt", padding=True,
-                        add_special_tokens=False)
+    if encoded is None:
+        prompts = [prompt_of(row) for row in rows]
+        encoded = tokenizer(prompts, return_tensors="pt", padding=True,
+                            add_special_tokens=False)
     input_ids = encoded["input_ids"]
     attention = encoded["attention_mask"]
     target_width = max(input_ids.shape[1], width or 0)
@@ -584,6 +588,87 @@ def chunk_code_logits(model, tokenizer, rows, code_ids, device, encoded=None):
     picked = logits[torch.arange(len(rows), device=device), last].float()
     return [torch.stack([picked[index][code_ids[code]] for code in row.codes])
             for index, row in enumerate(rows)]
+
+
+def next_power_of_two_width(width: int, minimum: int = 16) -> int:
+    """A padded sequence width from a small closed set, so shapes stay warm.
+
+    Padding a batch's rows to the next power of two rather than to its own
+    longest row bounds the number of distinct attention shapes across the run:
+    the first forward of each width pays the backend's per-shape setup and the
+    later ones reuse it. The attention mask excludes every padded token, so
+    the loss reads only the row's own last position.
+    """
+    target = max(int(width), int(minimum))
+    return 1 << (target - 1).bit_length()
+
+
+def frozen_reference_losses(model, tokenizer, rows, code_ids, device,
+                            row_loss_of, rank: int = 0, world: int = 1,
+                            batch_rows: int = 0):
+    """Evaluate the frozen reference sample under no-grad, batched and sharded.
+
+    The sample is the global first ``frozen_loss_sample`` train rows in plan
+    order. With ``world > 1`` rank ``r`` evaluates ``rows[r::world]``; the
+    per-row losses are summed in float64, and per-type sums and counts are
+    reduced with the same float64 all-reduce. Every rank therefore returns
+    the same global mean and the same per-type block, and the sample's
+    identity is still defined by the full global ``rows`` list, not by the
+    local shard.
+
+    Forward passes are batched ``batch_rows`` rows at a time under
+    ``torch.no_grad()`` and padded to a power-of-two width. Padding is masked
+    out and position ids restart at zero per row; ``row_loss_of`` applies the
+    same training loss (including score-row alternatives) used by the step.
+    """
+    kinds = sorted({row.q_type for row in rows})
+    local_rows = rows[rank::world] if world > 1 else list(rows)
+    size = int(batch_rows) if batch_rows and batch_rows > 0 else max(1, len(local_rows))
+    local_sum = 0.0
+    block = {kind: [0.0, 0] for kind in kinds}
+    with torch.no_grad():
+        for start in range(0, len(local_rows), size):
+            chunk = local_rows[start:start + size]
+            prompts = [prompt_of(row) for row in chunk]
+            encoded = tokenizer(prompts, return_tensors="pt", padding=True,
+                                add_special_tokens=False)
+            width = next_power_of_two_width(int(encoded["input_ids"].shape[1]))
+            inputs = chunk_inputs(tokenizer, chunk, device, width=width,
+                                  encoded=encoded)
+            values = chunk_code_logits(model, tokenizer, chunk, code_ids,
+                                       device, encoded=inputs)
+            terms = [row_loss_of(row, value).reshape(())
+                     for row, value in zip(chunk, values)]
+            losses = torch.stack(terms).detach().to(torch.float64).cpu().tolist()
+            if not isinstance(losses, list):
+                losses = [losses]
+            for row, value in zip(chunk, losses):
+                value = float(value)
+                local_sum += value
+                entry = block.setdefault(row.q_type, [0.0, 0])
+                entry[0] += value
+                entry[1] += 1
+    if world > 1:
+        flat = [local_sum, float(len(local_rows))]
+        for kind in kinds:
+            entry = block.get(kind, [0.0, 0])
+            flat.extend([entry[0], float(entry[1])])
+        tensor = torch.tensor(flat, dtype=torch.float64, device=device)
+        dist.all_reduce(tensor, op=dist.ReduceOp.SUM)
+        reduced = tensor.cpu().tolist()
+        total_sum, total_count = float(reduced[0]), float(reduced[1])
+        reduced_block = {}
+        for index, kind in enumerate(kinds):
+            entry_sum = float(reduced[2 + 2 * index])
+            entry_count = float(reduced[3 + 2 * index])
+            reduced_block[kind] = [entry_sum, int(round(entry_count))]
+        block = reduced_block
+        mean = total_sum / total_count if total_count else 0.0
+    else:
+        for entry in block.values():
+            entry[1] = int(entry[1])
+        mean = local_sum / len(local_rows) if local_rows else 0.0
+    return mean, block, len(local_rows)
 
 
 def step_union(step, train_rows, world, batch_rows) -> list:
@@ -1098,6 +1183,16 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--chunk-pad-power-of-two",
+        action="store_true",
+        help=(
+            "with --chunk-tokens or --chunk-rows, pad each chunk's forward "
+            "width up to the next power of two so attention shapes come from "
+            "a small closed set instead of each chunk's own longest row; "
+            "padding is masked out and position ids restart at zero"
+        ),
+    )
+    parser.add_argument(
         "--bucket-tokens",
         default="",
         help=(
@@ -1317,6 +1412,11 @@ def main() -> int:
         raise SystemExit("--lora-targets must name at least one linear layer")
     if not args.model.strip():
         raise SystemExit("--model must name a backbone model id or snapshot")
+    if args.chunk_pad_power_of_two and not (args.chunk_tokens or args.chunk_rows):
+        raise SystemExit(
+            "--chunk-pad-power-of-two needs --chunk-tokens or --chunk-rows; "
+            "it only shapes the chunked forward path"
+        )
     if args.bucket_list and (args.chunk_tokens or args.chunk_rows):
         raise SystemExit(
             "--bucket-tokens sets the grouping and padding; drop "
@@ -1759,23 +1859,22 @@ def main() -> int:
     stop_composition = None
     composition_counts = {}
     total_train = None
+    frozen_rows_this_rank = None
     if not args.eval_only:
         sample = train_rows[: args.frozen_loss_sample]
-        frozen_losses = []
-        for row in sample:
-            value = float(loss_of(row))
-            frozen_losses.append(value)
-            entry = frozen_block.setdefault(row.q_type, [0.0, 0])
-            entry[0] += value
-            entry[1] += 1
+        frozen_mean, frozen_block, frozen_rows_this_rank = (
+            frozen_reference_losses(
+                model, tokenizer, sample, code_ids, device, row_loss,
+                rank=args.rank, world=args.world, batch_rows=args.batch_rows))
         # The sample's identity, so the three arms' references can be shown
         # comparable rather than assumed to be: same plan, same order, same
-        # row ids in the same sequence.
+        # row ids in the same sequence. The hash and the row count describe
+        # the global sample, not the rank's shard.
         frozen_sample_ids_sha = hashlib.sha256(
             "\n".join(row.row_id for row in sample).encode()).hexdigest()
         frozen_sample_rows = len(sample)
         frozen_mean = check_shared_non_negative(
-            sum(frozen_losses) / len(frozen_losses), "frozen sample loss",
+            frozen_mean, "frozen sample loss",
             args.rank, args.world, device)
         print(f"rank {args.rank}: frozen sample loss {frozen_mean:.4f}", flush=True)
 
@@ -1825,6 +1924,7 @@ def main() -> int:
                 "chunk_tokens": args.chunk_tokens,
                 "chunk_rows": args.chunk_rows,
                 "chunk_ratio": args.chunk_ratio,
+                "chunk_pad_power_of_two": bool(args.chunk_pad_power_of_two),
                 "max_batch_tokens": args.max_batch_tokens,
                 "bucket_tokens": list(args.bucket_list),
             },
@@ -2150,6 +2250,13 @@ def main() -> int:
                     chunk_sizes.append([len(chunk) for chunk in chunks])
                     for index, chunk in enumerate(chunks):
                         real, padded = chunk_cost(chunk, token_counts)
+                        chunk_width = (
+                            widths[index] if widths
+                            else next_power_of_two_width(max(
+                                token_counts[id(row)] for row in chunk))
+                            if args.chunk_pad_power_of_two else None)
+                        if args.chunk_pad_power_of_two and not widths:
+                            padded = len(chunk) * chunk_width
                         if widths:
                             # A bucketed forward pays for the shape it
                             # presents, which is read from the tensor after
@@ -2167,8 +2274,7 @@ def main() -> int:
                         # this branch and the mix log were split to avoid.
                         if profile is None:
                             encoded = chunk_inputs(
-                                tokenizer, chunk, device,
-                                width=widths[index] if widths else None,
+                                tokenizer, chunk, device, width=chunk_width,
                                 pad_rows=args.batch_rows if widths else None)
                             if widths:
                                 presented = tuple(int(size) for size
@@ -2181,8 +2287,7 @@ def main() -> int:
                             synchronise(device)
                             started_phase = time.perf_counter()
                             encoded = chunk_inputs(
-                                tokenizer, chunk, device,
-                                width=widths[index] if widths else None,
+                                tokenizer, chunk, device, width=chunk_width,
                                 pad_rows=args.batch_rows if widths else None)
                             synchronise(device)
                             profile["tokenise"] += (time.perf_counter()
@@ -2575,6 +2680,7 @@ def main() -> int:
                 "tokens": args.chunk_tokens,
                 "rows": args.chunk_rows,
                 "length_ratio": args.chunk_ratio,
+                "pad_power_of_two": bool(args.chunk_pad_power_of_two),
                 "real_tokens_per_step": real_tokens,
                 "forwards_per_step": forwards_per_step,
                 "chunk_sizes": chunk_sizes,
@@ -2746,7 +2852,16 @@ def main() -> int:
                                   if device.startswith("cuda") else None),
                "frozen_sample_loss": frozen_mean,
                "frozen_sample_rows": frozen_sample_rows,
-               "frozen_sample_row_ids_sha256": frozen_sample_ids_sha}
+               "frozen_sample_row_ids_sha256": frozen_sample_ids_sha,
+               "frozen_reference": ({
+                   "implementation": "no_grad_batched_sharded_fp64_reduce",
+                   "batch_rows": args.batch_rows,
+                   "padding": "power_of_two_width",
+                   "shard_across_ranks": args.world > 1,
+                   "rows_this_rank": frozen_rows_this_rank,
+                   "sample_identity": "global first --frozen-loss-sample "
+                                       "train rows in plan order",
+               } if frozen_rows_this_rank is not None else None)}
 
     args.output.mkdir(parents=True, exist_ok=True)
     payload["weights_path"] = None

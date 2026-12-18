@@ -381,8 +381,9 @@ def test_full_ft_main_adapts_nothing_and_still_steps(tmp_path, monkeypatch):
     ])
     assert module.main() == 0
     assert adapted == [], "full fine-tuning must not inject a LoRA adapter"
-    # 2 frozen-sample rows + 3 steps of 2 rows on a 6-row plan.
-    assert fake.forwards == 8
+    # One batched forward for the 2 frozen-sample rows under no_grad, plus
+    # 3 training steps of 2 rows each on a 6-row plan.
+    assert fake.forwards == 7
 
 
 def test_full_ft_low_precision_uses_fp32_master_and_records_state(tmp_path,
@@ -420,8 +421,10 @@ def test_main_takes_the_shared_step_count_from_its_own_loop(tmp_path, monkeypatc
 
     10 rows over 4 ranks: rank 2 holds 2 rows. The shared count is 2 steps;
     a count derived from ``len(shard)`` would be 1. The fake model counts
-    forwards (2 frozen-sample rows + 2 steps x 2 rows), so a reversion changes
-    the number this test sees.
+    forwards: rank 2's shard of the 2-row frozen sample is empty (rows are
+    dealt ``sample[rank::world]``), so it issues 0 frozen forwards plus 2
+    steps x 2 rows, and a reversion to replicated frozen forwards would add
+    2 and change the number this test sees.
     """
     module = importlib.import_module("model.scripts.train_panel2_lora")
     records = [
@@ -438,8 +441,8 @@ def test_main_takes_the_shared_step_count_from_its_own_loop(tmp_path, monkeypatc
         "--plan-unpermuted-noul", "--frozen-loss-sample", "2",
     ])
     assert module.main() == 0
-    assert fake.forwards == 6, (
-        "two frozen-sample rows plus two steps of two rows")
+    assert fake.forwards == 4, (
+        "rank 2 has no frozen-sample rows plus two steps of two rows")
 
 
 def test_gradients_are_reduced_in_buckets_and_averaged(monkeypatch):
@@ -1369,8 +1372,8 @@ def test_a_resumed_leg_runs_only_the_remaining_steps(tmp_path, monkeypatch):
 
     Six rows at two per step is three steps. A leg that saved at step 1 and
     resumes with --start-step 1 and --max-steps 3 runs steps 2 and 3 only:
-    three forwards for the frozen sample head plus two steps of two rows is
-    six forwards, and a restart would make it eight.
+    one batched forward for the frozen sample head plus two steps of two rows
+    is five forwards, and a restart would make it seven.
     """
     module = importlib.import_module("model.scripts.train_panel2_lora")
     records = [
@@ -1398,7 +1401,7 @@ def test_a_resumed_leg_runs_only_the_remaining_steps(tmp_path, monkeypatch):
     fake = _fake_training_modules(module, monkeypatch)
     assert run(["--max-steps", "3", "--start-step", "1",
                 "--load-weights", str(weights)], tmp_path / "leg2") == 0
-    assert fake.forwards == 6, "two frozen-sample rows plus steps 2 and 3"
+    assert fake.forwards == 5, "one batched frozen forward plus steps 2 and 3"
     payload = json.loads((tmp_path / "leg2" / "shard_0.json").read_text())
     assert payload["start_step"] == 1
     assert payload["planned_step_range"] == [2, 3]
@@ -1838,6 +1841,337 @@ def test_the_step_gradient_does_not_depend_on_chunking():
     for name in singles:
         assert torch.allclose(singles[name], grouped[name], atol=1e-7,
                               rtol=1e-5), name
+
+
+def _old_frozen_reference(model, tokenizer, rows, code_ids, device):
+    """The pre-fix per-row frozen reference, kept as a test oracle.
+
+    One grad-enabled tokenize+forward per row, float() per row, Python sum.
+    """
+    import torch
+    from model.scripts.train_panel2_lora import (
+        code_tensor, prompt_of, target_loss,
+    )
+
+    losses, block = [], {}
+    for row in rows:
+        values = code_tensor(
+            model, tokenizer, prompt_of(row), row.codes, code_ids, device)
+        value = float(target_loss(values, row.gold, "onehot"))
+        losses.append(value)
+        entry = block.setdefault(row.q_type, [0.0, 0])
+        entry[0] += value
+        entry[1] += 1
+    return sum(losses) / len(losses), block
+
+
+def test_frozen_reference_matches_the_per_row_reference_without_grad():
+    """No-grad batched sharded frozen reference equals the old per-row loop.
+
+    Same global sample in plan order, same mean and same per-type block within
+    the declared tolerance; the model sees grad disabled, and batching rows of
+    different lengths does not change any row's loss because pads are masked.
+    """
+    import torch
+    from model.scripts.train_panel2_lora import (
+        frozen_reference_losses, target_loss,
+    )
+
+    model = _tiny_lm().eval()
+    tokenizer = _CharTokenizer()
+    rows = _batch_rows(6)
+    rows[1].q_type = "score"
+    rows[4].q_type = "score"
+    code_ids = {"+": 0, "-": 1}
+    row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
+
+    old_mean, old_block = _old_frozen_reference(model, tokenizer, rows,
+                                                code_ids, "cpu")
+
+    seen_grad = []
+
+    original_call = model.forward
+
+    def wrapped(*args, **kwargs):
+        seen_grad.append(torch.is_grad_enabled())
+        return original_call(*args, **kwargs)
+
+    model.forward = wrapped
+    mean, block, local_rows = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=0, world=1, batch_rows=2)
+    model.forward = original_call
+    assert seen_grad and not any(seen_grad), (
+        "the frozen reference must run under no_grad")
+    assert local_rows == len(rows)
+    assert mean == pytest.approx(old_mean, rel=1e-5, abs=1e-5)
+    assert set(block) == set(old_block)
+    for kind in old_block:
+        assert block[kind][1] == old_block[kind][1]
+        assert block[kind][0] == pytest.approx(old_block[kind][0],
+                                               rel=1e-5, abs=1e-5)
+
+    # batch_rows=1 (one forward per row) and batch_rows=6 (all in one) agree.
+    single, single_block, _ = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=0, world=1, batch_rows=1)
+    whole, whole_block, _ = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=0, world=1, batch_rows=6)
+    assert single == pytest.approx(whole, rel=1e-5, abs=1e-5)
+    for kind in block:
+        assert single_block[kind][1] == whole_block[kind][1]
+        assert single_block[kind][0] == pytest.approx(
+            whole_block[kind][0], rel=1e-5, abs=1e-5)
+
+
+def _frozen_shard_worker(rank, world, state_path, output_dir):
+    import pathlib
+    import torch
+    import torch.distributed as dist
+    from model.scripts.train_panel2_lora import (
+        frozen_reference_losses, target_loss,
+    )
+
+    torch.distributed.init_process_group(
+        "gloo", init_method=f"file://{state_path}.init",
+        rank=rank, world_size=world)
+    try:
+        saved = torch.load(state_path, weights_only=False)
+        model = _tiny_lm().eval()
+        model.load_state_dict(saved["state"])
+        tokenizer = _CharTokenizer()
+        rows = _batch_rows(6)
+        rows[1].q_type = "score"
+        rows[4].q_type = "score"
+        code_ids = {"+": 0, "-": 1}
+        mean, block, local_rows = frozen_reference_losses(
+            model, tokenizer, rows, code_ids, "cpu",
+            lambda row, value: target_loss(value, row.gold, "onehot"),
+            rank=rank, world=world, batch_rows=2)
+        pathlib.Path(output_dir, f"rank{rank}.json").write_text(json.dumps({
+            "mean": mean, "block": block, "local_rows": local_rows,
+        }))
+    finally:
+        torch.distributed.destroy_process_group()
+
+
+def _frozen_empty_shard_worker(rank, world, state_path, output_dir):
+    import pathlib
+    import torch
+    import torch.distributed as dist
+    from model.scripts.train_panel2_lora import (
+        frozen_reference_losses, target_loss,
+    )
+
+    torch.distributed.init_process_group(
+        "gloo", init_method=f"file://{state_path}.init",
+        rank=rank, world_size=world)
+    try:
+        saved = torch.load(state_path, weights_only=False)
+        model = _tiny_lm().eval()
+        model.load_state_dict(saved["state"])
+        tokenizer = _CharTokenizer()
+        # Fewer sample rows than ranks: ranks 2 and 3 have an empty shard.
+        rows = _batch_rows(2)
+        code_ids = {"+": 0, "-": 1}
+        mean, block, local_rows = frozen_reference_losses(
+            model, tokenizer, rows, code_ids, "cpu",
+            lambda row, value: target_loss(value, row.gold, "onehot"),
+            rank=rank, world=world, batch_rows=2)
+        pathlib.Path(output_dir, f"empty_rank{rank}.json").write_text(json.dumps({
+            "mean": mean, "block": block, "local_rows": local_rows,
+        }))
+    finally:
+        torch.distributed.destroy_process_group()
+
+
+def test_frozen_reference_handles_an_empty_local_shard(tmp_path):
+    """world > sample rows: empty ranks contribute zero and the mean survives."""
+    import torch
+    from model.scripts.train_panel2_lora import (
+        frozen_reference_losses, target_loss,
+    )
+
+    torch.manual_seed(0)
+    model = _tiny_lm().eval()
+    state_path = tmp_path / "state.pt"
+    torch.save({"state": model.state_dict()}, state_path)
+    tokenizer = _CharTokenizer()
+    rows = _batch_rows(2)
+    code_ids = {"+": 0, "-": 1}
+    row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
+    expected_mean, expected_block, _ = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=0, world=1, batch_rows=2)
+    (tmp_path / "state.pt.init").write_text("")
+    torch.multiprocessing.spawn(
+        _frozen_empty_shard_worker,
+        args=(4, str(state_path), str(tmp_path)), nprocs=4, join=True)
+    results = [json.loads((tmp_path / f"empty_rank{rank}.json").read_text())
+               for rank in range(4)]
+    assert [item["local_rows"] for item in results] == [1, 1, 0, 0]
+    for item in results:
+        assert item["mean"] == pytest.approx(expected_mean, rel=1e-5, abs=1e-5)
+        for kind in expected_block:
+            assert item["block"][kind][0] == pytest.approx(
+                expected_block[kind][0], rel=1e-5, abs=1e-5)
+            assert item["block"][kind][1] == expected_block[kind][1]
+
+
+def test_chunk_pad_power_of_two_gradients_match_the_serial_path():
+    """Power-of-two padded chunks give the same gradient as one-row forwards."""
+    import torch
+    from model.scripts.train_panel2_lora import (
+        chunk_code_logits, chunk_inputs, chunk_loss, next_power_of_two_width,
+        target_loss,
+    )
+
+    model = _tiny_lm()
+    tokenizer = _CharTokenizer()
+    rows = _batch_rows(6)
+    code_ids = {"+": 0, "-": 1}
+    nominal = 6
+
+    def gradients(chunks, padded):
+        model.zero_grad(set_to_none=True)
+        for chunk in chunks:
+            if padded:
+                prompts = [module.prompt_of(row) for row in chunk]
+                encoded = tokenizer(prompts, return_tensors="pt", padding=True,
+                                    add_special_tokens=False)
+                width = next_power_of_two_width(
+                    int(encoded["input_ids"].shape[1]))
+                inputs = chunk_inputs(tokenizer, chunk, "cpu", width=width,
+                                      encoded=encoded)
+                values = chunk_code_logits(model, tokenizer, chunk, code_ids,
+                                           "cpu", encoded=inputs)
+            else:
+                values = chunk_code_logits(model, tokenizer, chunk, code_ids,
+                                           "cpu")
+            loss = chunk_loss(
+                chunk, values,
+                lambda row, value: target_loss(value, row.gold, "onehot"),
+                nominal)
+            loss.backward()
+        return {name: parameter.grad.clone()
+                for name, parameter in model.named_parameters()}
+
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    singles = gradients([[row] for row in rows], False)
+    padded = gradients([rows[:2], rows[2:4], rows[4:]], True)
+    for name in singles:
+        assert torch.allclose(singles[name], padded[name], atol=1e-6,
+                              rtol=1e-4), name
+
+
+def test_frozen_reference_shards_across_ranks_to_the_same_mean(tmp_path):
+    """world=2 shards rows and fp64-reduces to world=1's mean and block."""
+    import torch
+    from model.scripts.train_panel2_lora import (
+        frozen_reference_losses, target_loss,
+    )
+
+    torch.manual_seed(0)
+    model = _tiny_lm().eval()
+    state_path = tmp_path / "state.pt"
+    torch.save({"state": model.state_dict()}, state_path)
+    tokenizer = _CharTokenizer()
+    rows = _batch_rows(6)
+    rows[1].q_type = "score"
+    rows[4].q_type = "score"
+    code_ids = {"+": 0, "-": 1}
+    row_loss = lambda row, value: target_loss(value, row.gold, "onehot")
+    expected_mean, expected_block, _ = frozen_reference_losses(
+        model, tokenizer, rows, code_ids, "cpu", row_loss,
+        rank=0, world=1, batch_rows=2)
+
+    (tmp_path / "state.pt.init").write_text("")
+    torch.multiprocessing.spawn(
+        _frozen_shard_worker, args=(2, str(state_path), str(tmp_path)),
+        nprocs=2, join=True)
+    first = json.loads((tmp_path / "rank0.json").read_text())
+    second = json.loads((tmp_path / "rank1.json").read_text())
+    assert first["local_rows"] + second["local_rows"] == len(rows)
+    assert first["local_rows"] == 3 and second["local_rows"] == 3
+    for result in (first, second):
+        assert result["mean"] == pytest.approx(expected_mean,
+                                               rel=1e-5, abs=1e-5)
+        assert set(result["block"]) == set(expected_block)
+        for kind in expected_block:
+            assert result["block"][kind][1] == expected_block[kind][1]
+            assert result["block"][kind][0] == pytest.approx(
+                expected_block[kind][0], rel=1e-5, abs=1e-5)
+    assert first["block"] == second["block"], (
+        "every rank must hold the same global per-type block")
+
+
+def test_chunk_pad_power_of_two_changes_padding_not_losses(tmp_path,
+                                                           monkeypatch):
+    """Power-of-two chunk width changes the padded cost, not the step losses.
+
+    lr 0 makes the step losses a pure function of the padded forward's masked
+    logits. The power-of-two arm pads a chunk's width above its longest row,
+    so its recorded padded cost must be strictly larger than the shipped
+    per-row cost, while the losses match within tolerance.
+    """
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    records = [
+        _record(f"corpus:q{index}", option, 1 if option == 0 else 0, "choice",
+                CHOICE_PREFIX,
+                f"Option {option}." + "w" * (index + 1), 2)
+        for index in range(4) for option in (0, 1)
+    ]
+    plan = _write(tmp_path, records)
+    _fake_training_modules(module, monkeypatch)
+
+    def run(name, extra):
+        out = tmp_path / name
+        argv = [
+            "train_panel2_lora.py", "--plan", str(plan),
+            "--output", str(out), "--world", "1", "--device", "cpu",
+            "--lr", "0", "--epochs", "1", "--batch-rows", "2",
+            "--plan-unpermuted-noul", "--frozen-loss-sample", "1",
+            "--phase-profile", "2",
+        ] + extra
+        monkeypatch.setattr(sys, "argv", argv)
+        assert module.main() == 0
+        payload = json.loads((out / "shard_0.json").read_text())
+        profile = json.loads((out / "phase_profile_rank0.json").read_text())
+        return payload, profile
+
+    shipped, shipped_profile = run("shipped", [])
+    padded, padded_profile = run("padded", [
+        "--chunk-rows", "2", "--chunk-tokens", "1000000",
+        "--chunk-ratio", "1.0", "--chunk-pad-power-of-two",
+    ])
+    assert padded["step_losses"] == pytest.approx(
+        shipped["step_losses"], rel=1e-6, abs=1e-6)
+    assert padded_profile["chunking_this_rank"]["pad_power_of_two"] is True
+    assert shipped_profile["chunking_this_rank"]["pad_power_of_two"] is False
+    padded_meta = json.loads(
+        (tmp_path / "padded" / "metrics_rank0.jsonl").read_text().splitlines()[0])
+    shipped_meta = json.loads(
+        (tmp_path / "shipped" / "metrics_rank0.jsonl").read_text().splitlines()[0])
+    assert padded_meta["meta"]["batch"]["chunk_pad_power_of_two"] is True
+    assert shipped_meta["meta"]["batch"]["chunk_pad_power_of_two"] is False
+    assert sum(padded_profile["padded_cost_this_rank"]) > sum(
+        shipped_profile["padded_cost_this_rank"])
+    assert all(
+        width & (width - 1) == 0
+        for width in padded_profile["padded_cost_this_rank"]
+        if width)
+
+
+def test_chunk_pad_power_of_two_requires_chunk_flags(tmp_path, monkeypatch):
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    monkeypatch.setattr(sys, "argv", [
+        "train_panel2_lora.py", "--plan", str(tmp_path / "plan.jsonl"),
+        "--output", str(tmp_path / "out"), "--world", "1", "--device", "cpu",
+        "--chunk-pad-power-of-two",
+    ])
+    with pytest.raises(SystemExit, match="--chunk-pad-power-of-two needs"):
+        module.main()
 
 
 def test_a_later_row_cannot_change_an_earlier_rows_logits():
