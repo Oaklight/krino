@@ -84,7 +84,7 @@ gate and every row that names a `benchmark_family`. `screen` clusters rows (exac
 duplicates, plus intake `cluster_id` hints, merged), rejects exact duplicates
 (first in candidate order wins, also against `--known-manifest`), and
 quarantines a whole cluster that holds a protected hash. Near-duplicate clusters
-stay whole; they are not thinned.
+stay whole; they are not thinned. `screen` refuses an empty protected-hash list because it would protect nothing. `--allow-unprotected` overrides this, and the manifest then records `unprotected: true`.
 
 ## Split and protected evaluation
 
