@@ -397,6 +397,40 @@ def approx_tokens(rec: dict) -> int:
     return max(1, len(text) // 4)
 
 
+LENGTH_BINS = 8
+
+
+def length_edges(rows: list[dict], bins: int = LENGTH_BINS) -> list[int]:
+    """Quantile edges of the length proxy over ``rows``."""
+    lengths = sorted(approx_tokens(r) for r in rows)
+    return [lengths[len(lengths) * i // bins] for i in range(1, bins)]
+
+
+def stratum_of(rec: dict, edges: list[int]) -> tuple[str, int]:
+    length = approx_tokens(rec)
+    return (question_of(rec)["type"], sum(length >= e for e in edges))
+
+
+def draw_strata(
+    pool: list[dict],
+    strata: Counter,
+    edges: list[int],
+    seed: int,
+    tag: str,
+) -> list[dict]:
+    """Seeded draw of ``strata[(type, bin)]`` rows from each stratum."""
+    buckets: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    for rec in pool:
+        buckets[stratum_of(rec, edges)].append(rec)
+    picked: list[dict] = []
+    for key, want in sorted(strata.items()):
+        ranked = sorted(buckets.get(key, []), key=lambda r: _rank(seed, tag, r["id"]))
+        if len(ranked) < want:
+            raise ValueError(f"arm {tag!r} needs {want} rows in {key}, pool has {len(ranked)}")
+        picked.extend(ranked[:want])
+    return sorted(picked, key=lambda r: _rank(seed, tag + ":order", r["id"]))
+
+
 def matched_arms(
     train_pool: list[dict], budget_rows: int, seed: int, batch_rows: int, world: int
 ) -> dict:
@@ -409,8 +443,8 @@ def matched_arms(
     * ``gold_teacher``           the identical rows plus teacher soft targets.
 
     The last two share one row set, so their difference is the teacher signal.
-    The first shares the type quota and budget, so its difference from the
-    second is coverage.  All arms use the same rows, steps and seed; candidate
+    The first shares the (type, length-bin) counts, so rows, steps and token
+    totals match and its difference from the second is coverage.  All arms use the same rows, steps and seed; candidate
     order is the plan's per-row permutation
     (``model.src.plan_rows.permute_options``), not corpus order.
     """
@@ -420,9 +454,18 @@ def matched_arms(
             f"teacher-present eligible rows {len(teacher_pool)} < budget {budget_rows}"
         )
     quota = type_quota(teacher_pool, budget_rows)
+    teacher_rows = draw_rows(teacher_pool, quota, seed, "teacher_rows")
+    # Length strata come from the teacher arm's own rows, so the other arm
+    # draws the same (type, length-bin) counts and the token totals match.
+    edges = length_edges(teacher_rows)
+    # Rows longer than anything in the teacher arm would all fall in the top
+    # bin and break the token match, so they are not eligible for this draw.
+    max_len = max(approx_tokens(r) for r in teacher_rows)
+    comparable_pool = [r for r in train_pool if approx_tokens(r) <= max_len]
+    strata = Counter(stratum_of(r, edges) for r in teacher_rows)
     chosen = {
-        "gold_only_all": draw_rows(train_pool, quota, seed, "gold_only_all"),
-        "gold_only_teacher_rows": draw_rows(teacher_pool, quota, seed, "teacher_rows"),
+        "gold_only_all": draw_strata(comparable_pool, strata, edges, seed, "gold_only_all"),
+        "gold_only_teacher_rows": teacher_rows,
     }
     chosen["gold_teacher"] = chosen["gold_only_teacher_rows"]
     per_step = batch_rows * world

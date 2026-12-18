@@ -199,6 +199,16 @@ def test_matched_arms_share_quota_rows_and_steps():
     assert arms["gold_only_all"]["teacher_present"] < 60
 
 
+def test_matched_arms_match_token_totals():
+    pool = make_pool(600)
+    for i, rec in enumerate(pool):
+        # teacher rows short, the rest long: a type-only draw would overshoot
+        rec["state"] = rec["state"] + (" w" * 5 if rec.get("teacher_probs") else " word" * 400)
+    arms = go.matched_arms(pool, 120, 1, 4, 2)["arms"]
+    ratio = arms["gold_only_all"]["proxy_token_ratio_vs_teacher_rows"]
+    assert 0.9 < ratio < 1.1
+
+
 def test_matched_arms_are_seed_reproducible_and_seed_sensitive():
     pool = make_pool(300)
     a = go.matched_arms(pool, 60, 1, 4, 2)["arms"]
