@@ -27,7 +27,7 @@ Command shape: clean archive `main@3346f71`, `CUDA_VISIBLE_DEVICES=0`, `train_pa
 
 ## 3. Bounded non-preregistered 4-GPU LoRA smoke (GPUs 0-3)
 
-Both smokes are explicitly **non-preregistered** world=4/batch_rows=8 runs (effective 32 rows/step), labelled smoke only; they are not the feasibility gate for the registered world=8/batch_rows=8/steps=303 arm. `--model Qwen/Qwen3-Reranker-0.6B`, LoRA last 8 blocks rank 16 alpha 32 on `q_proj,k_proj,v_proj,o_proj`, lr 3e-5, seed 42, epoch 1, `max_row_tokens=4096`, `--no-stop-on-loss-rise`, `--lora-preflight` not used.
+Both smokes are explicitly **non-preregistered** world=4/batch_rows=8 runs (effective 32 rows/step), labelled smoke only; they are not the feasibility gate for the registered world=8/batch_rows=8/steps=303 arm. `--model Qwen/Qwen3-Reranker-0.6B`, LoRA last 8 blocks rank 16 alpha 32 on `q_proj,k_proj,v_proj,o_proj`, lr 3e-5, seed 42, epoch 1, `max_row_tokens=4096`, `--no-stop-on-loss-rise`.
 
 | run | UTC start/end | wall | GPU-h | steps | step elapsed | peak GiB | loss | grad_norm | other |
 |---|---|---:|---:|---:|---|---:|---|---|---|
@@ -64,7 +64,7 @@ The clean archive runs above record `git.commit = unresolved` in `RunLogger` met
 - Host CPU/CUDA-hidden tests: `135 passed` on fixed commit `180bbdf` (PR #412); materializer direct invocation LoRA/full-FT smoke: `probe max |logit difference| = 0.000000`, `verified: true` both.
 - Full-FT memory preflight on GPU 0: passed (`max_memory_allocated` 12.278 GiB / reserved 15.283 GiB; step 7.896 s; exit 0).
 - 4-GPU LoRA smoke 1-step and 3-step: exited 0; JevBench 462 order-items scored; steady step ~11.5 s; artifacts recorded on host.
-- Full rerun: `未开始` — blocked on this amended preregistration merging, CI green, clean pinned checkout and all-8-GPU idle/no-peer window. No staged/full experiment has been launched; no push.
+- Full rerun: `未开始` — blocked on this amended preregistration merging, CI green, clean pinned checkout and all-8-GPU idle/no-peer window. No staged/full experiment has been launched.
 
 ## Status
 
