@@ -141,6 +141,8 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `55-dataset-lineage-reconstruction.md` | 2026-12-17 | why each dataset was created, which question/run used it, what was validated (owner-control labels; no new data) | current |
 | `56-coverage-gaps.md` | 2026-12-17 | multidimensional coverage report: HF/lock/mirror, task representation/diversity, experiment utilization; true vs metadata vs untested gaps | current |
 | `63-storage-reconciliation.md` | 2026-12-17 | host/path/hash inventory, canonical v1/v2 split discrepancy, storage plan and correction that listwise includes noul since #264 | current |
+| `66-canonical-freeze-and-data-governance.md` | 2026-12-18 | P0 canonical freeze (v1 8eb3b2a4, v2 c4c07861), split-drift migration map, heldout hash update, authoritative store and verified mirror | current |
+| `66-data-storage-runbook.md` | 2026-12-18 | operations runbook for the content-addressed two-way data store, conflict quarantine, verification and metadata publication | current |
 
 ## Numbering collisions
 

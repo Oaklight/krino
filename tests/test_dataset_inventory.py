@@ -214,3 +214,35 @@ def test_cli_exit_codes(tmp_path: Path):
     bad["groups"]["demo"]["verdict"] = "nope"
     licence_path.write_text(json.dumps(bad))
     assert check.main(args) == 1
+
+
+def test_complete_derived_manifest_and_lock_scope():
+    from scripts import build_derived_manifest as build
+
+    lock = _load("data/hf.lock")
+    lock_sha = hashlib.sha256((REPO_ROOT / "data/hf.lock").read_bytes()).hexdigest()
+    derived = _load("data/derived.manifest.json")
+    scope = _load("data/lock.scope.json")
+    assert derived["schema"] == build.DERIVED_SCHEMA
+    assert derived["complete"] is True
+    expected = sorted(k for k in lock["files"] if k.startswith("derived/"))
+    got = [entry["remote"] for entry in derived["files"]]
+    assert got == expected
+    assert len(got) == 39
+    for entry in derived["files"]:
+        spec = lock["files"][entry["remote"]]
+        assert entry["sha256"] == spec["sha256"]
+        assert entry["bytes"] == spec["bytes"]
+        assert entry["local"] == spec["local"]
+    errors, warnings = check.compare_derived_manifest(derived, lock)
+    assert errors == [] and warnings == []
+
+    assert scope["schema"] == build.SCOPE_SCHEMA
+    assert scope["lock_sha256"] == lock_sha
+    assert scope["entries"] == 273 == len(scope["files"]) == len(lock["files"])
+    assert scope["remote_not_locked_count"] == 7 == len(scope["remote_not_locked"])
+    pairs = [
+        (entry["remote"], entry["sha256"], entry["bytes"]) for entry in scope["files"]
+    ]
+    assert scope["entries_sha256"] == build._canonical_sha(pairs)
+    assert {entry["remote"] for entry in scope["files"]} == set(lock["files"])
