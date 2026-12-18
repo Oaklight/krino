@@ -3,7 +3,7 @@
 **Status:** 已完成; no data generated and no training launched. **Issues:**
 #207, #229, #234, #247, #377. **PRs:** none yet.
 
-Machine-readable copy: `research/56-coverage-gaps.json`. Companion:
+Machine-readable copy: `research/67-coverage-gaps.json`. Companion:
 `research/54-dataset-inventory.md` (identity/fingerprints) and
 `research/55-dataset-lineage-reconstruction.md` (why/use/validation).
 

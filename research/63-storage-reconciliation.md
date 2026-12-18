@@ -2,7 +2,7 @@
 
 **Status:** 已完成 for the metadata, documentation and test corrections below; no data was copied to the workstation, moved, regenerated or deleted, and no GPU job was run. **Issues:** #377 and the data-governance follow-up. **PRs:** none yet.
 
-Machine-readable companions: `research/54-dataset-inventory.json`, `research/55-dataset-lineage.json`, `research/56-coverage-gaps.json`, `research/247-ability-coverage.json`.
+Machine-readable companions: `research/54-dataset-inventory.json`, `research/55-dataset-lineage.json`, `research/67-coverage-gaps.json`, `research/247-ability-coverage.json`.
 
 This note records the reconciliation of the dataset audit branch
 (`docs/dataset-coverage-audit-2026-12-17`, commit `24918c8c11c4a8dfe810b9199c8e575c342398eb`)
@@ -25,7 +25,7 @@ documented roots or use the sanitised prefixes `$HOME/krino-cpu` (CPU host),
 - The audit branch `docs/dataset-coverage-audit-2026-12-17` has one commit,
   `24918c8c11c4a8dfe810b9199c8e575c342398eb`, on top of `eb57d0c`.
 - The workstation checkout's uncommitted audit files (`data/hf.lock`,
-  `research/README.md`, `research/54-*`, `research/55-*`, `research/56-*`,
+  `research/README.md`, `research/54-*`, `research/55-*`, `research/67-coverage-gaps.*`,
   `scripts/check_dataset_inventory.py`, `tests/test_dataset_inventory.py`)
   are byte-identical to the files in `24918c8`. They were left untouched in
   the main worktree.
@@ -189,12 +189,12 @@ Changes made:
   prediction input sha256 `b12f5c0d…`).
 - `research/247-ability-coverage.md`, `research/54-dataset-inventory.md/.json`,
   `research/55-dataset-lineage-reconstruction.md/.json`,
-  `research/56-coverage-gaps.md/.json`, `research/09-answerable-head-integration.md`,
+  `research/67-coverage-gaps.md/.json`, `research/09-answerable-head-integration.md`,
   `research/48-near-duplicate-remediation.md`, `research/00-work-history.md`:
   corrected the trainer claims and updated the coverage tables, the v2
   eligibility figures (answerable v2: listwise 228,520 including held-out /
   222,809 training rows; pairwise 120,992 / 117,733), the mirror status and the
-  storage findings. `research/56` note 1 still contains the original
+  storage findings. `research/67` note 1 still contains the original
   "listwise/pairwise" wording only where it now explicitly distinguishes the
   two trainers.
 
