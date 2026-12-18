@@ -137,16 +137,79 @@ python -m model.scripts.summarize_joint_r1r3 OUT
 python -m model.scripts.bench_joint_r1r3_gpu --output OUT.json
 ```
 
-Real data: `--data-jsonl TRAIN --data-sha256 SHA --eval-jsonl EVAL --eval-sha256 SHA
---clean-whitelist W.json.gz --whitelist-set NAME --whitelist-sha256 SHA`
-(decision-v1 JSONL with hard gold and `metadata.teacher_probs`). No converter from
-`TypedQuestion` is written; the item set is still to be decided with the leakage
-audit.
+Real data: build the pool and eval file on the CPU host, then pass them pinned.
+
+```bash
+# CPU host, stdlib only: converts, filters and writes train.jsonl, eval.jsonl, build_manifest.json
+python -m model.scripts.build_decision_v1_real --corpus C --corpus-sha256 SHA --plan P --plan-sha256 SHA \
+    --xcheck-plan X --xcheck-plan-sha256 SHA --whitelist W.json.gz --whitelist-sha256 SHA \
+    --whitelist-set evalplan_val_nonsynthetic --out-dir NEW_DIR --require-teacher
+# GPU host, one GPU
+python -m model.scripts.run_joint_r1r3 --arms r1 r2 r2_kl r3 --steps 600 --lr-head 1e-4 --lr-marker 1e-4 \
+    --seed 42 --out-root OUT --data-jsonl NEW_DIR/train.jsonl --data-sha256 SHA \
+    --eval-jsonl NEW_DIR/eval.jsonl --eval-sha256 SHA --clean-whitelist W.json.gz \
+    --whitelist-sha256 SHA --whitelist-set evalplan_val_nonsynthetic
+python -m model.scripts.summarize_joint_r1r3 OUT [W_CD.json.gz SHA evalplan_val_nonsynthetic]
+```
+
+## Exploratory pool (real data)
+
+Scope, agreed with the leakage review: the training pool is the **usable rows of
+`plan_a20k` only**, and the eval set is the row whitelist's
+`evalplan_val_nonsynthetic`. Nothing here speaks about the wider canonical pool,
+JevBench, the authored holdout or the abstention instrument (none were run), and
+nothing here is a formal P2 result.
+
+Conversion (`data/decision_v1_convert.py`, one rule per type, no fallbacks):
+
+* `choice` -> candidates are `question.criteria` values in file order, gold is the
+  key named by `label`. `noul` -> candidates `["yes", "no"]`; `typed_decisions`
+  stores its label as the string `"true"`/`"false"`, which is accepted exactly.
+* `score` rows are not converted (an ordinal level is not a choice among
+  candidates, and its metric differs). 3,570 of 19,392 pool rows.
+* Context is `state` then `instructions`; the collator left-truncates, so the
+  question survives truncation.
+* Teacher: the recorded `teacher_probs["jev"]`, kept only if its keys equal the
+  option keys, every value is finite and >= 0, and the sum is within 0.005 of 1.
+  A missing or malformed vector is never filled from the gold.
+* Items with duplicate candidate texts are dropped (12 train, 7 eval).
+
+The pool needs a teacher on every row so all four arms train on identical rows
+(r2_kl cannot train without one). That keeps 7,841 of the 15,810 convertible rows
+(4,663 choice, 3,178 noul). Rows with no recorded teacher (7,969: `synthetic`
+4,713, `apigen_*` 2,526, `typed_decisions` 730) are excluded, so this pool is
+benchmark-source rows, not the plan's mixture: 44 `synthetic` rows survive. A
+conclusion drawn here does not carry to the synthetic and apigen share of the plan.
+Teacher quality: the teacher's argmax equals gold on 78.4% of choice rows (3,656
+of 4,663) and 83.5% of noul rows (2,655 of 3,178). It is a recorded Jev output,
+not a gold copy, and is wrong about one row in five. Training on it (r2_kl)
+therefore also trains on its errors; the KL arm tests exactly that.
+
+Pins (CPU host copies match the audit's pins): canonical v2 `c4c07861…`,
+`plan_a20k` `e191cd4c…`, evaluation plan `6388641e…`, whitelist (decompressed)
+`87abb093…`, cluster-disjoint whitelist `f182424a…`. Built outputs:
+`train.jsonl` sha256 `b003cc84b5b8f3fc12b0528991059b83f2bc303abc81d7c5a6ca2d4651ba988c`
+(7,841 rows), `eval.jsonl` sha256 `8a24c1ecdddc2924f5b887ddbd2dc92760bd6557d631086ca752661c4ec31854`
+(5,667 rows: 3,285 choice, 2,382 noul; 858 score rows and 7 duplicate-candidate
+rows not converted). The builder asserts that no eval id is in the plan pool or in
+the evaluation plan's train usable rows (69,644), and both counts are 0.
+Further filter at run time: items whose candidates leave under 128 of the 1,024
+tokens for context are dropped identically for every arm (train 26, eval 16);
+376 kept train rows and 17 eval rows still have context truncated.
+
+Two data observations: the pool contains at least one pair of rows with identical
+content under different ids (the in-pool integrity check trips on 4 of 5 salts
+tried; the pilot used a salt that passes); and 865 whitelisted ids are not in the
+eval file (score rows and the filters above).
 
 ## Evidence so far
 
-Tests: `tests/test_joint_r1r3.py` (27 tests, CPU, stub backbone) plus the 43
-existing decision-v1 tests. Checks that each guard fails when disabled (mutation
+Tests: the targeted run of `tests/test_joint_r1r3.py` (CPU, stub backbone),
+`tests/test_decision_v1_convert.py` (28, torch-free: converter, builder, position
+prior) and the 43 existing decision-v1 tests gives 100 passed. The converter and
+builder guards were mutation-checked, 8 of 8 caught (teacher vector order, noul
+index, duplicate candidates, teacher sum check, malformed teacher, eval-overlap
+check, split filter, input pin). Checks that each guard fails when disabled (mutation
 run): marker rows ignored, alignment check off, permutation keeping the old gold
 index, gate trusting the fixture, whitelist-leak check off, frozen backbone left
 trainable. One mutation survived by design: the second padding mask in
@@ -180,27 +243,112 @@ tokenisation or collation). Against the goal doc's "<100 ms per question at 2K
 tokens on one H100" gate the readout path has large headroom; this is not a
 claim about end-to-end serving latency.
 
+## Exploratory real-data results (two seeds)
+
+Population: 5,651 whitelisted `evalplan_val_nonsynthetic` rows (3,269 choice, 2,382
+noul), and the 1,264-row cluster-disjoint subset of it. Training: 600 steps, batch
+16 (9,600 rows, about 1.2 epochs of the 7,815 kept pool rows), `lr_head` =
+`lr_marker` = `lr_lora` = 1e-4, same row order for every arm, seeds 42 and 43,
+code commit a777038 (exported tree, not a dirty copy). Full numbers:
+`model/experiments/joint_r1r3_exploratory_results.json`. Exploratory, one pool,
+not a formal P2 result.
+
+| Arm | acc s42 | acc s43 | mean | acc on cluster-disjoint (s42 / s43) | NLL (s42 / s43) |
+|---|---|---|---|---|---|
+| r1 | 0.4357 | 0.4332 | 0.4344 | 0.5617 / 0.5372 | 1.244 / 1.248 |
+| r2 | 0.4594 | 0.4661 | 0.4627 | 0.5269 / 0.5372 | 1.221 / 1.227 |
+| r2_kl | 0.4465 | 0.4261 | 0.4363 | 0.5514 / 0.5514 | 1.220 / 1.283 |
+| r3 | 0.5082 | 0.4845 | 0.4964 | 0.6068 / 0.5546 | 1.145 / 1.163 |
+| position prior (control) | 0.4226 | | | | |
+
+The position prior predicts, per (type, candidate count), the position that is most
+often gold in the training pool (`model.scripts.position_prior_baseline`): all 0.4226,
+choice 0.2924, noul 0.6012. On choice rows the arms reach 0.30 (r1), 0.35 (r2),
+0.33-0.34 (r2_kl) and 0.39-0.40 (r3); on noul rows 0.56-0.66, so the noul
+accuracy of r1, r2 and r2_kl is within about 4 pp of "always yes-majority".
+
+Paired differences (a - b, 95% bootstrap CI over eval items; it does not cover
+training-seed variance):
+
+| Pair | full set s42 | full set s43 | cluster-disjoint s42 | cluster-disjoint s43 |
+|---|---|---|---|---|
+| r2 - r1 | +2.4 [+0.7, +4.1] | +3.3 [+2.0, +4.6] | -3.5 [-7.4, +0.2] | 0.0 [-1.9, +1.9] |
+| r3 - r2 | +4.9 [+3.4, +6.3] | +1.8 [+0.6, +3.0] | +8.0 [+4.6, +11.7] | +1.7 [+0.2, +3.4] |
+| r2_kl - r2 | -1.3 [-2.7, +0.2] | -4.0 [-5.4, -2.7] | +2.5 [-1.3, +6.0] | +1.4 [-0.2, +3.2] |
+
+Seed band: two seeds is not enough for a standard deviation, but the same arm moved
+by up to 2.4 pp between seeds (r3 0.508 vs 0.485, r2_kl 0.447 vs 0.426; r1 and r2
+moved 0.3 and 0.7 pp), and the r3 - r2 gap moved from +4.9 to +1.8 pp. Differences
+below about 2-3 pp are therefore not resolved by this matrix.
+
+Order checks (reversed candidates, all arms and seeds): the argmax flips on 66-81% of
+items and accuracy under reversal falls to 0.34-0.38. Order-averaged accuracy
+(original, reversed, shuffled) is 0.38-0.44, about the position prior (0.42). r3
+flips least in seed 42 (0.66) but not in seed 43 (0.76), so there is no evidence
+that LoRA fixes order dependence.
+
+Run cost: each arm trained 600 steps in 170-420 s on one GPU (r1 ran first and its
+421 s includes cold start; do not read it as a speed difference), peak 27.8 GiB
+(30.4 GiB r3), scoring about 3 min per arm. Pilot for the learning rate: online
+training loss of r2 for 300 steps at 3e-4, 1e-4 and 3e-5 gave last-100 means 1.244,
+1.250 and 1.253 against a chance NLL of 1.272, so every rate left the frozen readout
+barely below chance in 300 steps. 1e-4 was kept. The pre-stated tie rule (lower rate
+within 0.01) would have picked 3e-5; it was overridden because the 3e-5 curve lagged
+(mean 1.370 vs 1.335 over steps 100-200). No scored set was used for this choice.
+The rate was tuned on r2 only and applied to all arms, which may favour the head
+arms over r1.
+
+## Hypotheses against the declared rules
+
+* **H1 head (r2 vs r1).** Declared expectation: no difference. Result: r2 is 2.4 and
+  3.3 pp above r1 on the full set (CIs exclude 0), driven by choice rows (r2 0.35 vs
+  r1 0.30; noul is flat or lower). On the cluster-disjoint subset, which is 80%
+  noul, the sign is -3.5 then 0.0 pp. Reading: the global-context head helps on
+  multi-candidate choice, not on yes/no. Two seeds, one eval-item CI; the
+  full-set gain is above the observed seed band only barely. Not settled.
+* **H2 adaptation (r3 vs r2).** Declared expectation: r3 > r2. Result: positive in
+  all four comparisons (+4.9, +1.8 full; +8.0, +1.7 cluster-disjoint), each CI
+  excluding 0, magnitude not stable across seeds. Supported in sign, not in size.
+* **H3 teacher targets (r2_kl vs r2).** Declared expectation: no accuracy gain.
+  Result: no gain; -1.3 and -4.0 pp on the full set (the second excludes 0), +2.5
+  and +1.4 pp on the cluster-disjoint subset (CIs include 0 in 3 of 4). ECE was
+  higher for r2_kl in both seeds (0.055, 0.088 vs 0.040, 0.053). The teacher agrees
+  with gold on 78-84% of rows, so training on it also trains on its errors. No
+  calibration control was run.
+* **H4 order sensitivity.** Declared expectation: flip rate well above 0. Result:
+  66-81%, far above the expectation, and order-averaged accuracy is near the position
+  prior. This is the largest finding: with candidate order fixed during training,
+  the single-pass readout mostly keys on position. A candidate-order-shuffled training
+  arm is the obvious next experiment; it was not run.
+* **Other.** None of the pre-registered branches covered "effect sign depends on
+  the population" (H1) or "effect size not stable across seeds" (H2, H3); both are
+  reported as observed, without picking the more favourable population.
+
 ## Not done / gates
 
-* No arm metrics of any kind on real data. The whitelist is now available, but
-  comparison also needs a decision-v1 conversion of real items (train pool and
-  eval rows carrying the whitelist's ids) and permission to train beyond the
-  smoke. Neither exists yet.
-* No real-data item set or converter; no real teacher distribution.
-* Single seed; no run-to-run band (Track A's full-FT note puts it near 0.5 pp
-  val, so a one-seed arm difference below that is not interpretable).
-* No formal P2 and no full training were launched.
-* Not compared against Track A2's panel-2 readout (a different architecture on
-  the Reranker checkpoint); this matrix does not duplicate it.
+* No formal P2, no full training, no JevBench or authored-holdout run, nothing pushed
+  or merged. JevBench and authored need their own converters and are not in this
+  pool's scope.
+* Claims are limited to: this pool (7,841 benchmark-source rows of `plan_a20k` with
+  a recorded teacher; 44 synthetic rows, no apigen), this eval set, two seeds, 600
+  steps, one learning rate tuned on r2.
+* The cluster-disjoint subset is mostly noul (1,017 of 1,267 whitelisted rows), so
+  it measures yes/no more than choice.
+* The leakage review reports that the formal-P2 primary population itself fails the
+  zero-tolerance gate against `plan_a20k` (1,052 of 9,923 rows flagged). These
+  exploratory numbers must not be compared with a formal P2 number.
+* Not compared against Track A2's panel-2 readout (a different architecture on the
+  Reranker checkpoint); this matrix does not duplicate it.
+* Needed before any stronger claim: more seeds (the band above is two points), an
+  order-shuffled training arm, an lr sweep per arm, and a teacher calibration
+  control.
 
 ## Hypotheses and decision rules (declared before any real-data run)
 
-No arm has been trained on real data, so there are **no accuracy metrics for
-these hypotheses**; the only measured numbers are the smoke and latency results
-above. The rules below are fixed now so that the first exploratory run cannot be
-read post hoc. All comparisons are paired, inside one whitelist set, on hard-gold
-accuracy, with exact McNemar and a paired bootstrap CI; NLL and ECE are
-secondary; one seed.
+These were fixed before the first real-data run; the outcomes are in the section
+above. All comparisons are paired, inside one whitelist set, on hard-gold accuracy
+with a paired bootstrap CI; NLL and ECE are secondary. (The exact McNemar test named
+in the first draft was not computed; the bootstrap CI and the discordant counts were.)
 
 * **H1 head (r2 vs r1).** The frozen backbone's `[CEND]` states already carry
   what a linear readout needs, so global context adds little. Expectation: no

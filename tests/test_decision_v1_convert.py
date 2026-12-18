@@ -265,3 +265,16 @@ def test_noul_string_labels_from_typed_decisions():
     t, _, _ = convert_row(_noul(label="true"))
     f, _, _ = convert_row(_noul(label="false"))
     assert (t.target["index"], f.target["index"]) == (0, 1)
+
+
+def test_position_prior_baseline_uses_train_majority_position_only():
+    from model.scripts.position_prior_baseline import position_prior_accuracy
+
+    def mk(i, gold, n=3):
+        return DecisionV1Item(f"i{i}", "ctx", [f"c{k}" for k in range(n)], {"type": "hard_choice", "index": gold})
+
+    train = [mk(0, 2), mk(1, 2), mk(2, 0)]  # majority gold position for 3 candidates is 2
+    evals = [mk(10, 2), mk(11, 2), mk(12, 0), mk(13, 1)]
+    assert position_prior_accuracy(train, evals)["all"] == {"n": 4, "accuracy": 0.5}
+    # a (type, n_candidates) cell unseen in training falls back to position 0, never to eval labels
+    assert position_prior_accuracy(train, [mk(20, 1, n=4), mk(21, 0, n=4)])["all"]["accuracy"] == 0.5
