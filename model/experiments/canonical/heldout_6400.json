@@ -1,7 +1,9 @@
 {
  "name": "canonical-heldout-6400",
  "corpus": "data/canonical/krino-canonical-243366.jsonl",
- "corpus_sha256": "07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53",
+ "corpus_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+ "selection_corpus_sha256": "07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53",
+ "corpus_sha256_note": "The frozen ids and clusters were selected from pre-#260 v1 (07600293...), which differs from the current authoritative v1 (8eb3b2a4...) only by the added label_kind field. Both have the same record ids and the same split; corpus_sha256 names the authoritative current v1 artifact.",
  "selection": "whole (source, group) clusters; only single-type clusters with at most 200 records are eligible, so the by-type mix is exact; per-type targets noul 2987 / choice 2637 / score 776; clusters ordered by sha256(source + NUL + group); all records in a selected cluster held out",
  "targets": {
   "noul": 2987,

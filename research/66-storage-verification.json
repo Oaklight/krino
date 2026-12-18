@@ -1,0 +1,209 @@
+{
+ "schema": "krino-storage-verification/v1",
+ "verified_at": "2026-12-18",
+ "canonical_freeze": {
+  "manifest": "data/canonical_freeze_manifest.json",
+  "manifest_sha256": "443dc533a21a443c66917d5662f4a7422c2ba1e5b0437f4829b13862a1d06342",
+  "v1_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+  "v2_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+  "split_variant": "published_v1_split",
+  "heldout_sha256": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221",
+  "heldout_ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+  "migration_map_sha256": "e479f83a56f29c3cf7e29f3257c6f7d483841765727e51be07fcd2d01b424152",
+  "split_only_rows_v1": 591,
+  "split_only_rows_v2": 565,
+  "removed_by_v2_overlap": 26
+ },
+ "hf_lock": {
+  "revision": "c87b59e9eee6e4bfa1f080bca2759f7b74c6a80e",
+  "repo": "oaklight/krino-data",
+  "lock_sha256": "e04847cd17645ae060a52c72b8c9beedae29e8503899b3a39b75494ad970694d",
+  "entries": 273,
+  "cpu_source_initial": {
+   "verified": 271,
+   "missing": 0,
+   "stale": 2
+  },
+  "stale_files": [
+   {
+    "remote": "education_assessment_families.jsonl",
+    "old_sha256": "2cbbdf4dd804b06e3f22070119295deaf2002e9c105f38b507c4be2e813a2d80",
+    "old_bytes": 1464812,
+    "lock_sha256": "7a974a0c00f102949c3c1ad9890f5b25df452a654cd06a09a91d2be8a206bd87",
+    "lock_bytes": 1464812,
+    "corrected_from_hf": true
+   },
+   {
+    "remote": "game_strategy_families.jsonl",
+    "old_sha256": "2372ad2eebc268d11229bd2686fcab94027eadcaa6924760891fcd285dcb908c",
+    "old_bytes": 1585110,
+    "lock_sha256": "b86a60c6e3827988fb3c43451769afa8a8b36262e52b77f435bb9f83d777351b",
+    "lock_bytes": 1585108,
+    "corrected_from_hf": true
+   }
+  ],
+  "cpu_legacy_after_correction": {
+   "verified": 273,
+   "mismatched": 0
+  },
+  "hf_remote_at_locked_revision": {
+   "files": 280,
+   "lock_entries_with_matching_size": 273,
+   "lfs_entries_with_matching_sha256": 10,
+   "outside_lock": 7,
+   "outside_lock_entries": [
+    {
+     "remote": ".gitattributes",
+     "bytes": 3468,
+     "sha256": "58ea709af642925035c24e87352085d655d7b40f1ce782524486aa582cc9dedb"
+    },
+    {
+     "remote": "README.md",
+     "bytes": 6845,
+     "sha256": "356c500ff3f10ac6fdbc0b81688a95bdb9925bbc7da3f547331e516a9dc13c95"
+    },
+    {
+     "remote": "README_en.md",
+     "bytes": 4762,
+     "sha256": "47f230f2bfb364dbfacd4c5fc0df37364ce203a5dcffef340519c44e7ac101eb"
+    },
+    {
+     "remote": "README_zh.md",
+     "bytes": 6110,
+     "sha256": "3ce0705f7fdcd3706f9d8cff4f9bf612a4a6e75034a9e0c28694e0c7044b246b"
+    },
+    {
+     "remote": "derived/README.md",
+     "bytes": 2256,
+     "sha256": "373d34f97bfa7351bf1861d22f2ec9cc7b73392595aa1bf4fe4611b9b1e85128"
+    },
+    {
+     "remote": "derived/manifest.json",
+     "bytes": 5184,
+     "sha256": "d326b6fe25bf6daac49431d308688175fedff43b7654cd6a8dbf26c69af71cec"
+    },
+    {
+     "remote": "synthetic.jsonl",
+     "bytes": 7342470,
+     "sha256": "83839a1270316aed5d88529bf5b267bdf0dee990f3c40ec3c6f72b4d591d29bf"
+    }
+   ]
+  },
+  "lock_entries_in_authoritative_manifest": 273,
+  "gpu_krino_v3_after_refresh": {
+   "verified": 273,
+   "mismatched": 0
+  },
+  "gpu_open_decisions_after_refresh": {
+   "verified": 273,
+   "mismatched": 0
+  }
+ },
+ "derived_manifest": {
+  "path": "data/derived.manifest.json",
+  "entries": 39,
+  "complete": true,
+  "sha256": "6cb30ed96ceb2cd10fe42f5e6872bf702b153ea4cfa22e44820d3cac3f2deeea",
+  "lock_scope_path": "data/lock.scope.json",
+  "lock_scope_entries": 273,
+  "lock_scope_entries_sha256": "8f68c6eec953f298bc78caeb18bf47e4d53ce02e3a39ee11abccdb8b18903589",
+  "lock_scope_sha256": "84432ca212487654c43c5d271eb3130582d00aa832ed124ab809d1925af4d808",
+  "remote_not_locked": 7,
+  "published_remote_manifest": {
+   "sha256": "df186da15cc8c2db977c684f45e8a214aff298aaf3bdda6eb4f683e9dff768d3",
+   "status": "blocked_http_403_requires_pull_request",
+   "remote_changed": false
+  }
+ },
+ "storage": {
+  "layout": "objects/sha256 + manifests/current-<site>.json + manifests/history + state/base.json + quarantine + staging",
+  "authority": "CPU host shared ml_lab root; mirror resolves conflicts to authority",
+  "mirror_transport": "approved SSH/rsync; shared ml_lab not mounted on GPU host; no mount bypass",
+  "primary_files": 309,
+  "mirror_files": 309,
+  "primary_deep_verify": {
+   "checked": 309,
+   "errors": 0
+  },
+  "mirror_deep_verify": {
+   "checked": 309,
+   "errors": 0
+  },
+  "sync_runs": [
+   {
+    "kind": "dry-run",
+    "planned_push": 296,
+    "writes": 0
+   },
+   {
+    "kind": "initial",
+    "pushed_objects": 34,
+    "quarantined": 0,
+    "warnings": 0,
+    "note": "first attempt timed out during object transfer; resumed and published manifests"
+   },
+   {
+    "kind": "increment",
+    "pushed": 4,
+    "pushed_objects": 4,
+    "quarantined": 0,
+    "warnings": 0
+   },
+   {
+    "kind": "plans_and_archive",
+    "pushed": 9,
+    "pushed_objects": 9,
+    "quarantined": 0,
+    "warnings": 0
+   }
+  ],
+  "plans": {
+   "logical_prefix": "plans/<sha256>/",
+   "entries": 7,
+   "unique_plan_hashes": [
+    "f369be84ca3af9061a7f2188584d1a482f5a416e998fc64466f31fb1b4a2d858",
+    "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+    "fa83a43f11d33518eddd60820a2c14a576ab9ad551145c7506c90a933f6d4abf",
+    "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844",
+    "e7f52e8b2cefac5d1b94085d20a1c4f87510e142096778c1c7298ed84f2aa630",
+    "b3a7c463164b37dc89b5b3cd93ae6465ba745a909eb41912ba3a7140997b779c",
+    "191f8e934ca359f5f4e3dc6325a3dffb0e0113069a74cc78e59e458d0da6114c"
+   ],
+   "frozen_plan_sha256": "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844",
+   "frozen_eval_plan_sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334"
+  },
+  "legacy_refresh": {
+   "gpu_krino_v3": {
+    "unchanged": 236,
+    "added": 35,
+    "archived": 2,
+    "errors": 0
+   },
+   "gpu_open_decisions": {
+    "unchanged": 230,
+    "added": 43,
+    "archived": 0,
+    "errors": 0
+   },
+   "gpu_canonical": {
+    "archived": [
+     "krino-canonical-234285.jsonl.768c4e53",
+     "krino-canonical-234285.manifest.json.3ca8c3cd",
+     "heldout_6400.json.b2cde7f4"
+    ],
+    "updated_to": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "heldout_updated_to": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221"
+   },
+   "cpu_legacy_stale_refreshed": {
+    "files": 2,
+    "roots": 2,
+    "archived_in": "archive/legacy-stale/"
+   }
+  }
+ },
+ "pending": {
+  "hf_metadata_publish": "HTTP 403: token requires a PR; no remote write",
+  "gpu_ml_lab_mount": "not mounted; SSH/rsync mirror active",
+  "bulk_other_plans": "v2 and other historical plan files outside plan_v3_cap6 remain on the GPU host and are hash-pinned in research/50-plans.json"
+ }
+}
