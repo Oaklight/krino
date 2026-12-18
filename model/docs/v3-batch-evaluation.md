@@ -6,7 +6,7 @@ Code: `model/evaluation/v3_batch/`. CLI: `python -m model.scripts.v3_batch_eval`
 
 ## Rules this framework enforces
 
-1. Benchmark families are evaluation-only. A training batch that lists a denylisted family in `source_families`, or whose `benchmark_family_audit` is missing, unchecked or non-zero, makes the registry manifest invalid. A public train split does not change this. The denylist floor is in `common.BENCHMARK_FAMILY_FLOOR`; a spec can add families and cannot remove any.
+1. Benchmark families are evaluation-only. A training batch that lists a denylisted family in `source_families`, or whose `benchmark_family_audit` is missing, unchecked or non-zero, makes the registry manifest invalid. A public train split does not change this. The denylist floor is in `common.BENCHMARK_FAMILY_FLOOR` and covers the registry's `benchmark_exclusion.denylist_families`; a spec can add families and cannot remove any. Matching is by whole tokens, so `mmlu_train` and `squad-v2` hit and `research` does not hit `arc`.
 2. Official heldout and test data are never read. Every ingest path accepts the `eval` development split only and refuses the whole file if one row has another split or an id on the sealed-id list. Batch selection uses development data only; the sealed evaluation of a promoted recipe is outside this package.
 3. 20k is a target. `eligible_rows` is the real count, the shortfall is reported in the manifest, and nothing is padded. A shortfall shows up as a repeat factor; an arm that needs more repeats than `max_repeat_factor` is `Investigate`.
 4. Synthetic rows keep source lineage. The registry must attest zero rows without lineage and zero synthetic rows without source lineage.

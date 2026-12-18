@@ -121,6 +121,10 @@ def test_pool_shortfall_is_reported_not_padded():
     [
         (lambda b: b.update(source_families=["arc", "ops"]), "benchmark families"),
         (lambda b: b.update(source_families=["Hella-Swag"]), "benchmark families"),
+        (lambda b: b.update(source_families=["mmlu_train"]), "benchmark families"),
+        (lambda b: b.update(source_families=["squad-v2"]), "benchmark families"),
+        (lambda b: b.update(source_families=["common_sense_qa"]), "benchmark families"),
+        (lambda b: b.update(source_families=["Winogrande_xl"]), "benchmark families"),
         (lambda b: b.pop("benchmark_family_audit"), "checked must be true"),
         (
             lambda b: b["benchmark_family_audit"].update(benchmark_family_rows=3),
@@ -205,3 +209,13 @@ def test_unbound_manifest_says_so():
 def test_largest_remainder_is_exact():
     out = largest_remainder(1001, {"a": "0.45", "b": "0.30", "c": "0.25"})
     assert sum(out.values()) == 1001
+
+
+def test_family_matching_is_token_based_not_substring():
+    from model.evaluation.v3_batch.common import family_hits
+
+    deny = set(parse_spec(spec_doc()).benchmark_denylist)
+    assert not family_hits("research_notes", deny)
+    assert not family_hits("vendor_api_docs", deny)
+    assert not family_hits("ops_runbooks", deny)
+    assert family_hits("HellaSwag", deny) and family_hits("STS-B", deny)

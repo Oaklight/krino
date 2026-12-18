@@ -29,7 +29,7 @@ from model.evaluation.v3_batch.common import (
     TASKS,
     TOOL_TAG,
     ContractError,
-    normalize_family,
+    family_hits,
     sha256_json,
 )
 from model.evaluation.v3_batch.spec import ExperimentSpec
@@ -106,7 +106,7 @@ def _check_batch(
     if not isinstance(families, list) or not families:
         errs.append(f"{pre}: source_families must be a non-empty list")
     else:
-        hit = sorted({f for f in families if normalize_family(f) in denylist})
+        hit = sorted({f for f in families if family_hits(f, denylist)})
         if hit:
             errs.append(f"{pre}: benchmark families in training batch: {hit}")
     audit = raw.get("benchmark_family_audit")
