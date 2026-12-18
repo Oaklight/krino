@@ -299,11 +299,12 @@ def main() -> int:
     if plan_path.exists() and not args.overwrite_plan:
         plan = load_json(plan_path)
         completed = int(plan.get("completed_batches") or 0)
-        plan["batches"] = [
-            entry
-            for entry in plan.get("batches", [])
-            if int(entry.get("index", -1)) < completed
-        ]
+        deduped = {}
+        for entry in plan.get("batches", []):
+            index = int(entry.get("index", -1))
+            if 0 <= index < completed and index not in deduped:
+                deduped[index] = entry
+        plan["batches"] = [deduped[index] for index in sorted(deduped)]
         plan["process_pid"] = os.getpid()
         plan["started_monotonic"] = time.monotonic() - float(
             plan.get("elapsed_s") or 0.0
