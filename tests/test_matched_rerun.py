@@ -78,13 +78,13 @@ def _ready_spec(tmp_path: Path) -> tuple[dict, Path]:
 def test_shipped_spec_is_valid_and_starts_blocked():
     spec = mr.load_json(SPEC_PATH)
     assert mr.validate_spec(spec) == []
-    assert spec["status"] == "blocked_on_data_freeze"
+    assert spec["status"] == "blocked_on_budget"
     report = mr.evaluate_gates(spec, None)
     assert report["ready"] is False
     assert "status_not_preregistered" in report["blocked_by"]
-    assert "pins_unset" in report["blocked_by"]
-    assert report["pins_missing"] == ["freeze_handoff_commit"]
-    assert "freeze_handoff_missing" in report["blocked_by"]
+    assert "pins_unset" not in report["blocked_by"]
+    assert report["pins_missing"] == []
+    assert "freeze_handoff_missing" not in report["blocked_by"]
     assert "freeze_manifest_not_supplied" in report["blocked_by"]
     assert "budget_not_approved" in report["blocked_by"]
     assert "gate_checklist_incomplete" in report["blocked_by"]
@@ -94,7 +94,7 @@ def test_shipped_spec_is_valid_and_starts_blocked():
 def test_shipped_spec_pins_match_the_frozen_manifest_contract():
     spec = mr.load_json(SPEC_PATH)
     pins = spec["data_pins"]
-    assert pins["freeze_handoff_commit"] is None
+    assert pins["freeze_handoff_commit"] == "4fca27c3f0237655afa55b78ecbf53fb3a3cc447"
     assert mr.validate_freeze_manifest(_manifest(pins), pins) == []
     assert pins["split_variant"] == "published_v1_split"
     assert pins["plan_split_field"] == "internal_split"

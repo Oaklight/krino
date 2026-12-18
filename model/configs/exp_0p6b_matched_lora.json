@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "experiment": "0p6b_matched_lora_rerun",
-  "status": "blocked_on_data_freeze",
+  "status": "blocked_on_budget",
   "preregistered_date": "2026-12-18",
   "hypothesis": "On one frozen canonical plan, a Qwen3-Reranker-0.6B LoRA adapter and a matched full-fine-tune comparator improve the trained panel-2 readout on benchmark validation over the frozen base, and the native reranker readout on the merged weights separates backbone adaptation from trained-readout effects.",
   "model": {
@@ -22,7 +22,7 @@
     "eval_plan_val_rows": 9923,
     "plan_split_field": "internal_split",
     "noul_gold": "role",
-    "freeze_handoff_commit": null
+    "freeze_handoff_commit": "4fca27c3f0237655afa55b78ecbf53fb3a3cc447"
   },
   "training": {
     "plan": "frozen_canonical_plan",
