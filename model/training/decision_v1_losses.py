@@ -40,6 +40,27 @@ def soft_distribution_loss(
     return per_item.mean()
 
 
+def soft_kl_loss(
+    cand_logits: torch.Tensor,
+    teacher_probs: torch.Tensor,
+    target_mask: torch.Tensor,
+) -> torch.Tensor:
+    """KL(teacher || model) over valid candidates, averaged over items.
+
+    Equals ``soft_distribution_loss`` minus the teacher entropy, so the
+    gradients are identical; the value differs by a constant per item and
+    reaches zero when the model matches the teacher. Zero-probability teacher
+    entries contribute 0 (``0 * log 0`` is taken as 0).
+    """
+    log_q = F.log_softmax(cand_logits, dim=-1).masked_fill(~target_mask, 0.0)
+    safe_p = teacher_probs.clamp_min(1e-12)
+    log_p = torch.where(teacher_probs > 0, safe_p.log(), torch.zeros_like(safe_p))
+    per_item = (
+        (teacher_probs * (log_p - log_q)).masked_fill(~target_mask, 0.0).sum(dim=-1)
+    )
+    return per_item.mean()
+
+
 def abstention_bce_loss(
     abstain_logit: torch.Tensor,
     abstain_labels: torch.Tensor,

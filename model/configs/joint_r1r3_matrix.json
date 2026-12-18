@@ -1,0 +1,27 @@
+{
+  "backbone": "Qwen/Qwen3-0.6B-Base",
+  "dtype": "bfloat16",
+  "markers": ["[CEND]", "[DECIDE]"],
+  "train_markers": true,
+  "arms": ["r1", "r2", "r3", "r2_kl"],
+  "split": {"salt": "krino-joint-r1r3-v0", "val_fraction": 0.2},
+  "budget": {
+    "steps": 200,
+    "batch_size": 16,
+    "eval_batch_size": 16,
+    "lr_head": 0.001,
+    "lr_marker": 0.001,
+    "lr_lora": 0.0001,
+    "weight_decay": 0.0,
+    "grad_clip": 1.0,
+    "max_length": 1024,
+    "seed": 42
+  },
+  "lora": {
+    "targets": ["q_proj", "k_proj", "v_proj", "o_proj"],
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.0,
+    "last_n_layers": 8
+  }
+}
