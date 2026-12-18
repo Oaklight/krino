@@ -39,6 +39,11 @@ from model.src.set_head import (  # noqa: E402
     DEFAULT_WIDTH,
     SetHead,
 )
+from model.training.observability import (  # noqa: E402
+    RunLogger,
+    build_run_meta,
+    normalize_epoch_event,
+)
 
 SEED = 42
 EPOCHS = 5
@@ -294,10 +299,39 @@ def main() -> int:
     sizes = {k: int(entry["states"].shape[0]) for k, entry in train_groups.items()}
     print(f"train items {sum(sizes.values())} by K {sizes}", flush=True)
 
+    logger = None
+    if args.output is not None:
+        logger = RunLogger(
+            args.output.parent / "metrics.jsonl",
+            meta=build_run_meta(
+                name=args.output.parent.name,
+                trainer="model/scripts/train_set_head.py",
+                config=config,
+                dataset={
+                    "digest": cache_digest,
+                    "data_digest": args.data_digest,
+                    "cache_digest": cache_digest,
+                },
+                seed=SEED,
+                torch_seed=SEED,
+                precision={"storage": "bfloat16", "head": "float32"},
+                optimizer={
+                    "name": "AdamW", "lr": LR, "weight_decay": WEIGHT_DECAY,
+                },
+                scheduler="constant",
+                max_grad_norm=None,
+                batch={
+                    "per_rank_rows": BATCH_SIZE, "accumulation_steps": 1,
+                    "world_size": 1, "effective_batch_rows": BATCH_SIZE,
+                },
+                extra={"config_hash": config_hash, "extraction": args.extraction},
+            ),
+        )
     best = None
     history = []
     started = time.perf_counter()
     for epoch in range(1, args.epochs + 1):
+        epoch_started = time.perf_counter()
         head.train()
         running = 0.0
         seen = 0
@@ -322,6 +356,19 @@ def main() -> int:
                 "eval_accuracy": evaluation["accuracy"],
             }
         )
+        epoch_elapsed = time.perf_counter() - epoch_started
+        if logger is not None:
+            normalized = normalize_epoch_event(history[-1], "set_head")
+            logger.log_epoch(
+                epoch,
+                train=normalized["train"],
+                eval=normalized["eval"],
+                lr=LR,
+                elapsed_s=epoch_elapsed,
+                samples=seen,
+                samples_per_s=seen / epoch_elapsed if epoch_elapsed > 0 else None,
+                extra=normalized.get("extra"),
+            )
         print(
             f"epoch {epoch} {history[-1]} {time.perf_counter() - started:.0f}s",
             flush=True,
@@ -360,6 +407,12 @@ def main() -> int:
     args.output.with_suffix(".json").write_text(
         json.dumps(payload, indent=2) + "\n", encoding="utf-8"
     )
+    if logger is not None:
+        logger.log_checkpoint(args.output, epoch=best["epoch"],
+                              extra={"role": "best"})
+        logger.log_end("completed", epochs_run=len(history),
+                       best_epoch=best["epoch"])
+        logger.close()
     print(f"written {args.output} (epoch {best['epoch']})", flush=True)
     if args.gate and not payload["validity"]["passes"]:
         print(

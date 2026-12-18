@@ -10,7 +10,7 @@ import json
 import random
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Mapping
 
 import torch
 import torch.nn as nn
@@ -19,13 +19,17 @@ from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
 
 from .distributed import (
+    any_rank_true,
     average_gradients,
     gather_eval_stats,
     gather_train_stats,
+    gather_type_counts,
+    is_initialized,
     shard,
 )
 from .losses import rps_from_probs, rps_loss
 from .memory import format_epoch_memory, peak_snapshot
+from .observability import RunLogger
 from ..evaluation.breakdown import build_eval_breakdown
 
 
@@ -104,22 +108,43 @@ def _teacher_loss(logits: torch.Tensor, teacher_probs: dict, keys: list[str]) ->
 def _apply_uncertainty_weight(
     loss: torch.Tensor,
     log_var: nn.Parameter,
+    count: int = 1,
 ) -> torch.Tensor:
-    """Apply homoscedastic uncertainty weighting to a loss (Kendall et al. 2018).
+    """Return the Kendall data term for one item of a per-type mean loss.
 
-    Computes: loss / (2 * exp(log_var)) + log_var / 2
-
-    The learned log_var acts as a task-specific uncertainty parameter that
-    automatically balances loss magnitudes across tasks.
+    Computes ``loss / (count * 2 * exp(log_var))``.  The ``log_var / 2``
+    regularizer belongs once per active question type per optimizer step, not
+    once per item; ``train_epoch`` adds it at the step boundary.  For a
+    single-item task pass ``count=1`` and add the regularizer separately.
 
     Args:
-        loss: Scalar loss tensor for a single item.
+        loss: Scalar raw loss tensor for one item.
         log_var: Learnable log-variance parameter for this task type.
-
-    Returns:
-        Uncertainty-weighted loss tensor.
+        count: Number of scored items of this type in the optimizer step.
     """
-    return loss / (2 * torch.exp(log_var)) + log_var / 2
+    return loss / (max(int(count), 1) * 2 * torch.exp(log_var))
+
+
+def _loss_type_for_item(item: Any) -> str | None:
+    """Training-objective question type for an item, or None if it is skipped.
+
+    Matches the branch rules in :func:`compute_loss`: augmented noul items use
+    the choice head and therefore the ``choice`` uncertainty parameter; invalid
+    choice labels are skipped.
+    """
+    question = getattr(item, "question", {}) or {}
+    q_type = question.get("type", "noul")
+    if q_type == "noul":
+        return "choice" if _is_augmented_noul(item) else "noul"
+    if q_type == "choice":
+        teacher_probs = getattr(item, "teacher_probs", None)
+        criteria = question.get("criteria") or {}
+        if teacher_probs or getattr(item, "label", None) in criteria:
+            return "choice"
+        return None
+    if q_type == "score":
+        return "score"
+    return None
 
 
 def compute_loss(
@@ -136,8 +161,9 @@ def compute_loss(
     - Teacher distillation: KL-divergence against item.teacher_probs when available
     - Float score labels: interpolated soft targets between adjacent levels
 
-    When log_vars is provided, applies homoscedastic uncertainty weighting
-    (Kendall et al. 2018) to the computed loss using the type-specific log_var.
+    When log_vars is provided, applies the Kendall et al. (2018) data term
+    using the type-specific log_var.  The ``log_var / 2`` regularizer is added
+    once per active type per optimizer step by :func:`train_epoch`.
     """
     state = item.state
     question = item.question
@@ -197,7 +223,7 @@ def compute_loss(
             loss = _score_loss_for(logits, label, n_levels, score_loss)
 
     if loss is not None and log_vars is not None and q_type in log_vars:
-        loss = _apply_uncertainty_weight(loss, log_vars[q_type])
+        loss = _apply_uncertainty_weight(loss, log_vars[q_type], count=1)
 
     return loss
 
@@ -376,177 +402,376 @@ def train_epoch(
     log_vars: dict[str, nn.Parameter] | None = None,
     score_loss: str = "ce",
     world_size: int = 1,
-) -> dict[str, float]:
+    step_callback: Callable[[dict[str, Any]], None] | None = None,
+    epoch: int = 1,
+    global_step_start: int = 0,
+    token_counts: Mapping[int, int] | Callable[[Any], int] | None = None,
+    log_every: int = 1,
+) -> dict[str, Any]:
     """Train for one epoch. Returns loss statistics.
 
+    ``accumulation_steps`` positions always form one optimizer step.  When
+    ``batch_backbone > 0``, forwards inside that step may be grouped into
+    windows of at most ``batch_backbone`` items, but the gradient divisor and
+    the step boundary are unchanged: a window never crosses a step boundary
+    and never changes the per-position mean.  A batch larger than
+    ``accumulation_steps`` therefore runs several optimizer steps, exactly as
+    the per-item path does.
+
+    A step whose positions all produced skipped losses performs no optimizer
+    update and is not counted as a step, so AdamW weight decay cannot act on
+    an empty accumulation window.  Distributed ranks still agree on the step
+    count and collective sequence.
+
     Args:
-        accumulation_steps: number of items to accumulate gradients over
-            before an optimizer step. Default 1 preserves per-item SGD.
+        step_callback: Optional observer called once per actual optimizer step
+            with loss, per-type losses, LR, gradient norm, rows, tokens and
+            timing.
+        epoch: Epoch number carried into the observer payload.
+        global_step_start: Steps completed before this epoch, so the observer
+            can number steps across epochs.
+        token_counts: Optional ``{id(item): tokens}`` map or callable returning
+            the token count for an item; enables token throughput records.
+        log_every: Emit a step record every N optimizer steps (1 = every step).
+        accumulation_steps: number of positions per optimizer step. Default 1
+            preserves per-item SGD.
         batch_backbone: if > 0, group items by type and batch backbone
-            forward passes in chunks of this size. 0 = per-item (legacy).
+            forward passes in chunks of at most this size within a step.
+            0 = per-item (legacy).
         log_vars: per-type learnable log-variance parameters for uncertainty
-            weighting (Kendall et al. 2018). None disables weighting.
+            weighting (Kendall et al. 2018).  The data term is the per-type
+            mean ``loss / (2 * exp(log_var))``; one ``log_var / 2`` regularizer
+            is added per active type per optimizer step.
         score_loss: ``"ce"`` for cross-entropy over levels, or ``"rps"`` for
             the ranked probability score, which respects the level order.
         world_size: number of data-parallel processes. > 1 averages gradients
             across ranks before each optimizer step; ``train_items`` must
             already be this rank's shard.
     """
+    if accumulation_steps < 1:
+        raise ValueError("accumulation_steps must be >= 1")
+    if batch_backbone < 0:
+        raise ValueError("batch_backbone must be >= 0")
+
     model.train()
     total_loss = 0.0
     n_items = 0
     n_skipped = 0
-    # Counts *positions consumed*, not successful losses. Step boundaries must be
-    # a function of the shard alone: if a rank skips a different number of items
-    # (a label missing from its criteria, say), counting only successes makes the
-    # ranks issue different numbers of all-reduces and the group hangs.
-    positions = 0
     n_steps = 0
-    # Every trainable tensor the optimizer steps, including tensors that are not
-    # registered on the model — the uncertainty log_vars are attached to the
-    # optimizer only, and leaving them out would let the replicas diverge.
     trainable_params = [
         p
         for group in optimizer.param_groups
         for p in group["params"]
         if p.requires_grad
     ]
+    # Scaling that cancels average_gradients only applies when the group is
+    # really initialized; otherwise every collective is a local no-op.
+    allreduce_world = world_size if world_size > 1 and is_initialized() else 1
+    grad_flag_device = (
+        trainable_params[0].device if trainable_params else torch.device("cpu")
+    )
 
-    def _finish_step() -> None:
-        nonlocal n_steps
+    # Observability accumulators: reset at each optimizer step.  Type buckets
+    # hold the same logged loss values that enter total_loss, so the buckets
+    # sum back to the step loss (for uncertainty weighting the regularizer is
+    # added to its type bucket once per active type).
+    step_index = 0
+    step_started = time.monotonic()
+    rows_since_step = 0
+    step_loss_sum = 0.0
+    step_n_items = 0
+    step_tokens_real = 0
+    step_has_tokens = False
+    step_type_sums: dict[str, float] = {}
+    step_type_counts: dict[str, int] = {}
+    epoch_type_sums: dict[str, float] = {}
+    epoch_type_counts: dict[str, int] = {}
+    step_has_loss = False
+    step_size = 1
+    weighted_counts: dict[str, int] = {}
+    active_ranks: dict[str, int] = {}
+    step_weighted_types: set[str] = set()
+    log_var_device = (
+        next(iter(log_vars.values())).device if log_vars is not None else grad_flag_device
+    )
+
+    def _tokens_for(item: Any) -> int | None:
+        if token_counts is None:
+            return None
+        if callable(token_counts):
+            return token_counts(item)
+        return token_counts.get(id(item), token_counts.get(getattr(item, "id", None)))
+
+    def _zero_grad() -> None:
+        try:
+            optimizer.zero_grad(set_to_none=True)
+        except TypeError:  # minimal custom optimizers without set_to_none
+            optimizer.zero_grad()
+
+    def _record_loss(item: Any, q_type: str, value: Any) -> None:
+        nonlocal step_loss_sum, step_n_items, step_tokens_real, step_has_tokens
+        value = float(value.detach()) if hasattr(value, "detach") else float(value)
+        step_loss_sum += value
+        step_n_items += 1
+        step_type_sums[q_type] = step_type_sums.get(q_type, 0.0) + value
+        step_type_counts[q_type] = step_type_counts.get(q_type, 0) + 1
+        epoch_type_sums[q_type] = epoch_type_sums.get(q_type, 0.0) + value
+        epoch_type_counts[q_type] = epoch_type_counts.get(q_type, 0) + 1
+        tokens = _tokens_for(item)
+        if tokens is not None:
+            step_tokens_real += int(tokens)
+            step_has_tokens = True
+
+    def _reset_step_accumulators() -> None:
+        nonlocal step_started, rows_since_step, step_loss_sum, step_n_items
+        nonlocal step_tokens_real, step_has_tokens, step_type_sums, step_type_counts
+        nonlocal step_weighted_types
+        step_started = time.monotonic()
+        rows_since_step = 0
+        step_loss_sum = 0.0
+        step_n_items = 0
+        step_tokens_real = 0
+        step_has_tokens = False
+        step_type_sums = {}
+        step_type_counts = {}
+        step_weighted_types = set()
+
+    def _finish_step(had_loss: bool) -> None:
+        nonlocal n_steps, step_index
+        global_had_loss = any_rank_true(
+            bool(had_loss), world_size, device=grad_flag_device
+        )
         if world_size > 1:
             average_gradients(trainable_params, world_size)
-        torch.nn.utils.clip_grad_norm_(trainable_params, max_grad_norm)
-        optimizer.step()
-        optimizer.zero_grad()
-        n_steps += 1
-
-    optimizer.zero_grad()
-
-    if batch_backbone > 0:
-        # Group items by type, process in batches
-        i = 0
-        while i < len(train_items):
-            # Collect a window of items, group by type
-            window = train_items[i:i + batch_backbone]
-            i += len(window)
-
-            noul_items = [it for it in window if it.question.get("type") == "noul"]
-            choice_items = [it for it in window if it.question.get("type") == "choice"]
-            score_items = [it for it in window if it.question.get("type") == "score"]
-
-            # Compute losses per type, applying uncertainty weighting if enabled
-            all_weighted: list[torch.Tensor] = []
-            n_window_skipped = 0
-
-            if noul_items:
-                noul_losses = _compute_noul_batch(model, noul_items)
-                for i_noul, loss in enumerate(noul_losses):
-                    if loss is not None:
-                        if log_vars is not None:
-                            lv_key = "choice" if _is_augmented_noul(noul_items[i_noul]) else "noul"
-                            if lv_key in log_vars:
-                                loss = _apply_uncertainty_weight(loss, log_vars[lv_key])
-                        all_weighted.append(loss.squeeze())
-                    else:
-                        n_window_skipped += 1
-
-            if choice_items:
-                choice_losses = _compute_choice_batch(model, choice_items)
-                for loss in choice_losses:
-                    if loss is not None:
-                        if log_vars is not None and "choice" in log_vars:
-                            loss = _apply_uncertainty_weight(loss, log_vars["choice"])
-                        all_weighted.append(loss.squeeze())
-                    else:
-                        n_window_skipped += 1
-
-            if score_items:
-                score_losses = _compute_score_batch(
-                    model, score_items, score_loss=score_loss
+        if global_had_loss:
+            grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
+                trainable_params, max_grad_norm
+            )
+            optimizer.step()
+            n_steps += 1
+            step_index += 1
+            if step_callback is not None and (
+                log_every <= 1 or step_index % log_every == 0
+            ):
+                elapsed = time.monotonic() - step_started
+                lr = optimizer.param_groups[0]["lr"] if optimizer.param_groups else None
+                losses_by_type = {
+                    name: sum_val / max(step_type_counts.get(name, 0), 1)
+                    for name, sum_val in step_type_sums.items()
+                }
+                tokens_payload = (
+                    {"real": step_tokens_real, "padded": step_tokens_real}
+                    if step_has_tokens
+                    else None
                 )
-                for loss in score_losses:
-                    if loss is not None:
-                        if log_vars is not None and "score" in log_vars:
-                            loss = _apply_uncertainty_weight(loss, log_vars["score"])
-                        all_weighted.append(loss.squeeze())
-                    else:
-                        n_window_skipped += 1
+                step_callback({
+                    "epoch": epoch,
+                    "step": step_index,
+                    "global_step": global_step_start + step_index,
+                    "loss": step_loss_sum / max(step_n_items, 1),
+                    "losses": losses_by_type,
+                    "lr": lr,
+                    "grad_norm": float(grad_norm_tensor),
+                    "samples": step_n_items,
+                    "rows": rows_since_step,
+                    "tokens": tokens_payload,
+                    "elapsed_s": elapsed,
+                    "samples_per_s": step_n_items / elapsed if elapsed > 0 else None,
+                    "tokens_per_s": (
+                        step_tokens_real / elapsed
+                        if step_has_tokens and elapsed > 0
+                        else None
+                    ),
+                })
+        _zero_grad()
+        _reset_step_accumulators()
 
-            n_skipped += n_window_skipped
-
-            # Accumulate valid losses and backward once per window to avoid
-            # graph-reuse issues when a trainable projector is shared.
-            if all_weighted:
-                window_loss = torch.stack(all_weighted).sum()
-                scaled_loss = window_loss / accumulation_steps
-                scaled_loss.backward()
-                total_loss += window_loss.item()
-                n_items += len(all_weighted)
-
-            # Count the window's positions, not its successes, so the step
-            # boundary is identical on every rank.
-            positions += len(window)
-            if positions >= accumulation_steps:
-                _finish_step()
-                positions = 0
-    else:
-        for item in train_items:
-            loss = compute_loss(model, item, log_vars=log_vars, score_loss=score_loss)
-            positions += 1
-            if loss is None:
-                n_skipped += 1
+    def _handle_loss(item: Any, q_type: str, loss: torch.Tensor | None) -> bool:
+        nonlocal total_loss, n_items, step_has_loss
+        if loss is None:
+            return False
+        if log_vars is not None:
+            lv_type = _loss_type_for_item(item)
+            if lv_type is not None and lv_type in log_vars:
+                # The global per-type mean divides by the count of valid items
+                # of this type across all ranks in this optimizer step.  Each
+                # rank's gradient is then averaged by average_gradients, so
+                # the local tensor carries world_size times the global
+                # objective contribution; the logged value carries only the
+                # objective contribution.
+                logged = _apply_uncertainty_weight(
+                    loss, log_vars[lv_type], weighted_counts.get(lv_type, 1)
+                )
+                weighted = logged * allreduce_world
+                step_weighted_types.add(lv_type)
             else:
-                scaled_loss = loss / accumulation_steps
-                scaled_loss.backward()
-                total_loss += loss.item()
-                n_items += 1
+                weighted = loss / max(step_size, 1)
+                logged = loss
+            weighted.backward()
+        else:
+            logged = loss
+            (loss / max(step_size, 1)).backward()
+        total_loss += float(logged.detach())
+        n_items += 1
+        step_has_loss = True
+        _record_loss(item, q_type, logged)
+        return True
 
-            if positions >= accumulation_steps:
-                _finish_step()
-                positions = 0
+    _zero_grad()
+    item_index = 0
+    total_items = len(train_items)
+    while item_index < total_items:
+        # One optimizer step is exactly the next accumulation_steps positions.
+        step_items = train_items[item_index:item_index + accumulation_steps]
+        step_size = len(step_items)
+        item_index += step_size
+        rows_since_step = step_size
+        step_has_loss = False
+        weighted_counts = {}
+        active_ranks = {}
+        if log_vars is not None:
+            local_type_counts = {name: 0 for name in sorted(log_vars)}
+            for item in step_items:
+                lv_type = _loss_type_for_item(item)
+                if lv_type is not None and lv_type in local_type_counts:
+                    local_type_counts[lv_type] += 1
+            weighted_counts, active_ranks = gather_type_counts(
+                local_type_counts, world_size, device=log_var_device
+            )
 
-    if positions > 0:
-        if positions < accumulation_steps:
-            # Fewer valid losses than positions may have accumulated here; scale
-            # by the positions consumed so the step's magnitude matches the
-            # full steps above rather than inflating a short tail.
-            scale = accumulation_steps / positions
-            for p in trainable_params:
-                if p.grad is not None:
-                    p.grad.mul_(scale)
-        _finish_step()
+        if batch_backbone > 0:
+            for window_start in range(0, step_size, batch_backbone):
+                window = step_items[window_start:window_start + batch_backbone]
+                noul_items = [it for it in window if it.question.get("type") == "noul"]
+                choice_items = [it for it in window if it.question.get("type") == "choice"]
+                score_items = [it for it in window if it.question.get("type") == "score"]
+
+                if noul_items:
+                    noul_losses = _compute_noul_batch(model, noul_items)
+                    for item_noul, loss in zip(noul_items, noul_losses):
+                        if not _handle_loss(
+                            item_noul,
+                            item_noul.question.get("type", "noul"),
+                            loss,
+                        ):
+                            n_skipped += 1
+                if choice_items:
+                    choice_losses = _compute_choice_batch(model, choice_items)
+                    for item_choice, loss in zip(choice_items, choice_losses):
+                        if not _handle_loss(
+                            item_choice,
+                            item_choice.question.get("type", "choice"),
+                            loss,
+                        ):
+                            n_skipped += 1
+                if score_items:
+                    score_losses = _compute_score_batch(
+                        model, score_items, score_loss=score_loss
+                    )
+                    for item_score, loss in zip(score_items, score_losses):
+                        if not _handle_loss(
+                            item_score,
+                            item_score.question.get("type", "score"),
+                            loss,
+                        ):
+                            n_skipped += 1
+        else:
+            for item in step_items:
+                loss = compute_loss(
+                    model, item, log_vars=None, score_loss=score_loss
+                )
+                if not _handle_loss(
+                    item, item.question.get("type", "noul"), loss
+                ):
+                    n_skipped += 1
+
+        if log_vars is not None and step_weighted_types:
+            active = sorted(
+                name
+                for name in step_weighted_types
+                if weighted_counts.get(name, 0) > 0
+            )
+            if active:
+                reg_terms = []
+                reg_log_total = 0.0
+                for name in active:
+                    # The regularizer is added once for a type globally
+                    # active in this step.  Split its gradient across the
+                    # ranks with an objective-eligible item of the type,
+                    # scaled by the all-reduced world so average_gradients
+                    # leaves exactly log_var / 2; the logged shares sum to
+                    # the same single regularizer.
+                    active_count = max(int(active_ranks.get(name, 1)), 1)
+                    reg_terms.append(
+                        (log_vars[name] / 2) * (allreduce_world / active_count)
+                    )
+                    log_share = float((log_vars[name] / 2).detach()) / active_count
+                    reg_log_total += log_share
+                    step_type_sums[name] = step_type_sums.get(name, 0.0) + log_share
+                    epoch_type_sums[name] = epoch_type_sums.get(name, 0.0) + log_share
+                reg = (
+                    reg_terms[0]
+                    if len(reg_terms) == 1
+                    else torch.stack(reg_terms).sum()
+                )
+                reg.backward()
+                total_loss += reg_log_total
+                step_loss_sum += reg_log_total
+
+        _finish_step(step_has_loss)
 
     return {
         "mean_loss": total_loss / max(n_items, 1),
         "n_items": n_items,
         "n_skipped": n_skipped,
         "n_steps": n_steps,
+        "by_type": {
+            name: {
+                "loss": total / max(epoch_type_counts.get(name, 0), 1),
+                "samples": epoch_type_counts.get(name, 0),
+            }
+            for name, total in epoch_type_sums.items()
+        },
     }
 
 
 @torch.no_grad()
 def eval_epoch(
-    model: nn.Module, eval_items: list, choice_from_score: bool = False
+    model: nn.Module,
+    eval_items: list,
+    choice_from_score: bool = False,
+    score_loss: str = "ce",
 ) -> dict[str, Any]:
-    """Evaluate on a set of items. Returns loss and accuracy statistics."""
+    """Evaluate on a set of items. Returns loss and accuracy statistics.
+
+    ``mean_loss`` keeps the historical hard-label CE/soft-CE score.  The
+    training objective (teacher KL when present, RPS when ``score_loss="rps"``,
+    otherwise the same CE) is reported as ``mean_objective_loss``.
+    """
     model.eval()
     total_loss = 0.0
+    total_objective = 0.0
     n_items = 0
     correct = 0
 
     for item in eval_items:
-        result = _eval_item(model, item, choice_from_score)
+        result = _eval_item(
+            model, item, choice_from_score=choice_from_score, score_loss=score_loss
+        )
         if result is None:
             continue
-        loss_val, is_correct, _details = result
+        loss_val, is_correct, details = result
         total_loss += loss_val
+        total_objective += (
+            details.get("objective_loss", loss_val) if details else loss_val
+        )
         n_items += 1
         if is_correct:
             correct += 1
 
     return {
         "mean_loss": total_loss / max(n_items, 1),
+        "mean_objective_loss": total_objective / max(n_items, 1),
         "accuracy": correct / max(n_items, 1),
         "n_items": n_items,
         "correct": correct,
@@ -565,6 +790,9 @@ def train(
     eval_every: int = 1,
     accumulation_steps: int = 1,
     mlp_lr: float | None = None,
+    logger: RunLogger | None = None,
+    token_counts: Mapping[int, int] | Callable[[Any], int] | None = None,
+    log_every: int = 1,
 ) -> dict[str, Any]:
     """Full training loop with evaluation and checkpointing.
 
@@ -572,6 +800,8 @@ def train(
         mlp_lr: Separate learning rate for the MLP projector. None uses
             ``lr``. Appended after the original parameters so existing
             positional calls keep their meaning.
+        logger: Optional observability trace writer.  The caller owns the
+            metadata header and closing the logger.
     """
     # `trainable` is printed below and used by the single-group branch; the
     # per-component branch does not define it, which left it unbound.
@@ -597,6 +827,27 @@ def train(
 
     best_eval_loss = float("inf")
     history = []
+    if logger is not None:
+        logger.ensure_run()
+    step_callback = None
+    if logger is not None:
+        def step_callback(record: dict[str, Any]) -> None:
+            logger.log_step(
+                record["step"],
+                epoch=record["epoch"],
+                global_step=record["global_step"],
+                loss=record["loss"],
+                losses=record["losses"],
+                lr=record["lr"],
+                grad_norm=record["grad_norm"],
+                samples=record["samples"],
+                rows=record["rows"],
+                tokens=record["tokens"],
+                elapsed_s=record["elapsed_s"],
+                samples_per_s=record["samples_per_s"],
+                tokens_per_s=record["tokens_per_s"],
+            )
+    global_step_offset = 0
 
     for epoch in range(1, epochs + 1):
         t0 = time.monotonic()
@@ -604,7 +855,19 @@ def train(
         shuffled = list(train_items)
         random.shuffle(shuffled)
 
-        train_stats = train_epoch(model, shuffled, optimizer, max_grad_norm, accumulation_steps)
+        train_stats = train_epoch(
+            model,
+            shuffled,
+            optimizer,
+            max_grad_norm,
+            accumulation_steps,
+            step_callback=step_callback,
+            epoch=epoch,
+            global_step_start=global_step_offset,
+            token_counts=token_counts,
+            log_every=log_every,
+        )
+        global_step_offset += int(train_stats.get("n_steps", 0))
         scheduler.step()
 
         elapsed = time.monotonic() - t0
@@ -620,8 +883,11 @@ def train(
                 f"({elapsed:.1f}s)"
             )
 
-            if eval_stats["mean_loss"] < best_eval_loss:
-                best_eval_loss = eval_stats["mean_loss"]
+            selection_loss = eval_stats.get(
+                "mean_objective_loss", eval_stats["mean_loss"]
+            )
+            if selection_loss < best_eval_loss:
+                best_eval_loss = selection_loss
                 log["best"] = True
                 if checkpoint_dir:
                     model.save_heads(checkpoint_dir / "best_heads.pt")
@@ -631,10 +897,50 @@ def train(
                         "epoch": epoch,
                         "best_eval_loss": best_eval_loss,
                     }, checkpoint_dir / "training_state.pt")
+                    if logger is not None:
+                        logger.log_checkpoint(
+                            checkpoint_dir / "best_heads.pt",
+                            epoch=epoch,
+                            extra={"role": "best_heads"},
+                        )
+                        logger.log_checkpoint(
+                            checkpoint_dir / "training_state.pt",
+                            epoch=epoch,
+                            extra={"role": "training_state"},
+                        )
         else:
             print(f"  epoch {epoch}/{epochs}: train_loss={train_stats['mean_loss']:.4f} ({elapsed:.1f}s)", flush=True)
 
         history.append(log)
+        if logger is not None:
+            eval_payload = None
+            if "eval" in log:
+                ev = log["eval"]
+                eval_payload = {
+                    "loss": ev.get("mean_loss"),
+                    "objective_loss": ev.get("mean_objective_loss"),
+                    "accuracy": ev.get("accuracy"),
+                    "n_items": ev.get("n_items"),
+                    "correct": ev.get("correct"),
+                }
+            logger.log_epoch(
+                epoch,
+                train={
+                    "loss": train_stats["mean_loss"],
+                    "samples": train_stats["n_items"],
+                    "skipped": train_stats["n_skipped"],
+                    "steps": train_stats["n_steps"],
+                    "by_type": train_stats.get("by_type", {}),
+                },
+                eval=eval_payload,
+                lr=log["lr"],
+                elapsed_s=log["elapsed_s"],
+                samples=train_stats["n_items"],
+                samples_per_s=(
+                    train_stats["n_items"] / elapsed if elapsed > 0 else None
+                ),
+                extra={"best": bool(log.get("best", False))},
+            )
 
     if checkpoint_dir:
         (checkpoint_dir / "history.json").write_text(json.dumps(history, indent=2))
@@ -646,13 +952,15 @@ def _eval_item(
     model: nn.Module,
     item: Any,
     choice_from_score: bool = False,
-) -> tuple[float, bool, dict[str, float] | None] | None:
+    score_loss: str = "ce",
+) -> tuple[float, bool, dict[str, float]] | None:
     """Evaluate a single item, returning (loss, is_correct, details).
 
-    Shared logic for eval_epoch and eval_epoch_detailed. ``details`` carries
-    ``rps`` and ``mae`` for score items -- the two metrics that respect the
-    order of the levels, and the ones that can tell a near miss from a far one
-    -- and is ``None`` for noul and choice, whose levels are unordered.
+    ``loss`` is the historical hard-label CE/soft-CE score used by reports.
+    ``details["objective_loss"]`` is the per-item loss the trainer optimises
+    for this item: teacher KL when teacher probabilities are present, RPS when
+    ``score_loss="rps"``, otherwise the hard-label loss.  For score items,
+    ``details`` also carries ``rps`` and ``mae``.
 
     Returns None if the item was skipped (e.g. label not in option keys).
     """
@@ -675,13 +983,40 @@ def _eval_item(
             pred_idx = logits.argmax(dim=-1).item()
             pred_key = keys[pred_idx]
             target_key = "true" if label else "false"
-            return (loss.item(), pred_key == target_key, None)
+            return (
+                loss.item(),
+                pred_key == target_key,
+                {"objective_loss": float(loss.item())},
+            )
         else:
             logit = model.forward_noul(state, instructions, question.get("criteria"))
             target = torch.tensor([[1.0 if label else 0.0]], device=logit.device)
             loss = F.binary_cross_entropy_with_logits(logit, target)
+            objective_loss = loss
+            if teacher_probs and "noul" in teacher_probs:
+                teacher_target = torch.tensor(
+                    [[float(teacher_probs["noul"])]], device=logit.device
+                )
+                objective_loss = F.binary_cross_entropy_with_logits(
+                    logit, teacher_target
+                )
+            elif (
+                teacher_probs
+                and len(teacher_probs) == 2
+                and "true" in teacher_probs
+            ):
+                teacher_target = torch.tensor(
+                    [[float(teacher_probs["true"])]], device=logit.device
+                )
+                objective_loss = F.binary_cross_entropy_with_logits(
+                    logit, teacher_target
+                )
             pred = torch.sigmoid(logit).item() > 0.5
-            return (loss.item(), pred == label, None)
+            return (
+                loss.item(),
+                pred == label,
+                {"objective_loss": float(objective_loss.item())},
+            )
 
     elif q_type == "choice":
         criteria = question["criteria"]
@@ -702,15 +1037,30 @@ def _eval_item(
             )
             target = torch.tensor([keys.index(label)], device=logits.device)
             correct = logits.argmax().item() == keys.index(label)
-            return (F.cross_entropy(logits, target).item(), correct, None)
+            loss_val = float(F.cross_entropy(logits, target).item())
+            return (
+                loss_val,
+                correct,
+                {"objective_loss": loss_val},
+            )
         logits = model.forward_choice(state, instructions, option_texts)
         if label not in keys:
             return None
         target_idx = keys.index(label)
         target = torch.tensor([target_idx], device=logits.device)
         loss = F.cross_entropy(logits, target)
+        teacher_probs = getattr(item, "teacher_probs", None)
+        objective_loss = (
+            _teacher_loss(logits, teacher_probs, keys)
+            if teacher_probs
+            else loss
+        )
         pred_idx = logits.argmax(dim=-1).item()
-        return (loss.item(), keys[pred_idx] == label, None)
+        return (
+            loss.item(),
+            keys[pred_idx] == label,
+            {"objective_loss": float(objective_loss.item())},
+        )
 
     elif q_type == "score":
         criteria = question["criteria"]
@@ -722,6 +1072,14 @@ def _eval_item(
             loss = F.cross_entropy(logits, target.argmax().unsqueeze(0))
         else:
             loss = _soft_cross_entropy(logits, target.unsqueeze(0))
+        teacher_probs = getattr(item, "teacher_probs", None)
+        if teacher_probs:
+            level_keys = [str(i) for i in range(n_levels)]
+            objective_loss = _teacher_loss(logits, teacher_probs, level_keys)
+        elif score_loss == "rps":
+            objective_loss = _score_loss_for(logits, label, n_levels, "rps")
+        else:
+            objective_loss = loss
         pred_idx = logits.argmax(dim=-1).item()
         gold_idx = int(round(float(label)))
         gold_idx = max(0, min(n_levels - 1, gold_idx))
@@ -729,22 +1087,33 @@ def _eval_item(
         rps = rps_from_probs(probs, target.unsqueeze(0)).item()
         expected_level = (probs[0] * torch.arange(n_levels, device=probs.device)).sum()
         mae = (expected_level - float(label)).abs().item()
-        return (loss.item(), pred_idx == gold_idx, {"rps": rps, "mae": mae})
+        return (
+            loss.item(),
+            pred_idx == gold_idx,
+            {
+                "rps": rps,
+                "mae": mae,
+                "objective_loss": float(objective_loss.item()),
+            },
+        )
 
     return None
 
 
 @torch.no_grad()
 def eval_epoch_detailed(
-    model: nn.Module, eval_items: list, choice_from_score: bool = False
+    model: nn.Module,
+    eval_items: list,
+    choice_from_score: bool = False,
+    score_loss: str = "ce",
 ) -> dict[str, Any]:
     """Evaluate with per-type and per-source breakdowns.
 
     Uses the same per-item logic as eval_epoch (forward pass + loss + prediction)
-    and hands one ``(source, type, loss, correct)`` row per scored item to
-    :func:`model.evaluation.breakdown.build_eval_breakdown`, which owns the
-    arithmetic. Keeping the aggregation out of this module lets it be tested on
-    an interpreter without torch, which is what CI has.
+    and hands rows to :func:`model.evaluation.breakdown.build_eval_breakdown`,
+    which owns the arithmetic.  Each row carries the legacy loss, optional
+    score ``rps``/``mae`` and the training-objective loss so both meanings are
+    reported separately.
 
     Returns:
         Dict with keys ``aggregate``, ``by_type``, ``by_source`` and
@@ -756,19 +1125,26 @@ def eval_epoch_detailed(
 
     rows: list[tuple[Any, ...]] = []
     for item in eval_items:
-        result = _eval_item(model, item, choice_from_score)
+        result = _eval_item(
+            model, item, choice_from_score=choice_from_score, score_loss=score_loss
+        )
         if result is None:
             continue
         loss_val, is_correct, details = result
-        row: tuple[Any, ...] = (
+        rps_val = details.get("rps") if details else None
+        mae_val = details.get("mae") if details else None
+        objective_val = (
+            details.get("objective_loss", loss_val) if details else loss_val
+        )
+        rows.append((
             item.source,
             item.question.get("type", "noul"),
             loss_val,
             is_correct,
-        )
-        if details is not None:
-            row = row + (details["rps"], details["mae"])
-        rows.append(row)
+            rps_val,
+            mae_val,
+            objective_val,
+        ))
 
     return build_eval_breakdown(rows)
 
@@ -799,6 +1175,9 @@ def train_multitask(
     score_loss: str = "ce",
     k_augment: "KAugmentConfig | None" = None,
     choice_from_score: bool = False,
+    logger: RunLogger | None = None,
+    token_counts: Mapping[int, int] | Callable[[Any], int] | None = None,
+    log_every: int = 1,
 ) -> dict[str, Any]:
     """Multi-task training loop with type-balanced sampling and detailed eval.
 
@@ -806,7 +1185,8 @@ def train_multitask(
     - Uses MultitaskSampler for epoch ordering instead of random.shuffle
     - Calls eval_epoch_detailed() for per-type/per-source breakdowns
     - Prints per-type accuracy summary at each eval checkpoint
-    - Uses aggregate mean_loss for best-eval checkpointing
+    - Uses aggregate training-objective eval loss for best-eval checkpointing
+      (falling back to historical mean_loss when no objective is reported)
     - Optionally saves per-epoch checkpoints for post-hoc analysis
 
     Args:
@@ -950,6 +1330,27 @@ def train_multitask(
 
     best_eval_loss = float("inf")
     history: list[dict[str, Any]] = []
+    if logger is not None and rank == 0:
+        logger.ensure_run()
+    step_callback = None
+    if logger is not None and rank == 0:
+        def step_callback(record: dict[str, Any]) -> None:
+            logger.log_step(
+                record["step"],
+                epoch=record["epoch"],
+                global_step=record["global_step"],
+                loss=record["loss"],
+                losses=record["losses"],
+                lr=record["lr"],
+                grad_norm=record["grad_norm"],
+                samples=record["samples"],
+                rows=record["rows"],
+                tokens=record["tokens"],
+                elapsed_s=record["elapsed_s"],
+                samples_per_s=record["samples_per_s"],
+                tokens_per_s=record["tokens_per_s"],
+            )
+    global_step_offset = 0
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
@@ -985,8 +1386,14 @@ def train_multitask(
             model, epoch_items, optimizer, max_grad_norm,
             accumulation_steps, batch_backbone, log_vars=log_vars,
             score_loss=score_loss, world_size=world_size,
+            step_callback=step_callback,
+            epoch=epoch,
+            global_step_start=global_step_offset,
+            token_counts=token_counts,
+            log_every=log_every,
         )
         train_stats = gather_train_stats(train_stats, world_size)
+        global_step_offset += int(train_stats.get("n_steps", 0))
         scheduler.step()
 
         elapsed = time.monotonic() - t0
@@ -1035,6 +1442,7 @@ def train_multitask(
                     model,
                     shard(eval_items, rank, world_size),
                     choice_from_score=choice_from_score,
+                    score_loss=score_loss,
                 ),
                 world_size=world_size,
             )
@@ -1074,8 +1482,9 @@ def train_multitask(
                     print(f"    log_var: {' | '.join(lv_parts)}", flush=True)
                 log["log_vars"] = lv_snapshot
 
-            if agg["mean_loss"] < best_eval_loss:
-                best_eval_loss = agg["mean_loss"]
+            selection_loss = agg.get("mean_objective_loss", agg["mean_loss"])
+            if selection_loss < best_eval_loss:
+                best_eval_loss = selection_loss
                 log["best"] = True
                 if checkpoint_dir and rank == 0:
                     model.save_heads(checkpoint_dir / "best_heads.pt")
@@ -1088,13 +1497,83 @@ def train_multitask(
                         },
                         checkpoint_dir / "training_state.pt",
                     )
+                    if logger is not None:
+                        logger.log_checkpoint(
+                            checkpoint_dir / "best_heads.pt",
+                            epoch=epoch,
+                            extra={"role": "best_heads"},
+                        )
+                        logger.log_checkpoint(
+                            checkpoint_dir / "training_state.pt",
+                            epoch=epoch,
+                            extra={"role": "training_state"},
+                        )
 
             if save_every_epoch and checkpoint_dir and rank == 0:
                 model.save_heads(checkpoint_dir / f"epoch_{epoch:03d}.pt")
+                if logger is not None:
+                    logger.log_checkpoint(
+                        checkpoint_dir / f"epoch_{epoch:03d}.pt",
+                        epoch=epoch,
+                        extra={"role": "epoch_weights"},
+                    )
         elif rank == 0:
             print(f"  epoch {epoch}/{epochs}: train_loss={train_stats['mean_loss']:.4f} ({elapsed:.1f}s)", flush=True)
 
         history.append(log)
+        if logger is not None and rank == 0:
+            entry = history[-1]
+            eval_payload = None
+            if isinstance(entry.get("eval"), Mapping):
+                evd = entry["eval"]
+                agg = evd.get("aggregate", {})
+                eval_payload = {
+                    "loss": agg.get("mean_loss"),
+                    "objective_loss": agg.get("mean_objective_loss"),
+                    "accuracy": agg.get("accuracy"),
+                    "n_items": agg.get("n_items"),
+                    "correct": agg.get("correct"),
+                    "by_type": {
+                        name: {
+                            "loss": metrics.get("mean_loss"),
+                            "objective_loss": metrics.get("mean_objective_loss"),
+                            "accuracy": metrics.get("accuracy"),
+                            "n_items": metrics.get("n_items"),
+                        }
+                        for name, metrics in (evd.get("by_type") or {}).items()
+                    },
+                    "by_source": {
+                        name: {
+                            "loss": metrics.get("mean_loss"),
+                            "accuracy": metrics.get("accuracy"),
+                            "n_items": metrics.get("n_items"),
+                            "type": metrics.get("type"),
+                        }
+                        for name, metrics in (evd.get("by_source") or {}).items()
+                    },
+                }
+            logger.log_epoch(
+                epoch,
+                train={
+                    "loss": train_stats["mean_loss"],
+                    "samples": train_stats["n_items"],
+                    "skipped": train_stats["n_skipped"],
+                    "steps": train_stats["n_steps"],
+                    "by_type": train_stats.get("by_type", {}),
+                },
+                eval=eval_payload,
+                lr=entry.get("lr"),
+                elapsed_s=entry.get("elapsed_s"),
+                samples=train_stats["n_items"],
+                samples_per_s=(
+                    train_stats["n_items"] / elapsed if elapsed > 0 else None
+                ),
+                extra={
+                    "log_vars": entry.get("log_vars"),
+                    "gpu_mem_gb": entry.get("gpu_mem_gb"),
+                    "best": bool(entry.get("best", False)),
+                },
+            )
 
     if checkpoint_dir and rank == 0:
         (checkpoint_dir / "history.json").write_text(json.dumps(history, indent=2, default=str))

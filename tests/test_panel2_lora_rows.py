@@ -385,6 +385,36 @@ def test_full_ft_main_adapts_nothing_and_still_steps(tmp_path, monkeypatch):
     assert fake.forwards == 8
 
 
+def test_full_ft_low_precision_uses_fp32_master_and_records_state(tmp_path,
+                                                                   monkeypatch):
+    """Full-FT bf16 weights must step through fp32 masters, not bf16 AdamW."""
+    import torch
+
+    module = importlib.import_module("model.scripts.train_panel2_lora")
+    records = [
+        _record(f"corpus:bf{index}", option, 1 if option == 0 else 0, "choice",
+                CHOICE_PREFIX, f"Option {option}.", 2)
+        for index in range(4) for option in (0, 1)
+    ]
+    plan = _write(tmp_path, records)
+    fake = _fake_training_modules(module, monkeypatch)
+    fake.weight = torch.nn.Parameter(torch.zeros(1, dtype=torch.bfloat16))
+    monkeypatch.setattr(sys, "argv", [
+        "train_panel2_lora.py", "--plan", str(plan),
+        "--output", str(tmp_path / "out"), "--world", "1", "--device", "cpu",
+        "--lr", "0.01", "--epochs", "1", "--batch-rows", "2", "--full-ft",
+        "--plan-unpermuted-noul", "--frozen-loss-sample", "2",
+    ])
+    assert module.main() == 0
+    payload = json.loads((tmp_path / "out" / "shard_0.json").read_text())
+    precision = payload["optimizer_precision"]
+    assert precision["mode"] == "fp32-master"
+    assert precision["optimizer_state_dtype"] == "float32"
+    assert precision["master_parameter_count"] == 1
+    assert payload["optimizer_state_dtypes"] == ["torch.float32"]
+    assert fake.weight.dtype == torch.bfloat16
+
+
 def test_main_takes_the_shared_step_count_from_its_own_loop(tmp_path, monkeypatch):
     """Runs main() itself at a rank whose shard is short.
 

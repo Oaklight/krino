@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import sys
+import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +40,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from model.src.judgement_objective import TwoWayHead, row_normalised_loss  # noqa: E402
+from model.training.observability import (  # noqa: E402
+    RunLogger,
+    build_run_meta,
+    file_fingerprint,
+    normalize_epoch_event,
+)
 
 #: Declared variants of the arm-B rerun.  ``None`` keeps the historical recipe.
 VARIANTS = {
@@ -280,10 +287,44 @@ def main() -> int:
     head = TwoWayHead(hidden_size, yes_bias=yes_bias)
     optimizer = torch.optim.AdamW(head.parameters(), lr=lr, weight_decay=args.weight_decay)
 
+    logger = RunLogger(
+        args.output.parent / "metrics.jsonl",
+        meta=build_run_meta(
+            name=args.output.parent.name,
+            trainer="model/scripts/train_judgement_head.py",
+            config={
+                "variant": args.variant, "loss": loss_kind,
+                "yes_bias": yes_bias, "lr": lr, "epochs": epochs,
+                "patience": patience, "rows_per_step": args.rows_per_step,
+                "state_key": args.state_key, "pos_weight": pos_weight,
+            },
+            dataset={
+                "train_shards": [file_fingerprint(path) for path in args.train],
+                "eval_shards": (
+                    [file_fingerprint(path) for path in args.eval]
+                    if args.eval else []
+                ),
+            },
+            seed=args.seed,
+            torch_seed=args.seed,
+            precision={"head": "float32", "states": "float32"},
+            optimizer={
+                "name": "AdamW", "lr": lr, "weight_decay": args.weight_decay,
+            },
+            scheduler="constant",
+            max_grad_norm=None,
+            batch={
+                "per_rank_rows": args.rows_per_step,
+                "accumulation_steps": 1, "world_size": 1,
+                "effective_batch_rows": args.rows_per_step,
+            },
+        ),
+    )
     best = {"loss": float("inf"), "epoch": 0}
     stale = 0
     history = []
     for epoch in range(1, epochs + 1):
+        epoch_started = time.perf_counter()
         order = rng.permutation(len(train_rows))
         head.train()
         running = 0.0
@@ -308,6 +349,20 @@ def main() -> int:
                 "mean_yes_train_probe": float(train_probe.mean()),
                 **metrics,
             }
+        )
+        epoch_elapsed = time.perf_counter() - epoch_started
+        normalized = normalize_epoch_event(history[-1], "judgement_head")
+        logger.log_epoch(
+            epoch,
+            train=normalized["train"],
+            eval=normalized["eval"],
+            lr=lr,
+            elapsed_s=epoch_elapsed,
+            samples=len(train_rows),
+            samples_per_s=(
+                len(train_rows) / epoch_elapsed if epoch_elapsed > 0 else None
+            ),
+            extra=normalized.get("extra"),
         )
         print(
             f"epoch {epoch:2d}  train {running / max(steps, 1):.4f}  "
@@ -372,6 +427,10 @@ def main() -> int:
         },
         args.output,
     )
+    logger.log_checkpoint(args.output, epoch=best["epoch"],
+                          extra={"role": "best"})
+    logger.log_end("completed", epochs_run=len(history), best_epoch=best["epoch"])
+    logger.close()
     print(f"wrote {args.output}")
     print(json.dumps({"final": final, "gate": gate}))
     return 0

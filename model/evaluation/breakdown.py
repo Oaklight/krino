@@ -24,9 +24,10 @@ from typing import Any, Iterable
 # display aid, not a statistical test.
 _FLAG_Z = 1.0
 
-# (source, question type, loss, is_correct) with two optional trailing columns,
-# (rps, mae), carried only by score items -- the two metrics that respect the
-# order of the levels. A row of length 4 says "not applicable".
+# (source, question type, loss, is_correct) with optional trailing columns:
+# (rps, mae) for score items and a final objective_loss (the trainer's
+# objective, e.g. teacher KL or RPS) when the evaluator reports it.  A row of
+# length 4 says "not applicable"; row[6] is the objective loss.
 Row = tuple[Any, ...]
 
 
@@ -82,6 +83,7 @@ def _metrics(
     correct: int,
     rps: list[float] | None = None,
     mae: list[float] | None = None,
+    objective_mean: float | None = None,
 ) -> dict[str, Any]:
     """Aggregate one bucket.
 
@@ -101,6 +103,8 @@ def _metrics(
         metrics["rps"] = sum(rps) / len(rps)
         metrics["mae"] = sum(mae) / len(mae)
         metrics["n_scored"] = len(rps)
+    if objective_mean is not None:
+        metrics["mean_objective_loss"] = objective_mean
     return metrics
 
 
@@ -130,12 +134,15 @@ def build_eval_breakdown(rows: Iterable[Row]) -> dict[str, Any]:
     type_scores: dict[str, tuple[list[float], list[float]]] = {}
     source_scores: dict[str, tuple[list[float], list[float]]] = {}
     source_type_scores: dict[tuple[str, str], tuple[list[float], list[float]]] = {}
+    objective_stats: dict[Any, list[float]] = {"aggregate": [0.0, 0]}
 
     for row in rows:
         source, q_type, loss_val, is_correct = row[:4]
-        # Score items carry (rps, mae); every other row stops at four columns.
+        # Score items carry (rps, mae); row[6], when present, is the training
+        # objective loss.
         rps_val = row[4] if len(row) > 4 else None
         mae_val = row[5] if len(row) > 5 else None
+        objective_val = row[6] if len(row) > 6 else None
 
         total_loss += loss_val
         n_items += 1
@@ -151,6 +158,13 @@ def build_eval_breakdown(rows: Iterable[Row]) -> dict[str, Any]:
             bucket[0] += loss_val
             bucket[1] += 1
             bucket[2] += int(is_correct)
+            if objective_val is not None:
+                obj = objective_stats.setdefault(key, [0.0, 0])
+                obj[0] += objective_val
+                obj[1] += 1
+        if objective_val is not None:
+            objective_stats["aggregate"][0] += objective_val
+            objective_stats["aggregate"][1] += 1
 
         if rps_val is not None:
             total_rps.append(rps_val)
@@ -164,27 +178,48 @@ def build_eval_breakdown(rows: Iterable[Row]) -> dict[str, Any]:
                 bucket_rps.append(rps_val)
                 bucket_mae.append(mae_val if mae_val is not None else float("nan"))
 
+    def _objective_mean(key: Any) -> float | None:
+        stats = objective_stats.get(key)
+        if not stats or stats[1] == 0:
+            return None
+        return stats[0] / stats[1]
+
     by_type = {
-        t: _metrics(*s, *type_scores.get(t, (None, None)))
+        t: _metrics(
+            *s,
+            *type_scores.get(t, (None, None)),
+            objective_mean=_objective_mean(t),
+        )
         for t, s in sorted(type_stats.items())
     }
 
     by_source_type: dict[str, dict[str, dict[str, Any]]] = {}
     for (source, q_type), stats in sorted(source_type_stats.items()):
         by_source_type.setdefault(source, {})[q_type] = _metrics(
-            *stats, *source_type_scores.get((source, q_type), (None, None))
+            *stats,
+            *source_type_scores.get((source, q_type), (None, None)),
+            objective_mean=_objective_mean((source, q_type)),
         )
 
     by_source: dict[str, dict[str, Any]] = {}
     for source, stats in sorted(source_stats.items()):
-        entry = _metrics(*stats, *source_scores.get(source, (None, None)))
+        entry = _metrics(
+            *stats,
+            *source_scores.get(source, (None, None)),
+            objective_mean=_objective_mean(source),
+        )
         types = by_source_type.get(source, {})
         entry["type"] = next(iter(types)) if len(types) == 1 else None
         by_source[source] = entry
 
     return {
         "aggregate": _metrics(
-            total_loss, n_items, correct, total_rps or None, total_mae or None
+            total_loss,
+            n_items,
+            correct,
+            total_rps or None,
+            total_mae or None,
+            objective_mean=_objective_mean("aggregate"),
         ),
         "by_type": by_type,
         "by_source": by_source,
@@ -206,9 +241,12 @@ def format_detailed_eval(stats: dict[str, Any]) -> str:
     lines: list[str] = []
     agg = stats.get("aggregate", {})
     if agg:
+        objective = ""
+        if agg.get("mean_objective_loss") is not None:
+            objective = f" objective_loss={agg['mean_objective_loss']:.4f}"
         lines.append(
-            f"  Aggregate: loss={agg['mean_loss']:.4f} acc={agg['accuracy']:.4f} "
-            f"({agg['n_items']} items)"
+            f"  Aggregate: loss={agg['mean_loss']:.4f}{objective} "
+            f"acc={agg['accuracy']:.4f} ({agg['n_items']} items)"
         )
 
     by_type = stats.get("by_type", {})

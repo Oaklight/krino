@@ -61,6 +61,11 @@ from model.training.group_split import (  # noqa: E402
     load_cluster_manifest,
     split_items_by_group,
 )
+from model.training.observability import (  # noqa: E402
+    RunLogger,
+    build_run_meta,
+    normalize_epoch_event,
+)
 
 PROMPT_FIELDS = {field for field in JudgementPrompt.__dataclass_fields__}
 
@@ -392,12 +397,17 @@ def measure(
 
 
 def reduce_step(loss: float, rows: int, device, world_size: int) -> tuple[float, int]:
-    """Mean of the per-rank step losses, and the global row count."""
+    """Sum each rank's global-objective contribution and count its rows.
+
+    The caller already expressed each rank's local loss as its share of the
+    global valid-row mean (local raw loss sum / global valid weight), so the
+    group sum is the global loss.  With one rank this is the local value.
+    """
     if world_size <= 1:
         return loss, rows
-    values = torch.tensor([loss, 1.0, float(rows)], device=device)
+    values = torch.tensor([float(loss), float(rows)], device=device)
     torch.distributed.all_reduce(values)
-    return float(values[0] / values[1]), int(values[2])
+    return float(values[0].item()), int(values[1].item())
 
 
 def _batch_shard(rows, rank: int, world_size: int, batch_rows: int):
@@ -549,7 +559,47 @@ def _run(args, rank: int, world_size: int) -> int:
         if main_process and args.log_steps
         else None
     )
+    logger = None
+    if main_process:
+        logger = RunLogger(
+            args.output / "metrics.jsonl",
+            meta=build_run_meta(
+                name=args.output.name,
+                trainer="model/scripts/train_judgement.py",
+                config=provenance.get("config"),
+                dataset={
+                    key: provenance.get(key)
+                    for key in ("plan_sha256", "corpus_sha256",
+                                "train_selection_sha256", "train_rows",
+                                "val_rows", "eval_rows")
+                },
+                seed=args.seed,
+                torch_seed=args.torch_seed,
+                precision={"backbone": args.dtype, "scaling": "float32"},
+                optimizer={
+                    "name": "AdamW", "lr": args.lr,
+                    "head_lr": args.head_lr,
+                    "weight_decay": args.weight_decay,
+                },
+                scheduler="constant",
+                max_grad_norm=args.grad_clip,
+                batch={
+                    "per_rank_rows": args.batch_rows,
+                    "world_size": world_size,
+                    "effective_batch_rows": args.batch_rows * world_size,
+                    "max_options": args.max_options,
+                },
+                world_size=world_size,
+                rank=rank,
+                git={
+                    "commit": provenance.get("code_commit"),
+                    "branch": None, "dirty": None,
+                },
+                extra={"provenance": provenance},
+            ),
+        )
     history = []
+    global_step_counter = 0
     for epoch in range(1, args.epochs + 1):
         backbone.train()
         order = list(train_rows)
@@ -563,6 +613,7 @@ def _run(args, rank: int, world_size: int) -> int:
         running = 0.0
         batches = 0
         for start in range(0, len(order), args.batch_rows):
+            batch_started = time.perf_counter()
             chosen_rows = []
             for _, prompts in order[start : start + args.batch_rows]:
                 chosen = subsample_prompts(prompts, args.max_options, rng)
@@ -576,15 +627,24 @@ def _run(args, rank: int, world_size: int) -> int:
                 weights = row_weights(
                     [prompts[0].answerable for prompts in chosen_rows]
                 )
-            all_masked = len(chosen_rows) == 0 or float(weights.sum()) == 0.0
+            local_valid = float(weights.sum()) if len(chosen_rows) else 0.0
+            global_valid = distributed.all_reduce_sum(
+                local_valid, world_size, readout.device
+            )
+            all_masked = len(chosen_rows) == 0 or local_valid == 0.0
             if all_masked:
                 masked += len(chosen_rows)
                 rows_done += len(chosen_rows)
                 prompts_done += sum(len(prompts) for prompts in chosen_rows)
             optimizer.zero_grad(set_to_none=True)
             batch_loss = 0.0
-            if not all_masked:
-                denominator = weights.sum().clamp_min(1.0).to(readout.device)
+            if global_valid > 0.0 and not all_masked:
+                # Global row-normalised mean: divide each unmasked row's loss
+                # by the group-wide valid weight sum, not the local one.
+                # average_gradients divides the summed rank gradients by
+                # world_size, so each local term carries world_size times its
+                # share; the logged contribution divides that factor back out.
+                scale = world_size / global_valid
                 for prompts, weight in zip(chosen_rows, weights):
                     raw = readout.row_margins(prompts)
                     margin = scaling(raw)
@@ -593,13 +653,10 @@ def _run(args, rank: int, world_size: int) -> int:
                         dtype=torch.float32,
                         device=margin.device,
                     )
-                    # Mean within the row (row_bce), then one over the number of
-                    # unmasked rows (denominator).  Backward per row frees the
-                    # prefix graph before the next row's forward.
                     term = (
-                        row_bce(margin, labels) * weight.to(margin.device) / denominator
+                        row_bce(margin, labels) * weight.to(margin.device) * scale
                     )
-                    batch_loss += float(term.detach())
+                    batch_loss += float(term.detach()) / world_size
                     rows_done += 1
                     prompts_done += margin.numel()
                     if float(weight) == 0.0:
@@ -609,15 +666,47 @@ def _run(args, rank: int, world_size: int) -> int:
                         continue
                     term.backward()
             # Data-parallel: every replica must reach the collective, so this
-            # runs even when a rank contributed no gradient.
+            # runs even when a rank or the whole group contributed no gradient.
             distributed.average_gradients(opt_params, world_size)
-            torch.nn.utils.clip_grad_norm_(opt_params, args.grad_clip)
-            optimizer.step()
+            stepped = global_valid > 0.0
+            if stepped:
+                grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
+                    opt_params, args.grad_clip
+                )
+                optimizer.step()
+            else:
+                grad_norm_tensor = torch.zeros((), device=readout.device)
+                optimizer.zero_grad(set_to_none=True)
             global_loss, global_rows = reduce_step(
                 batch_loss, len(chosen_rows), readout.device, world_size
             )
             running += global_loss
             batches += 1
+            global_step_counter += 1
+            if logger is not None:
+                batch_elapsed = time.perf_counter() - batch_started
+                logger.log_step(
+                    batches,
+                    epoch=epoch,
+                    global_step=global_step_counter,
+                    loss=global_loss,
+                    losses={},
+                    lr=optimizer.param_groups[0]["lr"],
+                    grad_norm=float(grad_norm_tensor),
+                    samples=global_rows,
+                    rows=global_rows,
+                    elapsed_s=batch_elapsed,
+                    samples_per_s=(
+                        global_rows / batch_elapsed if batch_elapsed > 0 else None
+                    ),
+                    extra={
+                        "world_size": world_size,
+                        "all_masked": all_masked,
+                        "global_valid_rows": global_valid,
+                        "stepped": stepped,
+                        "rows_this_rank": len(chosen_rows),
+                    },
+                )
             if step_log is not None:
                 step_log.write(
                     json.dumps(
@@ -677,6 +766,18 @@ def _run(args, rank: int, world_size: int) -> int:
             world_size,
         )
         history.append(metrics)
+        if logger is not None:
+            normalized = normalize_epoch_event(metrics, "judgement")
+            logger.log_epoch(
+                epoch,
+                train=normalized["train"],
+                eval=normalized["eval"],
+                lr=optimizer.param_groups[0]["lr"],
+                elapsed_s=elapsed,
+                samples=metrics["rows"],
+                samples_per_s=metrics.get("rows_per_s"),
+                extra=normalized.get("extra"),
+            )
         if main_process:
             print(f"  eval {json.dumps(metrics)}", flush=True)
 
@@ -775,6 +876,12 @@ def _run(args, rank: int, world_size: int) -> int:
         }
         torch.save(state, args.output / "judgement.pt")
         (args.output / "history.json").write_text(json.dumps(history, indent=1))
+        if logger is not None:
+            logger.log_checkpoint(
+                args.output / "judgement.pt", extra={"role": "best"}
+            )
+            logger.log_end("completed", epochs_run=len(history), final=final)
+            logger.close()
         print(f"saved {args.output / 'judgement.pt'}", flush=True)
         if torch.cuda.is_available():
             peak = torch.cuda.max_memory_allocated() / 2**30

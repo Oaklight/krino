@@ -42,7 +42,15 @@ from model.src.backbone import load_causal_lm
 from model.src.decision_model import DecisionModel
 from model.src.gpu_config import GPUConfig
 from model.src.pairwise import PairwiseMarkerReadout, stage1_shortlist
+from model.training.epoch_metrics import summarize_legacy_train
 from model.training.group_split import load_cluster_manifest
+from model.training.observability import (
+    RunLogger,
+    build_run_meta,
+    file_fingerprint,
+    items_fingerprint,
+    normalize_epoch_event,
+)
 
 TRAINED_TYPES = ("choice", "score")
 
@@ -248,6 +256,46 @@ def main() -> int:
     print(f"trainable heads {sum(p.numel() for p in head_params):,}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
+    logger = RunLogger(
+        args.output / "metrics.jsonl",
+        meta=build_run_meta(
+            name=args.output.name,
+            trainer="model/scripts/train_pairwise.py",
+            config={
+                "backbone": args.model, "readout": "pairwise",
+                "rank": args.rank, "max_length": args.max_length,
+                "kl_weight": args.kl_weight, "ce_weight": args.ce_weight,
+                "seed": args.seed, "split_seed": args.split_seed,
+                "shortlist_m": args.shortlist_m,
+                "lora_layers": args.lora_layers, "lora_rank": args.lora_rank,
+                "lora_alpha": args.lora_alpha,
+                "lora_targets": list(args.lora_targets),
+                "lora_kl_weight": args.lora_kl_weight,
+            },
+            dataset={
+                "digest": None,
+                "items": file_fingerprint(args.items),
+                "base_probs": file_fingerprint(args.base_probs),
+                "train": items_fingerprint(train_items),
+                "val": items_fingerprint(val_items),
+            },
+            seed=args.seed,
+            torch_seed=args.torch_seed,
+            precision={"backbone": "bf16", "heads": "fp32"},
+            optimizer={
+                "name": "AdamW", "lr": args.lr, "alpha_lr": args.alpha_lr,
+                "weight_decay": 0.01,
+                "note": "weight_decay omitted from the AdamW call; torch default 0.01 applies",
+            },
+            scheduler="constant",
+            max_grad_norm=1.0,
+            batch={
+                "per_rank_rows": 1, "accumulation_steps": 1,
+                "world_size": 1, "effective_batch_rows": 1,
+            },
+            extra={"backbone": args.model},
+        ),
+    )
     best = None
     best_state = None
     stale = 0
@@ -258,6 +306,8 @@ def main() -> int:
         rng = random.Random(args.seed + epoch)
         rng.shuffle(order)
         total = kl_total = ce_total = 0.0
+        task_rows = 0
+        skipped_rows = 0
         started = time.time()
         for index, item in enumerate(order, 1):
             q = item.question
@@ -265,10 +315,12 @@ def main() -> int:
             gold = _label_index(item)
             base = base_probs[item.id]
             if gold < 0:
+                skipped_rows += 1
                 continue
             shortlist = stage1_shortlist(base, args.shortlist_m, must_include=gold)
             distractors = [i for i in shortlist if i != gold]
             if not distractors:
+                skipped_rows += 1
                 continue
             distractor = rng.choice(distractors)
             loss, kl_value, ce_value = readout.pair_loss(
@@ -287,25 +339,47 @@ def main() -> int:
             )
             kl_total += kl_value
             ce_total += ce_value
+            task_rows += 1
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(head_params + list(alphas.values()), 1.0)
             optimizer.step()
             total += float(loss.detach())
             if index % 200 == 0:
-                rate = index / (time.time() - started)
+                rate = task_rows / (time.time() - started)
                 print(
-                    f"  epoch {epoch} {index}/{len(order)} loss={total / index:.4f} "
+                    f"  epoch {epoch} {index}/{len(order)} "
+                    f"rows={task_rows} loss={total / max(1, task_rows):.4f} "
                     f"{rate:.2f} items/s",
                     flush=True,
                 )
         metrics = evaluate(readout, val_items, base_probs, alphas, args.shortlist_m)
         metrics["epoch"] = epoch
-        metrics["train_loss"] = total / max(1, len(order))
-        metrics["kl_mean"] = kl_total / max(1, len(order))
-        metrics["ce_mean"] = ce_total / max(1, len(order))
+        metrics.update(summarize_legacy_train(
+            total,
+            kl_total,
+            ce_total,
+            loss_denominator=task_rows,
+            task_denominator=task_rows,
+        ))
+        metrics["task_rows"] = task_rows
+        metrics["skipped_rows"] = skipped_rows
         metrics["alpha"] = {t: float(a.detach()) for t, a in alphas.items()}
         history.append(metrics)
+        epoch_elapsed = time.time() - started
+        normalized = normalize_epoch_event(metrics, "residual_listwise_paiwise")
+        logger.log_epoch(
+            epoch,
+            train=normalized["train"],
+            eval=normalized["eval"],
+            lr=args.lr,
+            elapsed_s=epoch_elapsed,
+            samples=task_rows,
+            samples_per_s=(
+                task_rows / epoch_elapsed if epoch_elapsed > 0 else None
+            ),
+            extra=normalized.get("extra"),
+        )
         print(f"  val {json.dumps(metrics)}", flush=True)
         if best is None or metrics["corrected"] > best:
             best = metrics["corrected"]
@@ -357,6 +431,9 @@ def main() -> int:
         args.output / "pairwise.pt",
     )
     (args.output / "history.json").write_text(json.dumps(history, indent=1))
+    logger.log_checkpoint(args.output / "pairwise.pt", extra={"role": "best_heads"})
+    logger.log_end("completed", best_corrected=best, epochs_run=len(history))
+    logger.close()
     if torch.cuda.is_available():
         peak = torch.cuda.max_memory_allocated() / 2**30
         print(f"max_memory_allocated {peak:.1f} GiB", flush=True)

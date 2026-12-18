@@ -140,6 +140,85 @@ def average_gradients(params: Sequence[torch.nn.Parameter], world_size: int) -> 
             offset += size
 
 
+def gather_type_counts(
+    local_counts: dict[str, int],
+    world_size: int,
+    device: torch.device | str | None = None,
+) -> tuple[dict[str, int], dict[str, int]]:
+    """Sum per-type counts across ranks and count ranks active per type.
+
+    Returns ``(global_counts, active_ranks)``.  Both dicts use the same key
+    order as ``local_counts``.  Every rank must pass the same key set in the
+    same step; with ``world_size <= 1`` or no initialized group, the local
+    counts are returned unchanged and every positive local count is one active
+    rank.
+
+    The collective uses a single fixed-size int64 tensor: the first half is the
+    count sum and the second half is the number of ranks whose local count for
+    that type is positive.  It is called once per optimizer step when
+    uncertainty weighting is enabled, so ranks with zero valid rows still
+    participate and cannot deadlock.
+    """
+    keys = list(local_counts)
+    if world_size <= 1 or not is_initialized():
+        return (
+            {key: int(local_counts[key]) for key in keys},
+            {key: (1 if int(local_counts[key]) > 0 else 0) for key in keys},
+        )
+    values = torch.tensor(
+        [int(local_counts[key]) for key in keys]
+        + [1 if int(local_counts[key]) > 0 else 0 for key in keys],
+        dtype=torch.int64,
+        device=device if device is not None else torch.device("cpu"),
+    )
+    torch.distributed.all_reduce(values, op=torch.distributed.ReduceOp.SUM)
+    flat = [int(value) for value in values.tolist()]
+    count = len(keys)
+    return (
+        {key: flat[index] for index, key in enumerate(keys)},
+        {key: flat[count + index] for index, key in enumerate(keys)},
+    )
+
+
+def all_reduce_sum(
+    value: float,
+    world_size: int,
+    device: torch.device | str | None = None,
+) -> float:
+    """Sum one scalar across ranks; a no-op without an initialized group."""
+    if world_size <= 1 or not is_initialized():
+        return float(value)
+    tensor = torch.tensor(
+        [float(value)],
+        dtype=torch.float64,
+        device=device if device is not None else torch.device("cpu"),
+    )
+    torch.distributed.all_reduce(tensor, op=torch.distributed.ReduceOp.SUM)
+    return float(tensor.item())
+
+
+def any_rank_true(
+    flag: bool,
+    world_size: int,
+    device: torch.device | str | None = None,
+) -> bool:
+    """Return whether any rank's boolean flag is true.
+
+    Every rank must call this at the same step boundary so the collective is
+    matched.  With ``world_size <= 1`` or without an initialized process
+    group, returns ``flag`` unchanged.
+    """
+    if world_size <= 1 or not is_initialized():
+        return flag
+    tensor = torch.tensor(
+        [1 if flag else 0],
+        dtype=torch.int32,
+        device=device if device is not None else torch.device("cpu"),
+    )
+    torch.distributed.all_reduce(tensor, op=torch.distributed.ReduceOp.MAX)
+    return bool(tensor.item())
+
+
 def _merge_bucket(buckets: list[dict[str, Any]]) -> dict[str, Any]:
     """Merge per-rank buckets that carry ``n_items``, ``correct``, ``mean_loss``."""
     n_items = sum(b["n_items"] for b in buckets)
@@ -154,6 +233,12 @@ def _merge_bucket(buckets: list[dict[str, Any]]) -> dict[str, Any]:
             "correct": int(correct),
         }
     )
+    if all("mean_objective_loss" in bucket for bucket in buckets):
+        objective = sum(
+            bucket["mean_objective_loss"] * bucket["n_items"]
+            for bucket in buckets
+        )
+        merged["mean_objective_loss"] = objective / max(n_items, 1)
     return merged
 
 
@@ -207,11 +292,32 @@ def gather_train_stats(stats: dict[str, float], world_size: int) -> dict[str, fl
     items = [s for s in gathered if s is not None]
     n_items = sum(s["n_items"] for s in items)
     total_loss = sum(s["mean_loss"] * s["n_items"] for s in items)
-    return {
+    merged = {
         "mean_loss": total_loss / max(n_items, 1),
         "n_items": n_items,
         "n_skipped": sum(s["n_skipped"] for s in items),
     }
+    if any("n_steps" in s for s in items):
+        step_counts = [int(s.get("n_steps", 0)) for s in items]
+        merged["n_steps"] = max(step_counts) if step_counts else 0
+        if len(set(step_counts)) > 1:
+            merged["n_steps_disagreement"] = sorted(set(step_counts))
+    by_type: dict[str, dict[str, float]] = {}
+    for s in items:
+        for name, entry in (s.get("by_type") or {}).items():
+            samples = int(entry.get("samples", 0))
+            bucket = by_type.setdefault(name, {"loss": 0.0, "samples": 0})
+            bucket["loss"] += float(entry.get("loss", 0.0)) * samples
+            bucket["samples"] += samples
+    if by_type:
+        merged["by_type"] = {
+            name: {
+                "loss": entry["loss"] / max(entry["samples"], 1),
+                "samples": entry["samples"],
+            }
+            for name, entry in by_type.items()
+        }
+    return merged
 
 
 def gather_eval_stats(

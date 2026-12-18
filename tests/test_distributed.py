@@ -163,6 +163,32 @@ class TestGatherTrainStats:
         assert merged["mean_loss"] == pytest.approx(0.25)
         assert merged["n_skipped"] == 2
 
+    def test_keeps_step_count_and_merges_by_type(self, monkeypatch):
+        monkeypatch.setattr(distributed, "is_initialized", lambda: True)
+        other = {
+            "mean_loss": 1.0, "n_items": 10, "n_skipped": 0, "n_steps": 3,
+            "by_type": {"noul": {"loss": 2.0, "samples": 10}},
+        }
+
+        def fake_gather(out, obj):
+            out[0] = obj
+            out[1] = other
+
+        monkeypatch.setattr(torch.distributed, "all_gather_object", fake_gather)
+        merged = distributed.gather_train_stats(
+            {
+                "mean_loss": 0.0, "n_items": 30, "n_skipped": 0, "n_steps": 3,
+                "by_type": {"noul": {"loss": 0.0, "samples": 30}},
+            },
+            world_size=2,
+        )
+        # Every rank executes the same synchronized step count; merging must
+        # not sum rank-local copies of that count.
+        assert merged["n_steps"] == 3
+        assert "n_steps_disagreement" not in merged
+        assert merged["by_type"]["noul"]["samples"] == 40
+        assert merged["by_type"]["noul"]["loss"] == pytest.approx(0.5)
+
     def test_single_process_passthrough(self, monkeypatch):
         monkeypatch.setattr(distributed, "is_initialized", lambda: False)
         stats = {"mean_loss": 0.5, "n_items": 3, "n_skipped": 0}

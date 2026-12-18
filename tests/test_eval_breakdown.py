@@ -245,3 +245,29 @@ class TestScoreColumns:
         noul_line = next(row for row in report.splitlines() if "noul" in row)
         assert "rps=0.1000" in score_line and "mae=0.2500" in score_line
         assert "rps=" not in noul_line
+
+
+class TestObjectiveLossColumn:
+    """Row[6] reports the training objective separately from legacy loss."""
+
+    def test_objective_loss_aggregated_per_bucket(self):
+        stats = build_eval_breakdown([
+            ("sst5", "score", 1.0, True, 0.10, 0.20, 2.0),
+            ("sst5", "score", 1.2, False, 0.30, 0.40, 4.0),
+            ("boolq", "noul", 0.5, True, None, None, 0.5),
+        ])
+        agg = stats["aggregate"]
+        assert agg["mean_loss"] == pytest.approx((1.0 + 1.2 + 0.5) / 3)
+        assert agg["mean_objective_loss"] == pytest.approx((2.0 + 4.0 + 0.5) / 3)
+        assert stats["by_type"]["score"]["mean_objective_loss"] == pytest.approx(3.0)
+        assert stats["by_type"]["score"]["mean_loss"] == pytest.approx(1.1)
+        assert stats["by_type"]["noul"]["mean_objective_loss"] == pytest.approx(0.5)
+        assert stats["by_source"]["sst5"]["mean_objective_loss"] == pytest.approx(3.0)
+        assert stats["by_source_type"]["sst5"]["score"][
+            "mean_objective_loss"
+        ] == pytest.approx(3.0)
+
+    def test_legacy_rows_have_no_objective_key(self):
+        stats = build_eval_breakdown([("boolq", "noul", 0.4, True)])
+        assert "mean_objective_loss" not in stats["aggregate"]
+        assert "mean_objective_loss" not in stats["by_type"]["noul"]

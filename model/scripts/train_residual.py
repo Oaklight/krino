@@ -50,7 +50,15 @@ from model.src.decision_model import DecisionModel
 from model.src.feature_flags import feature_disabled
 from model.src.gpu_config import GPUConfig
 from model.src.marker import checkpoint_config, resolve_training_marker
+from model.training.epoch_metrics import summarize_legacy_train
 from model.training.group_split import cluster_for, load_cluster_manifest
+from model.training.observability import (
+    RunLogger,
+    build_run_meta,
+    file_fingerprint,
+    items_fingerprint,
+    normalize_epoch_event,
+)
 
 TYPES = ("noul", "choice", "score")
 ANSWERABLE_MASK_SWITCH = "KRINO_DISABLE_ANSWERABLE_MASK"
@@ -681,6 +689,41 @@ def main() -> int:
     print(f"trainable heads {sum(p.numel() for p in head_params):,}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
+    logger = RunLogger(
+        args.output / "metrics.jsonl",
+        meta=build_run_meta(
+            name=args.output.name,
+            trainer="model/scripts/train_residual.py",
+            config=config,
+            dataset={
+                "digest": config.get("config_hash"),
+                "items": file_fingerprint(args.items),
+                "base_probs": file_fingerprint(args.base_probs),
+                "train": items_fingerprint(train_items),
+                "val": items_fingerprint(val_items),
+            },
+            seed=args.seed,
+            precision={"backbone": "bf16", "heads": "fp32"},
+            optimizer={
+                "name": "AdamW", "lr": args.lr, "alpha_lr": args.alpha_lr,
+                "weight_decay": 0.01,
+                "note": "weight_decay omitted from the AdamW call; torch default 0.01 applies",
+            },
+            scheduler="constant",
+            max_grad_norm=1.0,
+            batch={
+                "per_rank_rows": 1, "accumulation_steps": 1,
+                "world_size": 1, "effective_batch_rows": 1,
+            },
+            extra={
+                "config_hash": run_hash,
+                "answerable_pos_weight": answerable_pos_weight,
+                "answerable_rows": len(answerable_items),
+                "lora_layers": args.lora_layers,
+                "backbone": args.model,
+            },
+        ),
+    )
     best = None
     best_state = None
     stale = 0
@@ -693,6 +736,7 @@ def main() -> int:
         kl_total = 0.0
         ce_total = 0.0
         task_rows = 0
+        objective_rows = 0
         masked_rows = 0
         task_loss_total = 0.0
         started = time.time()
@@ -723,6 +767,7 @@ def main() -> int:
                 # A masked row has no graph when the answerable head is off:
                 # the loss is exactly zero.  Skipping the backward is the same
                 # as a zero-gradient step, and AdamW would skip it anyway.
+                objective_rows += 1
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(head_params + list(alphas.values()), 1.0)
                 optimizer.step()
@@ -736,10 +781,15 @@ def main() -> int:
                 )
         metrics = evaluate(model, val_items, base_probs, alphas)
         metrics["epoch"] = epoch
-        metrics["train_loss"] = total / max(1, len(order))
+        metrics.update(summarize_legacy_train(
+            total,
+            kl_total,
+            ce_total,
+            loss_denominator=objective_rows,
+            task_denominator=task_rows,
+        ))
         metrics["train_loss_task"] = task_loss_total / max(1, task_rows)
-        metrics["kl_mean"] = kl_total / max(1, task_rows)
-        metrics["ce_mean"] = ce_total / max(1, task_rows)
+        metrics["objective_rows"] = objective_rows
         metrics["task_rows"] = task_rows
         metrics["masked_rows"] = masked_rows
         metrics["kl_ce_ratio"] = (
@@ -747,6 +797,20 @@ def main() -> int:
         )
         metrics["alpha"] = {t: float(a.detach()) for t, a in alphas.items()}
         history.append(metrics)
+        epoch_elapsed = time.time() - started
+        normalized = normalize_epoch_event(metrics, "residual_listwise_paiwise")
+        logger.log_epoch(
+            epoch,
+            train=normalized["train"],
+            eval=normalized["eval"],
+            lr=args.lr,
+            elapsed_s=epoch_elapsed,
+            samples=task_rows,
+            samples_per_s=(
+                task_rows / epoch_elapsed if epoch_elapsed > 0 else None
+            ),
+            extra=normalized.get("extra"),
+        )
         print(f"  val {json.dumps(metrics)}", flush=True)
         if best is None or metrics["corrected"] > best:
             best = metrics["corrected"]
@@ -781,6 +845,9 @@ def main() -> int:
         args.output / "residual.pt",
     )
     (args.output / "history.json").write_text(json.dumps(history, indent=1))
+    logger.log_checkpoint(args.output / "residual.pt", extra={"role": "best_heads"})
+    logger.log_end("completed", best_corrected=best, epochs_run=len(history))
+    logger.close()
     if torch.cuda.is_available():
         peak = torch.cuda.max_memory_allocated() / 2**30
         print(f"max_memory_allocated {peak:.1f} GiB", flush=True)
