@@ -1,0 +1,827 @@
+{
+ "schema": "krino-dataset-lineage/v1",
+ "generated_at": "2026-12-17",
+ "base_commit": "22bf97d2921a322887d2eafc5782f98b904a9706",
+ "scope": "Reconstructs why each dataset family was created, which research question and training run used it, and what was actually validated. No datasets were generated or modified. Host names and absolute paths are omitted.",
+ "companion": "research/54-dataset-inventory.md",
+ "coordination": {
+  "research_lead": "krino-paper-b8",
+  "control_map": "krino-paper/research-audit/00-executive-map.md (2026-12-17); cite by document path, not committed in this repo",
+  "run_mapping_note": "Run->dataset links exist only for model/experiments/residual/manifest.jsonl, research/50-plans.json, and host PROVENANCE files checked read-only by the research lead; earlier runs do not record their dataset hash/plan in the repo."
+ },
+ "control_labels": {
+  "USER-DIRECTED": "Explicit owner instruction recorded (original Jev investigation; five-clause goal 2026-10-28 and report/figure requests 2026-10-29; 2026-12-17 correction). No explicit owner instruction is recorded after 2026-10-30.",
+  "AGENT-PROPOSED": "Plan/dataset/policy created by an agent with no verifiable owner instruction; default for post-2026-10-30 work and most pre-Nov-02 dataset choices.",
+  "CLAIMED-OWNER": "A note asserts owner approval/adoption but no owner-authored record exists; treated unconfirmed (examples: licence policy, near-dup rule option C, gate policy)."
+ },
+ "owner_control_summary": {
+  "user_directed_windows": [
+   "2026-09-18 original Jev probing question (per owner correction)",
+   "2026-10-28 five-clause replication goal",
+   "2026-10-29 report/HTML/figure requests",
+   "2026-12-17 control-recovery correction"
+  ],
+  "after_2026_10_30": "no explicit owner instruction recorded; post-2026-11-02 datasets/plans/runs are AGENT-PROPOSED (project set aside due to limited owner bandwidth per correction)",
+  "claimed_owner_unconfirmed": [
+   "research-use-only licence policy (research/30)",
+   "near-duplicate per-row rule option C (research/48)",
+   "gate policy (research/37)"
+  ]
+ },
+ "records": [
+  {
+   "id": "benchmark_loaders",
+   "artifacts": [
+    "data/pipeline.py (LOADERS: 34 keys incl. aliases, 26 documented benchmark loaders + 3 score-supply sources)",
+    "data/benchmarks/*.jsonl (rebuilt on demand)"
+   ],
+   "created": {
+    "date": "2026-09-19..2026-10-28",
+    "issue_or_pr": "#20/#25/#29/#34/#39/#40/#43; expanded #56/#57/#67-#70/#75; score supply #158",
+    "commit": "multiple; score supply 4b88091 (2026-10-28)"
+   },
+   "why_research_question": "Phase A / replication suite: can trained decision heads beat zero-shot baselines across decision types and generalize across 19/26 benchmarks? Later: fix score-primitive starvation with three external ordinal sources (#158).",
+   "control": "AGENT-PROPOSED (dataset choices); five-clause goal at 2026-10-28 is USER-DIRECTED per owner correction",
+   "lineage": "Upstream HuggingFace/raw sources -> data.pipeline loaders -> materialised JSONL -> training configs and eval; 3 score sources feed r2_reranker0.6b_scorebalanced.yaml only.",
+   "used_by": {
+    "runs": [
+     "model/scripts/train_multitask.py configs r2_reranker0.6b_choicebalanced.yaml, r2_reranker0.6b_scorebalanced.yaml, r2_reranker4b.yaml, r2_reranker4b_bb4.yaml, multitask_*.yaml",
+     "Phase A baseline/train runs (research/04, 05, 06, 07)",
+     "round-2 arch_* sweep (research/10)",
+     "epoch-10 schedule/readout arm arch_4b_loraAll_32k_s123 (research/17)"
+    ],
+    "plans": [],
+    "eval": [
+     "JevBench 231 local proxy; 13,444-item cluster-split eval; internal eval"
+    ]
+   },
+   "validated": {
+    "status": "mixed / mostly negative for transfer",
+    "findings": [
+     "Phase A 19-benchmark study measured Business77 95.2% in-domain and cross-benchmark gaps; single-benchmark heads do not generalise (34.7% on authored144 vs 93.2% Banking77)",
+     "trained heads on 26-task corpus score 0.325-0.429 raw / 0.045-0.192 cc on JevBench 231, below raw base 0.6407 (research/11)",
+     "round-2 sweep up to 65.94% in-distribution; caveat pre-#138 split was not cluster-aware (up to 2.1% synthetic eval near-dup risk)",
+     "epoch-10 schedule reaches 69.24% in-distribution, JevBench flat ~0.506 (research/17)",
+     "score-balanced pool 39,357 -> 114,340 score items measured (research/09); no committed training arm result found for HelpSteer/WMT-DA/UltraFeedback"
+    ],
+    "gaps": [
+     "no single same-backbone/readout/data grid across 19 vs 26-source corpora",
+     "three external score sources were wired but not shown to improve score accuracy",
+     "pre-#138 numbers are not directly comparable with post-fix splits"
+    ]
+   },
+   "evidence": [
+    "research/04-model-replication.md",
+    "research/10-architecture-sweep-r2.md",
+    "research/11-4b-primary-arm.md",
+    "research/17-schedule-and-readout.md",
+    "research/09-score-data-sources.md",
+    "model/experiments/arch_*.json (training logs off-repo)"
+   ]
+  },
+  {
+   "id": "corpus_full",
+   "artifacts": [
+    "data/benchmarks/corpus_full.jsonl (195,706 rows)"
+   ],
+   "created": {
+    "date": "2026-09-22..2026-10-28",
+    "issue_or_pr": "#29/#56/#97/#106",
+    "commit": "from pipeline/materialization work"
+   },
+   "why_research_question": "Parent candidate pool over the benchmark loaders, used to sample residual/target training sets and audit corpus properties without resampling; not a training file.",
+   "control": "AGENT-PROPOSED",
+   "lineage": "union of benchmark loader outputs -> 195,706-row pool; sampled into residual_train_5000/20000 and label_target_30k; intersects residual 17,848 ids, target 30,000 ids, synthetic 11,000 ids (research/25).",
+   "used_by": {
+    "runs": [
+     "no training run directly"
+    ],
+    "plans": [],
+    "eval": [
+     "research/11 corpus audit (195,706 train+eval items)",
+     "research/14 high-K probe"
+    ]
+   },
+   "validated": {
+    "status": "measured, not trained",
+    "findings": [
+     "corpus audit documented type mix, 5.6% teacher coverage, long-context monoculture, K=2..80, 21.0% gold-vs-teacher disagreement (research/11)"
+    ],
+    "gaps": [
+     "excluded from training by design; its 195,706 rows are not a benchmark result"
+    ]
+   },
+   "evidence": [
+    "research/25-corpus-inventory.md",
+    "research/11-4b-primary-arm.md",
+    "research/14-jev-highk-probe.md"
+   ]
+  },
+  {
+   "id": "residual_5k_20k_band",
+   "artifacts": [
+    "residual_train_5000.jsonl",
+    "residual_train_15000_extra.jsonl",
+    "residual_train_20000.jsonl",
+    "residual_train_20000_jev.jsonl",
+    "band_full_u50.jsonl",
+    "band_lo0.0/0.01/0.05.jsonl",
+    "band_up0.5/0.6.jsonl",
+    "band_up0.5_jev_pilot.jsonl",
+    "residual_band20k_thr050.jsonl",
+    "residual_long.jsonl"
+   ],
+   "created": {
+    "date": "2026-11-03",
+    "issue_or_pr": "#207 / research/11 design; v3 residual line",
+    "commit": "801a806 Select the residual arm's data by band, length and label target"
+   },
+   "why_research_question": "Does a zero-gated residual head on frozen Qwen3-Reranker-4B reach JevBench-public acceptance (chance-corrected >= 0.50) within 300 ms, and do more data (5K->20K), confidence-band selection, or Jev soft labels help? (research/11, research/24)",
+   "control": "AGENT-PROPOSED",
+   "lineage": "corpus_full -> residual_train_5000 (seed 42) -> build_residual_split.py grows to 20,000 stratified by type/source; label_corpus.py adds Jev teacher_probs; band_selection.py filters by base p(gold).",
+   "used_by": {
+    "runs": [
+     "model/experiments/residual/manifest.jsonl: B1/B2 (5K, 4 epochs), D20K/D20K_bucketed (20K), band20k_u50 (band_up0.5, 8,968 items), length_diag_2048_vs_4096, v4_listwise_s42, v4_two_stage_pairwise_s42, scan_lr* arms, fullarm_seed0/1/2",
+     "marker-token ablation six heads (research/44; residual_train_20000.jsonl + base_probs_20000.jsonl)",
+     "research/29-lora-throughput-244 throughput configuration uses residual_train_20000"
+    ],
+    "plans": [],
+    "eval": [
+     "JevBench 231 proxy; residual val split"
+    ]
+   },
+   "validated": {
+    "status": "negative / null (one confirmed-positive abstention sub-arm)",
+    "findings": [
+     "B1 killed; B2 cc 0.4603 vs raw 0.4459 (+1.44 pp, inside seed band), seeds 43/44 cc 0.4690/0.4545",
+     "D20K 0.4603 +0.0000 vs B2 -> scaling 5K to 20K gave no gain (research/24)",
+     "band20k_u50 killed cc 0.4549",
+     "v4 listwise and two-stage pairwise inconclusive; fullarm seeds not promoted",
+     "marker token choice unresolved (research/44)",
+     "all arms remain at cc 0.43-0.46, below 0.50 acceptance"
+    ],
+    "gaps": [
+     "20K residual is the legacy proxy split, not the canonical corpus; later v4 canonical runs are separate",
+     "no arm isolates data-quality effects from readout/optimisation effects"
+    ]
+   },
+   "evidence": [
+    "research/11-4b-primary-arm.md",
+    "research/24-v3-closeout.md",
+    "research/29-lora-throughput-244.md",
+    "research/44-marker-token-ablation.md",
+    "model/experiments/residual/manifest.jsonl"
+   ]
+  },
+  {
+   "id": "label_target_30k_and_noul_repair",
+   "artifacts": [
+    "label_target_30k.jsonl (30,000)",
+    "label_target_30k_jev.jsonl (30,000, Jev-labelled)",
+    "label_target_30k_jev_noul_agree.jsonl (28,013)",
+    "label_target_30k_jev_noul_agree_mix50.jsonl (28,013)",
+    "label_target_30k_jev_noul_mix50.jsonl (30,000)",
+    "label_target_30k_jev_noul_union_agree_mix50.jsonl (36,014)",
+    "label_target_30k_jev_noul_union_mix50.jsonl (38,892)"
+   ],
+   "created": {
+    "date": "2026-11-03..2026-11-04",
+    "issue_or_pr": "#207 (noul label-repair builders); #234 corpus inventory",
+    "commit": "801a806; db66ac0"
+   },
+   "why_research_question": "Build a second 30K target disjoint from residual 20K and test whether a larger Jev-target set or gold/teacher-mixed and noul-repair targets transfer to JevBench.",
+   "control": "AGENT-PROPOSED (variant selection in #234/#207 is agent policy)",
+   "lineage": "band_full_u50 -> select_label_target.py (excludes residual ids, stratified noul .32 / choice .60 / score .08, seed 42) -> label_target_30k -> label_corpus.py Jev labels; noul variants drop/mix/union rows.",
+   "used_by": {
+    "runs": [
+     "residual_teacher30k (30K Jev, band-selected) -> killed cc 0.4300",
+     "noul_union_marker (row 76 rejected: cc 0.3926 vs 0.4318; hard 0.4054 vs 0.4414)",
+     "noul_union_pooled (row 77 measured, readout twin)",
+     "teacher20k uses residual_train_20000_jev, not this target",
+     "noul_agree/mix50 variants have no committed arm found"
+    ],
+    "plans": [],
+    "eval": [
+     "canonical v1/v2 target_30k component (30,000 rows)"
+    ]
+   },
+   "validated": {
+    "status": "negative / mostly unrun",
+    "findings": [
+     "teacher30k killed",
+     "noul_union_marker rejected; noul_union_pooled measured",
+     "30K variant target used in canonical v1/v2; Jev agreement 74.4% overall (noul 78.4%, choice 75.0%, score 54.2% exact / 93.7% within one level)"
+    ],
+    "gaps": [
+     "agree/mix50 variants do not appear in any committed run",
+     "38,892 / 36,014 union variants were built as ablations only"
+    ]
+   },
+   "evidence": [
+    "research/24-v3-closeout.md",
+    "research/25-corpus-inventory.md",
+    "model/experiments/residual/manifest.jsonl",
+    "teacher_labels/label_target_30k_jev.stats.json"
+   ]
+  },
+  {
+   "id": "synthetic_corpus",
+   "artifacts": [
+    "data/benchmarks/synthetic/ 230 files (23 domains families+variants+labels)",
+    "154,091 assembled items (research/25) / 154,369 by-source records in v1 (research/48,247; count discrepancy recorded in 54)"
+   ],
+   "created": {
+    "date": "2026-09-21..2026-11-06",
+    "issue_or_pr": "#50/#52 (Jev soft labels), #68 seeded domains, #70/#75 long-context + sequential domains, #104 noul-to-choice augmentation, #120/#138 split fix, #140 duplicate idx fix, #156 score generation pilot",
+    "commit": "d11c9f5 (2026-09-21); 908c172 (2026-09-24); d1799f6 (2026-10-28)"
+   },
+   "why_research_question": "Can generated decision-shaped items with Jev soft labels fill gaps in community benchmarks (noul cognitive diversity, score, contrastive/paraphrase/negation variants, long-context, sequential decisions) and improve transfer to JevBench?",
+   "control": "AGENT-PROPOSED (no owner instruction on record)",
+   "lineage": "Jev/LLM-generated families + variants over seeded benchmark states and pure-generation domains -> assembled by data.synthetic.family_to_typed_questions/load_synthetic; split by near-duplicate family cluster (#138); 1,135 items lack jev soft label (650 residual noul skipped_augmented; education_assessment 1,066; game_strategy 69).",
+   "used_by": {
+    "runs": [
+     "multi-task v2/v3 configs (r2_reranker*.yaml; ~154K synthetic rows)",
+     "residual_train_20000_jev (1,141 synthetic ids sampled)",
+     "canonical v1/v2 (v2 keeps 152,807 synthetic-source rows, removes 1,562 near-dups per research/48)",
+     "benchmark-only ablation in research/50 (removes synthetic from v3 a20k)"
+    ],
+    "plans": [
+     "v3 cap-6 plans include synthetic rows; benchmark-only plan e7f52e8b is the synthetic-minus variant"
+    ],
+    "eval": [
+     "13,444-item multi-task eval; JevBench 231 proxy; score pilot rounds as source families"
+    ]
+   },
+   "validated": {
+    "status": "used at scale; no positive JevBench transfer demonstrated",
+    "findings": [
+     "benchmark-only arm (12,290 benchmark rows, 2 epochs) reaches 157/231 at 3e-5 and 1e-4, not above frozen panel-2 159.0 average; synthetic share is not the cause of the transfer gap (research/50)",
+     "canonical v1 classification coverage is 150,571 records; 70% of classification is heuristic-labelled synthetic free-form (research/247)",
+     "1,135 items have no jev soft label; augmented label sidecars do not join loader ids (research/25)",
+     "near-duplicate clusters include 1,940 synthetic-only one-domain clusters (research/235); v2 removes 1,562 synthetic rows",
+     "Jev agreement is 74.4-83.6%; teacher targets are noisy"
+    ],
+    "gaps": [
+     "no isolated synthetic-only ablation showing transfer",
+     "synthetic count differs across notes (154,091 vs 154,369) and was not reconciled here",
+     "noul-to-choice augmented sidecars are not consumed"
+    ]
+   },
+   "evidence": [
+    "research/25-corpus-inventory.md",
+    "research/29-corpus-data-card.md",
+    "research/48-near-duplicate-remediation.md",
+    "research/50-panel2-readout.md",
+    "research/247-ability-coverage.md",
+    "issues #50,#68,#70,#75,#104,#120,#138,#140"
+   ]
+  },
+  {
+   "id": "apigen_tool_call",
+   "artifacts": [
+    "apigen_tool_choice.jsonl (1,937)",
+    "apigen_tool_action.jsonl (1,980)",
+    "apigen_policy_compliance.jsonl (803)",
+    "apigen_tool_argument.jsonl (6,575)",
+    "apigen_tool_next_action.jsonl (4,786)"
+   ],
+   "created": {
+    "date": "2026-11-04",
+    "issue_or_pr": "#207 Workstream D (epic Training tasks and dataset crafting; described as approved in note, no owner-authored record)",
+    "commit": "db66ac0, ddbb487"
+   },
+   "why_research_question": "Cover decision shapes JevBench/Typesafe use cases include but the 26-benchmark corpus lacked: routing/tool selection, structured data extraction, policy compliance, and after-result next action; use open APIGen-MT-5k trajectories rather than generate a new tool-call corpus.",
+   "control": "AGENT-PROPOSED / CLAIMED-OWNER (epic self-describes approval; treat unconfirmed)",
+   "lineage": "APIGen-MT-5k trajectories -> data/tool_call_choice.py -> TypedQuestion choice/noul rows; now part of canonical v1/v2 via the 5 files.",
+   "used_by": {
+    "runs": [
+     "canonical v1/v2 (v1 16,081; v2 keeps 9,501, removes 6,580)",
+     "v4 canonical plan runs include apigen rows through the source mix",
+     "score pilot rounds used apigen policy/action/next-action/choice families"
+    ],
+    "plans": [
+     "v3 cap-6 full and a20k plans include kept apigen rows; benchmark val includes apigen rows (research/51)"
+    ],
+    "eval": [
+     "research/49 validation by source: apigen 0.882 (2,483 rows in that table); score pilots 31/32"
+    ]
+   },
+   "validated": {
+    "status": "coverage built; no isolated transfer gain; v2 near-dup policy removes 41%",
+    "findings": [
+     "ability coverage: Routing 19,033 choice records (mostly apigen), SDE 6,586 records (6,575 tool_argument), Detection 1.9% (research/247)",
+     "near-dup v2 removes 6,580 of 16,081 apigen rows (Routing -24.4%, SDE -20.7%) because files reuse one template (research/48)",
+     "score pilot showed apigen action/policy scales are flat/collapsed (research/31/32)"
+    ],
+    "gaps": [
+     "no arm trains on apigen alone or reports a tool-call transfer gain",
+     "six-prompt-template redundancy leaves effective state diversity far below row count"
+    ]
+   },
+   "evidence": [
+    "issue #207",
+    "research/48-near-duplicate-remediation.md",
+    "research/247-ability-coverage.md",
+    "research/31-score-question-pilot.md",
+    "research/32-score-pilot-round2.md"
+   ]
+  },
+  {
+   "id": "long_context_and_reasoning_adapters",
+   "artifacts": [
+    "hotpotqa_long_choice.jsonl (423)",
+    "musique_long_choice.jsonl (476)",
+    "longbench_long_choice.jsonl (426)",
+    "twowiki_long_choice.jsonl (345)",
+    "mmlu_pro_short_reasoning_choice.jsonl (9,965)",
+    "race_short_passage_choice.jsonl (498, 144 passages)"
+   ],
+   "created": {
+    "date": "2026-11-04",
+    "issue_or_pr": "#207; #249 unique race ids",
+    "commit": "db66ac0, 15d40b3"
+   },
+   "why_research_question": "JevBench hard tier is long-context multi-hop choice with K 6-20 and the corpus barely covered it; add long-context adapters and short reasoning (MMLU-Pro, RACE) sources without synthetic generation.",
+   "control": "AGENT-PROPOSED",
+   "lineage": "HotpotQA/MuSiQue/LongBench/2Wiki/MMLU-Pro/RACE raw sources -> data/long_context_choice.py -> TypedQuestion choice rows; race ids suffixed <passage>-q<N> before dedup.",
+   "used_by": {
+    "runs": [
+     "canonical v1/v2 (long-context 1,670; mmlu_pro 9,965; race_short 498)",
+     "multi-task/canonical plans include these sources"
+    ],
+    "plans": [
+     "v3 cap-6 a20k/full plans include kept rows"
+    ],
+    "eval": [
+     "score pilots 31/32 sample them; absorbed into canonical eval/heldout"
+    ]
+   },
+   "validated": {
+    "status": "measured in pilots/coverage; no isolated hard-tier gain",
+    "findings": [
+     "#235/#48: no exact duplicates; v2 removes only 4 mmlu_pro and 0 long-context/race_short rows",
+     "score pilot/round2: mmlu_pro and longbench rubrics had high disagreement/level-0 concentration (longbench level 2 = 96% in round2); race_short nearer 50/50",
+     "research/11 notes hard tier ~3.7K tokens; training lengths 2K/4K leave long-context ceiling"
+    ],
+    "gaps": [
+     "no arm demonstrates a hard-tier long-context gain",
+     "mmlu_pro is short-context reasoning despite living in long_context; naming is misleading"
+    ]
+   },
+   "evidence": [
+    "data/long_context_choice.py docstring",
+    "research/11-4b-primary-arm.md",
+    "research/25-corpus-inventory.md",
+    "research/31-score-question-pilot.md and research/32-score-pilot-round2.md",
+    "research/48-near-duplicate-remediation.md"
+   ]
+  },
+  {
+   "id": "typed_decisions",
+   "artifacts": [
+    "data/benchmarks/typed_decisions.jsonl (8,000; 7,335 kept in v1 after id dedup)"
+   ],
+   "created": {
+    "date": "2026-09-19..2026-11-04",
+    "issue_or_pr": "#207 promoted it to first-class primary; earlier loader from Phase A / converted source",
+    "commit": "early pipeline; #207"
+   },
+   "why_research_question": "Provide a permissive, community-authored typed-decision source covering both noul/choice/score instruction families, for multi-task cross-benchmark generalisation and decision-shape coverage.",
+   "control": "AGENT-PROPOSED",
+   "lineage": "LocalLLaMA/typed-decisions -> data.pipeline typed_decisions loader -> materialised JSONL -> canonical v1/v2.",
+   "used_by": {
+    "runs": [
+     "r2_reranker4b.yaml source",
+     "multi-task v2/v3 runs",
+     "canonical v1/v2 v4 plan runs"
+    ],
+    "plans": [
+     "v3 cap-6 full/a20k plans keep 7,995 rows in v2"
+    ],
+    "eval": [
+     "research/04 cross-benchmark; research/17 schedule; research/49 v4 family table 0.4878 on 1,476 rows"
+    ]
+   },
+   "validated": {
+    "status": "included; weak measured accuracy and label-encoding defects",
+    "findings": [
+     "multi-task improved over single-task (research/04) but typed_decisions val accuracy is 0.4878 in v4 full arm, below overall 0.6675 (research/49)",
+     "label encodings require coercion: 124/70 string bools and 85/108 numeric strings in target/residual (research/25)",
+     "665 ids dropped as duplicates against 20K/30K in canonical v1"
+    ],
+    "gaps": [
+     "label strings should be normalised by the converter",
+     "no isolated typed_decisions transfer result"
+    ]
+   },
+   "evidence": [
+    "research/04-model-replication.md",
+    "research/25-corpus-inventory.md",
+    "research/49-judgement-readout-arm.md",
+    "data/pipeline.py"
+   ]
+  },
+  {
+   "id": "abstention",
+   "artifacts": [
+    "abstention_train_20k.jsonl (3,000)",
+    "abstention_train_30k.jsonl (3,000)",
+    "derived/abstention/20k and 30k splits (paired eval)",
+    "build_unanswerable_pairs.py outputs",
+    "237-abstention-eval-selection.json instrument (5,800 pairs)"
+   ],
+   "created": {
+    "date": "2026-11-06..2026-11-07",
+    "issue_or_pr": "#232 (epic answerable head and unanswerable data), #237 (synthesis/eval instrument), PR #262",
+    "commit": "050feef Build an abstention evaluation instrument (#237) (#262); build_abstention_sets.py"
+   },
+   "why_research_question": "Train an answerable head and build a paired unanswerable instrument for three constructed reasons (none_of_these, out_of_scope, insufficient) plus support_removed/entity_corrupted, without a teacher call.",
+   "control": "AGENT-PROPOSED",
+   "lineage": "residual_train_20000_jev/target_30k donors -> build_abstention_sets.py (empty-gold, foreign-state, evidence-cut variants; answerable=false) -> 3,000/set; split into paired train/eval; build_abstention_eval.py selects 5,800 pairs (5,287 existing + 513 constructed), excluding held-out ids.",
+   "used_by": {
+    "runs": [
+     "residual abstention20k arm (20K Jev + abstention_20k/train 2,549 negatives, base ids excluded) and confirm seeds 43/44",
+     "v4 plans keep answerable=false rows but trainers mask them: research/49 masks 2,947; research/51 drops 639 val rows"
+    ],
+    "plans": [
+     "v3 cap-6 a20k/full plans retain masked rows"
+    ],
+    "eval": [
+     "research/30 abstention instrument: frozen baseline max_prob AURC 0.5447, AUROC 0.5285; head line not built"
+    ]
+   },
+   "validated": {
+    "status": "one arm confirmed (3 seeds) on abstention split; larger synthesis and trained answerable head not validated",
+    "findings": [
+     "v3 abstention20k arm confirmed: AURC model 0.4978/0.4611/0.4948 vs max-prob 0.6315/0.5872/0.6401 across seeds (research/24)",
+     "instrument built and pre-registered; only frozen max_prob baseline run; no trained answerable head line exists yet (research/30)",
+     "target >=30,000 unanswerable rows (#237) not met: 3,000/set primary + 513 constructed pairs",
+     "v4 listwise trainer originally lacked answerable mask (#254); masking added in judgement trainer"
+    ],
+    "gaps": [
+     "abstention_train_30k not in hf.lock; derived splits cover 20k/30k",
+     "constructed reasons are template-detectable; instrument is diagnostic, not a gate",
+     "no trained answerable-head result on the 5,800-pair instrument"
+    ]
+   },
+   "evidence": [
+    "issues #232, #237, #254",
+    "research/24-v3-closeout.md",
+    "research/30-abstention-eval-instrument.md",
+    "model/experiments/residual/manifest.jsonl"
+   ]
+  },
+  {
+   "id": "canonical_v1_v2",
+   "artifacts": [
+    "krino-canonical-243366.jsonl (v1, 243,366)",
+    "krino-canonical-234285.jsonl (v2, 234,285; training rows 227,861)",
+    "235-corpus-audit.json",
+    "247-ability-coverage.json",
+    "48-near-duplicate-remove-manifest.json"
+   ],
+   "created": {
+    "date": "2026-11-06..2026-11-15",
+    "issue_or_pr": "#229/#234 (canonical definition), #235 (contamination/near-dup audit), #247 (ability labels), #138 (cluster split), #377 (v1 split drift)",
+    "commit": "9c8ffc8, #241/#249/#260, d1799f6, 48-manifest work"
+   },
+   "why_research_question": "Make 'train on the full data' a well-defined corpus: one canonical union with provenance tiers, dedup, JevBench contamination check, ability coverage map, and a near-duplicate policy for the frozen held-out; feed the v4 judgement/panel-2 arms.",
+   "control": "AGENT-PROPOSED build; CLAIMED-OWNER for licence policy (2026-11-06) and per-row near-dup rule option C (2026-11-15), both unconfirmed per owner-control map",
+   "lineage": "target-30K + residual-20K + typed-decisions + synthetic + apigen + abstention + mmlu_pro + long-context + race_short -> id dedup/order -> v1 243,366; v1 + held-out -> near-dup per-row rule -> v2 234,285.",
+   "used_by": {
+    "runs": [
+     "v4 judgement-readout arm: canonical full arm C (166,208 train rows, one epoch) and 20k subset arm A (research/49)",
+     "v4 panel-2/full-FT/score-loss runs: built from v2 via build_judgement_plan.py into v3 cap-6 a20k/full plans (research/50-53)",
+     "build_dev_set.py and build_abstention_eval.py consume held-out/canonical"
+    ],
+    "plans": [
+     "v3 a20k fa83a43f / e191cd4c; v3 full cap-6 f369be84 / 6388641e; v2 restricted 6dd503cc; parent v2 e5c8faeb; benchmark-only e7f52e8b"
+    ],
+    "eval": [
+     "247 ability coverage and eval; 48 held-out freeze checks; 235 contamination audit"
+    ]
+   },
+   "validated": {
+    "status": "built and used; contamination clean; no JevBench gain from canonical training; v1 identity unresolved",
+    "findings": [
+     "235 exact contamination 0/243,366 against JevBench 231; near-dup 5,734 clusters; 48 v2 removes 9,081 (3.7%), held-out direct exposure 0, 20 held-out rows share a cluster with below-threshold kept rows",
+     "247 coverage: Classification 61.9%, Ranking/MLFE 0, SDE 99.8% one source; pairwise drops 113,594 noul; listwise includes noul since #264",
+     "judgement full corpus arm C regressed on JevBench (135/231 vs frozen 149; p=.0161), 20k arm A 150/231",
+     "panel-2/full-FT a20k runs moved benchmark val 0.5696->0.5822 (3e-5) / 0.6833 (1e-5) while JevBench averaged 157.0-165.5 vs frozen 159.0; no arm shows a clear JevBench gain beyond noise",
+     "score-loss B null, C RPS-only/no exact trigger (research/53)",
+     "v1 split drift on 591 abstention rows (#377); v2 identity is kept_ids_sha256, artifact not committed",
+     "ability sidecar 5933f899 created; not itself a training target"
+    ],
+    "gaps": [
+     "v1 cannot be rebuilt byte-identically from main",
+     "full cap-6 plan not completed (leg 1 543/1,086 steps, leg 2 skipped; no epoch result)",
+     "v2 held-out metadata uses stale corpus hash 07600293",
+     "canonical v2 has two byte-different host materialisations differing in split on 565 rows (GPU rebuilt split 768c4e53 vs CPU published split c4c07861); not reconciled"
+    ]
+   },
+   "evidence": [
+    "research/25,29,30,235,247,48,49,50,51,52,53",
+    "issues #229,#234,#235,#247,#377",
+    "scripts/build_canonical_corpus.py, scripts/build_canonical_v2.py"
+   ]
+  },
+  {
+   "id": "heldout_and_dev_sets",
+   "artifacts": [
+    "model/experiments/canonical/heldout_6400.json (6,424 ids, 928 clusters)",
+    "data/benchmarks/dev/dev_800.jsonl/json (828 rows)",
+    "data/benchmarks/openjev/authored_holdout.jsonl (255)",
+    "data/benchmarks/openjev/authored144.jsonl (144)",
+    "data/benchmarks/jevbench/{easy,hard,original}.jsonl (48/111/72)"
+   ],
+   "created": {
+    "date": "2026-10-30..2026-11-08",
+    "issue_or_pr": "#203 (authored_holdout 255), #236 held-out spec, #298 dev_800, #299 judgement objective; JevBench loader earlier",
+    "commit": "1ad78fa (#203, 2026-11-03), ffdaab5 (heldout selector 2026-11-06)"
+   },
+   "why_research_question": "JevBench public 231 resolves only ~8-16 pp; build a matched held-out (cluster-disjoint) and an 800-item judgement-format dev set to resolve 2-3 pp effects; authored 255-item holdout was to resolve a 10 pp claim.",
+   "control": "AGENT-PROPOSED (authored_holdout #203 recorded as built 'without waiting for the author'; dev/heldout agent designs)",
+   "lineage": "canonical v1 -> cluster-sampled held-out 6,424; held-out + authored_holdout -> dev_800; openjev authored144/holdout independent eval pools; JevBench public external.",
+   "used_by": {
+    "runs": [
+     "held-out ids excluded from all v4 training plans (build_judgement_plan --holdout-ids; 49/50/51/52/53)",
+     "v2 near-dup policy removes training rows near held-out (48)",
+     "abstention instrument excludes held-out clusters (research/30)"
+    ],
+    "plans": [
+     "v3 plans exclude held-out ids; 20 held-out rows share cluster with below-threshold training row"
+    ],
+    "eval": [
+     "dev_800 used as --dev-path by eval_jevbench_panel2, calibrate_panel2_k, probe_code_*, judgement eval scripts; research/38 reports 500/812 vs 478/812, p=.121 on dev subset",
+     "authored_holdout 255 not scored in notes; JevBench 231 remains acceptance proxy"
+    ]
+   },
+   "validated": {
+    "status": "held-out identity reproduces; dev_800 used; authored_holdout unscored",
+    "findings": [
+     "heldout ids reproduce exactly (492ee0af, 6,424 ids, 928 clusters) but manifest corpus_sha256 07600293 is stale vs v1 8eb3b2a4 (research/47)",
+     "dev_800 built (828 rows, 180 clusters, sources from heldout + authored) and used in panel-2/judgement development; research/38 shows B vs A +2.71 pp p=.121 on 812 rows, below dev floor and sign-disagreeing with JevBench",
+     "authored_holdout 255 exists but not pre-registered/scored; JevBench original 24 items are constant-answer (issue #288)"
+    ],
+    "gaps": [
+     "held-out stale hash",
+     "no committed SUITE_CELLS/reversed pass; held-out promotion result not used in a paper claim",
+     "authored_holdout not evaluated"
+    ]
+   },
+   "evidence": [
+    "research/27,30,38,47,48,298",
+    "issues #203,#236,#288,#298",
+    "research-audit/00-executive-map.md (krino-paper)"
+   ]
+  },
+  {
+   "id": "training_plans_v3",
+   "artifacts": [
+    "research/50-plans.json (7 sha256)",
+    "plan files + PROVENANCE.json on run host only",
+    "v3 cap-6 a20k 20,000 rows / 19,392 usable / 303 steps; v3 cap-6 full 130,701 rows / 677,369 prompts"
+   ],
+   "created": {
+    "date": "2026-11-15",
+    "issue_or_pr": "#370/#381 (judgement objective + plan of record)",
+    "commit": "ce2859f, 116429a"
+   },
+   "why_research_question": "Turn canonical v2 into one length-ordered, option-permuted, template-capped prompt plan so v4 panel-2 / full-FT / score-loss arms share identical data and step counts.",
+   "control": "AGENT-PROPOSED",
+   "lineage": "canonical v2 -> build_judgement_plan.py (holdout excluded, group-free internal split, template cap 6, option permutation, gold slot stratified) -> plan JSONL; a20k = subset of 20,000 row ids; benchmark-only = a20k minus synthetic (e7f52e8b).",
+   "used_by": {
+    "runs": [
+     "v4 panel-2 LR sweep and 2x2 (research/50; plan fa83a43f / e191cd4c)",
+     "full-FT arms p2_fullft_lr{1e-5,1e-5_w,2e-5,5e-5}, p2_armA_rescore, p2_armB, p2_armC, p2_lora2_fa83a43f_*: v3 a20k plan fa83a43f (eval f369be84)",
+     "p2_fullft_full_lr1e-5_leg1: full cap-6 plan f369be84, steps 1..543 of 1,086",
+     "p2_fullft_score_soft_lr1e-5: directory has only PROVENANCE.json, no outputs"
+    ],
+    "plans": [
+     "research/50-plans.json entries; plan files not in repo"
+    ],
+    "eval": [
+     "benchmark val 9,923 scored rows; JevBench 231 proxy both orders"
+    ]
+   },
+   "validated": {
+    "status": "partially measured; hard limit in artifacts",
+    "findings": [
+     "a20k plan runs are measured (303 steps); full cap-6 only leg 1 543/1,086 steps, leg 2 skipped, no epoch result",
+     "plan hash equality pairs f369be84 vs 6388641e and fa83a43f vs e191cd4c verified as polarity-key-only differences (research/50-plans.json)",
+     "v4 arms improve benchmark val but JevBench stays near frozen; score-soft arms unrun"
+    ],
+    "gaps": [
+     "plan files/PROVENANCE and SUITE_CELLS/reversed passes are not in repo; cannot reproduce plans from main",
+     "host run-name->plan mapping recorded only in research-audit host check, not in repo"
+    ]
+   },
+   "evidence": [
+    "research/50-panel2-readout.md",
+    "research/51,52,53",
+    "research/50-plans.json",
+    "model/scripts/build_judgement_plan.py",
+    "krino-paper research-audit/00-executive-map.md and 06-verification-log-2026-12-17.md"
+   ]
+  },
+  {
+   "id": "score_generation_pilot",
+   "artifacts": [
+    "2,000 accepted pilot score questions (2,064 calls; 63 rejected)",
+    "round-2 rows/counters",
+    "data/score_rubrics.json, score_rubrics_round2.json, score_generation_counters.json"
+   ],
+   "created": {
+    "date": "2026-10-28..2026-11-06",
+    "issue_or_pr": "#156 open",
+    "commit": "cc7e5cf, 81d0dcf, 6102ae9"
+   },
+   "why_research_question": "Can score questions be generated over existing canonical states and labelled with Jev more cheaply than sourcing external ordinal datasets (#156)?",
+   "control": "AGENT-PROPOSED",
+   "lineage": "canonical v1 (pre-#260 artifact 07600293) states -> data/score_generation.py + scripts/generate_score_questions.py -> pilot/round2 rows (on compute host only, not in repo).",
+   "used_by": {
+    "runs": [
+     "NO training run uses these rows"
+    ],
+    "plans": [],
+    "eval": [
+     "pilot and round2 reports only; research/53 notes soft-target score arm was held/unrun; host soft dir has only PROVENANCE.json"
+    ]
+   },
+   "validated": {
+    "status": "not training data; pilot quality measured only",
+    "findings": [
+     "pilot yield 2,000 accepted / 2,064 calls; 63 degenerate rejected (3%); zero contamination hits",
+     "round2 redesigned rubrics and added level-0 cap; conclusion: still not training data, failures structural in reasoning/apigen families",
+     "recommended next step was scale only 12 families after cap; not executed"
+    ],
+    "gaps": [
+     "never incorporated into canonical v1/v2",
+     "no training arm or score benchmark result from generated rows"
+    ]
+   },
+   "evidence": [
+    "research/31-score-question-pilot.md",
+    "research/32-score-pilot-round2.md",
+    "data/score_generation_counters.json",
+    "research/53-score-loss-arms.md"
+   ]
+  },
+  {
+   "id": "k_augment_and_score_form",
+   "artifacts": [
+    "data/k_augment.py",
+    "data/score_form.py"
+   ],
+   "created": {
+    "date": "2026-10-16..2026-10-28",
+    "issue_or_pr": "#130 score-form training mode; #204 k_augment long-option memory; #106 data epic",
+    "commit": "early pipeline; k_augment commit"
+   },
+   "why_research_question": "Test whether augmenting choice option counts (K-augmentation) or converting questions to score-form improves option-count robustness and calibration.",
+   "control": "AGENT-PROPOSED",
+   "lineage": "training-time transforms over existing items; no new committed dataset files.",
+   "used_by": {
+    "runs": [
+     "k_augment flag exists on train_multitask; research/17 states every headline run trained with --k-augment-fraction 0; no score-form result found"
+    ],
+    "plans": [],
+    "eval": [
+     "option_count_sweep.py measured the 4B matched K curve 0.977->0.850 over K=4..80 (research/17)"
+    ]
+   },
+   "validated": {
+    "status": "built, not exercised in a counted arm",
+    "findings": [
+     "K-augmentation never applied to a headline run (flag default off; research/17)",
+     "score-form conversion has unit tests and wiring but no reported benchmark result in notes reviewed"
+    ],
+    "gaps": [
+     "cannot claim K-augmentation or score-form is validated",
+     "banking77 matched sweep is one checkpoint, one source, 300 items"
+    ]
+   },
+   "evidence": [
+    "research/17-schedule-and-readout.md",
+    "research/00-work-history.md",
+    "tests/test_k_augment.py",
+    "tests/test_score_form.py"
+   ]
+  }
+ ],
+ "cross_checks": {
+  "v2_counts": {
+   "records": 234285,
+   "training_rows": 227861,
+   "removed": 9081,
+   "kept_ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
+   "source": "research/48-near-duplicate-remove-manifest.json"
+  },
+  "synthetic_count_discrepancy": {
+   "research25_assembled": 154091,
+   "research24_by_source_v1": 154369,
+   "status": "unreconciled; recorded rather than silently chosen"
+  },
+  "plans": {
+   "count": 7,
+   "source": "research/50-plans.json",
+   "host_check": {
+    "v3_a20k_sha": "fa83a43f11d33518eddd60820a2c14a576ab9ad551145c7506c90a933f6d4abf",
+    "eval_full_sha": "f369be84ca3af9061a7f2188584d1a482f5a416e998fc64466f31fb1b4a2d858",
+    "runs": [
+     "p2_fullft_lr1e-5",
+     "p2_fullft_lr1e-5_w",
+     "p2_fullft_lr2e-5",
+     "p2_fullft_lr5e-5",
+     "p2_armA_rescore",
+     "p2_armB",
+     "p2_armC",
+     "p2_lora2_fa83a43f_lr3e-5",
+     "p2_lora2_fa83a43f_lr1e-4"
+    ],
+    "full_leg1": {
+     "run": "p2_fullft_full_lr1e-5_leg1",
+     "plan_sha": "f369be84ca3af9061a7f2188584d1a482f5a416e998fc64466f31fb1b4a2d858",
+     "steps": "1..543 of 1086"
+    },
+    "soft_only_provenance": [
+     "p2_fullft_score_soft_lr1e-5 (PROVENANCE.json only, no outputs)"
+    ],
+    "evidence": "krino-paper research-audit/06-verification-log-2026-12-17.md (2026-12-17 read-only host check)"
+   }
+  }
+ },
+ "validated_ledger": {
+  "positive_or_confirmed": [
+   "abstention20k arm confirmed across seeds 43/44: AURC model 0.4978/0.4611/0.4948 vs max-prob 0.6315/0.5872/0.6401 (research/24)",
+   "canonical v1 JevBench exact contamination 0/243,366; v2 held-out direct exposure 0 (research/235,48)",
+   "held-out 6,424 id selection reproduces (ids_sha256 492ee0af) (research/47)",
+   "benchmark loaders support in-distribution diagnostics and readout/calibration comparisons (research/10,17,51)"
+  ],
+  "negative_or_null": [
+   "residual scaling 5K->20K (D20K) gain 0.0000 cc; band selection killed; teacher20k confirmation rejected; teacher30k killed; noul union arms rejected (research/24)",
+   "trained heads on 26-task corpus below raw base on JevBench (0.325-0.429 raw vs 0.6407) (research/11)",
+   "benchmark-only (synthetic-removed) arm not better than frozen panel-2: 157/231 vs 159.0 averaged (research/50)",
+   "v4 judgement arm full corpus regressed; panel-2/full-FT improve val but JevBench stays inside noise; score-loss B null, C RPS-only (research/38,49,50,51,52,53)"
+  ],
+  "not_validated_or_unrun": [
+   "score-generation pilot/round2 rows never used in training (#156 open)",
+   "K-augmentation: every headline run used fraction 0 (research/17)",
+   "score-form training mode: wired, no benchmark result found",
+   "HelpSteer/WMT-DA/UltraFeedback score sources: wired into score-balanced config, no committed arm result found",
+   "unanswerable synthesis target >=30,000 rows (#237) not built beyond 3,000/set + 513 pairs",
+   "authored_holdout 255 items not scored; held-out promotion evaluation not a paper claim",
+   "v3 full cap-6 plan not completed (leg 1 543/1,086 steps, leg 2 skipped); score-soft run directory empty",
+   "repaired gold/teacher soft targets (mix50 variants) have no committed arm result"
+  ]
+ },
+ "reproducibility_link": "See research/54-dataset-inventory.md for lock/manifest gaps, canonical v1 split drift (#377), mirror status and top data risks.",
+ "rq_mapping": {
+  "RQ1_observable_jev": "Evaluation inputs only (JevBench public 231; corpus_full in high-K probe); no training dataset addresses internals.",
+  "RQ2_replication_attempts": "Benchmark loaders, residual/target, synthetic, apigen/long-context/typed-decisions, canonical v1/v2, v3 plans; no JevBench gain over zero-shot readouts.",
+  "RQ3_why_training_does_not_improve": "Scaling/band/teacher ablations, synthetic benchmark-only ablation, ability coverage, near-duplicate remediation, score pilot; mostly negative or diagnostic.",
+  "RQ4_reproducibility": "research/54 inventory plus this lineage note; run-to-data mapping, off-repo plans and v1 split drift recorded as gaps."
+ },
+ "storage_reconciliation": {
+  "date": "2026-12-17",
+  "cpu_host": {
+   "roots": [
+    "$HOME/krino-cpu",
+    "<shared-volume>/homes/<user>/krino-cpu"
+   ],
+   "verified": 271,
+   "mismatched": 2,
+   "missing": 0
+  },
+  "gpu_host": {
+   "krino_v3": {
+    "verified": 236,
+    "missing": 35,
+    "mismatched": 2
+   },
+   "open_decisions": {
+    "verified": 230,
+    "missing": 43,
+    "mismatched": 0
+   },
+   "shared_volume_mounted": false
+  },
+  "workstation": {
+   "lock_files_present": 0,
+   "note": "metadata and eval fixtures only; no source corpora"
+  },
+  "canonical_v2_materialisations": [
+   {
+    "host": "gpu",
+    "sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+    "split": "rebuilt"
+   },
+   {
+    "host": "cpu",
+    "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "split": "published"
+   }
+  ],
+  "reproducibility_link": "See research/54-dataset-inventory.md for lock/manifest gaps, canonical v1 split drift (#377), host mirror status, storage plan and top data risks."
+ }
+}

@@ -1,0 +1,1032 @@
+{
+ "schema": "krino-dataset-inventory/v1",
+ "generated_at": "2026-12-17",
+ "base_commit": "22bf97d2921a322887d2eafc5782f98b904a9706",
+ "scope": "Repository-relative inventory of data assets, fingerprints and provenance. Host names, absolute paths and hardware are intentionally omitted (public repo).",
+ "source_of_truth": {
+  "hf_repo": "oaklight/krino-data",
+  "repo_type": "dataset",
+  "locked_revision": "c87b59e9eee6e4bfa1f080bca2759f7b74c6a80e",
+  "hf_head_at_audit": "c87b59e9eee6e4bfa1f080bca2759f7b74c6a80e",
+  "locked_files": 273,
+  "remote_files_at_audit": 280,
+  "lock_file": "data/hf.lock",
+  "hf_sync": "data/hf_sync.py",
+  "licence_manifest": "data/licence_manifest.json",
+  "provenance_module": "data/provenance.py",
+  "canonical_builder": "scripts/build_canonical_corpus.py",
+  "canonical_v2_builder": "scripts/build_canonical_v2.py",
+  "canonical_v1_sha256_file": "data/canonical_corpus.sha256",
+  "hf_lock_remote_files_not_in_lock": [
+   {
+    "remote": ".gitattributes",
+    "bytes": 3468,
+    "kind": "vcs-metadata"
+   },
+   {
+    "remote": "README.md",
+    "bytes": 6845,
+    "kind": "docs"
+   },
+   {
+    "remote": "README_en.md",
+    "bytes": 4762,
+    "kind": "docs"
+   },
+   {
+    "remote": "README_zh.md",
+    "bytes": 6110,
+    "kind": "docs"
+   },
+   {
+    "remote": "derived/README.md",
+    "bytes": 2256,
+    "sha256": "373d34f97bfa7351bf1861d22f2ec9cc7b73392595aa1bf4fe4611b9b1e85128",
+    "kind": "docs"
+   },
+   {
+    "remote": "derived/manifest.json",
+    "bytes": 5184,
+    "sha256": "d326b6fe25bf6daac49431d308688175fedff43b7654cd6a8dbf26c69af71cec",
+    "kind": "manifest"
+   },
+   {
+    "remote": "synthetic.jsonl",
+    "bytes": 7342470,
+    "sha256": "83839a1270316aed5d88529bf5b267bdf0dee990f3c40ec3c6f72b4d591d29bf",
+    "records": 6899,
+    "kind": "legacy-data"
+   }
+  ],
+  "hf_lock_files_not_in_remote": [],
+  "hf_lfs_checks": {
+   "checked": 10,
+   "matched_lock": 10,
+   "not_in_lock": 0
+  },
+  "derived_manifest": {
+   "remote": "derived/manifest.json",
+   "created": "2026-11-04T21:58:25.914989+00:00",
+   "entries": 26,
+   "locked_derived_files": 39,
+   "missing_from_manifest": [
+    "derived/abstention/train_20k.jsonl",
+    "derived/long_context/longbench/longbench_long_choice.jsonl",
+    "derived/long_context/longbench/longbench_long_choice.stats.json",
+    "derived/long_context/mmlu_pro/mmlu_pro_short_reasoning_choice.jsonl",
+    "derived/long_context/mmlu_pro/mmlu_pro_short_reasoning_choice.stats.json",
+    "derived/long_context/race/race_short_passage_choice.jsonl",
+    "derived/long_context/race/race_short_passage_choice.stats.json",
+    "derived/long_context/twowiki/twowiki_long_choice.jsonl",
+    "derived/long_context/twowiki/twowiki_long_choice.stats.json",
+    "derived/tool_call/apigen/arguments/apigen_tool_argument.jsonl",
+    "derived/tool_call/apigen/arguments/apigen_tool_argument.stats.json",
+    "derived/tool_call/apigen/next_action/apigen_tool_next_action.jsonl",
+    "derived/tool_call/apigen/next_action/apigen_tool_next_action.stats.json"
+   ],
+   "note": "All 26 manifest entries match data/hf.lock sha256 and bytes. The manifest predates the last 13 derived files and is not a complete inventory."
+  },
+  "licence_summary": {
+   "policy": {
+    "decision": "research use only; keep every group",
+    "date": "2026-11-06",
+    "document": "research/30-canonical-source-licences.md",
+    "applied": false
+   },
+   "builds": [
+    "full",
+    "exclude_restrictive",
+    "exclude_restrictive_and_unresolved"
+   ],
+   "verdict_records": {
+    "permissive": 158837,
+    "restrictive": 55787,
+    "unresolved": 28742
+   },
+   "source": "research/30-canonical-source-licences.md and research/247-ability-coverage.json"
+  },
+  "provenance_tiers_v1": {
+   "gold": 221285,
+   "execution": 22081,
+   "teacher": 0,
+   "source": "research/29-corpus-data-card.md"
+  },
+  "audit_fixes": [
+   {
+    "date": "2026-12-17",
+    "change": "Added teacher_labels/* (4 files) to data/hf.lock at revision c87b59e9...",
+    "verification": "LFS sha256 and byte sizes match HF metadata and the GPU-host mirror files (verified 2026-12-17); stats files hashed from the fetched remote content; data/hf_sync --list shows all 4 mappings.",
+    "remaining_remote_not_in_lock": 7
+   },
+   {
+    "date": "2026-12-17",
+    "change": "Reconciled storage mirrors and canonical v2 materialisations; corrected trainer eligibility claims (listwise includes noul since #264; pairwise excludes noul; answerable=false excluded/masked) in research/54, 55, 56, 247, 09, 48, 00; regenerated research/247-ability-coverage.json from a corrected labeler on the CPU host.",
+    "verification": "All 273 hf.lock entries verified on both CPU-host roots (271 match, 2 stale synthetic family files), 236/273 on GPU krino-v3 mirror (35 derived missing, 2 stale), 230/273 on GPU open-decisions mirror (43 missing, 0 stale); HF remote index @ c87b59e9... has 280 files, all 273 lock entries match remote size/LFS sha256, 7 remote files outside lock; derived/manifest.json has 26/39 entries, all 26 agree with the lock; tests test_abilities.py 41 passed, test_dataset_inventory.py 9 passed, test_hf_sync.py 6 passed.",
+    "remaining_remote_not_in_lock": 7
+   }
+  ],
+  "storage_plan": {
+   "proposed_canonical_root": "<shared-volume>/projects/ml_lab/<owner>/krino-data/",
+   "status": "proposed only; no directory created and no data moved",
+   "layout": [
+    "hf/<revision>/ mirror of oaklight/krino-data at the pinned lock revision",
+    "canonical/v1-8eb3b2a4/ and canonical/v2-768c4e53/ (v2 id to be chosen after owner decision)",
+    "plans/<plan_sha256>/",
+    "manifests/ with SHA256SUMS and provenance per snapshot"
+   ],
+   "owner": "operator account on the CPU data host; group ml_lab read",
+   "write_policy": "CPU data host only; snapshots immutable and versioned; no in-place overwrite",
+   "gpu_access": "read via shared ml_lab mount after operator mounts it on the GPU host, or verified rsync staging to GPU-local storage; no GPU job was run",
+   "cache_policy": "HF caches and worktree copies are not sources of truth",
+   "authority": "data/hf.lock for HF files; data/canonical_corpus.sha256 and research/48 manifest for canonical identity after owner resolves the v1/v2 split variant"
+  }
+ },
+ "canonical_chain": {
+  "corpus_full": {
+   "records": 195706,
+   "source": "research/25-corpus-inventory.md",
+   "status": "excluded parent pool; not in hf.lock"
+  },
+  "canonical_v1": {
+   "artifact": "krino-canonical-243366.jsonl",
+   "records": 243366,
+   "distinct_ids": 243366,
+   "sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+   "rebuilt_sha256_issue_377": "63b0f62b839330a4ca184db3fb1a078bb11524374d99386d1597411ba0c98cc5",
+   "ability_sidecar_sha256": "5933f899a3660d529bdad39d7226a6bad1d7605e0fabfa872db7a8bc1c606670",
+   "git_tracked": false,
+   "status": "not reproducible byte-for-byte from current main: 591 abstention rows differ in split (issue #377); id set and all 247 aggregates match",
+   "host_copies": [
+    "CPU host $HOME/krino-cpu/canonical/krino-canonical-243366.jsonl (sha256 8eb3b2a4..., 577,146,639 B)",
+    "shared volume homes copy <shared-volume>/homes/<user>/krino-cpu/canonical/krino-canonical-243366.jsonl (same sha256 8eb3b2a4...)",
+    "CPU host $HOME/krino-cpu/247-run/research/krino-canonical-243366.jsonl (same sha256 8eb3b2a4...)",
+    "shared volume archive krino-canonical-243366.v1-07600293.jsonl (pre-#260, sha256 07600293...) and krino-canonical-243366.v2-8eb3b2a4.jsonl (post-#260 243,366-row file, misnamed v2)",
+    "GPU host $HOME/data/canonical/krino-canonical-243366.jsonl (sha256 8eb3b2a4...)"
+   ],
+   "rebuilt_artifact_present_on_checked_hosts": false,
+   "drift_rows": {
+    "total": 591,
+    "removed_in_canonical_v2": 26,
+    "surviving_in_canonical_v2": 565,
+    "published_split_source": "CPU host abstention_train_30k.jsonl matches published split on all 591",
+    "rebuilt_split_not_an_available_artifact": true
+   }
+  },
+  "heldout_6400": {
+   "manifest": "model/experiments/canonical/heldout_6400.json",
+   "manifest_sha256": "b2cde7f4012fa02e0fb186a761f6863b76f4b60ebfba8137b064049efd812628",
+   "ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+   "records": 6424,
+   "clusters": 928,
+   "recorded_corpus_sha256": "07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53",
+   "recorded_corpus_sha256_matches_canonical_v1": false,
+   "status": "id selection reproduces (research/47); metadata corpus_sha256 names the pre-#260 artifact"
+  },
+  "canonical_v2": {
+   "manifest": "research/48-near-duplicate-remove-manifest.json",
+   "records": 234285,
+   "training_rows": 227861,
+   "removed_records": 9081,
+   "kept_ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2",
+   "removed_ids_sha256": "984d0355bfc1932de8b9ff7f8fe995e974dd52f959a65421db95f5f74241e98c",
+   "artifact_sha256_at_build": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+   "ability_sidecar_sha256": "18133beb3607cef9a60f42e39e09451c85899de375c2f6d338dd02a688924a9f",
+   "listwise_pairwise_eligible": 122971,
+   "status": "two materialisations exist; not reconciled; owner decision required",
+   "materials": [
+    {
+     "location": "GPU host $HOME/data/canonical/krino-canonical-234285.jsonl",
+     "artifact_sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+     "manifest_sha256": "3ca8c3cd6bf4a625898febb286af6ab7ec6e45539cf763f5545dd7b7f30307f7",
+     "split_variant": "rebuilt v1 split (565 rows differ from published)"
+    },
+    {
+     "location": "CPU host $HOME/krino-cpu/canonical/krino-canonical-234285.jsonl",
+     "artifact_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+     "manifest_sha256": "75cf65539063af384e3b52a0a5ea66a418ca728b9dd28a3e684b69edfebc7005",
+     "split_variant": "published v1 split (565 rows differ from rebuilt)"
+    }
+   ],
+   "difference": "same 234,285 ids and same kept_ids_sha256 85096d0e...; differs only in split on 565 rows (the 26 other drift rows were removed); both manifests record their own artifact_sha256",
+   "ability_sidecar_sha256_verified_on_cpu_host": "18133beb3607cef9a60f42e39e09451c85899de375c2f6d338dd02a688924a9f"
+  }
+ },
+ "datasets": [
+  {
+   "id": "residual_train_20000_jev",
+   "role": "primary",
+   "records": 20000,
+   "types": {
+    "noul": 9542,
+    "choice": 8085,
+    "score": 2373
+   },
+   "teacher_jev_key_records": 19350,
+   "teacher_probs_nonempty_records": 19995,
+   "teacher_probs_notes": "5 rows have empty teacher_probs; 650 synthetic noul rows carry option-keyed teacher_probs with no jev key (the stats file calls them skipped_augmented); 488 rows nest jev alongside top-level option keys.",
+   "provenance_tier": "gold",
+   "licence": "mixed (see research/30-canonical-source-licences.md)",
+   "lineage": "residual_train_20000 -> Jev teacher labels (data/synthetic_label.py / synthetic_llm_label.py)",
+   "status": "training-ready; pinned in data/hf.lock (teacher_labels/*) and present on GPU-host mirror; HF LFS sha verified",
+   "files": [
+    {
+     "path": "data/benchmarks/residual_train_20000_jev.jsonl",
+     "hf_remote": "teacher_labels/residual_train_20000_jev.jsonl",
+     "sha256": "68af223490b32fedd592d897f888b7ad13a9ec6db24bc61dc9184433d7b42c3b",
+     "bytes": 33795444,
+     "records": 20000,
+     "in_hf_lock": true,
+     "hf_lfs_sha_verified": true,
+     "gpu_mirror_verified": true
+    },
+    {
+     "path": "data/benchmarks/residual_train_20000_jev.stats.json",
+     "hf_remote": "teacher_labels/residual_train_20000_jev.stats.json",
+     "sha256": "3346498886861ae9181a1cbe61cd5656407fc7edee890bdfff54af487f948f0c",
+     "bytes": 1504,
+     "in_hf_lock": true
+    }
+   ],
+   "evidence": [
+    "research/25-corpus-inventory.md",
+    "teacher_labels/residual_train_20000_jev.stats.json",
+    "mirror sha256 verified 2026-12-17"
+   ]
+  },
+  {
+   "id": "label_target_30k_jev",
+   "role": "primary",
+   "records": 30000,
+   "types": {
+    "noul": 9600,
+    "choice": 18000,
+    "score": 2400
+   },
+   "teacher_jev_key_records": 30000,
+   "teacher_probs_notes": "1,128 rows nest jev alongside top-level option keys; no row lacks a jev key.",
+   "provenance_tier": "gold",
+   "licence": "mixed (see research/30-canonical-source-licences.md)",
+   "lineage": "label_target_30k -> Jev teacher labels",
+   "status": "training-ready; pinned in data/hf.lock (teacher_labels/*) and present on GPU-host mirror; HF LFS sha verified",
+   "files": [
+    {
+     "path": "data/benchmarks/label_target_30k_jev.jsonl",
+     "hf_remote": "teacher_labels/label_target_30k_jev.jsonl",
+     "sha256": "731c64c643eb50ac20f0bf85b3150e338fc51f80072b88555403370ac97c5462",
+     "bytes": 61093727,
+     "records": 30000,
+     "in_hf_lock": true,
+     "hf_lfs_sha_verified": true,
+     "gpu_mirror_verified": true
+    },
+    {
+     "path": "data/benchmarks/label_target_30k_jev.stats.json",
+     "hf_remote": "teacher_labels/label_target_30k_jev.stats.json",
+     "sha256": "f3b098be24ce1282edea366da47873225b6e35c566f1303cc8fb349bda57201b",
+     "bytes": 1483,
+     "in_hf_lock": true
+    }
+   ],
+   "evidence": [
+    "research/25-corpus-inventory.md",
+    "teacher_labels/label_target_30k_jev.stats.json",
+    "mirror sha256 verified 2026-12-17"
+   ]
+  },
+  {
+   "id": "typed_decisions",
+   "role": "primary",
+   "records": 8000,
+   "types": {
+    "noul": 2400,
+    "choice": 2400,
+    "score": 3200
+   },
+   "provenance_tier": "gold",
+   "licence": "permissive (Apache-2.0, research/30)",
+   "lineage": "data/pipeline.py typed_decisions loader; materialized from HF source",
+   "status": "training-ready on host mirror; NOT in data/hf.lock; requires data/pipeline.py rebuild on a fresh host",
+   "files": [
+    {
+     "path": "data/benchmarks/typed_decisions.jsonl",
+     "hf_remote": null,
+     "sha256": "3c1aacaddc1de5f7f313120c384eea9e255e5205cea281aa0d8a0a181b9c1077",
+     "bytes": 9949902,
+     "records": 8000,
+     "in_hf_lock": false,
+     "gpu_mirror_verified": true
+    }
+   ],
+   "evidence": [
+    "research/25-corpus-inventory.md",
+    "research/235-corpus-audit.json:file_hashes"
+   ]
+  },
+  {
+   "id": "synthetic_corpus",
+   "role": "primary",
+   "records_assembled": 154091,
+   "records_in_canonical_v1": 151817,
+   "domains": 23,
+   "family_and_variant_files": 230,
+   "types_assembled": {
+    "noul": 88096,
+    "choice": 43921,
+    "score": 22074
+   },
+   "provenance_tier": "gold (model-authored)",
+   "licence": "inherits seed dataset per seeded domain; 9 pure-generation domains are project-generated (research/30)",
+   "lineage": "23 domain families + variants; assembled by data.synthetic.family_to_typed_questions / data.pipeline.load_synthetic",
+   "status": "pinned in data/hf.lock; 230 files; GPU-host mirror stale on 2 synthetic family files (education_assessment, game_strategy); local workstation has none",
+   "files_prefix": "synthetic/",
+   "lock_entries": 230,
+   "notes": "1,135 assembled items have no jev soft label (education_assessment 1,066; game_strategy 69); augmented label sidecars use an unjoined id namespace and add no loader coverage (research/25).",
+   "evidence": [
+    "data/hf.lock",
+    "research/25-corpus-inventory.md"
+   ]
+  },
+  {
+   "id": "abstention_train_20k_30k",
+   "role": "primary-abstention",
+   "records": 6000,
+   "records_detail": {
+    "abstention_train_20k": 3000,
+    "abstention_train_30k": 3000
+   },
+   "provenance_tier": "execution",
+   "licence": "inherits donor states (research/30)",
+   "lineage": "donor states -> model/scripts/build_abstention_sets.py",
+   "status": "abstention_train_20k pinned in hf.lock (derived/abstention/train_20k.jsonl); abstention_train_30k is NOT published on HF or in hf.lock",
+   "files": [
+    {
+     "path": "data/benchmarks/abstention_train_20k.jsonl",
+     "hf_remote": "derived/abstention/train_20k.jsonl",
+     "sha256": "07d12d549aac60e1f39b0aee14782c3ae431f2dc19e270518d7f1292e7c61c56",
+     "bytes": 3914427,
+     "records": 3000,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_train_30k.jsonl",
+     "hf_remote": null,
+     "sha256": null,
+     "bytes": 4694951,
+     "records": 3000,
+     "in_hf_lock": false,
+     "note": "present on host mirror (research/235 file list); no locked hash printed in this audit"
+    }
+   ],
+   "evidence": [
+    "research/25-corpus-inventory.md",
+    "data/hf.lock"
+   ]
+  },
+  {
+   "id": "abstention_derived_20k",
+   "role": "derived",
+   "description": "constructed abstention splits; base-id grouped paired eval",
+   "provenance_tier": "execution",
+   "lineage": "derived from residual_train_20000",
+   "status": "pinned in data/hf.lock; HF LFS sha verified where LFS-tracked; not present on local workstation",
+   "files": [
+    {
+     "path": "data/benchmarks/abstention_20k/eval_base_ids.txt",
+     "hf_remote": "derived/abstention/20k/eval_base_ids.txt",
+     "sha256": "41315a8e21f154b9105da9f93bcf8aff229f683a30f5ab0250fd75bbab0fbe1f",
+     "bytes": 10741,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_20k/eval_mix.jsonl",
+     "hf_remote": "derived/abstention/20k/eval_mix.jsonl",
+     "sha256": "b2e949594e4539473f5d9eca219d3ffab4335b45ed9608532386e29fc2eeed1e",
+     "bytes": 1392219,
+     "records": 885,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_20k/eval_negatives.jsonl",
+     "hf_remote": "derived/abstention/20k/eval_negatives.jsonl",
+     "sha256": "686c0749522958f0c850e3a83124dfc7d3037d9db2a7addd529ade30334cfa9e",
+     "bytes": 594515,
+     "records": 451,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_20k/eval_positives.jsonl",
+     "hf_remote": "derived/abstention/20k/eval_positives.jsonl",
+     "sha256": "325fc6807630b49cc2a55e84189dc7a3f61c47e5d910aded02409bc42b30299f",
+     "bytes": 797704,
+     "records": 434,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_20k/split.stats.json",
+     "hf_remote": "derived/abstention/20k/split.stats.json",
+     "sha256": "a52c1ddcc837dd6251075d241d0cf35662b4d04e369b41b5f7ce59fc8a2ac8a4",
+     "bytes": 427,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_20k/train.jsonl",
+     "hf_remote": "derived/abstention/20k/train.jsonl",
+     "sha256": "6642067e35d58f7ba543d2ad4cd884f816431d0ea3e1230b0ef873cfd4caf710",
+     "bytes": 3319592,
+     "records": 2549,
+     "in_hf_lock": true
+    }
+   ]
+  },
+  {
+   "id": "abstention_derived_30k",
+   "role": "derived",
+   "description": "constructed abstention splits; base-id grouped paired eval",
+   "provenance_tier": "execution",
+   "lineage": "derived from label_target_30k",
+   "status": "pinned in data/hf.lock; HF LFS sha verified where LFS-tracked; not present on local workstation",
+   "files": [
+    {
+     "path": "data/benchmarks/abstention_30k/eval_base_ids.txt",
+     "hf_remote": "derived/abstention/30k/eval_base_ids.txt",
+     "sha256": "4d1bf8ee9c6d30a00e259b74cbef0d54832ad5b29467ab0bc504b8bda6fbdd81",
+     "bytes": 10372,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_30k/eval_mix.jsonl",
+     "hf_remote": "derived/abstention/30k/eval_mix.jsonl",
+     "sha256": "e880027345933d644c6484226a194194b68bb35715f5041887caa3b3325f6c93",
+     "bytes": 1811911,
+     "records": 886,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_30k/eval_negatives.jsonl",
+     "hf_remote": "derived/abstention/30k/eval_negatives.jsonl",
+     "sha256": "dff442b2e59cf2a6ff6b8a1e4c0cf9c43563e2d278d696f0c34cfb0d04686854",
+     "bytes": 736763,
+     "records": 450,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_30k/eval_positives.jsonl",
+     "hf_remote": "derived/abstention/30k/eval_positives.jsonl",
+     "sha256": "d61201aea9b7cbf83af32ea94c5cd78f2193964a613c3e9642d903b3b1d43453",
+     "bytes": 1075148,
+     "records": 436,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_30k/split.stats.json",
+     "hf_remote": "derived/abstention/30k/split.stats.json",
+     "sha256": "75b21f28e3dc708bef712d6aa365fc240000e3813c03b4287f2697d43a374d81",
+     "bytes": 427,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/abstention_30k/train.jsonl",
+     "hf_remote": "derived/abstention/30k/train.jsonl",
+     "sha256": "b37b3761c1325c260cd9734675785bdd098a10f3fedf88e71992d1e95909d5d1",
+     "bytes": 3957937,
+     "records": 2550,
+     "in_hf_lock": true
+    }
+   ]
+  },
+  {
+   "id": "long_context_derived",
+   "role": "derived",
+   "description": "long-context choice conversions (hotpotqa, musique, longbench, mmlu_pro, race, twowiki)",
+   "provenance_tier": "gold",
+   "lineage": "derived from raw benchmark conversions",
+   "status": "pinned in data/hf.lock; HF LFS sha verified where LFS-tracked; not present on local workstation",
+   "files": [
+    {
+     "path": "data/benchmarks/hotpotqa_long_choice.jsonl",
+     "hf_remote": "derived/long_context/hotpotqa/hotpotqa_long_choice.jsonl",
+     "sha256": "647d217ce1f7f3fbf21e8cc75367f74afd39185884ea404de4df1092eb7af95a",
+     "bytes": 2467489,
+     "records": 423,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/hotpotqa_long_choice.stats.json",
+     "hf_remote": "derived/long_context/hotpotqa/hotpotqa_long_choice.stats.json",
+     "sha256": "e5ad5946c6364f4a2eaca3735c63c9c333084eb334fba4c3ce9191d658a0c83f",
+     "bytes": 534,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/longbench_long_choice.jsonl",
+     "hf_remote": "derived/long_context/longbench/longbench_long_choice.jsonl",
+     "sha256": "5fe42350e1346643261df652e7357878e4450d2dbca27393190e9050379a5506",
+     "bytes": 12009744,
+     "records": 426,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/longbench_long_choice.stats.json",
+     "hf_remote": "derived/long_context/longbench/longbench_long_choice.stats.json",
+     "sha256": "3d4bace983a2baa3507579f59b2a980253d731826cc731e08755eccd8c9f83c7",
+     "bytes": 921,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/mmlu_pro_short_reasoning_choice.jsonl",
+     "hf_remote": "derived/long_context/mmlu_pro/mmlu_pro_short_reasoning_choice.jsonl",
+     "sha256": "fb0a9fad58fded2bc075a32ff84b237c0aec866324aaf9de6269df6dbaef9fa8",
+     "bytes": 12417143,
+     "records": 9965,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/mmlu_pro_short_reasoning_choice.stats.json",
+     "hf_remote": "derived/long_context/mmlu_pro/mmlu_pro_short_reasoning_choice.stats.json",
+     "sha256": "e9b7ece6dacf7283309e6667872f1c605ca3ae8f9ee025b09919e475f177d1f6",
+     "bytes": 1280,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/musique_long_choice.jsonl",
+     "hf_remote": "derived/long_context/musique/musique_long_choice.jsonl",
+     "sha256": "1128b8192380e290c1be9e6e5bf71d2b139f132baff8f9c6ddb181f62ef1e61f",
+     "bytes": 4139322,
+     "records": 476,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/musique_long_choice.stats.json",
+     "hf_remote": "derived/long_context/musique/musique_long_choice.stats.json",
+     "sha256": "56c6a6efe64152e1678ed9ab06b7e24c68a1c59cdecae18cc36dfe3311306232",
+     "bytes": 475,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/race_short_passage_choice.jsonl",
+     "hf_remote": "derived/long_context/race/race_short_passage_choice.jsonl",
+     "sha256": "3ef4dbbd6486db62e3a3c6466d92a1b01fa0c964f013960fd5d2f5fec1c4aa21",
+     "bytes": 1206137,
+     "records": 498,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/race_short_passage_choice.stats.json",
+     "hf_remote": "derived/long_context/race/race_short_passage_choice.stats.json",
+     "sha256": "3bdd4c401b63a14d6cf2ee5fc408c13601ef6a3b6ad279cfdd82bc7ef368caf8",
+     "bytes": 729,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/twowiki_long_choice.jsonl",
+     "hf_remote": "derived/long_context/twowiki/twowiki_long_choice.jsonl",
+     "sha256": "3d32c06c0b50dd5d998ca662893e25c7d2ad6de86cf6d3eec50addb7372343ff",
+     "bytes": 1518505,
+     "records": 345,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/twowiki_long_choice.stats.json",
+     "hf_remote": "derived/long_context/twowiki/twowiki_long_choice.stats.json",
+     "sha256": "eb724852146db4f48725005477d3aaea8779d5f5cd33b81e32467237779066cd",
+     "bytes": 844,
+     "records": null,
+     "in_hf_lock": true
+    }
+   ]
+  },
+  {
+   "id": "tool_call_derived",
+   "role": "derived",
+   "description": "APIGen trajectory-derived tool-call tasks",
+   "provenance_tier": "execution",
+   "lineage": "derived from APIGen-MT-5k trajectories",
+   "status": "pinned in data/hf.lock; HF LFS sha verified where LFS-tracked; not present on local workstation",
+   "files": [
+    {
+     "path": "data/benchmarks/apigen_tool_action.jsonl",
+     "hf_remote": "derived/tool_call/apigen/action/apigen_tool_action.jsonl",
+     "sha256": "1e198cec2e22f97ac01ba5e749d8e39c1777f3d81fcf354a518cdedad482a7a8",
+     "bytes": 13798985,
+     "records": 1980,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_action.stats.json",
+     "hf_remote": "derived/tool_call/apigen/action/apigen_tool_action.stats.json",
+     "sha256": "21c54e99355a6e0f396cbde10bfc142511b3383fe2b5d796c9626c503f986c20",
+     "bytes": 473,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_argument.jsonl",
+     "hf_remote": "derived/tool_call/apigen/arguments/apigen_tool_argument.jsonl",
+     "sha256": "ad172e6cbf099964e29b24d8de51d9a00238ae45cfb1f20ee93e86abd307c253",
+     "bytes": 44811296,
+     "records": 6575,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_argument.stats.json",
+     "hf_remote": "derived/tool_call/apigen/arguments/apigen_tool_argument.stats.json",
+     "sha256": "c82af79bb344b590f5572cff0ed0e4eb11d0eb4b03606711a60704db1421177e",
+     "bytes": 1092,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_choice.jsonl",
+     "hf_remote": "derived/tool_call/apigen/choice/apigen_tool_choice.jsonl",
+     "sha256": "6fe7ba4b48e5e00546ee6efa456bc4b3f10818168a0d803169afe2ccb5d0e547",
+     "bytes": 16533087,
+     "records": 1937,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_choice.stats.json",
+     "hf_remote": "derived/tool_call/apigen/choice/apigen_tool_choice.stats.json",
+     "sha256": "30437fc83db797714f5e714704c9cd35b619193cefe0e6bef3e720ce1db88c13",
+     "bytes": 658,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_next_action.jsonl",
+     "hf_remote": "derived/tool_call/apigen/next_action/apigen_tool_next_action.jsonl",
+     "sha256": "4e96bfc517b760e3f4e75c67254dcae40141b8d21241b701f5ec30fff25a497d",
+     "bytes": 38050717,
+     "records": 4786,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_tool_next_action.stats.json",
+     "hf_remote": "derived/tool_call/apigen/next_action/apigen_tool_next_action.stats.json",
+     "sha256": "bda89b981554d9379876503cd7cac97cb435cfd7e7c10ba1090c235d69c6f6cd",
+     "bytes": 905,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_policy_compliance.jsonl",
+     "hf_remote": "derived/tool_call/apigen/policy/apigen_policy_compliance.jsonl",
+     "sha256": "c10869a3a42c78bc92156ea0058e88a64523947ea8857de0c579152bc5d206d1",
+     "bytes": 5410583,
+     "records": 803,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/apigen_policy_compliance.stats.json",
+     "hf_remote": "derived/tool_call/apigen/policy/apigen_policy_compliance.stats.json",
+     "sha256": "d42d319841a58c94b5698cd74282ac903ae6572e9773a82916db0884ebc35670",
+     "bytes": 384,
+     "records": null,
+     "in_hf_lock": true
+    }
+   ]
+  },
+  {
+   "id": "noul_repair_union",
+   "role": "derived",
+   "description": "30K + 20K noul union, teacher/gold 50-50 soft target; agree variant drops disagreeing noul",
+   "provenance_tier": "gold",
+   "lineage": "ablation variants; not a primary corpus",
+   "status": "pinned in data/hf.lock; HF LFS sha verified where LFS-tracked; not present on local workstation",
+   "files": [
+    {
+     "path": "data/benchmarks/label_target_30k_jev_noul_union_agree_mix50.jsonl",
+     "hf_remote": "derived/noul_repair/union/label_target_30k_jev_noul_union_agree_mix50.jsonl",
+     "sha256": "1f84b245b59abc65f46c77b05397d293d535a3fdc1fc41b3c8fc8ab521d57cdb",
+     "bytes": 72356274,
+     "records": 36014,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/label_target_30k_jev_noul_union_agree_mix50.stats.json",
+     "hf_remote": "derived/noul_repair/union/label_target_30k_jev_noul_union_agree_mix50.stats.json",
+     "sha256": "1023bbbf8337d1cde3c3dae645dc57df3c87738876341d72ee7115153a2f614a",
+     "bytes": 652,
+     "records": null,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/label_target_30k_jev_noul_union_mix50.jsonl",
+     "hf_remote": "derived/noul_repair/union/label_target_30k_jev_noul_union_mix50.jsonl",
+     "sha256": "526d1a312cb48d0d2abbfe89271647d869fee6209db2bd5176fd480ccca9f54e",
+     "bytes": 79049660,
+     "records": 38892,
+     "in_hf_lock": true
+    },
+    {
+     "path": "data/benchmarks/label_target_30k_jev_noul_union_mix50.stats.json",
+     "hf_remote": "derived/noul_repair/union/label_target_30k_jev_noul_union_mix50.stats.json",
+     "sha256": "584140164def1969adf763dae0e80ce4a9286571083da8210a5981c41277b63c",
+     "bytes": 616,
+     "records": null,
+     "in_hf_lock": true
+    }
+   ]
+  },
+  {
+   "id": "abstention_train_20k",
+   "role": "primary-abstention",
+   "description": "3,000-item abstention construction on the 20K split",
+   "provenance_tier": "execution",
+   "lineage": "residual_train_20000 -> model/scripts/build_abstention_sets.py",
+   "records": 3000,
+   "records_source": "research/25-corpus-inventory.md",
+   "status": "pinned in data/hf.lock (derived/abstention/train_20k.jsonl); not present on local workstation",
+   "files": [
+    {
+     "path": "data/benchmarks/abstention_train_20k.jsonl",
+     "hf_remote": "derived/abstention/train_20k.jsonl",
+     "sha256": "07d12d549aac60e1f39b0aee14782c3ae431f2dc19e270518d7f1292e7c61c56",
+     "bytes": 3914427,
+     "in_hf_lock": true
+    }
+   ]
+  }
+ ],
+ "training_plans": {
+  "manifest": "research/50-plans.json",
+  "note": "Plan files and PROVENANCE.json are not committed; they live in the plan directory on the run host (research/50-panel2-readout.md). Seven plan sha256 values are recorded.",
+  "plans": [
+   {
+    "sha256": "f369be84ca3af9061a7f2188584d1a482f5a416e998fc64466f31fb1b4a2d858",
+    "description": "v3 cap-6 full plan, 130,701 rows / 677,369 prompts"
+   },
+   {
+    "sha256": "fa83a43f11d33518eddd60820a2c14a576ab9ad551145c7506c90a933f6d4abf",
+    "description": "v3 cap-6 a20k row subset of the full plan, permuted options, per-row gold slot"
+   },
+   {
+    "sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+    "description": "v3 cap-6 full plan of record after the rebuild"
+   },
+   {
+    "sha256": "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844",
+    "description": "v3 cap-6 a20k of record after the rebuild"
+   },
+   {
+    "sha256": "6dd503cc97276921f7248ee64e624ab86d98df1857c2deaa212821fc7366e566",
+    "description": "v2 authoritative plan restricted to the v3 a20k's 20,000 row ids, pre-permutation option order and gold slot"
+   },
+   {
+    "sha256": "e5c8faeb631edd4b62c040a494fec92ce3bf741cbbc3689507d8f639aa18d001",
+    "description": "v2 authoritative full plan, parent of the restricted plan above"
+   },
+   {
+    "sha256": "e7f52e8b2cefac5d1b94085d20a1c4f87510e142096778c1c7298ed84f2aa630",
+    "description": "v3 a20k minus its synthetic-source rows"
+   }
+  ],
+  "equivalence_pairs": [
+   {
+    "pair": [
+     "f369be84ca3af9061a7f2188584d1a482f5a416e998fc64466f31fb1b4a2d858",
+     "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334"
+    ],
+    "reason": "identical on every field except the added polarity key"
+   },
+   {
+    "pair": [
+     "fa83a43f11d33518eddd60820a2c14a576ab9ad551145c7506c90a933f6d4abf",
+     "e191cd4cda93d25f8cb347902995377389decf285106813090be1b29edc1c844"
+    ],
+    "reason": "identical on every field except the added polarity key"
+   }
+  ]
+ },
+ "evaluation_assets": [
+  {
+   "id": "dev_800",
+   "path": "data/benchmarks/dev/dev_800.jsonl",
+   "sha256": "3a8af06e0acdd95b2e2ce58d36ffb9fc57c9bc0d2ecf7db05d5aae3622fc6a04",
+   "bytes": 994799,
+   "records": 828,
+   "tracked": true,
+   "hf_locked": false
+  },
+  {
+   "id": "dev_800_manifest",
+   "path": "data/benchmarks/dev/dev_800.json",
+   "sha256": "2db10cf2339772a904588118657cf4c77ec19d7f7f11eefb71cb7fc203e99603",
+   "bytes": 18202,
+   "tracked": true,
+   "hf_locked": false
+  },
+  {
+   "id": "jevbench_easy",
+   "path": "data/benchmarks/jevbench/easy.jsonl",
+   "sha256": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b",
+   "bytes": 37220,
+   "records": 48,
+   "tracked": true,
+   "hf_locked": false
+  },
+  {
+   "id": "jevbench_hard",
+   "path": "data/benchmarks/jevbench/hard.jsonl",
+   "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb",
+   "bytes": 651848,
+   "records": 111,
+   "tracked": true,
+   "hf_locked": false
+  },
+  {
+   "id": "jevbench_original",
+   "path": "data/benchmarks/jevbench/original.jsonl",
+   "sha256": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180",
+   "bytes": 57237,
+   "records": 72,
+   "tracked": true,
+   "hf_locked": false
+  },
+  {
+   "id": "openjev_authored144",
+   "path": "data/benchmarks/openjev/authored144.jsonl",
+   "sha256": "6414a3a3a2434cf4cf3ffc35caf84aec7fe310bd84acd4b6189ccf389f323bbc",
+   "bytes": 84971,
+   "records": 144,
+   "tracked": true,
+   "hf_locked": false
+  },
+  {
+   "id": "openjev_authored_holdout",
+   "path": "data/benchmarks/openjev/authored_holdout.jsonl",
+   "sha256": "fe83099b27684a828c9fab598f391ca98160b9a237999895fdceaa6ebe05bd38",
+   "bytes": 120330,
+   "records": 255,
+   "tracked": true,
+   "hf_locked": false
+  }
+ ],
+ "host_mirror_status": {
+  "workstation": {
+   "lock_files_present": 0,
+   "lock_files_total": 273,
+   "tracked_eval_files_present": true,
+   "data_dir_size": "4.7 MB in the repo checkout; 1.4 MB val pred file in a sibling checkout; only JSON/JSONL eval fixtures, no source corpora",
+   "cache_note": "HF cache has only lock files for krino-data; no dataset snapshot",
+   "note": "data/benchmarks/synthetic/synthetic.jsonl is a zero-byte placeholder; .hf_manifest.json and .split_clusters.json are untracked/gitignored local artifacts."
+  },
+  "cpu_host_mirror": {
+   "roots": [
+    "$HOME/krino-cpu",
+    "<shared-volume>/homes/<user>/krino-cpu"
+   ],
+   "lock_files_present": 273,
+   "lock_files_verified": 271,
+   "lock_files_missing": 0,
+   "mismatches": 2,
+   "mismatch_detail": [
+    "synthetic/education_assessment_families.jsonl sha256 2cbbdf4d... (old) vs lock 7a974a0c...; 1,464,812 B",
+    "synthetic/game_strategy_families.jsonl size/sha256 1,585,110 B, 2372ad2e... vs lock 1,585,108 B, b86a60c6..."
+   ],
+   "note": "Both CPU-host roots contain every lock local path because derived/* and teacher_labels/* map to flat data/benchmarks/*.jsonl paths; the shared-volume home copy verified identically. Extra non-lock files exist in $HOME/krino-cpu/data/benchmarks and in historical work directories."
+  },
+  "gpu_host_mirror": {
+   "root": "$HOME/projects/krino-v3",
+   "lock_files_present": 238,
+   "lock_files_verified": 236,
+   "lock_files_missing": 35,
+   "size_mismatch": 1,
+   "sha_mismatch": 1,
+   "mismatches": [
+    "synthetic/education_assessment_families.jsonl (old 2cbbdf4d, size 1464812; lock 7a974a0c)",
+    "synthetic/game_strategy_families.jsonl (old 2372ad2e, size 1585110; lock b86a60c6, size 1585108)"
+   ],
+   "missing": "35 derived/* entries; 4 derived/noul_repair union files are present flat; teacher_labels and typed_decisions hashes verified",
+   "secondary_root": {
+    "root": "$HOME/projects/open-decisions",
+    "lock_files_verified": 230,
+    "lock_files_missing": 43,
+    "missing_scope": "all 39 derived/* and all 4 teacher_labels/*",
+    "mismatches": 0
+   },
+   "shared_volume_access": "shared ml_lab volume is not mounted on the GPU host; the GPU host reads local home copies; no sudo",
+   "note": "No source dataset copies were placed on the workstation or GPU host during this audit."
+  }
+ },
+ "orphans_untracked_assets": [
+  {
+   "asset": "HF synthetic.jsonl",
+   "issue": "legacy flat synthetic file (6,899 rows, sha256 83839a12..., 7,342,470 bytes) at repo root; not referenced by code and not in data/hf.lock; superseded by per-domain synthetic/ files."
+  },
+  {
+   "asset": "data/benchmarks/synthetic/synthetic.jsonl",
+   "issue": "zero-byte gitignored local file; stale placeholder."
+  },
+  {
+   "asset": "data/benchmarks/synthetic/.hf_manifest.json",
+   "issue": "gitignored md5 manifest of 23 synthetic family/variant files (11 domains); stale relative to the 230-file corpus. Not tracked."
+  },
+  {
+   "asset": "data/benchmarks/synthetic/.split_clusters.json",
+   "issue": "gitignored, regenerated split cache (keyed by CACHE_VERSION + content fingerprint)."
+  },
+  {
+   "asset": "HF teacher_labels/*",
+   "issue": "both primary teacher-labelled corpora (JSONL + stats) were absent from data/hf.lock before 2026-12-17; this audit verified and added all 4 files to the lock."
+  },
+  {
+   "asset": "HF derived/manifest.json and derived/README.md",
+   "issue": "small metadata files on HF not in hf.lock and not mapped to a local benchmarks path; manifest is incomplete (26/39 derived files)."
+  },
+  {
+   "asset": "abstention_train_30k.jsonl",
+   "issue": "present on host mirror and required as primary by research/25 but not on HF and not in hf.lock."
+  },
+  {
+   "asset": "data/scripts/*.py",
+   "issue": "9 one-off labeling/generation scripts (label_confounder_*, label_augmented_*, fill_luna_gaps, generate_llm_confounders, clean_orphan_labels, materialize_benchmarks); outside data/synthetic.py orchestrator; only materialize_benchmarks.py is referenced in research notes."
+  },
+  {
+   "asset": "research/235-corpus-audit.json file_hashes",
+   "issue": "contains pre-2026-11-07 hashes for synthetic/education_assessment and synthetic/game_strategy, which changed in commit 9d07cac."
+  },
+  {
+   "asset": "model/experiments/canonical/heldout_6400.json",
+   "issue": "records corpus_sha256 07600293... (pre-#260 v1) while data/canonical_corpus.sha256 records 8eb3b2a4... (current v1); id set and ids_sha256 match."
+  },
+  {
+   "asset": "training plans (research/50-plans.json)",
+   "issue": "seven plan hashes recorded, but plan files/PROVENANCE.json are not committed and not reproducible from main; on run host only."
+  },
+  {
+   "asset": "six published head checkpoints on HF",
+   "issue": "trained on the earlier 20K corpus that included restrictive sources (research/30); audit trail issue #281 notes provenance has no licence field."
+  }
+ ],
+ "quality_risks": [
+  {
+   "rank": 1,
+   "risk": "Canonical v1 artifact is not byte-reproducible from main",
+   "detail": "Two builds from the same sources differ only in split on 591 abstention rows (published 8eb3b2a4... vs rebuilt 63b0f62b...; surviving 565 rows split differently in the two canonical v2 materialisations; 26 were removed by v2). The rebuilt v1 file itself was not found on checked hosts; the CPU host abstention_train_30k.jsonl matches the published split on all 591 rows; 311 rows appear in the v3 full plan.",
+   "evidence": "issue #377; research/48-near-duplicate-remediation.md"
+  },
+  {
+   "rank": 2,
+   "risk": "Legacy and metadata files remain outside the lock; primary teacher corpora were pinned on the audit branch",
+   "detail": "Before the audit fix, HF head had 280 files while data/hf.lock pinned 269 and omitted teacher_labels/* (both primary 20K/30K corpora + stats), legacy synthetic.jsonl, derived/manifest.json and derived/README.md. This audit adds the 4 teacher_labels files (273 pinned); 7 remote files remain outside the lock (3 READMEs, .gitattributes, derived/manifest.json, derived/README.md, legacy synthetic.jsonl). The contamination gate previously covered 195,404/243,366 records (80.3%) under --allow-missing; the primary teacher corpora are now restorable via hf_sync.",
+   "evidence": "data/hf.lock (updated); .github/workflows/corpus-audit.yml; research/235-corpus-audit.md"
+  },
+  {
+   "rank": 3,
+   "risk": "Derived manifest and near-duplicate audit have drifted from current data",
+   "detail": "derived/manifest.json lists 26 of 39 derived files; research/235 file_hashes predate the 2 synthetic family files changed in 9d07cac; both CPU-host roots and the GPU krino-v3 mirror still hold those 2 old files; GPU krino-v3 lacks 35 derived files and GPU open-decisions lacks 39 derived + 4 teacher_labels.",
+   "evidence": "HF derived/manifest.json; commit 9d07cac; mirror verification 2026-12-17"
+  },
+  {
+   "rank": 4,
+   "risk": "Coverage and demand do not match the benchmark",
+   "detail": "v1 coverage: Classification 61.9% of records, Ranking and ML Feature Extraction 0 records, Search 479 (one source), Structured Data Extraction 6,586 (6,575 from apigen), Detection 1.9%. Pairwise excludes all 113,594 noul rows; the listwise trainer includes noul in TRAINED_TYPES since #264 and has 237,366 answerable eligible rows; Verification has 29,179 listwise-eligible (2,615 pairwise-eligible) of 32,532 records. JevBench demand has 0 items for four abilities and only 18 Scoring items (plus/minus ~23 pp at 95%).",
+   "evidence": "research/247-ability-coverage.md; research/247-ability-coverage.json"
+  },
+  {
+   "rank": 5,
+   "risk": "v2 near-duplicate removal concentrates loss on tool-call/Routing/SDE",
+   "detail": "9,081 of 243,366 rows removed (3.7%); apigen loses 6,580 of 16,081 rows (41%); Routing -24.4% and Structured Data Extraction -20.7% in v2. 109,783 v2 rows remain inside near-duplicate clusters; 20 held-out rows share a cluster with a kept below-threshold training row. Row-level split in train_residual.py is a leakage hazard until changed (research/48 residual risk 1).",
+   "evidence": "research/48-near-duplicate-remediation.md; research/48-near-duplicate-remove-manifest.json"
+  },
+  {
+   "rank": 6,
+   "risk": "Teacher labels are noisy and schema-heterogeneous",
+   "detail": "Jev agreement: target-30K 74.4% overall (noul 78.4%, choice 75.0%, score 54.2% exact / 93.7% within one); residual 83.6%. 650 residual noul rows have no jev key, 5 residual rows have empty teacher_probs, and 488/1,128 rows mix option keys with a nested jev dict. Teacher soft targets are noisy for distillation but must never be hard labels.",
+   "evidence": "teacher_labels/*.stats.json; mirror parse 2026-12-17; data/provenance.py"
+  },
+  {
+   "rank": 7,
+   "risk": "Known label/annotation defects in source corpora",
+   "detail": "STS-B withheld-label sentinel puts fabricated 0.0 labels on the 1,379 test rows (issue #176); typed_decisions emits 124+70 string bools and 85+108 numeric strings requiring coercion; 1,905 fractional score rows (6.5% of score rows) make integer accuracy undefined; 2,000 choice rows withhold gold (answerable=false) and are masked.",
+   "evidence": "research/16-corpus-leakage-audit.md; research/29-corpus-data-card.md; data/provenance.py"
+  },
+  {
+   "rank": 8,
+   "risk": "Licence exposure and unversioned provenance",
+   "detail": "22.9% restrictive (55,787 rows, 8 groups) and 11.8% unresolved (28,742, 8 groups); policy is research-use only, no exclusion applied. Six published heads trained on the earlier 20K corpus; issue #281 notes the provenance block carries no licence. Synthetic items inherit seed terms (ANLI, ContractNLI, MedNLI domains).",
+   "evidence": "research/30-canonical-source-licences.md; data/licence_manifest.json; issue #281"
+  },
+  {
+   "rank": 9,
+   "risk": "K distribution is bimodal and head capacity above K=80 is untested",
+   "detail": "No choice items have K=17..64; tool-call items sit at K=79/80 above the 20-option training cap and above every public eval set (max 6); head capacity above K=80 has no training data.",
+   "evidence": "research/29-corpus-data-card.md; issue #350"
+  },
+  {
+   "rank": 10,
+   "risk": "Evaluation sets are not part of the locked/versioned data manifest",
+   "detail": "dev_800, JevBench 231, openjev authored files are tracked in git but not in HF lock; JevBench original tier has 24 items that are a constant answer for every checkpoint tested (issue #288), and heldout_6400.json records a stale corpus hash.",
+   "evidence": "git ls-files; issue #288; research/47-h2o-lightning.md"
+  }
+ ]
+}

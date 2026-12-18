@@ -1,0 +1,34 @@
+{
+ "schema": "krino-canonical-freeze/v1",
+ "frozen_at": "2026-12-18",
+ "authority_site": "CPU host shared ml_lab volume",
+ "canonical_v1": {
+  "sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+  "self_pin": "data/canonical_corpus.sha256"
+ },
+ "canonical_v2": {
+  "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+  "base_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+  "kept_ids_sha256": "85096d0e3dd1acfa754b3766aba38e60c3194f644c2f018912f580c77528e9f2"
+ },
+ "archived_variants": {
+  "pre260_v1": {
+   "sha256": "07600293087d207e1f60537f721a83d157a4f8091d300948aa3e1709bc6f1e53",
+   "path": "archive/canonical/"
+  },
+  "rebuilt_v1": {
+   "sha256": "63b0f62b839330a4ca184db3fb1a078bb11524374d99386d1597411ba0c98cc5",
+   "artifact_available": false
+  },
+  "rebuilt_v1_split_v2": {
+   "sha256": "768c4e537092f9f27bde67d20344ed5a4ee765ee23c7fbc3e15a34147c61a6c7",
+   "path": "archive/canonical/"
+  }
+ },
+ "migration_map": "research/66-canonical-migration-map.json",
+ "heldout": {
+  "path": "model/experiments/canonical/heldout_6400.json",
+  "corpus_sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+  "ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b"
+ }
+}

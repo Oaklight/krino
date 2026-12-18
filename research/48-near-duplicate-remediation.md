@@ -228,8 +228,11 @@ order. The file hash `768c4e53...` identifies this materialization only.
 | Structured Data Extraction | 6,586 | 5,221 | -1,365 | -20.7% |
 | **total** | **243,366** | **234,285** | **-9,081** | **-3.7%** |
 
-  The listwise/pairwise eligible count falls from 129,772 to 122,971. The residual
-  trainer sees all 234,285 rows. Label methods are 118,102 `source_rule` and
+  The pairwise eligible count (answerable choice+score) falls from 127,772 to
+  120,992; the listwise trainer since #264 also includes noul, so its eligible
+  count is 237,366 for v1 and 228,520 for v2 (answerable noul+choice+score),
+  and 222,809 v2 answerable rows (117,733 pairwise-eligible) before held-out exclusion. The residual
+  trainer sees all 234,285 rows (5,765 masked answerable=false). Label methods are 118,102 `source_rule` and
   116,183 `heuristic`; `model_share` stays 0. Abstention rows fall from 6,000 to
   5,765.
 

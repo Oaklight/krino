@@ -41,21 +41,21 @@ No record is model-labelled. `model_share` is 0.0: the residue after rules and h
 
 ## Coverage
 
-Read every percentage in this table as records labelled, not records trained: the listwise and pairwise arms take no gradient from any of the 113,594 noul records, and the Gradient eligibility section below gives the per-ability difference.
+Read every percentage in this table as records labelled. The listwise trainer includes noul in `TRAINED_TYPES` since #264 and trains it through the two-option no/yes readout; the pairwise trainer still excludes noul. The Gradient eligibility section below gives the per-ability difference.
 
-| ability | noul | choice | score | total | share | source_rule | heuristic | after exclude_restrictive | after exclude_restrictive_and_unresolved | listwise gradient | JevBench acc (n) | flags |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Classification | 81,125 | 69,446 | 0 | 150,571 | 61.9% | 45,007 | 105,564 | 131,700 | 110,675 | 69,446 | 65.7% (108) | |
-| Detection | 1,782 | 2,868 | 0 | 4,650 | 1.9% | 3,592 | 1,058 | 4,554 | 3,684 | 2,868 | — (0) | |
-| Scoring | 0 | 0 | 29,515 | 29,515 | 12.1% | 29,515 | 0 | 25,563 | 20,059 | 29,515 | 77.8% (18) | |
-| Routing | 909 | 18,124 | 0 | 19,033 | 7.8% | 18,130 | 903 | 9,542 | 9,539 | 18,124 | 67.6% (37) | |
-| Search | 0 | 479 | 0 | 479 | 0.2% | 479 | 0 | 479 | 0 | 479 | — (0) | under_2000, single_source, licence_single_point |
-| Retrieval | 0 | 0 | 0 | 0 | 0% | 0 | 0 | 0 | 0 | 0 | — (0) | unsupported |
-| Ranking | 0 | 0 | 0 | 0 | 0% | 0 | 0 | 0 | 0 | 0 | — (0) | unsupported |
-| Verification | 29,770 | 2,762 | 0 | 32,532 | 13.4% | 22,617 | 9,915 | 15,730 | 14,871 | 2,762 | 59.1% (44) | |
-| ML Feature Extraction | 0 | 0 | 0 | 0 | 0% | 0 | 0 | 0 | 0 | 0 | — (0) | unsupported |
-| Structured Data Extraction | 8 | 6,578 | 0 | 6,586 | 2.7% | 6,575 | 11 | 11 | 9 | 6,578 | 95.8% (24) | single_source, licence_single_point |
-| **total** | 113,594 | 100,257 | 29,515 | 243,366 | 100% | 125,915 | 117,451 | 187,579 | 158,837 | 129,772 | 68.8% (231) | |
+| ability | noul | choice | score | total | share | source_rule | heuristic | after exclude_restrictive | after exclude_restrictive_and_unresolved | listwise gradient | pairwise gradient | JevBench acc (n) | flags |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Classification | 81,125 | 69,446 | 0 | 150,571 | 61.9% | 45,007 | 105,564 | 131,700 | 110,675 | 148,052 | 67,701 | 65.7% (108) | |
+| Detection | 1,782 | 2,868 | 0 | 4,650 | 1.9% | 3,592 | 1,058 | 4,554 | 3,684 | 4,633 | 2,864 | — (0) | |
+| Scoring | 0 | 0 | 29,515 | 29,515 | 12.1% | 29,515 | 0 | 25,563 | 20,059 | 29,515 | 29,515 | 77.8% (18) | |
+| Routing | 909 | 18,124 | 0 | 19,033 | 7.8% | 18,130 | 903 | 9,542 | 9,539 | 18,989 | 18,087 | 67.6% (37) | |
+| Search | 0 | 479 | 0 | 479 | 0.2% | 479 | 0 | 479 | 0 | 412 | 412 | — (0) | under_2000, single_source, licence_single_point |
+| Retrieval | 0 | 0 | 0 | 0 | 0% | 0 | 0 | 0 | 0 | 0 | 0 | — (0) | unsupported |
+| Ranking | 0 | 0 | 0 | 0 | 0% | 0 | 0 | 0 | 0 | 0 | 0 | — (0) | unsupported |
+| Verification | 29,770 | 2,762 | 0 | 32,532 | 13.4% | 22,617 | 9,915 | 15,730 | 14,871 | 29,179 | 2,615 | 59.1% (44) | |
+| ML Feature Extraction | 0 | 0 | 0 | 0 | 0% | 0 | 0 | 0 | 0 | 0 | 0 | — (0) | unsupported |
+| Structured Data Extraction | 8 | 6,578 | 0 | 6,586 | 2.7% | 6,575 | 11 | 11 | 9 | 6,586 | 6,578 | 95.8% (24) | single_source, licence_single_point |
+| **total** | 113,594 | 100,257 | 29,515 | 243,366 | 100% | 125,915 | 117,451 | 187,579 | 158,837 | 237,366 | 127,772 | 68.8% (231) | |
 
 The two exclusion columns use the builds in `data/licence_manifest.json`; their totals match the licence audit's 243,366 / 187,579 / 158,837.
 
@@ -107,29 +107,30 @@ Four consequences:
 - The acceptance set is 46.8% Classification while the corpus is 61.9%, and it over-weights Verification (19.0% against 13.4%) and Routing (16.0% against 7.8%). It is not a miniature corpus; the mix is its own, so a JevBench total is weighted by this set, not by the corpus composition.
 - Scoring has 18 items, 7.8% of the 231. Each item is worth 0.433 points of the total, so a 10-point Scoring gain (1.8 items) moves the total 0.78 points, inside the total's own 95% half-width of 6.0 points at the observed rate. Even a wipeout of all 18 moves the total 7.8 points, barely past that half-width, and a real regression is smaller. The held-out split sees what the total cannot: its score quota is 1,300 items with a 4.5-point minimum detectable effect (`27-matched-heldout-spec.md`), against 18 items at +/-23 points here.
 - Four abilities have zero items in the acceptance set. Ranking and ML Feature Extraction also have zero corpus records, so the metric cannot see those gaps by construction. Detection (4,650 records, 1.9% of the corpus) and Search (479, 0.2%) have coverage the set never exercises. The coverage table is the only place these gaps show up.
-- Verification is the corpus-side mirror: 13.4% of the corpus but 19.0% of the acceptance set, and only 2,762 of its 32,532 corpus records (8.5%, 1.1% of the corpus) are listwise-eligible. The set now measures the ability at a size that can carry a rate, while the corpus contributes little gradient to it.
+- Verification is the corpus-side mirror: 13.4% of the corpus and 19.0% of the acceptance set. Of its 32,532 corpus records, 29,179 (89.7%) are listwise-eligible: 29,770 are noul and train through the two-option listwise readout, 2,762 are choice, and 3,353 are answerable=false. Only 2,615 (8.0%) are pairwise-eligible because pairwise excludes noul. The set measures the ability at a size that can carry a rate; the corpus does supply noul gradient through the listwise trainer.
 
 The coverage JSON carries this as `demand`, with the per-ability counts, both share columns, and these four notes.
 
-## Gradient eligibility, and why noul coverage is misleading
+## Gradient eligibility and trainer type filters
 
-The listwise and pairwise trainers filter the training set with `TRAINED_TYPES = ("choice", "score")` (`model/scripts/train_listwise.py:305`, `model/scripts/train_pairwise.py:187`). Every noul row is dropped before the first step. This is an exclusion, not a measured zero gradient: the trainer never sees the row, so the row cannot contribute. The ablation's null result is separate evidence that the exclusion matters.
+Correction (2026-12-17): an earlier version of this note claimed that both the listwise and pairwise trainers filter with `TRAINED_TYPES = ("choice", "score")` and drop every noul row. That is false for `train_listwise.py`: commit `eaebbbf` (#264, 2026-11-06) changed `model/scripts/train_listwise.py` to `TRAINED_TYPES = ("noul", "choice", "score")`, and `_options` returns `["no", "yes"]` for noul. The pairwise trainer `model/scripts/train_pairwise.py` still has `TRAINED_TYPES = ("choice", "score")` and excludes noul. Both trainers exclude `answerable is False` rows (listwise in `training_set()`; pairwise because a withheld-gold choice label is outside its option keys and `_label_index` returns -1, so the row is skipped). The residual trainer keeps all 243,366 rows in the batch and masks `answerable is False` rows in the loss.
 
-The size is 113,594 noul records, 46.7% of the corpus, and the coverage matrix reports it directly: `types.noul.gradient_eligible_listwise = 0`, while 129,772 choice and score records are eligible. Every percentage in the coverage table is therefore "records labelled", not "records trained".
+Consequently, the v1 canonical corpus gives the listwise trainer 237,366 eligible rows (all answerable noul+choice+score records: 109,594 noul, 98,257 choice, 29,515 score; 6,000 answerable=false rows excluded), the pairwise trainer 127,772 eligible rows (answerable choice+score: 98,257 + 29,515), and the residual trainer 243,366 batch rows (237,366 unmasked). The JSON reports these as `trainers.listwise.eligible_rows = 237366`, `trainers.pairwise.eligible_rows = 127772`, and `trainers.residual.eligible_rows = 237366` (with `batch_rows = 243366`).
 
-The ability that loses most is Verification: 32,532 records (13.4% of the corpus), but only 2,762 listwise-eligible rows, 8.5% of its own records and 1.1% of the corpus, because 29,770 of its records are noul. The per-ability `gradient_share` in the JSON makes the difference explicit:
+Per-ability listwise and pairwise eligibility in v1 (answerable rows only; share of all records in the ability):
 
-| ability | records | listwise-eligible | share |
-|---|---:|---:|---:|
-| Verification | 32,532 | 2,762 | 8.5% |
-| Classification | 150,571 | 69,446 | 46.1% |
-| Detection | 4,650 | 2,868 | 61.7% |
-| Routing | 19,033 | 18,124 | 95.2% |
-| Structured Data Extraction | 6,586 | 6,578 | 99.9% |
-| Scoring | 29,515 | 29,515 | 100% |
-| Search | 479 | 479 | 100% |
+| ability | records | answerable | listwise-eligible | listwise share of records | pairwise-eligible | pairwise share of records |
+|---|---:|---:|---:|---:|---:|---:|
+| Classification | 150,571 | 148,052 | 148,052 | 98.3% | 67,701 | 45.0% |
+| Detection | 4,650 | 4,633 | 4,633 | 99.6% | 2,864 | 61.6% |
+| Scoring | 29,515 | 29,515 | 29,515 | 100% | 29,515 | 100% |
+| Routing | 19,033 | 18,989 | 18,989 | 99.8% | 18,087 | 95.0% |
+| Search | 479 | 412 | 412 | 86.0% | 412 | 86.0% |
+| Verification | 32,532 | 29,179 | 29,179 | 89.7% | 2,615 | 8.0% |
+| Structured Data Extraction | 6,586 | 6,586 | 6,586 | 100% | 6,578 | 99.9% |
+| **total** | **243,366** | **237,366** | **237,366** | **97.5%** | **127,772** | **52.5%** |
 
-The per-option residual trainer does train noul with its fixed two-option `["no", "yes"]` set, and all 243,366 records are eligible there. The caveat for any future head that builds noul options from `criteria`: a question with a single criterion has a one-element softmax, whose log is identically zero, and that row would contribute no gradient. No such question exists in this corpus today, which is why `small_option_items` is empty.
+`gradient_share` in the JSON is the share of all records in the ability that are listwise-eligible; `gradient_share_of_answerable` is the share of answerable records (1.0 for every non-empty ability because no question in this corpus has fewer than two options); `gradient_share_pairwise` is the pairwise share of all records. The pairwise trainer still takes no gradient from any of the 113,594 noul records (46.7% of v1); the listwise trainer does. The one-option caveat remains for any future head that builds noul options from `criteria`: a question with a single criterion has a one-element softmax, whose log is identically zero.
 
 ## Accuracy join
 
@@ -147,7 +148,7 @@ The labeler joins per-item predictions to these labels with `--jevbench-predicti
 | Retrieval, Ranking, ML Feature Extraction | 0 | 0 | — | — |
 | **total** | **243,366** | **231** | **68.8%** | — |
 
-The type totals reproduce the control report exactly: choice 139 at 68.3%, noul 74 at 67.6%, score 18 at 77.8%. Classification, Verification, Routing and Structured Data Extraction each have at least 24 items and read as rates; Scoring at 18 and the four empty abilities are cells. The weakest measured ability is Verification at 59.1% (chance-corrected 0.182), on the largest non-classification block; Structured Data Extraction is close to saturated at 95.8% (0.944). The table is committed as `eval` in the coverage JSON with `n`, `accuracy`, `chance_corrected` and the chance-corrected count for every cell.
+The type totals reproduce the control report exactly: choice 139 at 68.3%, noul 74 at 67.6%, score 18 at 77.8%. Classification, Verification, Routing and Structured Data Extraction each have at least 24 items and read as rates; Scoring at 18 and the five empty abilities (Detection, Search, Retrieval, Ranking, ML Feature Extraction) are cells. The weakest measured ability is Verification at 59.1% (chance-corrected 0.182), on the largest non-classification block; Structured Data Extraction is close to saturated at 95.8% (0.944). The table is committed as `eval` in the coverage JSON with `n`, `accuracy`, `chance_corrected` and the chance-corrected count for every cell.
 
 The Scoring comparison is asymmetric and is the finding. On the split, chance-corrected accuracy is 0.3083 at n=474 (raw accuracy 0.4430; 3,999 split items: noul 1,908, choice 1,617, score 474). The raw proportion's standard error is 2.3 points; the chance-corrected quantity's is 2.84 points, computed per item over the rubric sizes. The numbers are committed as `247-split-summary.json`, summarised from the 3,999-row val prediction file whose SHA-256 the artifact records. On JevBench it is 0.708 at n=18; 18 items carry a binomial 95% interval of roughly +/-23 points and are not a measurement of anything. The split says Scoring is the weakest of the three types; JevBench says it is the best. Same model, same head, opposite direction. The asymmetry is not symmetric: trust the split's magnitude, not JevBench's rank. A plausible partial explanation for the split number comes from the pilot: Jev score labels are broad (mean entropy 0.907 of a 1.609 ceiling; 44.9% argmax-versus-expected disagreement), which 18 JevBench items cannot show. This is the third worked example of why standard C needs both instruments.
 
