@@ -19,6 +19,19 @@ approved SSH/rsync. Do not bypass the mount restriction with sudo, credential
 requests or a bind mount; if read-only NFS access is desired on the GPU host,
 the operator must add the mount.
 
+### Compute and persistence boundary
+
+- The CPU host is compute only. Its local disk holds bounded temporary shards
+  and scratch files only.
+- Persistent Krino data lives under the `ml_lab` shared project root
+  (`<shared-volume>/projects/ml_lab/<owner>/krino-data/`): raw generated data,
+  teacher outputs, cleaned corpora, benchmark manifests and audit evidence.
+- The GPU host is for training and GPU cache only; nothing under its home
+  directory is authoritative data.
+- The inference host handles model inference only; it is not a data store.
+- Writers persist under the shared root with atomic shard commits and a
+  retention policy. Local scratch shards are temporary and never the sole copy.
+
 ## 2. Store layout
 
 ```text
