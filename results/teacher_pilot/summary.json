@@ -1,0 +1,389 @@
+{
+ "schema": "teacher-pilot-summary/v1",
+ "n_sample_rows": 240,
+ "n_requests": 340,
+ "n_request_errors": 0,
+ "dropped_rows": {
+  "score:gold_not_on_option_scale": 2
+ },
+ "models_seen": [
+  "drex-v2.0"
+ ],
+ "latency_ms": {
+  "server_p50": 311.9,
+  "server_p95": 909.4,
+  "client_p50": 668.2,
+  "client_p95": 1575.6
+ },
+ "input_tokens_total": 70568,
+ "per_type": {
+  "choice": {
+   "n": 100,
+   "jev": {
+    "gold_accuracy": 0.81,
+    "mean_nll_gold": 0.5548,
+    "mean_brier": 0.263,
+    "ece_10bin": 0.074,
+    "mean_top_confidence": 0.8516
+   },
+   "drex": {
+    "gold_accuracy": 0.83,
+    "mean_nll_gold": 0.5184,
+    "mean_brier": 0.2675,
+    "ece_10bin": 0.0794,
+    "mean_top_confidence": 0.7945
+   },
+   "paired_delta_drex_minus_jev": {
+    "accuracy": 0.02,
+    "accuracy_ci95": [
+     -0.06,
+     0.09
+    ],
+    "nll_gold": -0.0365,
+    "nll_gold_ci95": [
+     -0.192,
+     0.0989
+    ]
+   },
+   "gold_agreement_quadrants": {
+    "both": 75,
+    "drex_only": 8,
+    "jev_only": 6,
+    "neither": 11
+   },
+   "argmax_disagreement_rate": 0.14,
+   "mean_js_divergence": 0.0423,
+   "mean_total_variation": 0.1507,
+   "mean_within_row_option_spearman": 0.7788,
+   "drex_order_sensitivity": {
+    "n": 100,
+    "argmax_flip_rate": 0.1,
+    "mean_total_variation_orig_vs_reversed": 0.0864,
+    "gold_accuracy_original": 0.83,
+    "gold_accuracy_reversed": 0.85,
+    "jev_order_sensitivity": "not measured: Jev is not re-queried"
+   }
+  },
+  "noul": {
+   "n": 80,
+   "jev": {
+    "gold_accuracy": 0.8,
+    "mean_nll_gold": 0.406,
+    "mean_brier": 0.2613,
+    "ece_10bin": 0.0586,
+    "mean_top_confidence": 0.8586
+   },
+   "drex": {
+    "gold_accuracy": 0.6875,
+    "mean_nll_gold": 0.5204,
+    "mean_brier": 0.3569,
+    "ece_10bin": 0.0897,
+    "mean_top_confidence": 0.7771
+   },
+   "paired_delta_drex_minus_jev": {
+    "accuracy": -0.1125,
+    "accuracy_ci95": [
+     -0.2125,
+     -0.025
+    ],
+    "nll_gold": 0.1144,
+    "nll_gold_ci95": [
+     -0.0012,
+     0.2209
+    ]
+   },
+   "gold_agreement_quadrants": {
+    "neither": 13,
+    "both": 52,
+    "jev_only": 12,
+    "drex_only": 3
+   },
+   "argmax_disagreement_rate": 0.1875,
+   "mean_js_divergence": 0.0343,
+   "mean_total_variation": 0.1654,
+   "spearman_p_true_across_rows": 0.8365
+  },
+  "score": {
+   "n": 58,
+   "jev": {
+    "gold_accuracy": 0.5172,
+    "mean_nll_gold": 1.261,
+    "mean_brier": 0.668,
+    "ece_10bin": 0.2722,
+    "mean_top_confidence": 0.7705
+   },
+   "drex": {
+    "gold_accuracy": 0.4828,
+    "mean_nll_gold": 1.1233,
+    "mean_brier": 0.6128,
+    "ece_10bin": 0.1264,
+    "mean_top_confidence": 0.5413
+   },
+   "paired_delta_drex_minus_jev": {
+    "accuracy": -0.0345,
+    "accuracy_ci95": [
+     -0.1724,
+     0.0862
+    ],
+    "nll_gold": -0.1377,
+    "nll_gold_ci95": [
+     -0.4643,
+     0.1443
+    ]
+   },
+   "gold_agreement_quadrants": {
+    "both": 22,
+    "neither": 22,
+    "jev_only": 8,
+    "drex_only": 6
+   },
+   "argmax_disagreement_rate": 0.3103,
+   "mean_js_divergence": 0.1253,
+   "mean_total_variation": 0.3669,
+   "spearman_expected_score_across_rows": 0.9335
+  }
+ },
+ "per_source_counts": {
+  "choice/agnews": {
+   "n": 10,
+   "argmax_disagree": 0,
+   "jev_right": 8,
+   "drex_right": 8
+  },
+  "choice/arc": {
+   "n": 2,
+   "argmax_disagree": 0,
+   "jev_right": 2,
+   "drex_right": 2
+  },
+  "choice/codesearchnet": {
+   "n": 3,
+   "argmax_disagree": 0,
+   "jev_right": 3,
+   "drex_right": 3
+  },
+  "choice/commonsenseqa": {
+   "n": 10,
+   "argmax_disagree": 2,
+   "jev_right": 8,
+   "drex_right": 10
+  },
+  "choice/fever": {
+   "n": 9,
+   "argmax_disagree": 1,
+   "jev_right": 7,
+   "drex_right": 6
+  },
+  "choice/hellaswag": {
+   "n": 10,
+   "argmax_disagree": 0,
+   "jev_right": 7,
+   "drex_right": 7
+  },
+  "choice/logiqa": {
+   "n": 9,
+   "argmax_disagree": 0,
+   "jev_right": 7,
+   "drex_right": 7
+  },
+  "choice/mmlu": {
+   "n": 1,
+   "argmax_disagree": 1,
+   "jev_right": 1,
+   "drex_right": 0
+  },
+  "choice/piqa": {
+   "n": 10,
+   "argmax_disagree": 1,
+   "jev_right": 10,
+   "drex_right": 9
+  },
+  "choice/race": {
+   "n": 2,
+   "argmax_disagree": 0,
+   "jev_right": 2,
+   "drex_right": 2
+  },
+  "choice/swag": {
+   "n": 10,
+   "argmax_disagree": 4,
+   "jev_right": 7,
+   "drex_right": 9
+  },
+  "choice/synthetic": {
+   "n": 10,
+   "argmax_disagree": 3,
+   "jev_right": 9,
+   "drex_right": 8
+  },
+  "choice/typed_decisions": {
+   "n": 4,
+   "argmax_disagree": 2,
+   "jev_right": 1,
+   "drex_right": 3
+  },
+  "choice/winogrande": {
+   "n": 10,
+   "argmax_disagree": 0,
+   "jev_right": 9,
+   "drex_right": 9
+  },
+  "noul/anli": {
+   "n": 2,
+   "argmax_disagree": 0,
+   "jev_right": 1,
+   "drex_right": 1
+  },
+  "noul/boolq": {
+   "n": 13,
+   "argmax_disagree": 3,
+   "jev_right": 10,
+   "drex_right": 9
+  },
+  "noul/contractnli": {
+   "n": 2,
+   "argmax_disagree": 0,
+   "jev_right": 1,
+   "drex_right": 1
+  },
+  "noul/mednli": {
+   "n": 13,
+   "argmax_disagree": 2,
+   "jev_right": 9,
+   "drex_right": 7
+  },
+  "noul/mnli": {
+   "n": 5,
+   "argmax_disagree": 1,
+   "jev_right": 5,
+   "drex_right": 4
+  },
+  "noul/multirc": {
+   "n": 14,
+   "argmax_disagree": 4,
+   "jev_right": 12,
+   "drex_right": 10
+  },
+  "noul/sst2": {
+   "n": 14,
+   "argmax_disagree": 2,
+   "jev_right": 12,
+   "drex_right": 10
+  },
+  "noul/synthetic": {
+   "n": 3,
+   "argmax_disagree": 0,
+   "jev_right": 1,
+   "drex_right": 1
+  },
+  "noul/tabfact": {
+   "n": 14,
+   "argmax_disagree": 3,
+   "jev_right": 13,
+   "drex_right": 12
+  },
+  "score/sst5": {
+   "n": 15,
+   "argmax_disagree": 5,
+   "jev_right": 8,
+   "drex_right": 8
+  },
+  "score/stsb": {
+   "n": 15,
+   "argmax_disagree": 5,
+   "jev_right": 6,
+   "drex_right": 7
+  },
+  "score/synthetic": {
+   "n": 13,
+   "argmax_disagree": 3,
+   "jev_right": 7,
+   "drex_right": 6
+  },
+  "score/yelp": {
+   "n": 15,
+   "argmax_disagree": 5,
+   "jev_right": 9,
+   "drex_right": 7
+  }
+ },
+ "score_semantics": {
+  "sst5/level": {
+   "n": 15,
+   "levels": [
+    5
+   ],
+   "gold_min": 1.0,
+   "gold_max": 4.0,
+   "gold_on_expected_score_scale": true,
+   "mae_expected_vs_gold_jev": 0.486,
+   "mae_expected_vs_gold_drex": 0.4707,
+   "mean_abs_expected_score_diff": 0.4726,
+   "mean_expected_jev": 2.5473,
+   "mean_expected_drex": 2.5171
+  },
+  "stsb/level": {
+   "n": 15,
+   "levels": [
+    6
+   ],
+   "gold_min": 0.0,
+   "gold_max": 5.0,
+   "gold_on_expected_score_scale": true,
+   "mae_expected_vs_gold_jev": 0.7127,
+   "mae_expected_vs_gold_drex": 0.6149,
+   "mean_abs_expected_score_diff": 0.4326,
+   "mean_expected_jev": 2.7073,
+   "mean_expected_drex": 2.2747
+  },
+  "synthetic/fractional": {
+   "n": 2,
+   "levels": [
+    4,
+    5
+   ],
+   "gold_min": 2.2,
+   "gold_max": 2.5,
+   "gold_on_expected_score_scale": true,
+   "mae_expected_vs_gold_jev": 0.325,
+   "mae_expected_vs_gold_drex": 0.1115,
+   "mean_abs_expected_score_diff": 0.2669,
+   "mean_expected_jev": 2.505,
+   "mean_expected_drex": 2.2385
+  },
+  "synthetic/level": {
+   "n": 13,
+   "levels": [
+    4,
+    5
+   ],
+   "gold_min": 0.0,
+   "gold_max": 3.0,
+   "gold_on_expected_score_scale": true,
+   "mae_expected_vs_gold_jev": 0.4462,
+   "mae_expected_vs_gold_drex": 0.4473,
+   "mean_abs_expected_score_diff": 0.3325,
+   "mean_expected_jev": 1.8031,
+   "mean_expected_drex": 1.7789
+  },
+  "yelp/level": {
+   "n": 15,
+   "levels": [
+    5
+   ],
+   "gold_min": 0.0,
+   "gold_max": 4.0,
+   "gold_on_expected_score_scale": true,
+   "mae_expected_vs_gold_jev": 0.4413,
+   "mae_expected_vs_gold_drex": 0.5978,
+   "mean_abs_expected_score_diff": 0.327,
+   "mean_expected_jev": 2.236,
+   "mean_expected_drex": 2.4558
+  }
+ },
+ "notes": [
+  "Teacher agreement is not gold agreement; quadrants and gold accuracy are reported separately.",
+  "Jev probabilities are saved 2-decimal values; NLL uses a 1e-4 floor on both teachers.",
+  "Jev scores come from earlier batched per-state calls; Drex is queried one question per request."
+ ]
+}
