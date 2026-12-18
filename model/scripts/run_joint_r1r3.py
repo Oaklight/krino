@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dtype", choices=["float32", "bfloat16"], help="override config dtype")
     ap.add_argument("--steps", type=int, help="override budget.steps (applies to every arm)")
     ap.add_argument("--batch-size", type=int, help="override budget.batch_size")
+    for lr_name in ("lr-head", "lr-marker", "lr-lora"):
+        ap.add_argument(f"--{lr_name}", type=float, help=f"override budget.{lr_name.replace('-', '_')} for every arm")
     ap.add_argument("--backbone", help="override config backbone (e.g. a local tiny model)")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--fixture", type=int, metavar="N", help="synthetic smoke fixture with N items")
@@ -96,6 +98,9 @@ def main(argv: list[str] | None = None) -> int:
         budget.steps = args.steps
     if args.batch_size:
         budget.batch_size = args.batch_size
+    for lr_name in ("lr_head", "lr_marker", "lr_lora"):
+        if getattr(args, lr_name) is not None:
+            setattr(budget, lr_name, getattr(args, lr_name))
     lora = LoraConfig(**cfg["lora"])
     dtype_name = args.dtype or cfg["dtype"]
     dtype = {"float32": torch.float32, "bfloat16": torch.bfloat16}[dtype_name]
