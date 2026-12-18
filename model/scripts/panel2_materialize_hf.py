@@ -25,6 +25,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 SCHEMA_VERSION = 1
 CHECKPOINT_FILES = {"lora": "lora.pt", "full_ft": "weights.pt"}
 
@@ -183,7 +187,6 @@ def main(argv: list[str] | None = None) -> int:
     from model.src.lora import inject_lora, merge_lora
     from model.evaluation.run_provenance import resolve_code_commit
 
-    root = Path(__file__).resolve().parents[2]
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     snapshot = args.base_snapshot or args.base_model
     checkpoint_name = CHECKPOINT_FILES[args.kind]
@@ -289,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         probe_max_abs_diff=max_diff,
         tolerance=args.tolerance,
         lora=lora_record,
-        code_commit=resolve_code_commit(root, args.code_commit),
+        code_commit=resolve_code_commit(ROOT, args.code_commit),
     )
     (args.output / "materialize_manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True)
