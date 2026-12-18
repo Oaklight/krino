@@ -192,6 +192,46 @@ def validate_freeze_manifest(manifest: Any, pins: dict) -> list[str]:
     return errors
 
 
+def budget_authorized(spec: dict) -> bool:
+    """Whether the owner approval or recorded server authorization is present."""
+    budget = spec.get("budget") or {}
+    if budget.get("owner_approved") is True:
+        return True
+    auth = budget.get("owner_authorization")
+    if not isinstance(auth, dict):
+        return False
+    return (
+        auth.get("status") == "satisfied"
+        and bool(str(auth.get("scope", "")).strip())
+        and bool(str(auth.get("evidence", "")).strip())
+        and bool(str(auth.get("recorded_date", "")).strip())
+    )
+
+
+def runtime_gate_satisfied(evidence: dict | None, key: str) -> bool:
+    """Check one launch-time technical gate from runtime evidence."""
+    if not isinstance(evidence, dict):
+        return False
+    if key == "full_ft_memory_preflight":
+        block = evidence.get("full_ft_memory_preflight")
+        return isinstance(block, dict) and block.get("passed") is True
+    if key == "gpu_idle_verified":
+        block = evidence.get("gpu_idle")
+        return (
+            isinstance(block, dict)
+            and block.get("all_idle") is True
+            and bool(str(block.get("checked_utc", "")).strip())
+        )
+    if key == "no_peer_gpu_job":
+        block = evidence.get("no_peer_gpu_job")
+        return (
+            isinstance(block, dict)
+            and block.get("clear") is True
+            and bool(str(block.get("checked_utc", "")).strip())
+        )
+    return False
+
+
 def validate_spec(spec: Any) -> list[str]:
     """Validate the experiment specification, without reading any manifest."""
     errors: list[str] = []
@@ -435,6 +475,21 @@ def validate_spec(spec: Any) -> list[str]:
                 errors.append(f"spec budget.{key} must be a positive number")
         if not isinstance(budget.get("owner_approved"), bool):
             errors.append("spec budget.owner_approved must be a boolean")
+        auth = budget.get("owner_authorization")
+        if auth is not None:
+            if not isinstance(auth, dict):
+                errors.append("spec budget.owner_authorization must be an object")
+            else:
+                if not isinstance(auth.get("status"), str) or not auth["status"].strip():
+                    errors.append("spec budget.owner_authorization.status must be non-empty")
+                for key in ("scope", "evidence", "recorded_date"):
+                    if not isinstance(auth.get(key), str) or not auth[key].strip():
+                        errors.append(f"spec budget.owner_authorization.{key} must be non-empty")
+        if not budget_authorized(spec):
+            errors.append(
+                "spec budget must have owner_approved=true or a recorded "
+                "owner_authorization with status='satisfied'"
+            )
         concurrent = budget.get("max_concurrent_jobs")
         if not _is_int(concurrent) or concurrent != 1:
             errors.append("spec budget.max_concurrent_jobs must be 1 (one GPU job at a time)")
@@ -706,7 +761,11 @@ def build_launch_plan(spec: dict, manifest: dict, run_root: str = "{run_root}") 
     }
 
 
-def evaluate_gates(spec: dict, freeze_manifest_path: Path | None = None) -> dict:
+def evaluate_gates(
+    spec: dict,
+    freeze_manifest_path: Path | None = None,
+    runtime_evidence: dict | None = None,
+) -> dict:
     """Return a readiness report with every blocking reason named."""
     blocked: list[str] = []
     checks: dict[str, Any] = {}
@@ -782,7 +841,9 @@ def evaluate_gates(spec: dict, freeze_manifest_path: Path | None = None) -> dict
             blocked.append("steps_uncheckable")
 
     budget = spec.get("budget") or {}
-    if budget.get("owner_approved") is not True:
+    checks["owner_approved"] = budget.get("owner_approved")
+    checks["owner_authorization"] = budget.get("owner_authorization")
+    if not budget_authorized(spec):
         blocked.append("budget_not_approved")
     try:
         worst_case, initial = budget_worst_case(spec)
@@ -796,8 +857,14 @@ def evaluate_gates(spec: dict, freeze_manifest_path: Path | None = None) -> dict
         blocked.append("concurrency_not_serial")
 
     gates = spec.get("gates") or {}
-    false_gates = [key for key in REQUIRED_GATES if gates.get(key) is not True]
+    false_gates = [
+        key for key in REQUIRED_GATES
+        if gates.get(key) is not True and not runtime_gate_satisfied(runtime_evidence, key)
+    ]
     checks["gates_false"] = false_gates
+    checks["runtime_gate_evidence"] = (
+        sha256_json(runtime_evidence) if isinstance(runtime_evidence, dict) else None
+    )
     if false_gates:
         blocked.append("gate_checklist_incomplete")
 
@@ -814,6 +881,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--freeze-manifest", type=Path, default=None)
     parser.add_argument(
+        "--runtime-evidence", type=Path, default=None,
+        help="JSON evidence for launch-time technical gates (idle check, "
+             "no peer job, full-FT memory preflight)",
+    )
+    parser.add_argument(
         "--mode", choices=("report", "plan"), default="report",
         help="report prints gate status; plan prints deterministic launch commands",
     )
@@ -822,7 +894,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     spec = load_json(args.spec)
-    report = evaluate_gates(spec, args.freeze_manifest)
+    runtime_evidence = None
+    if args.runtime_evidence is not None:
+        runtime_evidence = load_json(args.runtime_evidence)
+    report = evaluate_gates(spec, args.freeze_manifest, runtime_evidence)
     if args.mode == "report":
         payload = {
             "experiment": spec.get("experiment"),
