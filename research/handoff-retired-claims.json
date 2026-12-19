@@ -1,0 +1,20 @@
+{
+  "schema": "krino-retired-claims/v1",
+  "note": "Patterns that must not appear in canonical docs. The ledger and historical notes are exempt: they quote the old value to retire it.",
+  "canonical_docs": [
+    "research/handoff-canonical-status.md",
+    "research/paper-outline-and-claim-table.md"
+  ],
+  "required_ledger_ids": ["L02", "L05", "L08", "L17", "L19", "L25"],
+  "retired": [
+    {"id": "L19", "pattern": "\\b(24/74|28/74|126/231|124/231)\\b", "reason": "noul labels before #378"},
+    {"id": "L05", "pattern": "\\b140/231\\b", "reason": "withdrawn first B run"},
+    {"id": "L02", "pattern": "(?i)(saturat\\w*\\s+(near|at)\\s+4B|4B[- ]8B\\s+plateau|plateau\\s+(at|near)\\s+4B)", "reason": "inference withdrawn in note 36"},
+    {"id": "L01", "pattern": "(?i)on the same weights", "reason": "two separately trained models"},
+    {"id": "L17", "pattern": "(?i)flip rate is exactly zero", "reason": "true only for the legacy set-attention head"},
+    {"id": "L08", "pattern": "7\\.8x", "reason": "scaling probe output not retained"},
+    {"id": "L25", "pattern": "(?i)19-benchmark\\s+(average|mean)", "reason": "does not reproduce; use the 16-entry column"},
+    {"id": "L12", "pattern": "0\\.5187", "reason": "defective admissibility threshold"},
+    {"id": "L20", "pattern": "0\\.3477", "reason": "noul column read from the frozen base"}
+  ]
+}

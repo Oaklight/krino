@@ -5,6 +5,14 @@ immediately after the run, with the result, the scope and what it does not
 show. It is not the published site; that is `docs_en/`. It is not the report;
 that lives outside this repository.
 
+> **Read this first (2026-12-18).** Several notes below were corrected, retracted or scoped by later work. The corrected record is:
+>
+> - [`handoff-evidence-ledger.md`](handoff-evidence-ledger.md) — every audited claim with its evidence, defect, corrected claim, validity status and whether it is safe to cite. Claims marked **DO NOT QUOTE** are disproven, superseded, retracted or compromised.
+> - [`handoff-canonical-status.md`](handoff-canonical-status.md) — the current narrative, data state, lane status and result provenance.
+> - [`paper-outline-and-claim-table.md`](paper-outline-and-claim-table.md) — paper-facing outline, claim-to-evidence table, and the hypotheses kept apart from findings.
+>
+> Historical notes are not edited or deleted. A row marked `see ledger Lnn` in the catalogue is flagged there. Work on unmerged branches (teacher pilot, gold-only, unified score, 0.6B LM head, V3 lanes) is listed in the ledger, section 1.5, and is not part of this catalogue until merged. Lanes still running are `pending`: no number from them is quotable.
+
 Read it in one of two ways:
 
 - **By question.** The catalogue below groups every note by the phase that
@@ -63,12 +71,12 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `08-clef-analysis.md` | 2026-10-28 | Cloudflare's Clef as a comparison recipe | historical |
 | `08-rl-training-design.md` | 2026-10-27 | the RL training design for the decision model | design |
 | `09-score-data-sources.md` | 2026-10-28 | where ordinal data can come from, and what converts to a 3–5 level question | current |
-| `10-architecture-sweep-r2.md` | 2026-10-28 | round-2 sweep: readout, LoRA scope, backbone scale | superseded by `10-v3-redesign` |
+| `10-architecture-sweep-r2.md` | 2026-10-28 | round-2 sweep: readout, LoRA scope, backbone scale | superseded by `10-v3-redesign`; absolute values compromised by the accumulation bug; see ledger L11 |
 | `11-ordinal-head-loss-arms.md` | 2026-10-28 | ordinal head x loss: the plain softmax baseline wins on accuracy | current |
-| `12-score-calibration-ceiling.md` | 2026-10-28 | score calibration is a property of the arm, not of the primitive | current |
-| `13-jevbench-public.md` | 2026-10-29 | the trained heads lose 14–21 points to our own readout on JevBench | superseded by `35` and `37` for the interpretation |
+| `12-score-calibration-ceiling.md` | 2026-10-28 | score calibration is a property of the arm, not of the primitive | current; absolute values compromised by the accumulation bug; see ledger L11 |
+| `13-jevbench-public.md` | 2026-10-29 | the trained heads lose 14–21 points to our own readout on JevBench | superseded by `35` and `37` for the interpretation; interpretation of the head gap superseded; see ledger L04 |
 | `14-efficiency.md` | 2026-10-29 | the 0.6B meets the latency bar only when compiled; no configuration meets both halves | current |
-| `15-option-order-and-count.md` | 2026-10-28 | option-order flip rate and option-count robustness (goal clause 3) | current |
+| `15-option-order-and-count.md` | 2026-10-28 | option-order flip rate and option-count robustness (goal clause 3) | current; zero flips holds for the legacy set-attention head only; see ledger L17 |
 | `16-corpus-leakage-audit.md` | 2026-10-29 | 100 of 253,701 eval items duplicate a training item; the STS-B sentinel | current, extended by `235` |
 | `17-schedule-and-readout.md` | 2026-10-29 | more epochs buy in-distribution accuracy; the readout buys JevBench | current |
 | `19-native-head-blend.md` | 2026-10-29 | native score plus trained head beats either on short lists | current |
@@ -80,7 +88,7 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `09-architecture-exploration.md` | 2026-11-02 | readout layer, layer fusion, multi-backbone and head width | historical input to v3 |
 | `10-v3-redesign.md` | 2026-11-02 | the v3 plan; supersedes the 19/73/106 roadmaps | superseded by v4 |
 | `11-4b-primary-arm.md` | 2026-11-03 | the 4B primary arm: B1 is killed; no arm meets the gate | current |
-| `12-marker-readout-result.md` | 2026-11-03 | the 150M encoder's failure was mostly the pooled readout | current |
+| `12-marker-readout-result.md` | 2026-11-03 | the 150M encoder's failure was mostly the pooled readout | current; 150M, one seed; do not extend to 4B; see ledger L01 |
 | `13-throughput-levers.md` | 2026-11-17 | throughput levers, plus the shape-driven step cost and the bucketing plan | current |
 | `14-jev-highk-probe.md` | 2026-11-04 | Jev's latency is flat in K and 80-way accuracy is far above chance | current |
 | `23-public-tier-power.md` | 2026-11-03 | the public tier can see a deficit but not a gain | current |
@@ -109,14 +117,14 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `34-jevbench-zero-shot-logit.md` | 2026-11-07 | the same checkpoints on JevBench-public, zero-shot (#278) | current |
 | `314-head-generations.md` | 2026-11-08 | what produced each trained head, by generation (#314) | current |
 | `35-jevbench-readout-matrix.md` | 2026-11-08 | four checkpoints x three readouts; the 0.628 anchor reproduces at 0.641 | current |
-| `36-reranker-size-ladder.md` | 2026-11-08 | 0.6B / 4B / 8B on the judgement readout (#307) | current |
+| `36-reranker-size-ladder.md` | 2026-11-08 | 0.6B / 4B / 8B on the judgement readout (#307) | current; plateau inference withdrawn, DO NOT QUOTE a 4B plateau; see ledger L02 |
 | `37-gate-policy.md` | 2026-11-08 | which instrument may conclude what; owner-adopted | current |
 
 ### P6 — readout science
 
 | note | date | what it settles | status |
 |---|---|---|---|
-| `38-judgement-architecture.md` | 2026-11-09 | readout shape, reading direction and a trained yes/no head (#324) | current |
+| `38-judgement-architecture.md` | 2026-11-09 | readout shape, reading direction and a trained yes/no head (#324) | current; first head B run 140/231 withdrawn, DO NOT QUOTE; see ledger L05 |
 | `39-panel2-calibration.md` | 2026-11-09 | per-type temperature and bias for the vocabulary-code readout (#338) | current |
 | `40-panel2-order-arms.md` | 2026-11-09 | positional codes and the order arms, including content addressing (#339) | current |
 | `41-set-head-option-states.md` | 2026-11-09 | a set-function head over frozen option states (#340) | current |
@@ -132,19 +140,22 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 |---|---|---|---|
 | `47-h2o-lightning.md` | 2026-11-15 | H2O-Lightning-4B scored on our instruments (#327) | current |
 | `48-near-duplicate-remediation.md` | 2026-11-15 | the per-row near-duplicate policy and canonical corpus v2 (#235 follow-up) | current |
-| `49-judgement-readout-arm.md` | 2026-11-15 | the judgement-objective LoRA arm: a significant JevBench regression, calibration excluded | current |
-| `50-panel2-readout.md` | 2026-11-16 | the panel-2 readout replaces judgement: frozen +13 items, low-lr val gain, the 2x2 and the admission rule | current |
+| `49-judgement-readout-arm.md` | 2026-11-15 | the judgement-objective LoRA arm: a significant JevBench regression, calibration excluded | current; first noul numbers retracted (label bug), DO NOT QUOTE; mechanism is a hypothesis; see ledger L08, L19 |
+| `50-panel2-readout.md` | 2026-11-16 | the panel-2 readout replaces judgement: frozen +13 items, low-lr val gain, the 2x2 and the admission rule | current; readout gain is a readout-plus-objective bundle; admission cells provisional; see ledger L07, L14 |
 | `51-fullft-admission-score.md` | 2026-11-16 | full-parameter arms clear the admission suite at 1e-5; the measured noise band; the score ceiling is high and flat, not untouched | current |
 | `52-leg1-half-epoch.md` | 2026-11-16 | leg 1 of the full-parameter epoch: 543 steps, 31.18% of tokens, admission passed at the exit, a transient agreement dip | current |
 | `53-score-loss-arms.md` | 2026-11-16 | three score-loss arms: B null, C real but different, with the ECE definition split and the K-restriction caveat | current |
 | `54-dataset-inventory.md` | 2026-12-17 | source-of-truth dataset inventory, lineage matrix, lock gaps, mirror status and data-side benchmark risks | current |
 | `55-dataset-lineage-reconstruction.md` | 2026-12-17 | why each dataset was created, which question/run used it, what was validated (owner-control labels; no new data) | current |
 | `67-coverage-gaps.md` | 2026-12-17 | multidimensional coverage report: HF/lock/mirror, task representation/diversity, experiment utilization; true vs metadata vs untested gaps | current |
-| `61-lora-retrospective-audit.md` | 2026-12-17 | LoRA retrospective forensic audit: run matrix, bug exposure by code path, data provenance, statistical reading, verdict buckets and minimal follow-ups | current |
+| `61-lora-retrospective-audit.md` | 2026-12-17 | LoRA retrospective forensic audit: run matrix, bug exposure by code path, data provenance, statistical reading, verdict buckets and minimal follow-ups | current; the correction source for LoRA claims; see ledger L09 |
 | `63-storage-reconciliation.md` | 2026-12-17 | host/path/hash inventory, canonical v1/v2 split discrepancy, storage plan and correction that listwise includes noul since #264 | current |
-| `64-decision-model-landscape-2026-12.md` | 2026-12-17 | commercial and open-source decision-model landscape at 2026-12-17; adjacent routing/reranking/reward/guardrail compare; Krino probes, baselines and coverage audit | current |
+| `64-decision-model-landscape-2026-12.md` | 2026-12-17 | commercial and open-source decision-model landscape at 2026-12-17; adjacent routing/reranking/reward/guardrail compare; Krino probes, baselines and coverage audit | current; quotes the 0.6B/4B/8B ladder without the withdrawal; see ledger L02 |
 | `66-canonical-freeze-and-data-governance.md` | 2026-12-18 | P0 canonical freeze (v1 8eb3b2a4, v2 c4c07861), split-drift migration map, heldout hash update, authoritative store and verified mirror | current |
 | `66-data-storage-runbook.md` | 2026-12-18 | operations runbook for the content-addressed two-way data store, conflict quarantine, verification and metadata publication | current |
+| `handoff-evidence-ledger.md` | 2026-12-18 | dated claim, evidence, defect, corrected claim, validity and citation safety for the handoff audit; DO NOT QUOTE list | current, canonical for corrections |
+| `handoff-canonical-status.md` | 2026-12-18 | current research narrative, data state, lane status and result provenance | current |
+| `paper-outline-and-claim-table.md` | 2026-12-18 | paper-facing outline, claim-to-evidence table, hypotheses kept apart from findings, benchmark-training separation | draft, no manuscript edited |
 
 ### Training operations
 
