@@ -172,3 +172,15 @@ def test_k256_one_forward_tree_and_chain_run_and_stay_within_one_sequence():
     for name in ("chain", "tree"):
         res = ur.score_item(r, short, name)
         assert len(res.scores) == 256 and (res.n_calls, res.n_sequences) == (1, 1)
+
+
+def test_panel2_codes_are_scanned_once_per_size_and_prefixes_are_reused(monkeypatch):
+    r = reader()
+    calls = []
+    real = ur.lh.select_single_token_codes
+    monkeypatch.setattr(ur.lh, "select_single_token_codes", lambda *a, **k: calls.append(a[1]) or real(*a, **k))
+    for _ in range(3):
+        ur.score_item(r, make_item(40), "panel2")
+    ur.score_item(r, make_item(10), "panel2")
+    assert calls == [40]  # one scan; the K=10 call reuses the K=40 prefix
+    assert r.codes(10) == r.codes(40)[:10]

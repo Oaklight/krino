@@ -84,6 +84,17 @@ class UnifiedReader:
             raise ValueError(f"{text!r} is not one token: {out}")
         return out[0]
 
+    def codes(self, k: int, form: str = "space") -> list[str]:
+        """First ``k`` single-token codes, cached: the scan tokenizes thousands of characters
+        and must not be inside a timed call. A shorter list is a prefix of a longer one."""
+        cache = self.__dict__.setdefault("_codes", {})
+        for (cached_form, n), codes in cache.items():
+            if cached_form == form and n >= k:
+                return codes[:k]
+        codes = lh.select_single_token_codes(self.enc, k, form)  # raises if capacity < k
+        cache[(form, k)] = codes
+        return codes
+
     def enc(self, text: str) -> list[int]:
         return list(self.tok.encode(text, add_special_tokens=False))
 
@@ -159,9 +170,7 @@ def _list_readout(
     k = len(texts)
     d2n = lh.display_order(order, k, _seed(item.item_id))
     if readout == "panel2":
-        codes = lh.select_single_token_codes(
-            reader.enc, k, "space"
-        )  # raises past capacity; never falls back
+        codes = reader.codes(k)  # raises past capacity; never falls back
         layout = lh.layout_panel2(
             item.state, item.instructions, texts, codes, d2n, template
         )
