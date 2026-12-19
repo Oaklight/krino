@@ -162,9 +162,17 @@ def seed_for(item_id: str) -> int:
     return zlib.crc32(item_id.encode())
 
 
+def cached_codes(reader: Reader, k: int, form: str) -> list[str]:
+    """Code selection scans the tokenizer; do it once per (k, form), not per item."""
+    cache = reader.__dict__.setdefault("_code_cache", {})
+    if (k, form) not in cache:
+        cache[(k, form)] = lh.select_single_token_codes(reader.enc, k, form)
+    return cache[(k, form)]
+
+
 def arm_panel2(reader, item_id, state, instr, texts, order, template, form="space"):
     k = len(texts)
-    codes = lh.select_single_token_codes(reader.enc, k, form)
+    codes = cached_codes(reader, k, form)
     d2n = lh.display_order(order, k, seed_for(item_id))
     layout = lh.layout_panel2(state, instr, texts, codes, d2n, template)
     ids, _ = tokenize_layout(reader, layout)
@@ -251,7 +259,7 @@ def arm_verbal(reader, item_id, state, instr, texts, q_type, order):
 def arm_pairwise(reader, item_id, state, instr, texts, order, base_scores, m=3):
     """F: bounded post-list comparison of the top-m shortlist (both orders)."""
     k = len(texts)
-    codes = lh.select_single_token_codes(reader.enc, k, "space")
+    codes = cached_codes(reader, k, "space")
     d2n = lh.display_order(order, k, seed_for(item_id))
     shown = [texts[i] for i in d2n]
     block = lh._option_block(shown, codes)
