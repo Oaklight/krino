@@ -133,3 +133,41 @@ def test_pii_and_normalisation():
     assert quality.pii_flags("call 415-555-0134 or 4111 1111 1111 1111") == ["card", "phone"]
     assert quality.pii_flags("version 1.2.3 and 4111 1111 1111 1112") == []
     assert normalise_text("  a\u00a0 b\r\n\r\n\r\n\r\nc  ") == "a b\n\nc"
+
+
+def test_canonical_v2_is_quarantined_and_never_loadable(tmp_path):
+    e = raw_entries()["canonical_v2"]
+    assert e["split_policy"] == "quarantined" and families.match_families("canonical_v2")
+    # Any input whose bytes hash to a pinned freeze sha256 is refused, whatever its name.
+    blob = b"pretend canonical bytes"
+    import hashlib
+
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(json.dumps({"canonical_v2": {"sha256": hashlib.sha256(blob).hexdigest()}}))
+    disguised = tmp_path / "data.jsonl"
+    disguised.write_bytes(blob)
+    with pytest.raises(pipeline.IntakeRefused):
+        pipeline.v2_guard([disguised], freeze)
+    named = tmp_path / "canonical_v2.jsonl"
+    named.write_text("{}\n")
+    with pytest.raises(pipeline.IntakeRefused):
+        pipeline.v2_guard([named], freeze)
+    pipeline.v2_guard([FIX / "choice_rows.jsonl"], freeze)  # unrelated file passes
+
+
+def test_v2_reference_and_source_refused_in_build(tmp_path):
+    cfg = _cfg(tmp_path)
+    bad = tmp_path / "canonical_v2_val.jsonl"
+    bad.write_text((FIX / "reference.jsonl").read_text())
+    cfg["reference_files"] = [str(bad)]
+    with pytest.raises(pipeline.IntakeRefused):
+        pipeline.build(cfg, tmp_path / "o", _inv(tmp_path))
+
+
+def test_manifest_records_exact_exclusions_and_v2_status(tmp_path):
+    m = pipeline.build(_cfg(tmp_path), tmp_path / "o", _inv(tmp_path))
+    ex = m["exclusions"]
+    assert ex["input_rows_read"] == 8 and ex["written"] == 4 and ex["excluded_total"] == 4 and ex["balanced"]
+    assert ex["by_reason"] == {"pii": 1, "exact_duplicate": 1, "near_duplicate": 1, "leakage": 1}
+    assert m["canonical_v2"]["used"] is False and m["canonical_v2"]["owner_gate_status"].startswith("FAIL")
+    assert m["lineage"]["rows_with_lineage"] == m["rows_written"]

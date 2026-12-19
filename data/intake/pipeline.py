@@ -34,6 +34,37 @@ class IntakeRefused(RuntimeError):
     """A hard gate refused the run before any row was read."""
 
 
+FREEZE_PATH = Path(__file__).resolve().parents[1] / "canonical.freeze.json"
+
+
+def _hex64(obj: Any) -> set[str]:
+    out: set[str] = set()
+    if isinstance(obj, dict):
+        for v in obj.values():
+            out |= _hex64(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            out |= _hex64(v)
+    elif isinstance(obj, str) and len(obj) == 64 and all(c in "0123456789abcdef" for c in obj):
+        out.add(obj)
+    return out
+
+
+def v2_pinned_sha256(freeze_path: Path | None = None) -> set[str]:
+    """Every sha256 pinned in the canonical freeze file (read-only)."""
+    path = freeze_path or FREEZE_PATH
+    return _hex64(json.loads(path.read_text())) if path.exists() else set()
+
+
+def v2_guard(paths: list[Path], freeze_path: Path | None = None) -> None:
+    """Refuse any input that is, or is named like, canonical V2/V1."""
+    pinned = v2_pinned_sha256(freeze_path)
+    for p in paths:
+        blob = Path(p).read_bytes()
+        if hashlib.sha256(blob).hexdigest() in pinned or match_families(Path(p).stem, Path(p).parent.name) & {"canonical_v2"}:
+            raise IntakeRefused(json.dumps({"canonical_v2_quarantined": str(p)}))
+
+
 def read_rows(path: Path, limit: int) -> list[dict[str, Any]]:
     text = Path(path).read_text(encoding="utf-8")
     if text.lstrip().startswith("["):
@@ -79,6 +110,8 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         bad = {n: sources[n].blockers() for n in names if not sources[n].ingestable}
         if bad:
             raise IntakeRefused(json.dumps({"not_ingestable": bad}))
+
+    v2_guard([Path(sp["path"]) for sp in specs] + [Path(r) for r in config.get("reference_files", [])])
 
     recs: list[dict[str, Any]] = []
     quarantine: list[tuple[dict[str, Any], str]] = []
@@ -208,7 +241,28 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         "source_families": sorted({sources[m["source"]].family for m in meta_out}),
         "rows_without_lineage": sum(1 for m in meta_out if not (m["source"] and m["raw_sha256"] and m["source_row_id"] != "")),
         "fabricated_rows": 0,
+        "canonical_v2": {
+            "used": False,
+            "quarantined": True,
+            "owner_gate_status": "FAIL (unchanged; not evaluated by intake)",
+            "pinned_sha256_checked": len(v2_pinned_sha256()),
+        },
+        "exclusions": {
+            "input_rows_read": len(recs) + len(adapter_errors),
+            "adapter_errors": len(adapter_errors),
+            "excluded_total": len(quar_out),
+            "by_reason": dict(Counter(q["reason"].split(":")[0] for q in quar_out)),
+            "by_source": dict(Counter(q["source"] for q in quar_out)),
+            "written": len(rows_out),
+        },
+        "lineage": {
+            "rows_with_lineage": len(meta_out) - sum(1 for m in meta_out if not (m["source"] and m["raw_sha256"])),
+            "raw_input_sha256": raw_digest,
+            "inventory_sha256": inv_sha,
+        },
     }
+    ex = manifest["exclusions"]
+    ex["balanced"] = ex["input_rows_read"] == ex["excluded_total"] + ex["written"]
     manifest["gates_passed"] = all(g["passed"] for g in manifest["gates"].values())
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True))
     return manifest

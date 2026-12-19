@@ -44,6 +44,7 @@ BENCHMARK_FAMILIES: dict[str, tuple[str, ...]] = {
     "contractnli": ("contractnli",),
     "jevbench": ("jevbench",),
     "openjev": ("openjev",),
+    "canonical_v2": ("canonicalv2", "canonicalv1", "canonicalcorpus"),
 }
 
 _TOKEN_TO_FAMILY: dict[str, str] = {tok: fam for fam, toks in BENCHMARK_FAMILIES.items() for tok in toks}

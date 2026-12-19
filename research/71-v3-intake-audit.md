@@ -27,3 +27,9 @@ Outputs follow the registry contract: `rows.jsonl`, `meta.jsonl`, `quarantine.js
 - Near-duplicate Jaccard 0.8 on word 5-shingles misses rewrites of short items.
 - The leakage check compares only against reference files the operator supplies. Protected hashes cover those files, not the V2 heldout ids.
 - PII detection is regex-based and does not redact.
+
+## Canonical V2 quarantine (owner hard gate, 2026-12-19)
+
+The canonical V2 leakage gate is FAIL and intake does not evaluate, waive, or change it. `canonical_v2` is `split_policy=quarantined`. `pipeline.v2_guard` refuses any source or reference file whose bytes match a sha256 pinned in `data/canonical.freeze.json`, or whose name matches `canonical_v1/v2`. `manifest.json` records `canonical_v2.used=false`, exact exclusion counts (`exclusions.by_reason`, `by_source`, with `input_rows_read == excluded_total + written`) and lineage. Leakage remediation of V2 belongs to the separate leakage-audit worktree; intake only re-evaluates against data that session reports as corrected, under unchanged criteria.
+
+Open question for the owner: `data/benchmarks/dev/dev_800.jsonl` is carved from the V2 heldout. Using it as a protected-hash reference is protective, not training use, but it is V2-derived, so intake does not load it until the owner confirms.
