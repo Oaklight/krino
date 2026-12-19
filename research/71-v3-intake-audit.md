@@ -51,3 +51,17 @@ Original V2 verdict stays FAIL; `data/canonical.freeze.json` is untouched. Evide
 `python -m data.intake migrate-v2 --v2 <V2.jsonl> --out DIR --reference <eval file> ... --heldout-ids <json> [--sample-stride N]` (`data/intake/migrate_v2.py`). Policy order: malformed, abstention-constructed, teacher label, invalid label, heldout id, legacy non-train split, eval-reference source, benchmark family (including seed-benchmark lineage via the licence group), licence (strict build). Legacy test/validation/heldout rows become protected references. Then sentinel, structural, PII, exact and near duplicates, then exact/near/8-gram leakage against all protected references. `cluster_id` unions near clusters, shared groups and synthetic template roots. The batch directory `batch/` is written only when every gate passes and the input is the pinned V2 file; samples go to `candidate/`. `migration_ledger.jsonl` keeps old/new id, source, split, reason, row sha256 for every V2 row.
 
 Pilot status: not run. The V2 file is not on this machine. Fixture tests only (`tests/test_intake_migrate_v2.py`, 8 tests). The strict 8-gram rule will quarantine templated synthetic rows that share a phrase with any legacy test row; the pilot will measure how many.
+
+## V2 migration pilot result (2026-12-19, full pinned V2, 234,285 rows)
+
+Run on the CPU host with `migrate-v2` at commit `c8fd483`, seed 0, references: JevBench easy/hard/original, dev_800, authored holdout, authored144, the 11,262-row abstention eval, the 58,708 V2 rows in the old eval plan's val/external pools, and the 22,399 legacy non-train/heldout V2 rows (93,827 reference rows, 71,822 protected full hashes). V2 was opened read-only; its sha256 matched the pin. `verify` on the output returns no failures. All five V3 gates pass. Accepted rows: 0.
+
+Disposition of all 234,285 rows: 1,136 staged (choice 296, noul 734, score 106), 61,212 quarantined, 171,937 rejected.
+
+Rejected by policy (choice/noul/score): benchmark_family 47,896 / 67,873 / 18,508 (includes every seeded synthetic domain by seed lineage, MedNLI, 2Wiki, typed_decisions); legacy_eval_split 14,334 / 1,305 / 1,049; heldout_protected 2,473 / 2,452 / 786; abstention_constructed 1,979 / 3,786 / 0; licence_restrictive 9,358 / 138 / 0.
+
+Quarantined by screening: near_duplicate 3,913 / 22,727 / 3,500; leakage_shingle8 (≥3 distinct 8-grams) 6,068 / 9,042 / 4,106; exact_duplicate 5,181 / 11 / 2; leakage_exact_content 1,750 / 2,504 / 1,087; leakage_shingle8_unadjudicated 409 / 655 / 124; label_conflict 16 / 26 / 12; leakage_near_duplicate 11 / 57 / 5; pii 1 / 4 / 1.
+
+Only licence group `project` (the 9 unseeded, LLM-generated domains) survives policy: 62,525 V2 rows, of which 1,136 pass every screen. The group's verdict is `restrictive` on evidence (generator provider output terms bar training competing models; the per-row generator is unrecorded; see `data/intake/v2_licence_verdicts.json`). The rows are therefore in `staged_owner_decision/` with `license_status=restrictive` and count 0 toward the target until the owner includes the group.
+
+Open issues: the 8-gram rule removes about 19,000 templated project rows that share a phrase with a protected V2 eval row; adjudication entries (0 approved) are the only way to release them. Salvaged rows must stay out of any V3 dev/eval pool that attests it is not V2-derived; the registry places rows by global cluster, so that needs an owner decision.
