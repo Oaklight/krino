@@ -28,6 +28,16 @@ SOURCE_KINDS = (
     "verified_label_set",
     "synthetic_derived",
 )
+MIGRATION_SCREENS = (
+    "exact_dedup",
+    "near_dup",
+    "benchmark_family",
+    "license",
+    "protected_refs",
+    "label_validity",
+    "sentinel_labels",
+    "template_cluster",
+)
 BENCHMARK_VERDICTS = ("not_benchmark", "benchmark_family", "unknown")
 ROW_STATES = ("candidate", "quarantined", "accepted", "rejected")
 SPLITS = ("train", "eval", "protected_eval")
@@ -143,6 +153,17 @@ def validate_recipe(recipe: Mapping[str, Any]) -> list[str]:
         c.get("status") != "quarantined" for c in qc.get("corpora", [])
     ):
         errs.append("quarantined_corpora must list canonical_v1 and canonical_v2 as quarantined")
+    sal = qc.get("row_level_salvage")
+    if sal is not None and (
+        sal.get("allowed") is not True
+        or sal.get("whole_corpus_whitelist") is not False
+        or sal.get("legacy_split_ignored") is not True
+        or set(sal.get("requires_screens", [])) != set(MIGRATION_SCREENS)
+    ):
+        errs.append(
+            "row_level_salvage needs allowed, whole_corpus_whitelist=false, "
+            f"legacy_split_ignored and requires_screens == {list(MIGRATION_SCREENS)}"
+        )
     prot = recipe.get("protected_eval", {})
     if prot.get("never_in_train") is not True:
         errs.append("protected_eval.never_in_train must be true")
@@ -233,12 +254,50 @@ def quarantine_gate(source: Mapping[str, Any], recipe: Mapping[str, Any]) -> str
     shas = {c["sha256"] for c in qc["corpora"] if c.get("sha256")}
     prefixes = [c["sha256_prefix"] for c in qc["corpora"] if c.get("sha256_prefix")]
     refs = [source["source_id"], *source.get("derived_from", []), *source.get("corpus_lineage", [])]
+    if source.get("migration") is True and (qc.get("row_level_salvage") or {}).get("allowed"):
+        return None  # the rows are decided one by one in migration_gate
     for ref in refs:
         low = str(ref).lower()
         if low in shas or any(low.startswith(p) for p in prefixes):
             return f"quarantined_corpus_sha:{ref}"
         if _hits_denylist(str(ref), names):
             return f"quarantined_corpus:{ref}"
+    return None
+
+
+def migration_gate(
+    row: Mapping[str, Any], source: Mapping[str, Any], recipe: Mapping[str, Any]
+) -> str | None:
+    """Row-level check for V2-derived rows; None means the record is complete and clean.
+
+    A row of a ``migration`` source needs its own record: the pinned V2 corpus
+    sha, the old id, the old row hash and every required screen passed with an
+    evidence hash. A migration record on any other source is refused. The legacy
+    split is kept for audit only and is never used to place the row.
+    """
+    rec = row.get("migration")
+    if not source.get("migration"):
+        return "migration_record_on_non_migration_source" if rec else None
+    salvage = recipe["quarantined_corpora"].get("row_level_salvage") or {}
+    if not salvage.get("allowed"):
+        return "salvage_not_allowed_by_recipe"
+    if not isinstance(rec, dict):
+        return "migration_record_missing"
+    pinned = {c["sha256"] for c in recipe["quarantined_corpora"]["corpora"] if c.get("sha256")}
+    if rec.get("v2_corpus_sha256") not in pinned:
+        return "migration_v2_corpus_sha_not_pinned"
+    for k in ("v2_id", "v2_row_sha256"):
+        if not rec.get(k):
+            return f"migration_missing:{k}"
+    screens = rec.get("screens") or {}
+    for name in salvage["requires_screens"]:
+        sc = screens.get(name)
+        if not isinstance(sc, dict) or "passed" not in sc:
+            return f"migration_screen_missing:{name}"
+        if sc["passed"] is not True:
+            return f"migration_screen_failed:{name}"
+        if not sc.get("evidence_sha256"):
+            return f"migration_screen_no_evidence:{name}"
     return None
 
 

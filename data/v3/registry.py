@@ -19,6 +19,7 @@ from data.v3.recipe import (
     SPLITS,
     TASK_TYPES,
     benchmark_gate,
+    migration_gate,
     quarantine_gate,
     canonical_json,
     order_key,
@@ -74,6 +75,10 @@ def normalise_row(rec: Mapping[str, Any]) -> dict[str, Any]:
     for k in ("cluster_id", "benchmark_family", "provenance_tier", "source_row_id", "raw_sha256"):
         if rec.get(k):
             row[k] = str(rec[k])
+    if rec.get("label_sentinel") or str(rec.get("label_status", "verified")) != "verified":
+        row["label_sentinel"] = True
+    if isinstance(rec.get("migration"), dict):
+        row["migration"] = rec["migration"]
     if rec.get("corpus_lineage"):
         row["corpus_lineage"] = [str(x) for x in rec["corpus_lineage"]]
     if rec.get("fabricated"):
@@ -154,6 +159,15 @@ def new_batch(
             qwhy = quarantine_gate({**src, "corpus_lineage": r["corpus_lineage"]}, recipe)
         if qwhy:
             r["state"], r["reason"] = "quarantined", f"quarantined_corpus_gate:{qwhy}"
+            out[r["row_id"]] = r
+            continue
+        mwhy = migration_gate(r, src, recipe)
+        if mwhy:
+            r["state"], r["reason"] = "quarantined", f"migration_gate:{mwhy}"
+            out[r["row_id"]] = r
+            continue
+        if r.get("label_sentinel"):
+            r["state"], r["reason"] = "quarantined", "label_sentinel"
             out[r["row_id"]] = r
             continue
         if r.get("benchmark_family"):
@@ -268,6 +282,8 @@ def screen(
     known_hashes: Iterable[str] = (),
     cluster_method: str = "intake_cluster_id+exact",
     allow_unprotected: bool = False,
+    overlap_flags: Sequence[Mapping[str, Any]] = (),
+    adjudications: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """Assign clusters, reject exact duplicates, quarantine protected overlap.
 
@@ -283,6 +299,23 @@ def screen(
             "(pass a real list, or allow_unprotected=True to record an unprotected batch)"
         )
     known = set(known_hashes)
+    verdict: dict[tuple[str, str], Mapping[str, Any]] = {}
+    for a in adjudications:
+        if a.get("verdict") not in ("overlap", "cleared"):
+            raise RegistryError(f"adjudication for {a.get('row_id')}: verdict must be overlap|cleared")
+        if a["verdict"] == "cleared" and not (a.get("evidence") and a.get("adjudicator")):
+            raise RegistryError(f"adjudication for {a['row_id']}: cleared needs evidence and adjudicator")
+        verdict[(a["row_id"], a["ref"])] = a
+    flagged_bad: dict[str, str] = {}
+    cleared = 0
+    for f in overlap_flags:
+        v = verdict.get((f["row_id"], f["ref"]))
+        if v is None:
+            flagged_bad.setdefault(f["row_id"], "unadjudicated_overlap_flag")
+        elif v["verdict"] == "overlap":
+            flagged_bad[f["row_id"]] = "adjudicated_overlap"
+        else:
+            cleared += 1
     seed = recipe["candidate_order"]["seed"]
     child = _child(m)
     rows = child["rows"]
@@ -310,7 +343,9 @@ def screen(
         for i in ids:
             cid[i] = name
     poisoned = {
-        cid[r["row_id"]] for r in rows if r["content_sha256"] in protected
+        cid[r["row_id"]]
+        for r in rows
+        if r["content_sha256"] in protected or r["row_id"] in flagged_bad
     }
     kept_hash: set[str] = set()
     for r in sorted(rows, key=lambda r: (order_key(seed, r["source_id"], r["row_id"]), r["row_id"])):
@@ -319,7 +354,8 @@ def screen(
             continue
         h = r["content_sha256"]
         if r["cluster_id"] in poisoned:
-            new, why = "quarantined", "protected_overlap"
+            new = "quarantined"
+            why = flagged_bad.get(r["row_id"], "protected_overlap")
         elif h in known:
             new, why = "rejected", "duplicate_of_accepted_in_other_batch"
         elif h in kept_hash:
@@ -336,6 +372,9 @@ def screen(
         "unprotected": not protected,
         "protected_hashes_sha256": hashlib.sha256("\n".join(sorted(protected)).encode()).hexdigest(),
         "known_hash_count": len(known),
+        "overlap_flag_count": len(overlap_flags),
+        "overlap_cleared": cleared,
+        "adjudications_sha256": sha256_json(sorted(adjudications, key=lambda a: (a["row_id"], a["ref"]))),
     }
     return seal(child)
 
@@ -345,7 +384,10 @@ def _split_unit(seed: str, cluster_id: str) -> float:
 
 
 def assign_split(
-    m: Mapping[str, Any], recipe: Mapping[str, Any], catalog: Mapping[str, Any]
+    m: Mapping[str, Any],
+    recipe: Mapping[str, Any],
+    catalog: Mapping[str, Any],
+    known: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """Cluster-first split of accepted rows; existing splits are immutable.
 
@@ -367,14 +409,30 @@ def assign_split(
     for r in acc:
         if r.get("split"):
             existing.setdefault(r["cluster_id"], r["split"])
+    # Global key: the smallest content hash in the cluster, so identical content
+    # lands on the same side in any batch, whatever its batch-local cluster id.
+    key = {}
+    for r in acc:
+        key[r["cluster_id"]] = min(key.get(r["cluster_id"], r["content_sha256"]), r["content_sha256"])
+    prior: dict[str, str] = {}
+    for km in known:
+        for r in km["rows"]:
+            if r["state"] == "accepted" and r.get("split"):
+                if prior.setdefault(r["content_sha256"], r["split"]) != r["split"]:
+                    raise RegistryError(f"known manifests disagree on {r['content_sha256'][:12]}")
     for r in acc:
         c = r["cluster_id"]
+        inherited = {prior[x["content_sha256"]] for x in acc if x["cluster_id"] == c and x["content_sha256"] in prior}
+        if len(inherited) > 1:
+            raise RegistryError(f"cluster {c} touches several earlier splits {sorted(inherited)}")
         if c in protected:
             want = "protected_eval"
         elif c in existing:
             want = existing[c]
+        elif inherited:
+            want = inherited.pop()
         else:
-            want = "eval" if _split_unit(spl["seed"], c) < frac else "train"
+            want = "eval" if _split_unit(spl["seed"], key[c]) < frac else "train"
         if r.get("split") and r["split"] != want:
             raise RegistryError(f"{r['row_id']}: split is immutable ({r['split']} -> {want})")
         if not r.get("split"):
@@ -589,7 +647,11 @@ def export_eval(
                         and (not r.get("source_row_id") or not by_src[r["source_id"]].get("derived_from"))
                     ),
                 },
-                "quarantine_audit": {"checked": True, "canonical_v2_rows": len(v2_hits)},
+                "quarantine_audit": {
+                    "checked": True,
+                    "canonical_v2_rows": len(v2_hits),
+                    "v2_migrated_rows": sum(1 for r in rs if r.get("migration")),
+                },
                 "fabricated_rows": sum(1 for r in rs if r.get("fabricated")),
                 "overlap": {
                     "eval_rows": sum(1 for r in rs if r["content_sha256"] in eval_hashes),
@@ -613,12 +675,18 @@ def exclusion_report(
     """
     by_reason: dict[str, int] = {}
     by_gate: dict[str, int] = {}
+    by_task_state: dict[str, dict[str, int]] = {t: {s: 0 for s in ROW_STATES} for t in TASK_TYPES}
+    reason_by_task: dict[str, dict[str, int]] = {t: {} for t in TASK_TYPES}
+    mig_states = {s: 0 for s in ROW_STATES}
     per_source: dict[str, dict[str, int]] = {}
     states = {s: 0 for s in ROW_STATES}
     no_lineage = 0
     for m in manifests:
         for r in m["rows"]:
             states[r["state"]] += 1
+            by_task_state[r["task_type"]][r["state"]] += 1
+            if r.get("migration"):
+                mig_states[r["state"]] += 1
             ps = per_source.setdefault(r["source_id"], {s: 0 for s in ROW_STATES})
             ps[r["state"]] += 1
             if not r.get("source_row_id"):
@@ -626,6 +694,8 @@ def exclusion_report(
             if r["state"] in ("quarantined", "rejected"):
                 reason = r["reason"]
                 by_reason[reason] = by_reason.get(reason, 0) + 1
+                rt = reason_by_task[r["task_type"]]
+                rt[reason] = rt.get(reason, 0) + 1
                 gate = reason.split(":", 1)[0].split("=", 1)[0]
                 by_gate[gate] = by_gate.get(gate, 0) + 1
     return {
@@ -636,9 +706,160 @@ def exclusion_report(
         "by_state": states,
         "excluded_by_gate": dict(sorted(by_gate.items())),
         "excluded_by_reason": dict(sorted(by_reason.items())),
+        "by_task_and_state": by_task_state,
+        "excluded_by_reason_and_task": {t: dict(sorted(v.items())) for t, v in reason_by_task.items()},
+        "v2_migration_rows_by_state": mig_states,
         "per_source": dict(sorted(per_source.items())),
         "rows_without_lineage": no_lineage,
         "unprotected_screens": [
             m["batch_id"] for m in manifests if (m.get("screening") or {}).get("unprotected")
         ],
     }
+
+
+def ci_gate(
+    recipe: Mapping[str, Any],
+    catalog: Mapping[str, Any],
+    manifests: Sequence[Mapping[str, Any]],
+    protected_hashes: Iterable[str] = (),
+) -> list[str]:
+    """Fail-closed CI gate over manifests; an empty list means every check held.
+
+    Covers: manifest hashes and recipe pin, accepted rows only from sources that
+    pass every gate, no sentinel or benchmark-tagged accepted row, screening
+    evidence (exact dedup on, protected hashes present) for every manifest with
+    accepted rows, no content hash accepted twice (exact duplicate, also across
+    manifests), and split invariants including cluster purity.
+    """
+    errs: list[str] = []
+    if not manifests:
+        return ["no manifests given (fail closed)"]
+    by_src = {s["source_id"]: s for s in catalog["sources"]}
+    allowed = set(recipe["license_policy"]["allowed_verdicts"])
+    rsha = sha256_json(recipe)
+    seen: dict[str, str] = {}
+    for m in manifests:
+        bid = m.get("batch_id", "?")
+        errs += [f"{bid}: {e}" for e in verify_manifest(m)]
+        if m.get("recipe_sha256") != rsha:
+            errs.append(f"{bid}: built under a different recipe")
+        acc = [r for r in m["rows"] if r["state"] == "accepted"]
+        scr = m.get("screening")
+        if acc:
+            if not scr or not scr.get("exact_dedup"):
+                errs.append(f"{bid}: accepted rows without exact-dedup screening")
+            elif scr.get("unprotected") or not scr.get("protected_hash_count"):
+                errs.append(f"{bid}: accepted rows screened with no protected hashes")
+        for r in acc:
+            src = by_src.get(r["source_id"])
+            who = f"{bid}/{r['row_id']}"
+            if src is None:
+                errs.append(f"{who}: unknown source")
+                continue
+            ref = {**src, "corpus_lineage": [*src.get("corpus_lineage", []), *r.get("corpus_lineage", [])]}
+            for gate, why in (
+                ("quarantined_corpus", quarantine_gate(ref, recipe)),
+                ("benchmark", benchmark_gate(src, recipe, by_src)),
+            ):
+                if why:
+                    errs.append(f"{who}: accepted despite {gate} gate ({why})")
+            mw = migration_gate(r, src, recipe)
+            if mw:
+                errs.append(f"{who}: accepted despite migration gate ({mw})")
+            if r.get("benchmark_family"):
+                errs.append(f"{who}: accepted with benchmark_family {r['benchmark_family']}")
+            if r.get("label_sentinel"):
+                errs.append(f"{who}: accepted with a sentinel label")
+            if src["license"]["verdict"] not in allowed:
+                errs.append(f"{who}: accepted with license {src['license']['verdict']}")
+            if src.get("role", "train") != "train" and r.get("split") != "protected_eval":
+                errs.append(f"{who}: eval_only source outside protected_eval")
+            h = r["content_sha256"]
+            if h in seen:
+                errs.append(f"{who}: exact duplicate of {seen[h]}")
+            else:
+                seen[h] = who
+    errs += check_split(manifests, catalog, protected_hashes)
+    return errs
+
+
+def migration_ledger(manifests: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Old-to-new id ledger for V2-derived rows, with reason, hashes and counts.
+
+    The ledger is derived from the manifests only, sorted by new id, and
+    carries its own sha256 so a run can be reproduced and compared.
+    """
+    rows = []
+    for m in manifests:
+        for r in m["rows"]:
+            mig = r.get("migration")
+            if not mig:
+                continue
+            rows.append(
+                {
+                    "v2_id": mig["v2_id"],
+                    "v3_id": r["row_id"],
+                    "source_id": r["source_id"],
+                    "task_type": r["task_type"],
+                    "state": r["state"],
+                    "reason": r.get("reason"),
+                    "content_sha256": r["content_sha256"],
+                    "v2_row_sha256": mig["v2_row_sha256"],
+                    "v2_corpus_sha256": mig["v2_corpus_sha256"],
+                    "legacy_split": mig.get("legacy_split"),
+                    "v3_split": r.get("split"),
+                    "batch_manifest_sha256": m["manifest_sha256"],
+                }
+            )
+    rows.sort(key=lambda x: x["v3_id"])
+    counts: dict[str, dict[str, int]] = {}
+    for x in rows:
+        c = counts.setdefault(x["task_type"], {s: 0 for s in ROW_STATES})
+        c[x["state"]] += 1
+    return {"kind": "v3_migration_ledger", "rows": rows, "counts_by_task": counts, "row_count": len(rows), "ledger_sha256": sha256_json(rows)}
+
+
+LEAKAGE_ROWS_SCHEMA = "krino.v3.leakage_rows/1"
+
+
+def leakage_rows(
+    catalog: Mapping[str, Any],
+    manifests: Sequence[Mapping[str, Any]],
+    texts: Mapping[str, Mapping[str, Any]],
+    assignment: Mapping[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Join registry clusters and splits with intake text for the independent leakage gate.
+
+    ``texts`` maps row_id to ``{text, label, origin_split}``. Only accepted rows
+    are emitted, and a missing text raises. ``protected_eval`` maps to pool
+    ``eval``. The registry never invents text or labels.
+    """
+    by_src = {s["source_id"]: s for s in catalog["sources"]}
+    out = []
+    for m in manifests:
+        for r in m["rows"]:
+            if r["state"] != "accepted":
+                continue
+            t = texts.get(r["row_id"])
+            if t is None or "text" not in t:
+                raise RegistryError(f"row {r['row_id']}: no text for the leakage gate")
+            sp = r.get("split")
+            if sp is None:
+                raise RegistryError(f"row {r['row_id']}: accepted without split")
+            src = by_src[r["source_id"]]
+            row = {
+                "schema": LEAKAGE_ROWS_SCHEMA,
+                "row_id": r["row_id"],
+                "pool": "train" if sp == "train" else "eval",
+                "split": sp,
+                "cluster_id": r["cluster_id"],
+                "source_id": r["source_id"],
+                "source_family": src.get("source_family") or r["source_id"],
+                "origin_split": t.get("origin_split"),
+                "label": t.get("label"),
+                "text": t["text"],
+            }
+            if sp == "train" and assignment and r["row_id"] in assignment:
+                row["batch"] = assignment[r["row_id"]]
+            out.append(row)
+    return sorted(out, key=lambda x: x["row_id"])

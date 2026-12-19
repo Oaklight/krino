@@ -84,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="screen with no protected hashes; the manifest records unprotected=true",
     )
+    p.add_argument("--overlap-flags", help='JSONL {"row_id","ref","score"} from shingle/LSH matching')
+    p.add_argument("--adjudications", help='JSONL {"row_id","ref","verdict","evidence","adjudicator"}')
     p.add_argument("--out", required=True)
 
     p = sub.add_parser("transition")
@@ -99,12 +101,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("manifest")
     p.add_argument("--recipe", required=True)
     p.add_argument("--catalog", required=True)
+    p.add_argument("--known-manifest", action="append", default=[], help="earlier batches whose splits are inherited")
     p.add_argument("--out", required=True)
 
     p = sub.add_parser("check-split")
     p.add_argument("manifest", nargs="+")
     p.add_argument("--catalog", required=True)
     p.add_argument("--protected-hashes")
+
+    p = sub.add_parser("ci-gate", help="fail-closed exact/near-dup, leakage and split gate")
+    p.add_argument("--recipe", required=True)
+    p.add_argument("--catalog", required=True)
+    p.add_argument("--protected-hashes")
+    p.add_argument("manifest", nargs="*")
+
+    p = sub.add_parser("migration-ledger", help="old->new id ledger for V2-derived rows")
+    p.add_argument("--out")
+    p.add_argument("manifest", nargs="+")
+
+    p = sub.add_parser("export-leakage-rows", help="join clusters/splits with text for the leakage gate")
+    p.add_argument("--catalog", required=True)
+    p.add_argument("--text", required=True, help='JSONL {"row_id","text","label","origin_split"}')
+    p.add_argument("--assignment")
+    p.add_argument("--out", required=True)
+    p.add_argument("manifest", nargs="+")
 
     p = sub.add_parser("progress")
     p.add_argument("--recipe", required=True)
@@ -190,6 +210,8 @@ def _run(a: argparse.Namespace) -> int:
             _lines(a.protected_hashes),
             known,
             allow_unprotected=a.allow_unprotected,
+            overlap_flags=G.read_jsonl(a.overlap_flags) if a.overlap_flags else [],
+            adjudications=G.read_jsonl(a.adjudications) if a.adjudications else [],
         )
         G.write_manifest(m, a.out)
         print(f"wrote {a.out} sha256={m['manifest_sha256']} counts={m['counts']['by_state']}")
@@ -206,7 +228,12 @@ def _run(a: argparse.Namespace) -> int:
         print(f"wrote {a.out} sha256={out['manifest_sha256']} moved={len(ids)}")
         return 0
     if a.cmd == "split":
-        out = G.assign_split(_manifest(a.manifest), R.load_recipe(a.recipe), R.load_json(a.catalog))
+        out = G.assign_split(
+            _manifest(a.manifest),
+            R.load_recipe(a.recipe),
+            R.load_json(a.catalog),
+            [_manifest(p) for p in a.known_manifest],
+        )
         G.write_manifest(out, a.out)
         print(f"wrote {a.out} sha256={out['manifest_sha256']}")
         return 0
@@ -218,6 +245,32 @@ def _run(a: argparse.Namespace) -> int:
             print(f"FAIL {e}")
         print("ok" if not errs else f"{len(errs)} violation(s)")
         return 1 if errs else 0
+    if a.cmd == "ci-gate":
+        errs = G.ci_gate(
+            R.load_recipe(a.recipe),
+            R.load_json(a.catalog),
+            [_manifest(p) for p in a.manifest],
+            _lines(a.protected_hashes),
+        )
+        for e in errs:
+            print(f"FAIL {e}")
+        print("ci-gate: ok" if not errs else f"ci-gate: FAIL ({len(errs)})")
+        return 1 if errs else 0
+    if a.cmd == "migration-ledger":
+        _emit(G.migration_ledger([_manifest(p) for p in a.manifest]), a.out)
+        return 0
+    if a.cmd == "export-leakage-rows":
+        rows = G.leakage_rows(
+            R.load_json(a.catalog),
+            [_manifest(p) for p in a.manifest],
+            {t["row_id"]: t for t in G.read_jsonl(a.text)},
+            {x["row_id"]: x["batch_id"] for x in G.read_jsonl(a.assignment)} if a.assignment else None,
+        )
+        with open(a.out, "x", encoding="utf-8") as f:
+            for x in rows:
+                f.write(json.dumps(x, sort_keys=True, ensure_ascii=False) + "\n")
+        print(f"wrote {a.out} rows={len(rows)}")
+        return 0
     if a.cmd == "progress":
         plan = R.load_json(a.plan) if a.plan else None
         _emit(G.progress(R.load_recipe(a.recipe), [_manifest(p) for p in a.manifest], plan), None)

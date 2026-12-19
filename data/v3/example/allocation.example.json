@@ -1,5 +1,5 @@
 {
- "allocation_sha256": "cc754d76b8b300e4f7ce4c785e5be1085690a652f94de847c6e1bf9223a36788",
+ "allocation_sha256": "30a5f0151f40f934ccaa2b31ef9284fe2a66b3f8e86a6f268e7d9c648ac3ad65",
  "canonical_v2_leakage_gate": "FAIL",
  "capability_tags": {
   "tool_api": {
@@ -8,11 +8,11 @@
    "planned_rows_from_tagged_sources": 5572
   }
  },
- "catalog_sha256": "d6bba4ce7fce9cf48b4ba1ef550e4e603d3808685cc5a5ac00511a52092e60ee",
+ "catalog_sha256": "617212a1defa1782bbd3f320d0b132ef66c19309751c8313611171c6e493a314",
  "excluded_by_gate": {
   "benchmark": 3,
   "license": 1,
-  "quarantined_corpus": 2,
+  "quarantined_corpus": 3,
   "role": 1
  },
  "excluded_sources": [
@@ -50,6 +50,11 @@
    "gate": "quarantined_corpus",
    "reason": "quarantined_corpus_sha:c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
    "source_id": "example_v2_lineage"
+  },
+  {
+   "gate": "quarantined_corpus",
+   "reason": "quarantined_corpus:canonical_v2",
+   "source_id": "example_v2mig_ops"
   }
  ],
  "kind": "v3_allocation_plan",

@@ -149,3 +149,34 @@ recipe version, never as an edit to `v3.0`.
 by gate, by reason and by source, lineage coverage (`rows_without_lineage`), the
 manifest hashes, and any batch screened with no protected hashes. It counts only
 the rows in the manifests it is given.
+
+## V2 root-cause fixes and row-level salvage (owner approval 2026-12-19)
+
+The V2 FAIL and its pinned sha256 stay unchanged. Recipe `v3.1` adds
+`quarantined_corpora.row_level_salvage`. `v3.0` stays as it is and refuses all V2.
+Salvage is not a whitelist. A source with `migration: true` and V2 lineage gets
+no quota decision at source level, and each of its rows needs its own
+`migration` record: `v2_id`, `v2_corpus_sha256` (must be a pinned V2 hash),
+`v2_row_sha256`, `legacy_split` (audit only, never used to place the row) and
+all eight screens (`exact_dedup`, `near_dup`, `benchmark_family`, `license`,
+`protected_refs`, `label_validity`, `sentinel_labels`, `template_cluster`)
+passed with an `evidence_sha256`. A missing or failed screen quarantines the
+row with `migration_gate:<reason>`. Ingest runs the screens and writes the records.
+
+| V2 root cause | Registry fix | Test (seeded from the V2 failure) |
+|---|---|---|
+| Split by legacy/family, same state on both sides | split key = smallest content hash of the cluster, so identical content gets the same split in every batch; `split --known-manifest` inherits earlier splits; legacy split ignored | `test_root1_*` |
+| Public benchmark test/validation splits | benchmark gate matches tokens and ignores the split name | `test_root2_*` |
+| JevBench shingle overlaps | `screen --overlap-flags --adjudications`: an unadjudicated flag quarantines the row and its cluster; `cleared` needs evidence and an adjudicator | `test_root3_*` |
+| STS-B zero-label sentinels | rows with `label_sentinel` or `label_status != verified` are quarantined at build | `test_root4_*` |
+| No fail-closed dedup gate | `ci-gate`: hashes, recipe pin, per-row gates, screening evidence, no empty protected list, no exact duplicate across manifests, split purity | `test_root5_*` |
+
+`migration-ledger` writes the old-to-new id ledger (`v2_id`, `v3_id`, source,
+task, state, reason, hashes, legacy and V3 split) with its own sha256. `report`
+adds counts by reason and task type. `export-leakage-rows` joins clusters and
+splits with intake text into `krino.v3.leakage_rows/1` for the independent gate.
+`export-eval` reports `quarantine_audit.canonical_v2_rows` (V2 rows without a
+valid record; any such row raises) apart from `v2_migrated_rows`.
+
+Batch `content_sha256` is `sha256(json.dumps(sorted([[row_id, content_sha256], ...]),
+sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))`.

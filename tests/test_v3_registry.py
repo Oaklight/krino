@@ -44,9 +44,10 @@ def batch(recipe, catalog, rows, quar=()):
 # ---- recipe -----------------------------------------------------------------
 
 
-def test_recipe_pinned_hash():
-    want = (ROOT / "data/v3/recipe.v3.0.sha256").read_text().strip()
-    assert hashlib.sha256(RECIPE_PATH.read_bytes()).hexdigest() == want
+@pytest.mark.parametrize("version", ["v3.0", "v3.1"])
+def test_recipe_pinned_hash(version):
+    want = (ROOT / f"data/v3/recipe.{version}.sha256").read_text().strip()
+    assert hashlib.sha256((ROOT / f"data/v3/recipe.{version}.json").read_bytes()).hexdigest() == want
 
 
 def test_quotas_are_exact(recipe):
@@ -501,7 +502,7 @@ def test_export_eval_shape_and_audits(recipe, catalog):
 
 
 def test_export_eval_fails_closed(recipe, catalog):
-    m, train = _export_inputs(recipe, catalog, 60)
+    m, train = _export_inputs(recipe, catalog, 300)
     tk = {"id": "t", "revision": "r"}
     roles = {"B1": "choice"}
     with pytest.raises(G.RegistryError, match="no token count"):
@@ -592,7 +593,7 @@ def test_v2_sources_get_no_quota_and_are_counted(recipe, catalog):
     plan = R.allocate(recipe, catalog)
     given = {sid for t in plan["tasks"].values() for sid in t["sources"]}
     assert not given & {"example_v2_derived", "example_v2_lineage"}
-    assert plan["excluded_by_gate"]["quarantined_corpus"] == 2
+    assert plan["excluded_by_gate"]["quarantined_corpus"] == 3  # incl. the migration source under v3.0
     assert plan["canonical_v2_leakage_gate"] == "FAIL"
 
 
@@ -641,8 +642,194 @@ def test_export_has_quarantine_audit_and_rejects_v2_family(recipe, catalog):
     t = train[0]
     tk = {"id": "t", "revision": "r"}
     doc = G.export_eval(recipe, catalog, [m], {"B1": "choice"}, {t: "B1"}, {t: 1}, tk)
-    assert doc["batches"][0]["quarantine_audit"] == {"checked": True, "canonical_v2_rows": 0}
+    assert doc["batches"][0]["quarantine_audit"] == {"checked": True, "canonical_v2_rows": 0, "v2_migrated_rows": 0}
     cat = copy.deepcopy(catalog)
     next(s for s in cat["sources"] if s["source_id"] == "example_choice_1")["source_family"] = "dev_800"
     with pytest.raises(G.RegistryError, match="quarantined corpus"):
         G.export_eval(recipe, cat, [m], {"B1": "choice"}, {t: "B1"}, {t: 1}, tk)
+
+
+# ---- V2 root-cause regressions (seeded from the Canonical V2 leakage audit) ---
+
+RECIPE31 = ROOT / "data/v3/recipe.v3.1.json"
+SCREENS = list(R.MIGRATION_SCREENS)
+
+
+@pytest.fixture
+def recipe31():
+    return R.load_recipe(RECIPE31)
+
+
+def _mig(v2_id, ok=True, drop=None, fail=None, sha=V2_SHA, legacy="train"):
+    screens = {n: {"passed": True, "evidence_sha256": h(n)} for n in SCREENS}
+    if drop:
+        del screens[drop]
+    if fail:
+        screens[fail]["passed"] = False
+    return {"v2_id": v2_id, "v2_corpus_sha256": sha, "v2_row_sha256": h(v2_id), "legacy_split": legacy, "screens": screens}
+
+
+def _acc31(recipe31, catalog, rows):
+    m = G.screen(batch(recipe31, catalog, rows), recipe31, allow_unprotected=True)
+    ids = [r["row_id"] for r in m["rows"] if r["state"] == "candidate"]
+    return G.transition(m, ids, "accepted", "ok") if ids else m
+
+
+def test_root1_split_is_global_across_batches(recipe, catalog):
+    # V2 failure: the same state sat in two families on opposite sides. Same content
+    # in two batches, each with a different local cluster, must get the same split.
+    n = 400
+    a = G.assign_split(_accepted(recipe, catalog, [row(f"a{i}", text=f"t{i}", cluster_id=f"x{i}") for i in range(n)]), recipe, catalog)
+    b_rows = [row(f"b{i}", text=f"t{i}", cluster_id=f"y{i}") for i in range(n)]
+    plain = G.assign_split(_accepted(recipe, catalog, b_rows), recipe, catalog)
+    sa = {r["content_sha256"]: r["split"] for r in a["rows"]}
+    assert all(sa[r["content_sha256"]] == r["split"] for r in plain["rows"])  # content-keyed
+    assert {"train", "eval"} <= set(sa.values())
+    # inherit across batches even when the cluster mixes new and known content
+    mixed = _accepted(recipe, catalog, [row("m1", text="t0", cluster_id="z"), row("m2", text="brand-new", cluster_id="z")])
+    out = G.assign_split(mixed, recipe, catalog, known=[a])
+    assert {r["split"] for r in out["rows"]} == {sa[h("t0")]}
+
+
+def test_root1_legacy_split_is_not_used(recipe31, catalog):
+    rows = [row(f"v{i}", "example_v2mig_ops", text=f"v{i}", cluster_id=f"c{i}", migration=_mig(f"old{i}", legacy="test")) for i in range(300)]
+    m = G.assign_split(_acc31(recipe31, catalog, rows), recipe31, catalog)
+    assert {r["split"] for r in m["rows"]} == {"train", "eval"}  # placed by cluster hash
+    assert all(r["migration"]["legacy_split"] == "test" for r in m["rows"])  # kept for audit only
+
+
+def test_root2_benchmark_test_and_validation_families_excluded(recipe):
+    by = {"x": {"source_id": "x"}}
+    for sid in ("squad_validation", "glue_stsb_test", "beir-eval", "hellaswag.val", "bfcl_v3", "mmlu_dev"):
+        src = {**copy.deepcopy(R.load_json(CATALOG_PATH)["sources"][0]), "source_id": sid}
+        assert R.benchmark_gate(src, recipe, {sid: src}), sid
+
+
+def test_root3_unadjudicated_shingle_overlap_is_quarantined_with_cluster(recipe, catalog):
+    rows = [row("a", text="a", cluster_id="k"), row("b", text="b", cluster_id="k"), row("c", text="c"), row("d", text="d")]
+    flags = [{"row_id": "a", "ref": "jevbench:17", "score": 3}, {"row_id": "c", "ref": "jevbench:9", "score": 3}]
+    adj = [{"row_id": "c", "ref": "jevbench:9", "verdict": "cleared", "evidence": "differs in entity set", "adjudicator": "op"}]
+    m = G.screen(batch(recipe, catalog, rows), recipe, allow_unprotected=True, overlap_flags=flags, adjudications=adj)
+    st = {r["row_id"]: (r["state"], r.get("reason")) for r in m["rows"]}
+    assert st["a"] == ("quarantined", "unadjudicated_overlap_flag") and st["b"][0] == "quarantined"
+    assert st["c"][0] == "candidate" and st["d"][0] == "candidate"
+    assert m["screening"]["overlap_cleared"] == 1 and m["screening"]["overlap_flag_count"] == 2
+    adj2 = [{"row_id": "a", "ref": "jevbench:17", "verdict": "overlap", "evidence": "x", "adjudicator": "op"}]
+    m2 = G.screen(batch(recipe, catalog, rows), recipe, allow_unprotected=True, overlap_flags=flags[:1], adjudications=adj2)
+    assert {r["row_id"]: r["reason"] for r in m2["rows"] if r["state"] == "quarantined"}["a"] == "adjudicated_overlap"
+    with pytest.raises(G.RegistryError):  # cleared without evidence is refused
+        G.screen(batch(recipe, catalog, rows), recipe, allow_unprotected=True, overlap_flags=flags, adjudications=[{"row_id": "c", "ref": "jevbench:9", "verdict": "cleared"}])
+
+
+def test_root4_stsb_sentinel_rows_excluded(recipe, catalog):
+    rows = [
+        row("s1", "example_score_1", "score", text="s1", label_sentinel=True),
+        row("s2", "example_score_1", "score", text="s2", label_status="sentinel"),
+        row("s3", "example_score_1", "score", text="s3", label_status="verified"),
+    ]
+    m = batch(recipe, catalog, rows)
+    st = {r["row_id"]: r["state"] for r in m["rows"]}
+    assert st == {"s1": "quarantined", "s2": "quarantined", "s3": "candidate"}
+    assert {r["reason"] for r in m["rows"] if r["state"] == "quarantined"} == {"label_sentinel"}
+
+
+def test_root5_ci_gate_fail_closed(recipe, catalog):
+    assert G.ci_gate(recipe, catalog, []) == ["no manifests given (fail closed)"]
+    rows = [row(f"r{i}", text=f"t{i}", cluster_id=f"c{i}") for i in range(80)]
+    unprot = G.assign_split(_accepted(recipe, catalog, rows), recipe, catalog)
+    assert any("no protected hashes" in e for e in G.ci_gate(recipe, catalog, [unprot]))
+    m = G.screen(batch(recipe, catalog, rows), recipe, protected_hashes=[h("never-matches")])
+    m = G.assign_split(G.transition(m, [r["row_id"] for r in m["rows"] if r["state"] == "candidate"], "accepted", "ok"), recipe, catalog)
+    assert G.ci_gate(recipe, catalog, [m], [h("never-matches")]) == []
+    # exact duplicate across two manifests fails even on the same split
+    other = G.new_batch("b1", recipe, catalog, [G.normalise_row(row("dup", text="t3", cluster_id="zz"))])
+    other = G.screen(other, recipe, protected_hashes=[h("never-matches")])
+    other = G.assign_split(G.transition(other, ["dup"], "accepted", "ok"), recipe, catalog)
+    assert any("exact duplicate" in e for e in G.ci_gate(recipe, catalog, [m, other]))
+    # tamper and recipe drift
+    bad = json.loads(json.dumps(m))
+    bad["rows"][0]["tags"] = ["x"]
+    assert any("manifest_sha256" in e for e in G.ci_gate(recipe, catalog, [bad]))
+    assert any("different recipe" in e for e in G.ci_gate(copy.deepcopy({**recipe, "version": "vX"}), catalog, [m]))
+
+
+def test_root5_ci_gate_catches_forced_accepts(recipe, catalog):
+    m = G.screen(batch(recipe, catalog, [row("a", text="a", cluster_id="c"), row("b", "example_arc_like", text="b", cluster_id="d")]), recipe, protected_hashes=[h("z")])
+    forced = json.loads(json.dumps(m))
+    for r in forced["rows"]:
+        r.update(state="accepted", reason="forced", split="train", label_sentinel=r["row_id"] == "a")
+    errs = G.ci_gate(recipe, catalog, [G.seal(forced)], [h("z")])
+    assert any("benchmark gate" in e for e in errs) and any("sentinel" in e for e in errs)
+
+
+def test_migration_default_deny_under_v30(recipe, catalog):
+    rows = [row("v", "example_v2mig_ops", text="v", migration=_mig("old"))]
+    m = batch(recipe, catalog, rows)
+    assert m["rows"][0]["state"] == "quarantined" and "quarantined_corpus_gate" in m["rows"][0]["reason"]
+
+
+@pytest.mark.parametrize(
+    "mig,reason",
+    [
+        (None, "migration_record_missing"),
+        (_mig("o", sha="0" * 64), "migration_v2_corpus_sha_not_pinned"),
+        (_mig("o", drop="near_dup"), "migration_screen_missing:near_dup"),
+        (_mig("o", fail="protected_refs"), "migration_screen_failed:protected_refs"),
+        (_mig("o", fail="sentinel_labels"), "migration_screen_failed:sentinel_labels"),
+    ],
+)
+def test_migration_requires_complete_row_record(recipe31, catalog, mig, reason):
+    r = row("v", "example_v2mig_ops", text="v")
+    if mig:
+        r["migration"] = mig
+    m = batch(recipe31, catalog, [r])
+    assert m["rows"][0]["state"] == "quarantined" and m["rows"][0]["reason"] == f"migration_gate:{reason}"
+
+
+def test_migration_record_on_non_migration_source_refused(recipe31, catalog):
+    m = batch(recipe31, catalog, [row("x", text="x", migration=_mig("o"))])
+    assert m["rows"][0]["reason"] == "migration_gate:migration_record_on_non_migration_source"
+
+
+def test_migration_ledger_report_and_export(recipe31, catalog):
+    rows = [row(f"v{i}", "example_v2mig_ops", text=f"v{i}", cluster_id=f"c{i}", migration=_mig(f"old{i}")) for i in range(40)]
+    rows += [row("bad", "example_v2mig_ops", text="bad", migration=_mig("oldbad", fail="near_dup"))]
+    m = G.screen(batch(recipe31, catalog, rows), recipe31, protected_hashes=[h("z")])
+    m = G.assign_split(G.transition(m, [r["row_id"] for r in m["rows"] if r["state"] == "candidate"], "accepted", "ok"), recipe31, catalog)
+    led = G.migration_ledger([m])
+    assert led["row_count"] == 41 and led["counts_by_task"]["choice"]["accepted"] == 40 and led["counts_by_task"]["choice"]["quarantined"] == 1
+    x = next(r for r in led["rows"] if r["v3_id"] == "bad")
+    assert x["v2_id"] == "oldbad" and x["reason"] == "migration_gate:migration_screen_failed:near_dup"
+    assert led == G.migration_ledger([m]) and len(led["ledger_sha256"]) == 64
+    rep = G.exclusion_report([m], recipe31)
+    assert rep["excluded_by_reason_and_task"]["choice"]["migration_gate:migration_screen_failed:near_dup"] == 1
+    assert rep["v2_migration_rows_by_state"]["accepted"] == 40 and rep["canonical_v2_leakage_gate"] == "FAIL"
+    assert G.ci_gate(recipe31, catalog, [m], [h("z")]) == []
+    forged = json.loads(json.dumps(m))
+    next(r for r in forged["rows"] if r["state"] == "accepted")["migration"]["screens"]["near_dup"]["passed"] = False
+    assert any("migration gate" in e for e in G.ci_gate(recipe31, catalog, [G.seal(forged)], [h("z")]))
+    # export: V2 lineage allowed only with a record, and the audit counts them apart
+    tr = [r["row_id"] for r in m["rows"] if r.get("split") == "train"][:3]
+    doc = G.export_eval(recipe31, catalog, [m], {"B1": "choice"}, {t: "B1" for t in tr}, {t: 5 for t in tr}, {"id": "t", "revision": "r"})
+    assert doc["batches"][0]["quarantine_audit"] == {"checked": True, "canonical_v2_rows": 0, "v2_migrated_rows": 3}
+    with pytest.raises(G.RegistryError):  # the v3.0 recipe still refuses V2-derived rows
+        G.export_eval(recipe31 | {"quarantined_corpora": R.load_recipe(RECIPE_PATH)["quarantined_corpora"]}, catalog, [m], {"B1": "choice"}, {tr[0]: "B1"}, {tr[0]: 1}, {"id": "t", "revision": "r"})
+
+
+def test_leakage_rows_export(recipe, catalog):
+    m = G.assign_split(_accepted(recipe, catalog, [row(f"r{i}", text=f"t{i}", cluster_id=f"c{i}") for i in range(30)]), recipe, catalog)
+    texts = {r["row_id"]: {"text": f"txt {r['row_id']}", "label": "A", "origin_split": "train"} for r in m["rows"]}
+    out = G.leakage_rows(catalog, [m], texts, {r["row_id"]: "B1" for r in m["rows"] if r["split"] == "train"})
+    assert len(out) == 30 and {x["schema"] for x in out} == {"krino.v3.leakage_rows/1"}
+    assert all(("batch" in x) == (x["pool"] == "train") for x in out)
+    assert {x["pool"] for x in out} <= {"train", "eval"}
+    texts.pop("r0")
+    with pytest.raises(G.RegistryError, match="no text"):
+        G.leakage_rows(catalog, [m], texts)
+
+
+def test_batch_content_sha256_serialisation(recipe, catalog):
+    rows = [{"row_id": "b", "content_sha256": "2" * 64}, {"row_id": "a", "content_sha256": "1" * 64}]
+    pairs = [["a", "1" * 64], ["b", "2" * 64]]
+    want = hashlib.sha256(json.dumps(pairs, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    assert G.batch_content_sha256(rows) == want
