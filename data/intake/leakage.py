@@ -76,6 +76,8 @@ class ReferenceIndex:
         self.approved = approved_grams(self.adjudications)
         self.gram_inv: dict[int, list[int]] = {}
         self.pending: list[dict[str, Any]] = []
+        self.flags: list[dict[str, Any]] = []
+        self.last_top: tuple[int, str] = (0, "")
         self.content: dict[str, str] = {}
         self.full: set[str] = set()
         self.recs: list[dict[str, Any]] = []
@@ -104,6 +106,27 @@ class ReferenceIndex:
         self.files.append({"path": str(path), "sha256": hashlib.sha256(raw).hexdigest(), "rows": n})
         return n
 
+    def add_records(self, recs: list[dict[str, Any]], name: str, sha256: str = "") -> int:
+        """Add in-memory reference rows, e.g. legacy test/heldout rows of a corpus."""
+        n = 0
+        for rec in recs:
+            if rec.get("state") is None or not isinstance(rec.get("question"), dict):
+                continue
+            n += 1
+            self.content.setdefault(content_key(rec), str(rec.get("id", "")))
+            if rec.get("label") is not None:
+                self.full.add(norm_sha256(rec))
+            sh = shingles(record_text(rec))
+            idx = len(self.sets)
+            self.sets.append(sh)
+            self.recs.append(rec)
+            for h in sketch(sh):
+                self.inv.setdefault(h, []).append(idx)
+            for g in grams8(record_text(rec)):
+                self.gram_inv.setdefault(g, []).append(idx)
+        self.files.append({"path": name, "sha256": sha256, "rows": n})
+        return n
+
     def protected_hashes(self) -> list[str]:
         return sorted(self.full)
 
@@ -120,11 +143,15 @@ class ReferenceIndex:
                 per.setdefault(idx, set()).add(g)
         best = (0, "", 0)
         waived = 0
+        top = (0, "")
         for idx, shared in per.items():
             live = shared - self.approved
             waived = max(waived, len(shared) - len(live))
+            if len(shared) > top[0]:
+                top = (len(shared), self.recs[idx]["id"])
             if len(live) > best[0]:
                 best = (len(live), self.recs[idx]["id"], 0)
+        self.last_top = top  # worst reference by raw shared count, waived or not
         return best[0], best[1], waived
 
     def check(self, rec: dict[str, Any], threshold: float = NEAR_DUP_JACCARD) -> tuple[str, str, float] | None:
@@ -164,6 +191,8 @@ def leakage_gate(kept: list[dict[str, Any]], index: ReferenceIndex) -> tuple[lis
             continue
         n, ref, w = index.gram_overlap(r)
         waived += 1 if w else 0
+        if index.last_top[0]:
+            index.flags.append({"row": r["id"], "ref": index.last_top[1], "score": index.last_top[0], "live": n, "waived": w})
         if n >= GRAM_FAIL:
             leaked.append((r, f"leakage:shingle8:{ref}:{n}"))
         elif n >= 1:

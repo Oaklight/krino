@@ -1,0 +1,131 @@
+"""V2 -> V3 row-level migration on a V2-shaped fixture. The real V2 file is never read."""
+
+import hashlib
+import json
+
+import pytest
+
+from data.intake import migrate_v2
+from data.intake.pipeline import IntakeRefused
+from data.intake.verify import verify_dir
+
+OPTS = {"A": "alpha", "B": "beta", "C": "gamma", "D": "delta"}
+
+
+LEGACY = {"A": "mail", "B": "ship", "C": "store", "D": "scrap"}
+
+
+def ch(i, src="synthetic", rid=None, split="train", state=None, label="B", opts=OPTS, instr="Which action should the planner take?", **kw):
+    return {"id": rid or f"synthetic-resource_management-{i:04d}-base", "state": state or f"Depot {i} holds {i * 3} crates and needs a restock order plan number {i * 17}.",
+            "question": {"type": "choice", "instructions": instr, "criteria": opts}, "label": label, "source": src, "split": split, **kw}
+
+
+def noul(i, src="typed_decisions", rid=None, split="train", **kw):
+    return {"id": rid or f"typed-{i}", "state": f"Ticket {i} reports a duplicate charge on invoice {i * 29}.", "question": {"type": "noul", "instructions": "Is this a billing issue?"}, "label": True, "source": src, "split": split, **kw}
+
+
+def build_v2(tmp_path):
+    rows = [ch(i) for i in range(1, 7)] + [noul(i) for i in range(1, 4)]
+    rows += [ch(7, rid="synthetic-resource_management-0002-neg-x", state="Depot two holds crates under template twin number four hundred.")]  # shares template root 0002 with row 2
+    rows += [{"id": "synthetic-resource_management-0100-score", "state": "Customer asks politely for a refund of order 1182.", "question": {"type": "score", "instructions": "Rate the urgency.", "criteria": ["none", "low", "mid", "high", "urgent", "critical"]}, "label": 3.0, "source": "synthetic", "split": "train"}]
+    rows += [ch(50, src="arc", rid="arc-arc-easy-train-1"), ch(51, src="mmlu", rid="mmlu-1")]
+    rows += [noul(9, src="openjev_authored144", rid="authored144-9")]
+    rows += [ch(52, src="apigen", rid="apigen-1")]
+    rows += [{**ch(53), "id": "synthetic-resource_management-0300-t", "provenance": "teacher"}]
+    rows += [{**ch(54), "id": "synthetic-resource_management-0301-abstain-x", "answerable": False, "reason": "insufficient"}]
+    LEG = dict(instr="Pick the logistics move now", opts=LEGACY, state="Warehouse east received forty pallets needing a routing choice before dawn.")
+    rows += [ch(55, rid="synthetic-resource_management-0302-test", split="test", **LEG)]
+    rows += [ch(56, rid="synthetic-resource_management-0303-held", state="On call engineer sees disk alarms across three clusters overnight.", instr="Choose the escalation route today", opts={"A": "pager", "B": "email", "C": "ticket", "D": "ignore"})]
+    rows += [ch(57, rid="synthetic-resource_management-0304-bad", label="Z")]
+    rows += [{**ch(1), "id": "synthetic-resource_management-0305-dup"}]  # exact content duplicate of row 1
+    rows += [ch(58, rid="synthetic-resource_management-0306-pii", state="Contact ops@example.com about depot 58 restock plan nine hundred.")]
+    rows += [{**ch(55, **LEG), "id": "synthetic-resource_management-0307-leak"}]  # same content as the legacy test row
+    rows += [{"id": "stsb-test-00001", "state": "A man plays guitar. A person plays an instrument.", "question": {"type": "score", "instructions": "Rate similarity.", "criteria": ["0", "1", "2", "3", "4", "5"]}, "label": 0.0, "source": "stsb", "split": "test"}]
+    p = tmp_path / "v2.jsonl"
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def run(tmp_path, **kw):
+    p, sha = build_v2(tmp_path)
+    return migrate_v2.migrate(p, tmp_path / "out", heldout_ids={"synthetic-resource_management-0303-held"}, pinned_v2_sha256=sha, seed=2, **kw), sha
+
+
+def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
+    m, _ = run(tmp_path)
+    rej, q = m["rejected_by_reason_and_type"], m["quarantined_by_reason_and_type"]
+    assert rej["benchmark_family"] == {"choice": 2}
+    assert rej["eval_reference_source"] == {"noul": 1}
+    assert rej["licence_restrictive"] == {"choice": 1}
+    assert rej["teacher_label_not_hard"] == {"choice": 1}
+    assert rej["abstention_constructed"] == {"choice": 1}
+    assert rej["legacy_eval_split"] == {"choice": 1, "score": 1}
+    assert rej["heldout_protected"] == {"choice": 1}
+    assert rej["invalid_label"] == {"choice": 1}
+    assert q["exact_duplicate"] == {"choice": 1} and q["pii"] == {"choice": 1}
+    assert q["leakage_exact_content"] == {"choice": 1}
+    t = m["totals"]
+    assert t["rows_read"] == t["eligible_written"] + t["rejected"] + t["quarantined"] == 24
+    assert m["gates"]["ledger_balance"]["passed"] and m["gates_passed"]
+    assert m["rows_by_type"] == {"choice": 7, "noul": 3, "score": 1} and t["eligible_written"] == 11
+
+
+def test_ledger_keeps_old_new_ids_hashes_and_reasons(tmp_path):
+    m, sha = run(tmp_path)
+    led = [json.loads(x) for x in (tmp_path / "out" / "migration_ledger.jsonl").read_text().splitlines()]
+    assert len(led) == 24 and all(e["old_row_sha256"] and e["old_id"] for e in led)
+    done = [e for e in led if e["disposition"] == "eligible"]
+    assert all(e["new_id"].startswith("v3m-") for e in done) and all(e["new_id"] is None for e in led if e["disposition"] != "eligible")
+    assert m["v2"]["path_sha256"] == sha and m["v2"]["is_pinned_file"]
+
+
+def test_batch_written_only_with_gates_and_meets_registry_interface(tmp_path):
+    m, sha = run(tmp_path)
+    b = tmp_path / "out" / "batch"
+    assert b.is_dir() and not (tmp_path / "out" / "candidate").exists()
+    meta = [json.loads(x) for x in (b / "meta.jsonl").read_text().splitlines()]
+    assert meta and all(x["label_status"] == "verified" and x["benchmark_family"] is None for x in meta)
+    for x in meta:
+        mg = x["migration"]
+        assert mg["v2_corpus_sha256"] == sha and set(mg["screens"]) == set(migrate_v2.SCREENS)
+        assert all(s["passed"] and len(s["evidence_sha256"]) == 64 for s in mg["screens"].values())
+    rows = [json.loads(x) for x in (b / "rows.jsonl").read_text().splitlines()]
+    assert {r["split"] for r in rows} == {"unassigned"}
+    text = [json.loads(x) for x in (b / "TEXT.jsonl").read_text().splitlines()]
+    assert {t["row_id"] for t in text} == {x["id"] for x in meta}
+    frag = json.loads((b / "catalog_fragment.json").read_text())
+    assert all(f["migration"] and f["corpus_lineage"] == ["canonical_v2"] and f["benchmark_screen"]["verdict"] == "not_benchmark" for f in frag)
+    assert verify_dir(b) == []
+
+
+def test_template_root_shares_one_cluster(tmp_path):
+    run(tmp_path)
+    meta = {json.loads(x)["migration"]["v2_id"]: json.loads(x)["cluster_id"] for x in (tmp_path / "out" / "batch" / "meta.jsonl").read_text().splitlines()}
+    assert meta["synthetic-resource_management-0002-base"] == meta["synthetic-resource_management-0002-neg-x"]
+    assert meta["synthetic-resource_management-0001-base"] != meta["synthetic-resource_management-0002-base"]
+
+
+def test_unpinned_full_file_refused_and_sample_never_writes_batch(tmp_path):
+    p, _ = build_v2(tmp_path)
+    with pytest.raises(IntakeRefused):
+        migrate_v2.migrate(p, tmp_path / "o1", pinned_v2_sha256="0" * 64)
+    m = migrate_v2.migrate(p, tmp_path / "o2", pinned_v2_sha256="0" * 64, sample_stride=2)
+    assert (tmp_path / "o2" / "candidate").is_dir() and not (tmp_path / "o2" / "batch").exists()
+    assert m["v2"]["is_pinned_file"] is False and sum(m["retained_toward_target"].values()) == 0
+
+
+def test_v2_bytes_are_not_modified(tmp_path):
+    p, sha = build_v2(tmp_path)
+    migrate_v2.migrate(p, tmp_path / "o", pinned_v2_sha256=sha)
+    assert hashlib.sha256(p.read_bytes()).hexdigest() == sha
+
+
+def test_shared_template_phrase_with_a_legacy_test_row_is_quarantined_not_waived(tmp_path):
+    # Fail-closed: one shared 8-gram with a protected legacy row needs adjudication.
+    rows = [ch(1), ch(2, rid="synthetic-resource_management-0900-test", split="test")]
+    p = tmp_path / "v2.jsonl"
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    sha = hashlib.sha256(p.read_bytes()).hexdigest()
+    m = migrate_v2.migrate(p, tmp_path / "o", pinned_v2_sha256=sha)
+    assert m["rows_written"] == 0 and any(k.startswith("leakage_shingle8") for k in m["quarantined_by_reason_and_type"])
+    assert m["gates"]["train_eval_leakage"]["passed"] is True  # nothing leaked into the output

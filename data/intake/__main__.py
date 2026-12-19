@@ -27,6 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("manifest", type=Path)
     v = sub.add_parser("verify", help="CI gate: recompute every gate from an intake directory; exit 1 on any failure")
     v.add_argument("dir", type=Path)
+    mg = sub.add_parser("migrate-v2", help="row-level V2 -> V3 migration pilot or full run (read-only on V2)")
+    mg.add_argument("--v2", type=Path, required=True)
+    mg.add_argument("--out", type=Path, required=True)
+    mg.add_argument("--reference", type=Path, action="append", default=[], help="protected eval/dev/JevBench/abstention/external file (repeatable)")
+    mg.add_argument("--heldout-ids", type=Path, help="JSON with an 'ids' list")
+    mg.add_argument("--sample-stride", type=int, default=1, help="pilot: keep every Nth row by id hash; never writes batch/")
+    mg.add_argument("--seed", type=int, default=0)
     args = ap.parse_args(argv)
 
     if args.cmd == "audit":
@@ -43,6 +50,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"REFUSED: {exc}", file=sys.stderr)
             return 2
         print(report.render(m))
+        return 0 if m["gates_passed"] else 1
+    if args.cmd == "migrate-v2":
+        from .migrate_v2 import migrate
+
+        held = set(json.loads(args.heldout_ids.read_text())["ids"]) if args.heldout_ids else set()
+        try:
+            m = migrate(args.v2, args.out, reference_files=args.reference, heldout_ids=held, seed=args.seed, sample_stride=args.sample_stride)
+        except IntakeRefused as exc:
+            print(f"REFUSED: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps({k: m[k] for k in ("totals", "rejected_by_reason_and_type", "quarantined_by_reason_and_type", "gates_passed", "protected_hashes")}, indent=1))
         return 0 if m["gates_passed"] else 1
     if args.cmd == "verify":
         errs = verify_dir(args.dir)
