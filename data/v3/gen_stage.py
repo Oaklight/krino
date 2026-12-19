@@ -18,7 +18,9 @@ import json
 import math
 import random
 import re
+import statistics
 import sys
+import time
 import urllib.error
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -132,42 +134,153 @@ class TunnelGatewayClient(GatewayClient):
         return json.loads(r.body)
 
 
-async def generate(prompts, out_dir: Path, api_key: str, concurrency: int = 4, log=print) -> dict[str, Any]:
+class AdaptiveGate:
+    """In-flight limit that doubles from ``start`` to ``cap`` while the recent window is healthy
+    (error rate < 2%, p95 latency within 2x of the first window) and halves on backpressure."""
+
+    def __init__(self, start: int, cap: int, window: int = 60) -> None:
+        self.limit, self.start, self.cap, self.window = start, start, cap, window
+        self.inflight = 0
+        self.cond = asyncio.Condition()
+        self.recent: list[tuple[bool, float, str | None]] = []
+        self.base_p95: float | None = None
+        self.history: list[tuple[float, int]] = [(time.time(), start)]
+
+    async def acquire(self) -> None:
+        async with self.cond:
+            await self.cond.wait_for(lambda: self.inflight < self.limit)
+            self.inflight += 1
+
+    async def release(self, ok: bool, latency: float, err: str | None) -> None:
+        async with self.cond:
+            self.inflight -= 1
+            self.recent.append((ok, latency, err))
+            if len(self.recent) >= self.window:
+                w, self.recent = self.recent, []
+                errs = [e for o, _, e in w if not o]
+                lat = sorted(l for o, l, _ in w if o) or [0.0]
+                p95 = lat[max(0, int(0.95 * len(lat)) - 1)]
+                if self.base_p95 is None:
+                    self.base_p95 = max(p95, 1.0)
+                back = [e for e in errs if e and (e.startswith("http_5") or e in ("http_429", "http_402", "network"))]
+                new = self.limit
+                if len(back) / len(w) >= 0.03:
+                    new = max(self.start, self.limit // 2)
+                elif len(errs) / len(w) < 0.02 and p95 <= 2 * self.base_p95 and self.limit < self.cap:
+                    new = min(self.cap, self.limit * 2)
+                if new != self.limit:
+                    self.limit = new
+                    self.history.append((time.time(), new))
+            self.cond.notify_all()
+
+
+def shard_of(prompt_id: str, n: int) -> int:
+    return int(hashlib.sha256(prompt_id.encode()).hexdigest(), 16) % n
+
+
+def load_calls(files: list[Path]) -> tuple[dict[str, dict], dict[str, int]]:
+    """Merge call ledgers for replay.  A truncated last line (killed writer) is skipped and counted."""
+    recs: dict[str, dict] = {}
+    stats = {"lines": 0, "skipped_unparsable": 0}
+    for f in files:
+        if not f.exists():
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                stats["skipped_unparsable"] += 1
+                continue
+            stats["lines"] += 1
+            if r["key"] not in recs or (r.get("ok") and not recs[r["key"]].get("ok")):
+                recs[r["key"]] = r
+    return recs, stats
+
+
+async def generate(prompts, out_dir: Path, api_key: str, *, shard: tuple[int, int] = (0, 1), start: int = 8, cap: int = 32,
+                   log=print) -> dict[str, Any]:
     from data.generator_bakeoff.run import Budget, CallStore, _call, final_generation, needs_repair
-    store = CallStore(out_dir / "calls.jsonl")
-    client = TunnelGatewayClient(api_key, global_concurrency=concurrency)
+    k, n = shard
+    mine = [p for p in prompts if shard_of(p["prompt_id"], n) == k]
+    own = out_dir / ("calls.jsonl" if n == 1 else f"calls.shard{k}of{n}.jsonl")
+    store = CallStore(own) if own.exists() else CallStore(own)
+    merged, lstats = load_calls(sorted(out_dir.glob("calls*.jsonl")))
+    for key, rec in merged.items():
+        if key not in store.records or (rec.get("ok") and not store.records[key].get("ok")):
+            store.records[key] = rec
+    gate = AdaptiveGate(start, cap)
+    client = TunnelGatewayClient(api_key, global_concurrency=cap, per_model_concurrency=cap, min_spacing_s=0.0,
+                                 breaker_threshold=25, timeout_s=180.0)
+    stats: dict[str, dict[str, Any]] = defaultdict(lambda: {"n": 0, "ok": 0, "err": Counter(), "lat": []})
+    inner_chat = client.chat
+    t0 = time.time()
+
+    async def chat(model, prompt, **kw):
+        await gate.acquire()
+        t = time.time()
+        res = None
+        try:
+            res = await inner_chat(model, prompt, **kw)
+            return res
+        finally:
+            st = stats[model]
+            st["n"] += 1
+            ok = bool(res and res.ok)
+            if ok:
+                st["ok"] += 1
+                st["lat"].append(res.latency_s)
+            else:
+                st["err"][(res.error if res else "exception")] += 1
+            await gate.release(ok, time.time() - t, None if ok else (res.error if res else "exception"))
+
+    client.chat = chat  # type: ignore[method-assign]
     budget = Budget(1_500_000)
+    q: asyncio.Queue = asyncio.Queue()
+    for p in mine:
+        q.put_nowait(p)
     done = 0
 
-    async def one(p):
+    async def worker():
         nonlocal done
-        m = require_active_generator(p["generator"])
-        text = gen_text(p)
-        gen = await _call(client, store, budget, key=f"gen|{p['prompt_id']}|{m}", phase="gen", task=p["task"], prompt_id=p["prompt_id"],
-                          model=m, text=text, max_tokens=P_MAX, temperature=0.7)
-        if gen.get("ok"):
-            obj, _ = V.parse_json_object(gen["content"])
-            reason = needs_repair(p["task"], V.verify(p["task"], p, obj))
-            if reason:
-                await _call(client, store, budget, key=f"repair|{p['prompt_id']}|{m}", phase="repair", task=p["task"], prompt_id=p["prompt_id"],
-                            model=m, text=P.build_repair_prompt(text, gen["content"], reason), max_tokens=P_MAX, temperature=0.7)
-        done += 1
-        if done % 20 == 0:
-            log(f"generation {done}/{len(prompts)} tokens={budget.used} blocked={sorted(client.blocked)}")
+        while True:
+            try:
+                p = q.get_nowait()
+            except asyncio.QueueEmpty:
+                return
+            m = require_active_generator(p["generator"])
+            text = gen_text(p)
+            gen = await _call(client, store, budget, key=f"gen|{p['prompt_id']}|{m}", phase="gen", task=p["task"], prompt_id=p["prompt_id"],
+                              model=m, text=text, max_tokens=P_MAX, temperature=0.7)
+            if gen.get("ok"):
+                obj, _ = V.parse_json_object(gen["content"])
+                reason = needs_repair(p["task"], V.verify(p["task"], p, obj))
+                if reason:
+                    await _call(client, store, budget, key=f"repair|{p['prompt_id']}|{m}", phase="repair", task=p["task"],
+                                prompt_id=p["prompt_id"], model=m, text=P.build_repair_prompt(text, gen["content"], reason),
+                                max_tokens=P_MAX, temperature=0.7)
+                gen = store.records[f"gen|{p['prompt_id']}|{m}"]
+                obj, verdict, _, _ = final_generation(p["task"], p, gen, store.records.get(f"repair|{p['prompt_id']}|{m}"))
+                if verdict["schema_ok"] and verdict.get("check_ok") and verdict.get("gold") is not None:
+                    await _solve(client, store, budget, p, verdict)
+            done += 1
+            if done % 20 == 0:
+                log(f"shard {k}/{n} prompts {done}/{len(mine)} limit={gate.limit} inflight={gate.inflight} "
+                    f"calls={sum(s['n'] for s in stats.values())} t={time.time() - t0:.0f}s")
 
-    await asyncio.gather(*(one(p) for p in prompts))
-    jobs = []
-    for p in prompts:
-        m = p["generator"]
-        gen = store.records.get(f"gen|{p['prompt_id']}|{m}")
-        if not gen or not gen.get("ok"):
-            continue
-        obj, verdict, _, _ = final_generation(p["task"], p, gen, store.records.get(f"repair|{p['prompt_id']}|{m}"))
-        if verdict["schema_ok"] and verdict.get("check_ok") and verdict.get("gold") is not None:
-            jobs.append(_solve(client, store, budget, p, verdict))
-    log(f"solver calls: {len(jobs)}")
-    await asyncio.gather(*jobs)
-    return {"completion_tokens": budget.used, "blocked": sorted(client.blocked), "prompts": len(prompts), "solver_calls": len(jobs)}
+    await asyncio.gather(*(worker() for _ in range(cap)))
+    el = time.time() - t0
+    total = sum(s["n"] for s in stats.values())
+    metrics = {"shard": [k, n], "prompts": len(mine), "elapsed_s": round(el, 1), "requests": total,
+               "req_per_s": round(total / el, 3) if el else None, "limit_history": [[round(t - t0, 1), v] for t, v in gate.history],
+               "final_limit": gate.limit, "blocked": sorted(client.blocked), "replay": lstats, "completion_tokens": budget.used,
+               "by_model": {m: {"requests": s["n"], "ok": s["ok"], "errors": dict(s["err"]),
+                                "latency_p50_s": round(statistics.median(s["lat"]), 2) if s["lat"] else None,
+                                "latency_p95_s": round(sorted(s["lat"])[max(0, int(0.95 * len(s["lat"])) - 1)], 2) if s["lat"] else None}
+                            for m, s in sorted(stats.items())}}
+    (out_dir / f"metrics.shard{k}of{n}.json").write_text(json.dumps(metrics, indent=1) + "\n")
+    return metrics
 
 
 P_MAX = 3000
@@ -341,6 +454,9 @@ def main(argv=None) -> int:
     ap.add_argument("cmd", choices=["build", "generate", "finalize"])
     ap.add_argument("--dir", required=True)
     ap.add_argument("--reference-dir")
+    ap.add_argument("--shard", default="0/1")
+    ap.add_argument("--start", type=int, default=8)
+    ap.add_argument("--cap", type=int, default=32)
     a = ap.parse_args(argv)
     d = Path(a.dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -358,10 +474,11 @@ def main(argv=None) -> int:
         key = os.environ.get("LLM_API_KEY")
         if not key:
             raise SystemExit("LLM_API_KEY not set")
-        print(json.dumps(asyncio.run(generate(prompts, d, key))))
+        k, n = map(int, a.shard.split("/"))
+        print(json.dumps(asyncio.run(generate(prompts, d, key, shard=(k, n), start=a.start, cap=a.cap))))
         return 0
-    store = CallStore(d / "calls.jsonl")
-    acc, rej = gate_items(prompts, store.records)
+    records, lstats = load_calls(sorted(d.glob("calls*.jsonl")))
+    acc, rej = gate_items(prompts, records)
     rows = to_rows(acc)
     sel = select_quota(rows)
     leak = ngram_leak(sel, Path(a.reference_dir)) if a.reference_dir else {"checked": False}
