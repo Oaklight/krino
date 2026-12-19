@@ -141,3 +141,20 @@ def test_plan_same_for_every_arm_and_balanced():
 def test_plan_orders_remap_gold_slot():
     it = tr.make_plan(_rows(30), 4, 1, (8,), 1)[0]
     assert it["orders"][0].index(it["gold"]) in range(8)
+
+
+def test_dev_origin_rows_never_train_and_clusters_stay_together():
+    rows = _rows(200)
+    for i, r in enumerate(rows):
+        r["cluster"] = f"c{i // 4}"
+        if i % 10 == 0:
+            r["origin_split"] = "dev"
+    parts = pbd.split_rows(rows)
+    assert all(r.get("origin_split") != "dev" for r in parts["train"] + parts["val"])
+    assert all(r["id"] in {x["id"] for x in parts["test"]} for r in rows if r.get("origin_split") == "dev")
+    where = {}
+    for name, rs in parts.items():
+        for r in rs:
+            if r.get("origin_split") != "dev":
+                where.setdefault(r["cluster"], set()).add(name)
+    assert all(len(v) == 1 for v in where.values())

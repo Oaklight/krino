@@ -97,7 +97,7 @@ def load_rows(rows_path: str | Path, manifest_path: str | Path, smoke: bool = Fa
     return {"rows": rows, "smoke": gate != "PASS", "rows_sha256": sha, "manifest": manifest}
 
 
-def split_of(item_id: str, salt: str = "pbtrain-v1", fractions: tuple[float, float] = (0.7, 0.1)) -> str:
+def split_of(item_id: str, salt: str = "pbtrain-v1", fractions: tuple[float, float] = (0.6, 0.1)) -> str:
     """Deterministic ``train``/``val``/``test`` by id hash; the test part is the protected holdout."""
     u = (zlib.crc32(f"{salt}:{item_id}".encode()) % 10_000) / 10_000
     if u < fractions[0]:
@@ -106,9 +106,13 @@ def split_of(item_id: str, salt: str = "pbtrain-v1", fractions: tuple[float, flo
 
 
 def split_rows(rows: list[dict[str, Any]], **kw) -> dict[str, list[dict[str, Any]]]:
+    """Split by ``cluster`` when a row has one, so near-duplicates never straddle train and test."""
     out: dict[str, list[dict[str, Any]]] = {"train": [], "val": [], "test": []}
     for r in rows:
-        out[split_of(r["id"], **kw)].append(r)
+        if r.get("origin_split") == "dev":  # producer dev pool: never trained on
+            out["test"].append(r)
+            continue
+        out[split_of(str(r.get("cluster") or r["id"]), **kw)].append(r)
     return out
 
 

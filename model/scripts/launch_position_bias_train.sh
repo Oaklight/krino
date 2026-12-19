@@ -15,7 +15,7 @@ for i in 0 1 2 3; do
     for k in 8 32 64 256; do
       python -u -m model.scripts.position_bias_probe --run --heads retained --arms "native,$arm" --ks "$k" \
         --items-file "$rows" --manifest "$manifest" --adapter "$out/adapter.pt" --null-ks , \
-        --output "$out/gate_k$k.json" >>"$out/gate.log" 2>&1
+        ${GATE_ARGS:-} --output "$out/gate_k$k.json" >>"$out/gate.log" 2>&1
     done
   ) &
   echo "$(date -Is)	${G[$i]}	pbtrain_$arm	$!	posbias-session	$out/train.log" >> "${LEDGER:-$HOME/scratch/gpu_ledger.tsv}"
