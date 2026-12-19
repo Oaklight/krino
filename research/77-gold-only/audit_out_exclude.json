@@ -1,0 +1,257 @@
+{
+  "audit": {
+    "dev_cluster_disjoint": true,
+    "dev_effective": {
+      "by_source": {
+        "agnews": 12,
+        "banking77": 17,
+        "commonsenseqa": 20,
+        "fever": 18,
+        "hellaswag": 14,
+        "multirc": 10,
+        "piqa": 33,
+        "swag": 38,
+        "synthetic": 4691,
+        "tabfact": 43,
+        "winogrande": 51
+      },
+      "by_tier": {
+        "gold": 4947
+      },
+      "by_type": {
+        "choice": 1417,
+        "noul": 3530
+      },
+      "by_type_source": {
+        "choice/agnews": 12,
+        "choice/banking77": 17,
+        "choice/commonsenseqa": 20,
+        "choice/fever": 18,
+        "choice/hellaswag": 14,
+        "choice/piqa": 33,
+        "choice/swag": 38,
+        "choice/synthetic": 1214,
+        "choice/winogrande": 51,
+        "noul/multirc": 10,
+        "noul/synthetic": 3477,
+        "noul/tabfact": 43
+      },
+      "clusters": 300,
+      "rows": 4947,
+      "teacher_present": 335
+    },
+    "dev_ids_sha256": "414cd708b355ed85ac1e61273490e44544e23c59516c3d5665f5c0ef6824d7ba",
+    "dropped_first_reason": {
+      "abstention_unsafe": 5765,
+      "cluster_protected": 48539,
+      "duplicate_content": 9542,
+      "duplicate_id": 0,
+      "invalid_label": 0,
+      "label_conflict": 23,
+      "malformed_record": 0,
+      "not_train_split": 12623,
+      "protected_content": 0,
+      "protected_id": 27279,
+      "score_fractional": 1903,
+      "score_pending_unified_extension": 27383,
+      "tier_teacher": 0,
+      "unverifiable_provenance": 0
+    },
+    "eligible_effective": {
+      "by_source": {
+        "agnews": 276,
+        "apigen_policy_compliance": 138,
+        "apigen_tool_action": 410,
+        "apigen_tool_argument": 5205,
+        "apigen_tool_choice": 412,
+        "apigen_tool_next_action": 2620,
+        "banking77": 110,
+        "boolq": 6,
+        "commonsenseqa": 56,
+        "fever": 92,
+        "hellaswag": 336,
+        "logiqa": 69,
+        "multirc": 65,
+        "piqa": 865,
+        "swag": 944,
+        "synthetic": 87981,
+        "tabfact": 742,
+        "winogrande": 901
+      },
+      "by_tier": {
+        "execution": 8785,
+        "gold": 92443
+      },
+      "by_type": {
+        "choice": 35198,
+        "noul": 66030
+      },
+      "by_type_source": {
+        "choice/agnews": 276,
+        "choice/apigen_tool_action": 410,
+        "choice/apigen_tool_argument": 5205,
+        "choice/apigen_tool_choice": 412,
+        "choice/apigen_tool_next_action": 2620,
+        "choice/banking77": 110,
+        "choice/commonsenseqa": 56,
+        "choice/fever": 92,
+        "choice/hellaswag": 336,
+        "choice/logiqa": 69,
+        "choice/piqa": 865,
+        "choice/swag": 944,
+        "choice/synthetic": 22902,
+        "choice/winogrande": 901,
+        "noul/apigen_policy_compliance": 138,
+        "noul/boolq": 6,
+        "noul/multirc": 65,
+        "noul/synthetic": 65079,
+        "noul/tabfact": 742
+      },
+      "clusters": 6031,
+      "rows": 101228,
+      "teacher_present": 5582
+    },
+    "eligible_ids_sha256": "79372ff5652a23017c428c5721e0befbbf978feebd312343c5936aced32d84ee",
+    "eligible_rows": 101228,
+    "input_by_type": {
+      "choice": 93685,
+      "noul": 111314,
+      "score": 29286
+    },
+    "input_rows": 234285,
+    "protected": {
+      "clusters": 2672,
+      "content_keys": 1396,
+      "entries_by_population": {
+        "abstention_eval": 13006,
+        "authored144": 288,
+        "authored_holdout": 453,
+        "dev_800": 1651,
+        "evalplan_nontrain": 58708,
+        "heldout": 7352,
+        "jevbench_easy": 96,
+        "jevbench_hard": 222,
+        "jevbench_original": 144
+      },
+      "ids": 74895
+    },
+    "reasons_any": {
+      "abstention_unsafe": 5765,
+      "cluster_protected": 59548,
+      "duplicate_content": 9542,
+      "duplicate_id": 0,
+      "invalid_label": 1979,
+      "label_conflict": 23,
+      "malformed_record": 0,
+      "not_train_split": 17668,
+      "protected_content": 865,
+      "protected_id": 73439,
+      "score_fractional": 1903,
+      "score_pending_unified_extension": 27383,
+      "tier_teacher": 0,
+      "unverifiable_provenance": 0
+    },
+    "score_policy": "exclude",
+    "train_pool_effective": {
+      "by_source": {
+        "agnews": 264,
+        "apigen_policy_compliance": 138,
+        "apigen_tool_action": 410,
+        "apigen_tool_argument": 5205,
+        "apigen_tool_choice": 412,
+        "apigen_tool_next_action": 2620,
+        "banking77": 93,
+        "boolq": 6,
+        "commonsenseqa": 36,
+        "fever": 74,
+        "hellaswag": 322,
+        "logiqa": 69,
+        "multirc": 55,
+        "piqa": 832,
+        "swag": 906,
+        "synthetic": 83290,
+        "tabfact": 699,
+        "winogrande": 850
+      },
+      "by_tier": {
+        "execution": 8785,
+        "gold": 87496
+      },
+      "by_type": {
+        "choice": 33781,
+        "noul": 62500
+      },
+      "by_type_source": {
+        "choice/agnews": 264,
+        "choice/apigen_tool_action": 410,
+        "choice/apigen_tool_argument": 5205,
+        "choice/apigen_tool_choice": 412,
+        "choice/apigen_tool_next_action": 2620,
+        "choice/banking77": 93,
+        "choice/commonsenseqa": 36,
+        "choice/fever": 74,
+        "choice/hellaswag": 322,
+        "choice/logiqa": 69,
+        "choice/piqa": 832,
+        "choice/swag": 906,
+        "choice/synthetic": 21688,
+        "choice/winogrande": 850,
+        "noul/apigen_policy_compliance": 138,
+        "noul/boolq": 6,
+        "noul/multirc": 55,
+        "noul/synthetic": 61602,
+        "noul/tabfact": 699
+      },
+      "clusters": 5731,
+      "rows": 96281,
+      "teacher_present": 5247
+    },
+    "train_pool_ids_sha256": "b8ba55e24afc44bc65963d7951a2e5193e2f3fad261c5a1fd5e1d6fef7365f29"
+  },
+  "dev_fraction": 0.05,
+  "file_hashes": {
+    "dev.ids": "09004d43c920668c4f70381b3411b077b587f54c6850e32ea04e34474caf5dde",
+    "train_pool.ids": "a51568ba70533ea7625afd424c8c7b1333bfe6e77a5506360e04559e47f5ecf4"
+  },
+  "inputs": {
+    "abstention": {
+      "ids": 11262,
+      "ids_sha256": "d3158efb28c04ebcda932270b78aebaac3f8274d98c87ab027692632f7b3b3e7",
+      "sha256": "4bc6598558f2df499d8fd1d3a0aae9742269e0b5404335945ccea505345fd2a2"
+    },
+    "authored144": {
+      "sha256": "6414a3a3a2434cf4cf3ffc35caf84aec7fe310bd84acd4b6189ccf389f323bbc"
+    },
+    "authored_holdout": {
+      "sha256": "fe83099b27684a828c9fab598f391ca98160b9a237999895fdceaa6ebe05bd38"
+    },
+    "canonical": {
+      "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+    },
+    "dev_800": {
+      "sha256": "3a8af06e0acdd95b2e2ce58d36ffb9fc57c9bc0d2ecf7db05d5aae3622fc6a04"
+    },
+    "evalplan_nontrain": {
+      "ids": 58708,
+      "sha256": "9875f944b98e88b009a60180ac810521a9bebaf89f08c455521e32ff658f0785"
+    },
+    "heldout": {
+      "ids": 6424,
+      "ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+      "sha256": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221"
+    },
+    "jevbench_easy": {
+      "sha256": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b"
+    },
+    "jevbench_hard": {
+      "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb"
+    },
+    "jevbench_original": {
+      "sha256": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180"
+    }
+  },
+  "matched_arms": null,
+  "schema_version": 1,
+  "seed": 42,
+  "tool": "data.gold_only"
+}

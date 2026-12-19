@@ -1,0 +1,393 @@
+{
+  "audit": {
+    "dev_cluster_disjoint": true,
+    "dev_effective": {
+      "by_source": {
+        "agnews": 12,
+        "banking77": 17,
+        "commonsenseqa": 20,
+        "fever": 18,
+        "hellaswag": 14,
+        "multirc": 10,
+        "piqa": 33,
+        "sst5": 30,
+        "stsb": 71,
+        "swag": 38,
+        "synthetic": 5484,
+        "tabfact": 43,
+        "winogrande": 51,
+        "yelp": 42
+      },
+      "by_tier": {
+        "gold": 5883
+      },
+      "by_type": {
+        "choice": 1417,
+        "noul": 3530,
+        "score": 936
+      },
+      "by_type_source": {
+        "choice/agnews": 12,
+        "choice/banking77": 17,
+        "choice/commonsenseqa": 20,
+        "choice/fever": 18,
+        "choice/hellaswag": 14,
+        "choice/piqa": 33,
+        "choice/swag": 38,
+        "choice/synthetic": 1214,
+        "choice/winogrande": 51,
+        "noul/multirc": 10,
+        "noul/synthetic": 3477,
+        "noul/tabfact": 43,
+        "score/sst5": 30,
+        "score/stsb": 71,
+        "score/synthetic": 793,
+        "score/yelp": 42
+      },
+      "clusters": 315,
+      "rows": 5883,
+      "teacher_present": 486
+    },
+    "dev_ids_sha256": "053e88ab1555770b092f2aa16cbd883b4bc5f5be5eaf4333484a8f243d1f8f72",
+    "dropped_first_reason": {
+      "abstention_unsafe": 5765,
+      "cluster_protected": 53651,
+      "duplicate_content": 9546,
+      "duplicate_id": 0,
+      "invalid_label": 0,
+      "label_conflict": 29,
+      "malformed_record": 0,
+      "not_train_split": 12874,
+      "protected_content": 0,
+      "protected_id": 31767,
+      "score_fractional": 1903,
+      "score_pending_unified_extension": 0,
+      "tier_teacher": 0,
+      "unverifiable_provenance": 0
+    },
+    "eligible_effective": {
+      "by_source": {
+        "agnews": 276,
+        "apigen_policy_compliance": 138,
+        "apigen_tool_action": 410,
+        "apigen_tool_argument": 5205,
+        "apigen_tool_choice": 412,
+        "apigen_tool_next_action": 2620,
+        "banking77": 110,
+        "boolq": 6,
+        "commonsenseqa": 56,
+        "fever": 92,
+        "hellaswag": 336,
+        "logiqa": 69,
+        "multirc": 65,
+        "piqa": 865,
+        "sst5": 1081,
+        "stsb": 856,
+        "swag": 944,
+        "synthetic": 102926,
+        "tabfact": 742,
+        "winogrande": 901,
+        "yelp": 640
+      },
+      "by_tier": {
+        "execution": 8785,
+        "gold": 109965
+      },
+      "by_type": {
+        "choice": 35198,
+        "noul": 66030,
+        "score": 17522
+      },
+      "by_type_source": {
+        "choice/agnews": 276,
+        "choice/apigen_tool_action": 410,
+        "choice/apigen_tool_argument": 5205,
+        "choice/apigen_tool_choice": 412,
+        "choice/apigen_tool_next_action": 2620,
+        "choice/banking77": 110,
+        "choice/commonsenseqa": 56,
+        "choice/fever": 92,
+        "choice/hellaswag": 336,
+        "choice/logiqa": 69,
+        "choice/piqa": 865,
+        "choice/swag": 944,
+        "choice/synthetic": 22902,
+        "choice/winogrande": 901,
+        "noul/apigen_policy_compliance": 138,
+        "noul/boolq": 6,
+        "noul/multirc": 65,
+        "noul/synthetic": 65079,
+        "noul/tabfact": 742,
+        "score/sst5": 1081,
+        "score/stsb": 856,
+        "score/synthetic": 14945,
+        "score/yelp": 640
+      },
+      "clusters": 6274,
+      "rows": 118750,
+      "teacher_present": 8365
+    },
+    "eligible_ids_sha256": "cff557b5b75c9a4f1764c045a882b6fcc0cd0d13a19595748688b0aac0212bcf",
+    "eligible_rows": 118750,
+    "input_by_type": {
+      "choice": 93685,
+      "noul": 111314,
+      "score": 29286
+    },
+    "input_rows": 234285,
+    "protected": {
+      "clusters": 2672,
+      "content_keys": 1396,
+      "entries_by_population": {
+        "abstention_eval": 13006,
+        "authored144": 288,
+        "authored_holdout": 453,
+        "dev_800": 1651,
+        "evalplan_nontrain": 58708,
+        "heldout": 7352,
+        "jevbench_easy": 96,
+        "jevbench_hard": 222,
+        "jevbench_original": 144
+      },
+      "ids": 74895
+    },
+    "reasons_any": {
+      "abstention_unsafe": 5765,
+      "cluster_protected": 59548,
+      "duplicate_content": 9546,
+      "duplicate_id": 0,
+      "invalid_label": 1979,
+      "label_conflict": 29,
+      "malformed_record": 0,
+      "not_train_split": 17668,
+      "protected_content": 865,
+      "protected_id": 73439,
+      "score_fractional": 1903,
+      "score_pending_unified_extension": 0,
+      "tier_teacher": 0,
+      "unverifiable_provenance": 0
+    },
+    "score_policy": "integer_levels",
+    "train_pool_effective": {
+      "by_source": {
+        "agnews": 264,
+        "apigen_policy_compliance": 138,
+        "apigen_tool_action": 410,
+        "apigen_tool_argument": 5205,
+        "apigen_tool_choice": 412,
+        "apigen_tool_next_action": 2620,
+        "banking77": 93,
+        "boolq": 6,
+        "commonsenseqa": 36,
+        "fever": 74,
+        "hellaswag": 322,
+        "logiqa": 69,
+        "multirc": 55,
+        "piqa": 832,
+        "sst5": 1051,
+        "stsb": 785,
+        "swag": 906,
+        "synthetic": 97442,
+        "tabfact": 699,
+        "winogrande": 850,
+        "yelp": 598
+      },
+      "by_tier": {
+        "execution": 8785,
+        "gold": 104082
+      },
+      "by_type": {
+        "choice": 33781,
+        "noul": 62500,
+        "score": 16586
+      },
+      "by_type_source": {
+        "choice/agnews": 264,
+        "choice/apigen_tool_action": 410,
+        "choice/apigen_tool_argument": 5205,
+        "choice/apigen_tool_choice": 412,
+        "choice/apigen_tool_next_action": 2620,
+        "choice/banking77": 93,
+        "choice/commonsenseqa": 36,
+        "choice/fever": 74,
+        "choice/hellaswag": 322,
+        "choice/logiqa": 69,
+        "choice/piqa": 832,
+        "choice/swag": 906,
+        "choice/synthetic": 21688,
+        "choice/winogrande": 850,
+        "noul/apigen_policy_compliance": 138,
+        "noul/boolq": 6,
+        "noul/multirc": 55,
+        "noul/synthetic": 61602,
+        "noul/tabfact": 699,
+        "score/sst5": 1051,
+        "score/stsb": 785,
+        "score/synthetic": 14152,
+        "score/yelp": 598
+      },
+      "clusters": 5959,
+      "rows": 112867,
+      "teacher_present": 7879
+    },
+    "train_pool_ids_sha256": "7a912d4d7f42550eacb2980a60531c6acdaee09b70b684fceac259506883c9a4"
+  },
+  "dev_fraction": 0.05,
+  "file_hashes": {
+    "arm_gold_only_all.ids": "fb5bfde9a68b5172826a2ae4b129e0d2bc7e0f8faae186f7629dbc5a73ffd091",
+    "arm_gold_only_teacher_rows.ids": "86aa794b691db3e77afe064f3009504bca165590c79ff8099d94cefc58f4ae0e",
+    "dev.ids": "099c996cb1d7bdf9228c9d12e403b5636521a17e4e0ae50a3f08a03d9742ad22",
+    "train_pool.ids": "2fc7f82e6a2bdccf1ea8168c7a2db153e529c204b885d9fcd9ced4c082d57c43"
+  },
+  "inputs": {
+    "abstention": {
+      "ids": 11262,
+      "ids_sha256": "d3158efb28c04ebcda932270b78aebaac3f8274d98c87ab027692632f7b3b3e7",
+      "sha256": "4bc6598558f2df499d8fd1d3a0aae9742269e0b5404335945ccea505345fd2a2"
+    },
+    "authored144": {
+      "sha256": "6414a3a3a2434cf4cf3ffc35caf84aec7fe310bd84acd4b6189ccf389f323bbc"
+    },
+    "authored_holdout": {
+      "sha256": "fe83099b27684a828c9fab598f391ca98160b9a237999895fdceaa6ebe05bd38"
+    },
+    "canonical": {
+      "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+    },
+    "dev_800": {
+      "sha256": "3a8af06e0acdd95b2e2ce58d36ffb9fc57c9bc0d2ecf7db05d5aae3622fc6a04"
+    },
+    "evalplan_nontrain": {
+      "ids": 58708,
+      "sha256": "9875f944b98e88b009a60180ac810521a9bebaf89f08c455521e32ff658f0785"
+    },
+    "heldout": {
+      "ids": 6424,
+      "ids_sha256": "492ee0afd47bfe819dee690127b8cfc2fab8c39fe10c4ebd6293754a53dcf87b",
+      "sha256": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221"
+    },
+    "jevbench_easy": {
+      "sha256": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b"
+    },
+    "jevbench_hard": {
+      "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb"
+    },
+    "jevbench_original": {
+      "sha256": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180"
+    }
+  },
+  "matched_arms": {
+    "arms": {
+      "gold_only_all": {
+        "by_source": {
+          "agnews": 76,
+          "apigen_policy_compliance": 1,
+          "apigen_tool_argument": 25,
+          "apigen_tool_choice": 4,
+          "apigen_tool_next_action": 13,
+          "banking77": 13,
+          "commonsenseqa": 31,
+          "fever": 21,
+          "hellaswag": 70,
+          "logiqa": 1,
+          "multirc": 1,
+          "piqa": 528,
+          "sst5": 913,
+          "stsb": 582,
+          "swag": 552,
+          "synthetic": 3298,
+          "tabfact": 14,
+          "winogrande": 759,
+          "yelp": 98
+        },
+        "ids_sha256": "22e3971797deffc51bf4b2f8862f54e77706a9058d243b8231e6df6893aa6772",
+        "proxy_token_ratio_vs_teacher_rows": 1.0179,
+        "proxy_tokens": 1108339,
+        "rows": 7000,
+        "rows_per_step": 64,
+        "steps": 110,
+        "teacher_present": 3726,
+        "type_counts": {
+          "choice": 3703,
+          "noul": 959,
+          "score": 2338
+        },
+        "uses_teacher_target": false
+      },
+      "gold_only_teacher_rows": {
+        "by_source": {
+          "agnews": 224,
+          "banking77": 84,
+          "boolq": 6,
+          "commonsenseqa": 34,
+          "fever": 67,
+          "hellaswag": 281,
+          "logiqa": 60,
+          "multirc": 49,
+          "piqa": 748,
+          "sst5": 926,
+          "stsb": 701,
+          "swag": 815,
+          "synthetic": 1086,
+          "tabfact": 622,
+          "winogrande": 764,
+          "yelp": 533
+        },
+        "ids_sha256": "892ac8aae46551c1344260137347cf6d3d97e9f5adbdbedce4e74434de0c022e",
+        "proxy_token_ratio_vs_teacher_rows": 1.0,
+        "proxy_tokens": 1088882,
+        "rows": 7000,
+        "rows_per_step": 64,
+        "steps": 110,
+        "teacher_present": 7000,
+        "type_counts": {
+          "choice": 3703,
+          "noul": 959,
+          "score": 2338
+        },
+        "uses_teacher_target": false
+      },
+      "gold_teacher": {
+        "by_source": {
+          "agnews": 224,
+          "banking77": 84,
+          "boolq": 6,
+          "commonsenseqa": 34,
+          "fever": 67,
+          "hellaswag": 281,
+          "logiqa": 60,
+          "multirc": 49,
+          "piqa": 748,
+          "sst5": 926,
+          "stsb": 701,
+          "swag": 815,
+          "synthetic": 1086,
+          "tabfact": 622,
+          "winogrande": 764,
+          "yelp": 533
+        },
+        "ids_sha256": "892ac8aae46551c1344260137347cf6d3d97e9f5adbdbedce4e74434de0c022e",
+        "proxy_token_ratio_vs_teacher_rows": 1.0,
+        "proxy_tokens": 1088882,
+        "rows": 7000,
+        "rows_per_step": 64,
+        "steps": 110,
+        "teacher_present": 7000,
+        "type_counts": {
+          "choice": 3703,
+          "noul": 959,
+          "score": 2338
+        },
+        "uses_teacher_target": true
+      }
+    },
+    "quota": {
+      "choice": 3703,
+      "noul": 959,
+      "score": 2338
+    }
+  },
+  "schema_version": 1,
+  "seed": 42,
+  "tool": "data.gold_only"
+}
