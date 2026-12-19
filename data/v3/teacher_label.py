@@ -167,3 +167,37 @@ def summarise_ledger(ledger: Path) -> dict[str, Any]:
         else:
             s["errors"] += 1
     return {t: {**v, "models": dict(v["models"]), "by_type": dict(v["by_type"])} for t, v in out.items()}
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rows", required=True)
+    ap.add_argument("--ledger", required=True)
+    ap.add_argument("--teachers", default="jev,commercial,free")
+    ap.add_argument("--per-type", type=int, default=0, help="smoke: first N rows of each type")
+    ap.add_argument("--workers", type=int, default=3)
+    a = ap.parse_args(argv)
+    rows = dp.read_jsonl(Path(a.rows))
+    if a.per_type:
+        seen: Counter[str] = Counter()
+        sub = []
+        for r in rows:
+            t = r["question"]["type"]
+            if seen[t] < a.per_type:
+                seen[t] += 1
+                sub.append(r)
+        rows = sub
+    teachers = a.teachers.split(",")
+    bad = [t for t in teachers if t not in TEACHERS]
+    if bad:
+        raise SystemExit(f"unknown teachers {bad}")
+    ledger = Path(a.ledger)
+    report = run(rows, teachers, ledger, make_client(), a.workers)
+    report["ledger_summary"] = summarise_ledger(ledger)
+    print(json.dumps(report, indent=1, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
