@@ -44,7 +44,7 @@ def batch(recipe, catalog, rows, quar=()):
 # ---- recipe -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("version", ["v3.0", "v3.1"])
+@pytest.mark.parametrize("version", ["v3.0", "v3.1", "v3.2"])
 def test_recipe_pinned_hash(version):
     want = (ROOT / f"data/v3/recipe.{version}.sha256").read_text().strip()
     assert hashlib.sha256((ROOT / f"data/v3/recipe.{version}.json").read_bytes()).hexdigest() == want
@@ -837,3 +837,24 @@ def test_batch_content_sha256_serialisation(recipe, catalog):
     pairs = [["a", "1" * 64], ["b", "2" * 64]]
     want = hashlib.sha256(json.dumps(pairs, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
     assert G.batch_content_sha256(rows) == want
+
+
+def test_v32_denylist_covers_v2_pilot_leaks():
+    r = R.load_recipe(ROOT / "data/v3/recipe.v3.2.json")
+    for sid in ("mednli", "2wiki_long_choice", "typed_decisions", "contractnli", "codesearchnet", "musique-long"):
+        src = {**R.load_json(CATALOG_PATH)["sources"][0], "source_id": sid}
+        assert R.benchmark_gate(src, r, {sid: src}), sid
+    assert R.quarantine_gate({"source_id": "x", "derived_from": ["canonical_v2"]}, r)  # still quarantined
+
+
+def test_license_evidence_file_is_complete():
+    ev = R.load_json(ROOT / "data/v3/evidence/license_evidence.v2_salvage.json")
+    v = ev["verdicts"]
+    assert v["project_generated_domains"]["verdict"] == "restrictive"
+    assert all(e["page_sha256"] and e["quote"] for e in v["project_generated_domains"]["evidence"])
+    assert "benchmark:official" in v["typed_decisions"]["evidence"][0]["tags"]
+    assert set(v["seeded_synthetic_domains"]["domain_to_seed"]) == {
+        "medical_triage", "legal_judgment", "code_review", "financial_analysis", "scientific_reasoning",
+        "content_analysis", "academic_reasoning", "commonsense_decision", "logical_inference",
+        "adversarial_inference", "passage_decision", "long_document", "multi_hop_reasoning", "numerical_reasoning",
+    }

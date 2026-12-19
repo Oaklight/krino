@@ -1,0 +1,87 @@
+{
+ "fetched_on": "2026-12-19",
+ "note": "Evidence for the V2 salvage license verdicts. Page hashes are of the raw bytes fetched on that date; pages change, so a later fetch can differ. Quotes are verbatim.",
+ "schema": "krino.v3.license_evidence/1",
+ "verdicts": {
+  "2wiki_long_choice": {
+   "basis": "2WikiMultihopQA is a public multi-hop QA benchmark; license unresolved (research/30).",
+   "verdict": "excluded_benchmark"
+  },
+  "mednli": {
+   "basis": "MedNLI is a public NLI benchmark; PhysioNet Credentialed Health Data License 1.5.0 with a data use agreement (research/30).",
+   "verdict": "excluded_benchmark"
+  },
+  "project_generated_domains": {
+   "basis": "Rows are LLM-generated. Pipeline defaults in data/synthetic.py: base families claude-sonnet-4-20250514, variants GPT-4.1-mini, judge gemini-2.0-flash, repair gpt-4.1-nano. The model actually used per row is not recorded in the corpus, so the terms of every named provider are treated as applying. Gemini only judges, it does not write rows, and its terms were not fetched.",
+   "consequence": "Allowed under the recipe's research-use policy (verdicts permissive and restrictive), not under a strict permissive-only build. Needs the owner's confirmation that a research model is not a competing model.",
+   "domains": [
+    "spatial_reasoning",
+    "product_categorization",
+    "education_assessment",
+    "safety_moderation",
+    "game_strategy",
+    "navigation_planning",
+    "resource_management",
+    "sequential_action",
+    "multi_agent_coordination"
+   ],
+   "evidence": [
+    {
+     "page_sha256": "eaadbe00e788c8a4982be3f289c32748ca3d97aeab1b6075b3754e42507ac6ff",
+     "quote": "Customer may not and must not attempt to (a) access the Services to build a competing product or service, including to train competing AI models or resell the Services except as expressly approved by Anthropic; (b) reverse engineer or duplicate the Services; or (c) support any third party’s attempt at any of the conduct restricted in this sentence.",
+     "url": "https://www.anthropic.com/legal/commercial-terms"
+    },
+    {
+     "page_sha256": "22ec9001664cde68288dce215c1ba051948f6fc28aedd8016d2c7f3148196f51",
+     "quote": "Use Output to develop models that compete with OpenAI.",
+     "url": "https://openai.com/policies/row-terms-of-use/"
+    }
+   ],
+   "previous_verdict": "permissive (research/30: repository MIT, generation-provider terms not audited)",
+   "unverified": [
+    "actual generator model per row",
+    "Gemini terms",
+    "whether the provider terms apply to this project's account type"
+   ],
+   "verdict": "restrictive"
+  },
+  "seeded_synthetic_domains": {
+   "basis": "data/synthetic.py:_load_seed_states draws each state from the train split of a benchmark; research/30 states that these items inherit the seed's terms. Under the owner's rule a derivative of a benchmark family is excluded.",
+   "domain_to_seed": {
+    "academic_reasoning": "mmlu",
+    "adversarial_inference": "anli",
+    "code_review": "codesearchnet",
+    "commonsense_decision": "commonsenseqa",
+    "content_analysis": "fever",
+    "financial_analysis": "tabfact",
+    "legal_judgment": "contractnli",
+    "logical_inference": "logiqa",
+    "long_document": "quality",
+    "medical_triage": "mednli",
+    "multi_hop_reasoning": "hotpotqa",
+    "numerical_reasoning": "drop",
+    "passage_decision": "boolq",
+    "scientific_reasoning": "arc"
+   },
+   "verdict": "excluded_benchmark_lineage"
+  },
+  "typed_decisions": {
+   "basis": "Dataset card tags include benchmark:official and benchmark:eval-yaml, so it is published as a benchmark. The Apache-2.0 license in research/30 is real but does not matter, because the benchmark gate is separate from license.",
+   "evidence": [
+    {
+     "dataset_sha": "46f05ba64c502a7b9a12ce44be2c9053ab52d62f",
+     "license": "apache-2.0",
+     "page_sha256": "79fecf5e944439d006d36807409e37e77170deebdfd888de1243223ad1e96e19",
+     "tags": [
+      "benchmark:official",
+      "benchmark:eval-yaml",
+      "license:apache-2.0",
+      "synthetic"
+     ],
+     "url": "https://huggingface.co/api/datasets/LocalLLaMA/typed-decisions"
+    }
+   ],
+   "verdict": "excluded_benchmark"
+  }
+ }
+}
