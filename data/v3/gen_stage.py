@@ -29,6 +29,7 @@ from data.generator_bakeoff import sources as S
 from data.generator_bakeoff import verify as V
 from data.generator_bakeoff.client import GatewayClient
 from data.v3.gateway import GATEWAY_HOST, TunnelTransport
+from data.v3 import option_shuffle as OS
 from data.v3.generators import ACTIVE, require_active_generator
 
 SEED = 20261220
@@ -274,13 +275,7 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
     for task, items in by_task.items():
         items.sort(key=lambda a: hashlib.sha256(f"{SEED}|{a['prompt']['prompt_id']}".encode()).hexdigest())
         if task == "choice":  # exact gold-position balance, assigned by program
-            targets = []
-            rng0 = random.Random(f"{SEED}|goldpos")
-            while len(targets) < len(items):
-                blk = list("abcd")
-                rng0.shuffle(blk)
-                targets += blk
-            targets = targets[: len(items)]
+            targets = OS.balanced_targets(len(items), SEED)
         if task == "noul":  # label balance: equal trues and falses, up to what exists
             t = [a for a in items if a["verdict"]["gold"]]
             f = [a for a in items if not a["verdict"]["gold"]]
@@ -289,21 +284,15 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
             items = sorted(keep, key=lambda a: hashlib.sha256(f"{SEED}|{a['prompt']['prompt_id']}".encode()).hexdigest())
         for idx, a in enumerate(items):
             p, v = a["prompt"], a["verdict"]
-            rid = f"v3gen-{task}-{p['domain']}-{hashlib.sha256(f'{SEED}|{p['prompt_id']}'.encode()).hexdigest()[:12]}"
-            rng = random.Random(f"{SEED}|{rid}")
+            digest = hashlib.sha256(("%s|%s" % (SEED, p["prompt_id"])).encode()).hexdigest()[:12]
+            rid = "v3gen-%s-%s-%s" % (task, p["domain"], digest)
+            extra = {}
             if task == "noul":
                 q, label = {"type": "noul", "instructions": v["question"]}, bool(v["gold"])
             elif task == "choice":
-                gold_text = v["options"][v["answer"]]
-                others = [t for k, t in v["options"].items() if k != v["answer"]]
-                rng.shuffle(others)
-                slots = list("abcd")
-                gpos = targets[idx]
-                texts = {}
-                it = iter(others)
-                for s in slots:
-                    texts[s] = gold_text if s == gpos else next(it)
-                q, label = {"type": "choice", "instructions": v["question"], "criteria": texts}, gpos
+                sh = OS.shuffle_choice(rid, v["options"], v["answer"], SEED, target_gold=targets[idx])
+                q, label = {"type": "choice", "instructions": v["question"], "criteria": sh["criteria"]}, sh["label"]
+                extra = {"option_ids": sh["option_ids"], "shuffle": sh["shuffle"]}
             else:
                 n = score_levels(random.Random(f"{SEED}|{p['prompt_id']}"))
                 level = min(int(v["gold"] * n), n - 1)
@@ -313,7 +302,10 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
             rows.append({"id": rid, "state": p["state"], "question": q, "label": label, "source": "v3gen", "split": "train",
                          "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
                          "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
-                         "policy": POLICY, "seed": SEED})
+                         "policy": POLICY, "seed": SEED, **extra})
+    for r in rows:
+        if r["question"]["type"] == "choice":
+            OS.check_row(r)
     return rows
 
 
