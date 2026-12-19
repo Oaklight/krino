@@ -383,7 +383,7 @@ def main() -> int:
         native_acc: dict[str, float] = {}
         for k_raw in ks_raw:
             if k_raw == "natural":
-                items, kk, status = base_items, 0, "ok"
+                items, kk, status = base_items[:: max(1, len(base_items) // args.n_items)][: args.n_items], 0, "ok"
             else:
                 kk = int(k_raw)
                 items, status = grow(base_items, kk, args.distractors, args.long_factor, pool, args.n_items)
@@ -416,6 +416,9 @@ def main() -> int:
                         t: s["point"] for t, s in pb.subgroups(recs, "tier", 100).items()
                     }
                 result["cells"].append(cell)
+                Path(args.output).with_suffix(".partial.json").write_text(
+                    json.dumps(result, indent=1, default=float)
+                )
                 pt = cell.get("report", {}).get("point", {})
                 print(head, arm, k_raw, cell["status"], {m: round(pt[m], 3) for m in ("accuracy", "top1_flip", "slot_tv") if m in pt}, flush=True)
         for k in [int(x) for x in args.null_ks.split(",") if x]:
