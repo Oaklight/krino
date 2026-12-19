@@ -45,20 +45,25 @@ LIST_READOUTS = ("pointwise", "panel2", "chain", "tree")
 WORDS = ["alpha", "bravo", "cedar", "delta", "ember", "fjord", "grove", "harbor", "island", "jungle", "kettle", "lantern", "meadow", "nectar", "orchid", "pebble", "quartz", "river", "summit", "timber", "umbra", "velvet", "willow", "xenon", "yonder", "zephyr", "anchor", "beacon", "canyon", "dune", "falcon", "glacier", "horizon", "iris", "jasper", "kernel", "lagoon", "marble", "nomad", "oasis", "prairie", "quiver", "raven", "saddle", "tundra"]
 
 
-def single_token_words(tok) -> list[str]:
-    """Words that are one token both bare and after a space, so joined text has exactly one token per word."""
-    out = [
-        w
-        for w in WORDS
-        if len(tok.encode(w, add_special_tokens=False)) == 1 and len(tok.encode(f" {w}", add_special_tokens=False)) == 1
-    ]
-    if len(out) < 20:
-        raise RuntimeError("too few single-token words to build exact-length text")
-    return out
+def single_token_words(tok) -> tuple[list[str], list[str]]:
+    """``(first, rest)``: ``first`` words are one token bare and spaced, ``rest`` one token spaced.
+
+    Joined as ``first rest rest ...`` the text has exactly one token per word.
+    """
+
+    def n(text: str) -> int:
+        return len(tok.encode(text, add_special_tokens=False))
+
+    rest = [w for w in WORDS if n(f" {w}") == 1]
+    first = [w for w in rest if n(w) == 1]
+    if len(first) < 3 or len(rest) < 12:
+        raise RuntimeError(f"too few single-token words (first={len(first)}, rest={len(rest)})")
+    return first, rest
 
 
-def exact_text(tok, words: list[str], n: int, rng: random.Random) -> str:
-    text = " ".join(rng.choice(words) for _ in range(n))
+def exact_text(tok, words: tuple[list[str], list[str]], n: int, rng: random.Random) -> str:
+    first, rest = words
+    text = " ".join([rng.choice(first)] + [rng.choice(rest) for _ in range(n - 1)])
     got = len(tok.encode(text, add_special_tokens=False))
     if got != n:
         raise AssertionError(f"exact_text built {got} tokens, wanted {n}")
