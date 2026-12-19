@@ -823,6 +823,10 @@ def test_leakage_rows_export(recipe, catalog):
     assert len(out) == 30 and {x["schema"] for x in out} == {"krino.v3.leakage_rows/1"}
     assert all(("batch" in x) == (x["pool"] == "train") for x in out)
     assert {x["pool"] for x in out} <= {"train", "eval"}
+    by = {r["row_id"]: r["content_sha256"] for r in m["rows"]}
+    assert all(x["item_sha256"] == by[x["row_id"]] and "state_sha256" not in x for x in out)
+    texts["r1"]["state_sha256"] = "ab" * 32
+    assert next(x for x in G.leakage_rows(catalog, [m], texts) if x["row_id"] == "r1")["state_sha256"] == "ab" * 32
     texts.pop("r0")
     with pytest.raises(G.RegistryError, match="no text"):
         G.leakage_rows(catalog, [m], texts)

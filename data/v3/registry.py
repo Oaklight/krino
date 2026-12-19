@@ -858,7 +858,10 @@ def leakage_rows(
                 "origin_split": t.get("origin_split"),
                 "label": t.get("label"),
                 "text": t["text"],
+                "item_sha256": r["content_sha256"],
             }
+            if t.get("state_sha256"):
+                row["state_sha256"] = t["state_sha256"]
             if sp == "train" and assignment and r["row_id"] in assignment:
                 row["batch"] = assignment[r["row_id"]]
             out.append(row)
