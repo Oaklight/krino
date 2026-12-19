@@ -1,0 +1,68 @@
+{
+ "schema": "v3-integrated-batch/v1",
+ "accepted": false,
+ "gate": {
+  "gate": "v3_migration",
+  "rows": 10031,
+  "checks": {},
+  "examples": {},
+  "pending_license_rows": 0,
+  "passed": true,
+  "note": ""
+ },
+ "batch_written": true,
+ "inputs": {
+  "v2_migrated": {
+   "path_name": "rows.provisional.jsonl",
+   "sha256": "807b3b4362d8f2e9b5e5a216590cb1b8cc46fcbecd69a85d281af8edb5ba7fac"
+  },
+  "v3gen_stage100": {
+   "path_name": "rows.jsonl",
+   "sha256": "87ff2afd0d7d1cfe45f3ed1f6e19f47cb13982fe36926987448b4fe881a2b913"
+  },
+  "v3gen_stage1000_peer": {
+   "path_name": "rows.jsonl",
+   "sha256": "9550e11dbd8093e066cd01cd750f9d7e6848fe7767b016b751c089807c2e87e0"
+  }
+ },
+ "v2_corpus_rows_indexed": 234285,
+ "rows": 10031,
+ "by_origin_task": {
+  "v2_migrated": {
+   "noul": 4223,
+   "choice": 2844,
+   "score": 1866
+  },
+  "v3gen_stage100": {
+   "choice": 45,
+   "noul": 30,
+   "score": 25
+  },
+  "v3gen_stage1000_peer": {
+   "choice": 448,
+   "noul": 300,
+   "score": 250
+  }
+ },
+ "by_split_task": {
+  "eval": {
+   "choice": 161,
+   "noul": 250,
+   "score": 102
+  },
+  "train": {
+   "noul": 4303,
+   "choice": 3176,
+   "score": 2039
+  }
+ },
+ "rejected": 0,
+ "rejected_by_reason_origin": {},
+ "split_seed": "krino-v3-split-0",
+ "eval_fraction": 0.05,
+ "files_sha256": {
+  "train.jsonl": "767fd603f843323dc256aece179e4987dabcabb4219d50523c1ad59854172937",
+  "dev.jsonl": "cb8f8af7100cf1d373316b1b6c9fda1e03cf001a7555aa052c172f2dd19e0922",
+  "rejected.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ }
+}

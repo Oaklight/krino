@@ -256,6 +256,9 @@ def main(argv=None) -> int:
     ap.add_argument("--protected", action="append", default=[], help="name=path (jsonl/json)")
     ap.add_argument("--heldout")
     ap.add_argument("--licenses", help="json {source: verdict}; absent means all unresolved")
+    ap.add_argument("--assume-generator-terms", choices=sorted(SEVERITY),
+                    help="PROVISIONAL what-if for the unresolved generator-terms verdict. The output is marked provisional, "
+                         "written as rows.provisional.jsonl, and is not an accepted batch.")
     ap.add_argument("--adjudicated", help="json {shingle_hash_hex: reason}")
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0, help="pilot: only the first N rows of the corpus by sha order")
@@ -270,6 +273,8 @@ def main(argv=None) -> int:
     if not protected:
         raise SystemExit("no protected references given: refusing to screen against nothing")
     licenses = json.loads(Path(a.licenses).read_text()) if a.licenses else {}
+    if a.assume_generator_terms:
+        licenses["_generator_terms"] = a.assume_generator_terms
     adjud = json.loads(Path(a.adjudicated).read_text()) if a.adjudicated else {}
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -281,7 +286,7 @@ def main(argv=None) -> int:
     wrote = False
     # admitted rows are written as soon as the independent gate passes; pending rows stay staged, not admitted
     if gate["passed"]:
-        (out / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in res["rows"]))
+        (out / ("rows.provisional.jsonl" if a.assume_generator_terms else "rows.jsonl")).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in res["rows"]))
         wrote = True
     man = {"schema": "v2-to-v3-migration/v1", "v2_corpus_sha256": digest, "v2_rows": res["n_rows"], "v2_status": "FAIL (unchanged)",
            "recipe_sha256": hashlib.sha256(G.RECIPE.read_bytes()).hexdigest(), "split_seed": seed, "eval_fraction": frac,
@@ -289,7 +294,9 @@ def main(argv=None) -> int:
            "license_verdicts_supplied": len(licenses), "adjudicated_shingles": len(adjud),
            "constant_label_groups": res["const_groups"], "eligible": len(res["rows"]), "eligible_pending_license": res["pending"],
            "license_rejected": res["license_rejected"], "gate": gate, "batch_written": wrote, "elapsed_s": res["elapsed_s"], "summary": summ,
-           "ledger_sha256": sha_file(out / "ledger.jsonl"), "rows_sha256": sha_file(out / "rows.jsonl") if wrote else None}
+           "ledger_sha256": sha_file(out / "ledger.jsonl"), "provisional_assumption": {"_generator_terms": a.assume_generator_terms} if a.assume_generator_terms else None,
+           "accepted": bool(wrote and not a.assume_generator_terms),
+           "rows_sha256": sha_file(out / ("rows.provisional.jsonl" if a.assume_generator_terms else "rows.jsonl")) if wrote else None}
     (out / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
     print(json.dumps({k: man[k] for k in ("v2_rows", "eligible", "eligible_pending_license", "batch_written")} | {"gate_passed": gate["passed"]}))
     return 0

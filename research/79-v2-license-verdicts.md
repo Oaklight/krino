@@ -149,3 +149,19 @@ Owner decisions that would change the count, in order of rows:
 1. `_generator_terms` (8,933 rows): is a released Krino model "competing" under the Anthropic and OpenAI clauses, and which models wrote the rows? Set `_generator_terms` to `permissive` in the verdict file only after that decision. The code takes the worse of the seed and generator verdicts.
 2. code_review (5,665): codesearchnet carries per-repository licences. Per-row repository metadata is not in V2, so this stays pending.
 3. Share-alike seeds (2,023): a policy on CC BY-SA derivatives.
+
+# Provisional V2 batch and integrated datasets (2026-12-19)
+
+Generator terms stay `unresolved` in the verdict file. Run 2 re-ran the screen with `--assume-generator-terms permissive` as a what-if. Its output is marked provisional and is not an accepted batch.
+
+| Artifact | Rows | Gate | sha256 |
+|---|---:|---|---|
+| V2 provisional batch (`rows.provisional.jsonl`): noul 4,223, choice 2,844, score 1,866 | 8,933 | pass | `807b3b4362d8f2e9b5e5a216590cb1b8cc46fcbecd69a85d281af8edb5ba7fac` |
+| Integrated, V3 generated only: train 1,048, dev 50 | 1,098 | pass, 0 rejected | train `7d3abbbe9e1d16f83b618a4cdd134b5463389df65e4efe979a3312f19a1d2b00`, dev `d74c2a57ce68cba32d67e0d3c66ca2a26571b35f6ccb5f3202a1e884a5bc3cf6` |
+| Integrated, provisional V2 plus V3 generated: train 9,518, dev 513 | 10,031 | pass, 0 rejected | train `767fd603f843323dc256aece179e4987dabcabb4219d50523c1ad59854172937`, dev `cb8f8af7100cf1d373316b1b6c9fda1e03cf001a7555aa052c172f2dd19e0922` |
+
+Still pending after run 2: 7,785 rows (code_review 5,665; long_document 97; share-alike 2,023).
+
+The integration dedups every candidate against all 234,285 V2 rows and each other, applies the global cluster split, and runs the protected-reference gate. The gate is production's own implementation (`data/v3/integrate.py`, `migrate_v2.v3_gate`). The eval owner's independent gate has not yet run on these files, so the manifests keep `accepted: false`.
+
+Teacher labels are separate ledgers keyed by row id. All 1,098 V3 rows have one: choice and score by Jev (`jev-1.16.0`), noul by commercial Drex (`drex-max-v2`), HTTP 200 on every call. Choice rows were also sent in reversed option order. Argmax agreement with the program gold: choice 0.935 (493 rows), score 0.913 (275), noul 0.930 (330).
