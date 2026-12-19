@@ -1,0 +1,2481 @@
+{
+ "calls_sha256": "de333cd219927e93d1be2571aa9e92b49bf80ad3eb9feff1d2216c11779b69d0",
+ "gates": {
+  "near_dup_jaccard": 0.7,
+  "solver": 0.8,
+  "verified": 0.8,
+  "weight_cap": 0.4
+ },
+ "models": [
+  "inkling-2-small",
+  "ergo",
+  "muse-spark-open",
+  "nemochonk-flash",
+  "nemochonk-nano"
+ ],
+ "n_prompts": 96,
+ "prompt_set_sha256": "619745a5d139676a65ee635500aa1140ef67c0eb88aa6d0462a219b6be76bfc5",
+ "reference_files_scanned": [
+  "dev/dev_800.jsonl",
+  "jevbench/base_probs_qwen35_4b.jsonl",
+  "jevbench/easy.jsonl",
+  "jevbench/hard.jsonl",
+  "jevbench/original.jsonl",
+  "openjev/authored144.jsonl",
+  "openjev/authored144_raw.jsonl",
+  "openjev/authored_holdout.jsonl",
+  "synthetic/synthetic.jsonl"
+ ],
+ "routing_proposal": {
+  "choice": {
+   "ineligible": {
+    "ergo": {
+     "gold_verified_rate": 0.75,
+     "solver_agreement": 1.0
+    },
+    "muse-spark-open": {
+     "gold_verified_rate": 0.2917,
+     "solver_agreement": 1.0
+    },
+    "nemochonk-flash": {
+     "gold_verified_rate": 0.75,
+     "solver_agreement": 1.0
+    },
+    "nemochonk-nano": {
+     "gold_verified_rate": 0.6667,
+     "solver_agreement": 1.0
+    }
+   },
+   "weights": {
+    "inkling-2-small": 1.0
+   }
+  },
+  "confounders": {
+   "ineligible": {},
+   "weights": {
+    "ergo": 0.19,
+    "inkling-2-small": 0.219,
+    "muse-spark-open": 0.2,
+    "nemochonk-flash": 0.2,
+    "nemochonk-nano": 0.19
+   }
+  },
+  "noul": {
+   "ineligible": {
+    "muse-spark-open": {
+     "gold_verified_rate": 0.5,
+     "solver_agreement": 1.0
+    }
+   },
+   "weights": {
+    "ergo": 0.27,
+    "inkling-2-small": 0.258,
+    "nemochonk-flash": 0.247,
+    "nemochonk-nano": 0.225
+   }
+  },
+  "score": {
+   "ineligible": {
+    "muse-spark-open": {
+     "gold_verified_rate": 0.2917,
+     "solver_agreement": 1.0
+    },
+    "nemochonk-flash": {
+     "gold_verified_rate": 0.75,
+     "solver_agreement": 1.0
+    }
+   },
+   "weights": {
+    "ergo": 0.323,
+    "inkling-2-small": 0.371,
+    "nemochonk-nano": 0.306
+   }
+  }
+ },
+ "solver_agreement_overall_by_solver": {
+  "ergo": [
+   82,
+   83
+  ],
+  "inkling-2-small": [
+   94,
+   94
+  ],
+  "muse-spark-open": [
+   72,
+   73
+  ],
+  "nemochonk-flash": [
+   63,
+   66
+  ],
+  "nemochonk-nano": [
+   62,
+   65
+  ]
+ },
+ "source_prompts_with_benchmark_8gram": 0,
+ "tasks": {
+  "choice": {
+   "ergo": {
+    "aggregates_mean": 1.78,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.75,
+    "completion_tokens_mean": 1929.1,
+    "completion_tokens_total_with_repairs": 70773,
+    "complexity_fields_mean": 2.17,
+    "complexity_nodes_mean": 30.2,
+    "confirmed_yield": 0.75,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.05,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.7981,
+    "distinct_check_structures": 10,
+    "distractors_distinct": 1.0,
+    "distractors_grounded_mean": 0.519,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 0.8333,
+    "first_pass_gold_verified_rate": 0.5833,
+    "first_pass_schema_ok": 0.7083,
+    "gold_in_question_rate": 0.0,
+    "gold_is_longest_rate": 0.7222,
+    "gold_position_chi2_p": 0.0024,
+    "gold_position_counts": [
+     3,
+     11,
+     4,
+     0
+    ],
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.5,
+    "gold_verified_instr_long": 0.75,
+    "gold_verified_instr_short": 0.75,
+    "gold_verified_rate": 0.75,
+    "hedge_rate": 0.2,
+    "latency_p50_s": 17.423,
+    "latency_p95_s": 64.175,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.927,
+    "opening_3gram_distinct": 0.9,
+    "options_same_type": 1.0,
+    "reasoning_share": 0.9632,
+    "repair_attempt_rate": 0.4167,
+    "repair_success_rate": 0.4,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      3,
+      3
+     ],
+     "nemochonk-nano": [
+      3,
+      3
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.7083,
+    "tokens_per_confirmed_item": 3931.8,
+    "tokens_per_second": 73.8,
+    "tokens_per_verified_item": 3931.8,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.2917,
+    "unique_gold_option_rate": 1.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      1,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      0,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 1.13
+   },
+   "inkling-2-small": {
+    "aggregates_mean": 1.71,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.875,
+    "completion_tokens_mean": 1789.8,
+    "completion_tokens_total_with_repairs": 55230,
+    "complexity_fields_mean": 2.52,
+    "complexity_nodes_mean": 28.2,
+    "confirmed_yield": 0.875,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.074,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.741,
+    "distinct_check_structures": 15,
+    "distractors_distinct": 1.0,
+    "distractors_grounded_mean": 0.73,
+    "field_name_leak_rate": 0.125,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.6667,
+    "first_pass_schema_ok": 0.8333,
+    "gold_in_question_rate": 0.0,
+    "gold_is_longest_rate": 0.5714,
+    "gold_position_chi2_p": 0.0216,
+    "gold_position_counts": [
+     9,
+     8,
+     4,
+     0
+    ],
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.75,
+    "gold_verified_instr_long": 0.8333,
+    "gold_verified_instr_short": 0.9167,
+    "gold_verified_rate": 0.875,
+    "hedge_rate": 0.1667,
+    "latency_p50_s": 13.291,
+    "latency_p95_s": 24.565,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.866,
+    "opening_3gram_distinct": 0.875,
+    "options_same_type": 1.0,
+    "reasoning_share": 0.9341,
+    "repair_attempt_rate": 0.3333,
+    "repair_success_rate": 0.625,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      5,
+      5
+     ],
+     "nemochonk-nano": [
+      4,
+      4
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.8333,
+    "tokens_per_confirmed_item": 2630.0,
+    "tokens_per_second": 128.7,
+    "tokens_per_verified_item": 2630.0,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.1667,
+    "unique_gold_option_rate": 1.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      1,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      1,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 2.94
+   },
+   "muse-spark-open": {
+    "aggregates_mean": 1.29,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.2917,
+    "completion_tokens_mean": 2956.5,
+    "completion_tokens_total_with_repairs": 130679,
+    "complexity_fields_mean": 2.14,
+    "complexity_nodes_mean": 23,
+    "confirmed_yield": 0.2917,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.023,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.8143,
+    "distinct_check_structures": 7,
+    "distractors_distinct": 1.0,
+    "distractors_grounded_mean": 0.81,
+    "field_name_leak_rate": 0.1429,
+    "final_schema_ok": 0.2917,
+    "first_pass_gold_verified_rate": 0.125,
+    "first_pass_schema_ok": 0.125,
+    "gold_in_question_rate": 0.0,
+    "gold_is_longest_rate": 0.5714,
+    "gold_position_chi2_p": null,
+    "gold_position_counts": [
+     3,
+     2,
+     2,
+     0
+    ],
+    "gold_verified_easy": 0.5,
+    "gold_verified_hard": 0.0833,
+    "gold_verified_instr_long": 0.1667,
+    "gold_verified_instr_short": 0.4167,
+    "gold_verified_rate": 0.2917,
+    "hedge_rate": 0.0,
+    "latency_p50_s": 49.744,
+    "latency_p95_s": 71.088,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.84,
+    "opening_3gram_distinct": 1.0,
+    "options_same_type": 1.0,
+    "reasoning_share": 0.9946,
+    "repair_attempt_rate": 0.875,
+    "repair_success_rate": 0.1905,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      2,
+      2
+     ],
+     "inkling-2-small": [
+      4,
+      4
+     ],
+     "nemochonk-flash": [
+      1,
+      1
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.125,
+    "tokens_per_confirmed_item": 18668.4,
+    "tokens_per_second": 57.8,
+    "tokens_per_verified_item": 18668.4,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.875,
+    "unique_gold_option_rate": 1.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      1,
+      2
+     ],
+     "pkg/long/hard": [
+      0,
+      2
+     ],
+     "pkg/short/easy": [
+      1,
+      2
+     ],
+     "pkg/short/hard": [
+      1,
+      2
+     ],
+     "unicode/long/easy": [
+      0,
+      2
+     ],
+     "unicode/long/hard": [
+      0,
+      2
+     ],
+     "unicode/short/easy": [
+      0,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      0,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      0,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 0.19
+   },
+   "nemochonk-flash": {
+    "aggregates_mean": 2.35,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.8333,
+    "completion_tokens_mean": 1567.0,
+    "completion_tokens_total_with_repairs": 54262,
+    "complexity_fields_mean": 2.4,
+    "complexity_nodes_mean": 33.2,
+    "confirmed_yield": 0.75,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.066,
+    "declared_matches_program": 0.9,
+    "distinct_2": 0.7261,
+    "distinct_check_structures": 12,
+    "distractors_distinct": 1.0,
+    "distractors_grounded_mean": 0.483,
+    "field_name_leak_rate": 0.0833,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.625,
+    "first_pass_schema_ok": 0.8333,
+    "gold_in_question_rate": 0.0417,
+    "gold_is_longest_rate": 0.6,
+    "gold_position_chi2_p": 0.062,
+    "gold_position_counts": [
+     5,
+     5,
+     8,
+     0
+    ],
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.5,
+    "gold_verified_instr_long": 0.8333,
+    "gold_verified_instr_short": 0.6667,
+    "gold_verified_rate": 0.75,
+    "hedge_rate": 0.25,
+    "latency_p50_s": 7.96,
+    "latency_p95_s": 18.454,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.897,
+    "opening_3gram_distinct": 0.6667,
+    "options_same_type": 1.0,
+    "reasoning_share": 0.9522,
+    "repair_attempt_rate": 0.375,
+    "repair_success_rate": 0.5556,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      2,
+      2
+     ],
+     "nemochonk-nano": [
+      4,
+      4
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.8333,
+    "tokens_per_confirmed_item": 3014.6,
+    "tokens_per_second": 162.7,
+    "tokens_per_verified_item": 3014.6,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.1667,
+    "unique_gold_option_rate": 0.95,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      0,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      0,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      1,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 3.24
+   },
+   "nemochonk-nano": {
+    "aggregates_mean": 2.31,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.6667,
+    "completion_tokens_mean": 1957.1,
+    "completion_tokens_total_with_repairs": 69003,
+    "complexity_fields_mean": 2.19,
+    "complexity_nodes_mean": 30.8,
+    "confirmed_yield": 0.6667,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.076,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.6897,
+    "distinct_check_structures": 9,
+    "distractors_distinct": 1.0,
+    "distractors_grounded_mean": 0.521,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 0.7917,
+    "first_pass_gold_verified_rate": 0.5833,
+    "first_pass_schema_ok": 0.7083,
+    "gold_in_question_rate": 0.0,
+    "gold_is_longest_rate": 0.5,
+    "gold_position_chi2_p": 0.1116,
+    "gold_position_counts": [
+     6,
+     4,
+     6,
+     0
+    ],
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.3333,
+    "gold_verified_instr_long": 0.5833,
+    "gold_verified_instr_short": 0.75,
+    "gold_verified_rate": 0.6667,
+    "hedge_rate": 0.0526,
+    "latency_p50_s": 8.06,
+    "latency_p95_s": 11.106,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.886,
+    "opening_3gram_distinct": 0.7895,
+    "options_same_type": 1.0,
+    "reasoning_share": 0.9667,
+    "repair_attempt_rate": 0.4167,
+    "repair_success_rate": 0.2,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      3,
+      3
+     ],
+     "nemochonk-flash": [
+      1,
+      1
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.7083,
+    "tokens_per_confirmed_item": 4312.7,
+    "tokens_per_second": 279.0,
+    "tokens_per_verified_item": 4312.7,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.2917,
+    "unique_gold_option_rate": 1.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      0,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      0,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      1,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 3.88
+   }
+  },
+  "confounders": {
+   "ergo": {
+    "all_options_valid_snake_case": 1.0,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 1317.2,
+    "completion_tokens_total_with_repairs": 31613,
+    "confirmed_yield": 0.8333,
+    "cross_model_similarity_mean": null,
+    "description_length_ok": 1.0,
+    "distinct_2": null,
+    "distinct_check_structures": null,
+    "exactly_three_options": 1.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 1.0,
+    "first_pass_schema_ok": 1.0,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": null,
+    "latency_p50_s": 17.546,
+    "latency_p95_s": 48.355,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": null,
+    "novelty_trigram_vs_source": null,
+    "opening_3gram_distinct": null,
+    "option_overlap_max_mean": 0.211,
+    "reasoning_share": 0.9538,
+    "relevance_mean": 0.479,
+    "repair_attempt_rate": 0.0,
+    "repair_success_rate": null,
+    "restates_true_false": 0.1667,
+    "retry_rate": 0.0,
+    "solver_agreement": 0.9091,
+    "solver_agreement_by_solver": {
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      5,
+      5
+     ],
+     "nemochonk-flash": [
+      5,
+      6
+     ],
+     "nemochonk-nano": [
+      4,
+      5
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 0.8182,
+    "solver_coverage": 0.9167,
+    "solver_picks_non_gold": 0.0909,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 1580.7,
+    "tokens_per_second": 68.2,
+    "tokens_per_verified_item": 1317.2,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 3.11
+   },
+   "inkling-2-small": {
+    "all_options_valid_snake_case": 1.0,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 819.8,
+    "completion_tokens_total_with_repairs": 19676,
+    "confirmed_yield": 0.9583,
+    "cross_model_similarity_mean": null,
+    "description_length_ok": 1.0,
+    "distinct_2": null,
+    "distinct_check_structures": null,
+    "exactly_three_options": 1.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 1.0,
+    "first_pass_schema_ok": 1.0,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": null,
+    "latency_p50_s": 5.842,
+    "latency_p95_s": 9.679,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": null,
+    "novelty_trigram_vs_source": null,
+    "opening_3gram_distinct": null,
+    "option_overlap_max_mean": 0.171,
+    "reasoning_share": 0.8892,
+    "relevance_mean": 0.403,
+    "repair_attempt_rate": 0.0,
+    "repair_success_rate": null,
+    "restates_true_false": 0.0417,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      5,
+      5
+     ],
+     "nemochonk-flash": [
+      6,
+      6
+     ],
+     "nemochonk-nano": [
+      6,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 0.9583,
+    "solver_picks_non_gold": 0.0,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 855.5,
+    "tokens_per_second": 132.7,
+    "tokens_per_verified_item": 819.8,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 9.71
+   },
+   "muse-spark-open": {
+    "all_options_valid_snake_case": 1.0,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 1116.9,
+    "completion_tokens_total_with_repairs": 26806,
+    "confirmed_yield": 0.875,
+    "cross_model_similarity_mean": null,
+    "description_length_ok": 1.0,
+    "distinct_2": null,
+    "distinct_check_structures": null,
+    "exactly_three_options": 1.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 1.0,
+    "first_pass_schema_ok": 1.0,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": null,
+    "latency_p50_s": 18.933,
+    "latency_p95_s": 30.328,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": null,
+    "novelty_trigram_vs_source": null,
+    "opening_3gram_distinct": null,
+    "option_overlap_max_mean": 0.171,
+    "reasoning_share": 0.9424,
+    "relevance_mean": 0.389,
+    "repair_attempt_rate": 0.0,
+    "repair_success_rate": null,
+    "restates_true_false": 0.0833,
+    "retry_rate": 0.0,
+    "solver_agreement": 0.875,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      5,
+      6
+     ],
+     "nemochonk-nano": [
+      4,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 0.75,
+    "solver_coverage": 1.0,
+    "solver_picks_non_gold": 0.125,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 1276.5,
+    "tokens_per_second": 56.5,
+    "tokens_per_verified_item": 1116.9,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 3.04
+   },
+   "nemochonk-flash": {
+    "all_options_valid_snake_case": 1.0,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 858.6,
+    "completion_tokens_total_with_repairs": 20606,
+    "confirmed_yield": 0.875,
+    "cross_model_similarity_mean": null,
+    "description_length_ok": 1.0,
+    "distinct_2": null,
+    "distinct_check_structures": null,
+    "exactly_three_options": 1.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 1.0,
+    "first_pass_schema_ok": 1.0,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": null,
+    "latency_p50_s": 4.276,
+    "latency_p95_s": 11.28,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": null,
+    "novelty_trigram_vs_source": null,
+    "opening_3gram_distinct": null,
+    "option_overlap_max_mean": 0.161,
+    "reasoning_share": 0.938,
+    "relevance_mean": 0.427,
+    "repair_attempt_rate": 0.0,
+    "repair_success_rate": null,
+    "restates_true_false": 0.125,
+    "retry_rate": 0.0,
+    "solver_agreement": 0.9545,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      3,
+      4
+     ],
+     "nemochonk-nano": [
+      6,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 0.9,
+    "solver_coverage": 0.9167,
+    "solver_picks_non_gold": 0.0455,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 981.2,
+    "tokens_per_second": 164.3,
+    "tokens_per_verified_item": 858.6,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 11.48
+   },
+   "nemochonk-nano": {
+    "all_options_valid_snake_case": 1.0,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 804.6,
+    "completion_tokens_total_with_repairs": 19311,
+    "confirmed_yield": 0.8333,
+    "cross_model_similarity_mean": null,
+    "description_length_ok": 1.0,
+    "distinct_2": null,
+    "distinct_check_structures": null,
+    "exactly_three_options": 1.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 1.0,
+    "first_pass_schema_ok": 1.0,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": null,
+    "latency_p50_s": 2.837,
+    "latency_p95_s": 4.553,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": null,
+    "novelty_trigram_vs_source": null,
+    "opening_3gram_distinct": null,
+    "option_overlap_max_mean": 0.191,
+    "reasoning_share": 0.9298,
+    "relevance_mean": 0.414,
+    "repair_attempt_rate": 0.0,
+    "repair_success_rate": null,
+    "restates_true_false": 0.0,
+    "retry_rate": 0.0,
+    "solver_agreement": 0.9524,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      3,
+      3
+     ],
+     "nemochonk-flash": [
+      5,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 0.8889,
+    "solver_coverage": 0.875,
+    "solver_picks_non_gold": 0.0476,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 965.5,
+    "tokens_per_second": 267.6,
+    "tokens_per_verified_item": 804.6,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 19.96
+   }
+  },
+  "noul": {
+   "ergo": {
+    "aggregates_mean": 3.58,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 1237.8,
+    "completion_tokens_total_with_repairs": 32069,
+    "complexity_fields_mean": 2.33,
+    "complexity_nodes_mean": 56.3,
+    "confirmed_yield": 1.0,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.094,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.7237,
+    "distinct_check_structures": 16,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.9167,
+    "first_pass_schema_ok": 1.0,
+    "gold_in_question_rate": null,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": 0.0417,
+    "latency_p50_s": 4.535,
+    "latency_p95_s": 29.161,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.847,
+    "opening_3gram_distinct": 0.875,
+    "reasoning_share": 0.9182,
+    "repair_attempt_rate": 0.0833,
+    "repair_success_rate": 1.0,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      6,
+      6
+     ],
+     "nemochonk-nano": [
+      6,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 1336.2,
+    "tokens_per_second": 157.7,
+    "tokens_per_verified_item": 1336.2,
+    "transport_failure_rate": 0.0,
+    "true_fraction_of_verified": 0.7083,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 7.08
+   },
+   "inkling-2-small": {
+    "aggregates_mean": 2.96,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.9583,
+    "completion_tokens_mean": 1034.7,
+    "completion_tokens_total_with_repairs": 28901,
+    "complexity_fields_mean": 2.39,
+    "complexity_nodes_mean": 42.4,
+    "confirmed_yield": 0.9583,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.048,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.7218,
+    "distinct_check_structures": 13,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.875,
+    "first_pass_schema_ok": 1.0,
+    "gold_in_question_rate": null,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.9167,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 0.9167,
+    "gold_verified_rate": 0.9583,
+    "hedge_rate": 0.0417,
+    "latency_p50_s": 6.596,
+    "latency_p95_s": 16.663,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.852,
+    "opening_3gram_distinct": 0.7083,
+    "reasoning_share": 0.9005,
+    "repair_attempt_rate": 0.125,
+    "repair_success_rate": 0.6667,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      5,
+      5
+     ],
+     "nemochonk-nano": [
+      6,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 1256.6,
+    "tokens_per_second": 129.8,
+    "tokens_per_verified_item": 1256.6,
+    "transport_failure_rate": 0.0,
+    "true_fraction_of_verified": 0.7391,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 6.2
+   },
+   "muse-spark-open": {
+    "aggregates_mean": 1.67,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.5,
+    "completion_tokens_mean": 2795.8,
+    "completion_tokens_total_with_repairs": 115493,
+    "complexity_fields_mean": 2.08,
+    "complexity_nodes_mean": 31.8,
+    "confirmed_yield": 0.5,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.019,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.9357,
+    "distinct_check_structures": 4,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 0.5,
+    "first_pass_gold_verified_rate": 0.2917,
+    "first_pass_schema_ok": 0.2917,
+    "gold_in_question_rate": null,
+    "gold_verified_easy": 0.75,
+    "gold_verified_hard": 0.25,
+    "gold_verified_instr_long": 0.3333,
+    "gold_verified_instr_short": 0.6667,
+    "gold_verified_rate": 0.5,
+    "hedge_rate": 0.0,
+    "latency_p50_s": 45.036,
+    "latency_p95_s": 71.042,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.759,
+    "opening_3gram_distinct": 1.0,
+    "reasoning_share": 0.9924,
+    "repair_attempt_rate": 0.7083,
+    "repair_success_rate": 0.2941,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      3,
+      3
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      2,
+      2
+     ],
+     "nemochonk-nano": [
+      1,
+      1
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.2917,
+    "tokens_per_confirmed_item": 9624.4,
+    "tokens_per_second": 56.5,
+    "tokens_per_verified_item": 9624.4,
+    "transport_failure_rate": 0.0,
+    "true_fraction_of_verified": 0.9167,
+    "truncated_rate": 0.7083,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      1,
+      2
+     ],
+     "pkg/long/hard": [
+      0,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      1,
+      2
+     ],
+     "unicode/long/easy": [
+      1,
+      2
+     ],
+     "unicode/long/hard": [
+      0,
+      2
+     ],
+     "unicode/short/easy": [
+      1,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      0,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 0.35
+   },
+   "nemochonk-flash": {
+    "aggregates_mean": 3.71,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 1.0,
+    "completion_tokens_mean": 968.8,
+    "completion_tokens_total_with_repairs": 25166,
+    "complexity_fields_mean": 2.71,
+    "complexity_nodes_mean": 50.8,
+    "confirmed_yield": 0.9167,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.099,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.6596,
+    "distinct_check_structures": 15,
+    "field_name_leak_rate": 0.0417,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.9167,
+    "first_pass_schema_ok": 1.0,
+    "gold_in_question_rate": null,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 1.0,
+    "gold_verified_instr_long": 1.0,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 1.0,
+    "hedge_rate": 0.0833,
+    "latency_p50_s": 5.997,
+    "latency_p95_s": 13.441,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.873,
+    "opening_3gram_distinct": 0.7083,
+    "reasoning_share": 0.9114,
+    "repair_attempt_rate": 0.0833,
+    "repair_success_rate": 1.0,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      4,
+      4
+     ],
+     "nemochonk-nano": [
+      6,
+      6
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 0.9167,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 1143.9,
+    "tokens_per_second": 163.8,
+    "tokens_per_verified_item": 1048.6,
+    "transport_failure_rate": 0.0,
+    "true_fraction_of_verified": 0.6667,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 9.37
+   },
+   "nemochonk-nano": {
+    "aggregates_mean": 3.39,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.9583,
+    "completion_tokens_mean": 1224.6,
+    "completion_tokens_total_with_repairs": 36313,
+    "complexity_fields_mean": 2.52,
+    "complexity_nodes_mean": 49.2,
+    "confirmed_yield": 0.8333,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.086,
+    "declared_matches_program": 0.9565,
+    "distinct_2": 0.7428,
+    "distinct_check_structures": 15,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.75,
+    "first_pass_schema_ok": 0.9167,
+    "gold_in_question_rate": null,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.8333,
+    "gold_verified_instr_long": 0.8333,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 0.9167,
+    "hedge_rate": 0.0417,
+    "latency_p50_s": 4.065,
+    "latency_p95_s": 9.764,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.839,
+    "opening_3gram_distinct": 0.7083,
+    "reasoning_share": 0.9373,
+    "repair_attempt_rate": 0.2083,
+    "repair_success_rate": 0.8,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      4,
+      4
+     ],
+     "nemochonk-flash": [
+      4,
+      4
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 0.9091,
+    "strict_json_rate": 0.9167,
+    "tokens_per_confirmed_item": 1815.7,
+    "tokens_per_second": 281.4,
+    "tokens_per_verified_item": 1650.6,
+    "transport_failure_rate": 0.0,
+    "true_fraction_of_verified": 0.5909,
+    "truncated_rate": 0.0833,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      1,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 10.23
+   }
+  },
+  "score": {
+   "ergo": {
+    "aggregates_mean": 3.4,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.8333,
+    "completion_tokens_mean": 1937.6,
+    "completion_tokens_total_with_repairs": 72520,
+    "complexity_fields_mean": 2.6,
+    "complexity_nodes_mean": 50.4,
+    "confirmed_yield": 0.8333,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.079,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.5807,
+    "distinct_check_structures": 15,
+    "field_name_leak_rate": 0.0455,
+    "final_schema_ok": 0.9167,
+    "first_pass_gold_verified_rate": 0.5,
+    "first_pass_schema_ok": 0.8333,
+    "gold_in_question_rate": 0.1818,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.6667,
+    "gold_verified_instr_long": 0.8333,
+    "gold_verified_instr_short": 0.8333,
+    "gold_verified_rate": 0.8333,
+    "hedge_rate": 0.0,
+    "latency_p50_s": 5.59,
+    "latency_p95_s": 43.722,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.971,
+    "opening_3gram_distinct": 0.7727,
+    "reasoning_share": 0.9459,
+    "repair_attempt_rate": 0.5,
+    "repair_success_rate": 0.6667,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      4,
+      4
+     ],
+     "nemochonk-nano": [
+      4,
+      4
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.8333,
+    "tokens_per_confirmed_item": 3626.0,
+    "tokens_per_second": 201.2,
+    "tokens_per_verified_item": 3626.0,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.1667,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      2,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      0,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 3.33
+   },
+   "inkling-2-small": {
+    "aggregates_mean": 3.48,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.9583,
+    "completion_tokens_mean": 1715.6,
+    "completion_tokens_total_with_repairs": 47405,
+    "complexity_fields_mean": 2.48,
+    "complexity_nodes_mean": 47.4,
+    "confirmed_yield": 0.9583,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.058,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.6043,
+    "distinct_check_structures": 17,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.8333,
+    "first_pass_schema_ok": 0.9583,
+    "gold_in_question_rate": 0.1667,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.9167,
+    "gold_verified_instr_long": 0.9167,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 0.9583,
+    "hedge_rate": 0.0,
+    "latency_p50_s": 11.895,
+    "latency_p95_s": 22.924,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.93,
+    "opening_3gram_distinct": 0.6667,
+    "reasoning_share": 0.9296,
+    "repair_attempt_rate": 0.1667,
+    "repair_success_rate": 0.75,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      6,
+      6
+     ],
+     "nemochonk-nano": [
+      5,
+      5
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.9583,
+    "tokens_per_confirmed_item": 2061.1,
+    "tokens_per_second": 130.8,
+    "tokens_per_verified_item": 2061.1,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0417,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      2,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      2,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 3.81
+   },
+   "muse-spark-open": {
+    "aggregates_mean": 3.29,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.2917,
+    "completion_tokens_mean": 2910.6,
+    "completion_tokens_total_with_repairs": 129826,
+    "complexity_fields_mean": 1.14,
+    "complexity_nodes_mean": 34.1,
+    "confirmed_yield": 0.2917,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.01,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.616,
+    "distinct_check_structures": 2,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 0.2917,
+    "first_pass_gold_verified_rate": 0.0833,
+    "first_pass_schema_ok": 0.125,
+    "gold_in_question_rate": 0.0,
+    "gold_verified_easy": 0.5,
+    "gold_verified_hard": 0.0833,
+    "gold_verified_instr_long": 0.0,
+    "gold_verified_instr_short": 0.5833,
+    "gold_verified_rate": 0.2917,
+    "hedge_rate": 0.0,
+    "latency_p50_s": 49.012,
+    "latency_p95_s": 61.695,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.933,
+    "opening_3gram_distinct": 0.5714,
+    "reasoning_share": 0.994,
+    "repair_attempt_rate": 0.9167,
+    "repair_success_rate": 0.2273,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "nemochonk-flash": [
+      1,
+      1
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 1.0,
+    "strict_json_rate": 0.125,
+    "tokens_per_confirmed_item": 18546.6,
+    "tokens_per_second": 58.8,
+    "tokens_per_verified_item": 18546.6,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.875,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      1,
+      2
+     ],
+     "pkg/long/hard": [
+      0,
+      2
+     ],
+     "pkg/short/easy": [
+      1,
+      2
+     ],
+     "pkg/short/hard": [
+      0,
+      2
+     ],
+     "unicode/long/easy": [
+      1,
+      2
+     ],
+     "unicode/long/hard": [
+      1,
+      2
+     ],
+     "unicode/short/easy": [
+      1,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      1,
+      2
+     ],
+     "zone/long/hard": [
+      0,
+      2
+     ],
+     "zone/short/easy": [
+      1,
+      2
+     ],
+     "zone/short/hard": [
+      0,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 0.19
+   },
+   "nemochonk-flash": {
+    "aggregates_mean": 3.56,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.75,
+    "completion_tokens_mean": 1315.2,
+    "completion_tokens_total_with_repairs": 40677,
+    "complexity_fields_mean": 2.56,
+    "complexity_nodes_mean": 57.4,
+    "confirmed_yield": 0.7083,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.086,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.5348,
+    "distinct_check_structures": 14,
+    "field_name_leak_rate": 0.0,
+    "final_schema_ok": 1.0,
+    "first_pass_gold_verified_rate": 0.6667,
+    "first_pass_schema_ok": 1.0,
+    "gold_in_question_rate": 0.125,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.5,
+    "gold_verified_instr_long": 0.75,
+    "gold_verified_instr_short": 0.75,
+    "gold_verified_rate": 0.75,
+    "hedge_rate": 0.0417,
+    "latency_p50_s": 7.298,
+    "latency_p95_s": 14.508,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.954,
+    "opening_3gram_distinct": 0.7083,
+    "reasoning_share": 0.9041,
+    "repair_attempt_rate": 0.3333,
+    "repair_success_rate": 0.25,
+    "retry_rate": 0.0,
+    "solver_agreement": 1.0,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      6,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      2,
+      2
+     ],
+     "nemochonk-nano": [
+      3,
+      3
+     ]
+    },
+    "solver_agreement_easy": 1.0,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 0.9444,
+    "strict_json_rate": 1.0,
+    "tokens_per_confirmed_item": 2392.8,
+    "tokens_per_second": 167.3,
+    "tokens_per_verified_item": 2259.8,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.0,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      1,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      0,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      0,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      1,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 4.44
+   },
+   "nemochonk-nano": {
+    "aggregates_mean": 3.62,
+    "benchmark_8gram_hit_rate": 0.0,
+    "check_evaluable_rate": 0.875,
+    "completion_tokens_mean": 1818,
+    "completion_tokens_total_with_repairs": 56193,
+    "complexity_fields_mean": 2.48,
+    "complexity_nodes_mean": 48.1,
+    "confirmed_yield": 0.7917,
+    "constant_check_rate": 0.0,
+    "cross_model_similarity_mean": 0.087,
+    "declared_matches_program": 1.0,
+    "distinct_2": 0.5522,
+    "distinct_check_structures": 14,
+    "field_name_leak_rate": 0.087,
+    "final_schema_ok": 0.9583,
+    "first_pass_gold_verified_rate": 0.6667,
+    "first_pass_schema_ok": 0.7917,
+    "gold_in_question_rate": 0.2174,
+    "gold_verified_easy": 1.0,
+    "gold_verified_hard": 0.75,
+    "gold_verified_instr_long": 0.75,
+    "gold_verified_instr_short": 1.0,
+    "gold_verified_rate": 0.875,
+    "hedge_rate": 0.087,
+    "latency_p50_s": 5.805,
+    "latency_p95_s": 10.649,
+    "n_prompts": 24,
+    "near_duplicate_pair_rate": 0.0,
+    "novelty_trigram_vs_source": 0.949,
+    "opening_3gram_distinct": 0.6087,
+    "reasoning_share": 0.9527,
+    "repair_attempt_rate": 0.3333,
+    "repair_success_rate": 0.625,
+    "retry_rate": 0.0,
+    "solver_agreement": 0.95,
+    "solver_agreement_by_solver": {
+     "ergo": [
+      5,
+      6
+     ],
+     "inkling-2-small": [
+      6,
+      6
+     ],
+     "muse-spark-open": [
+      5,
+      5
+     ],
+     "nemochonk-flash": [
+      3,
+      3
+     ]
+    },
+    "solver_agreement_easy": 0.9167,
+    "solver_agreement_hard": 1.0,
+    "solver_coverage": 0.9524,
+    "strict_json_rate": 0.7917,
+    "tokens_per_confirmed_item": 2957.5,
+    "tokens_per_second": 288.1,
+    "tokens_per_verified_item": 2675.9,
+    "transport_failure_rate": 0.0,
+    "truncated_rate": 0.2083,
+    "verified_by_stratum": {
+     "pkg/long/easy": [
+      2,
+      2
+     ],
+     "pkg/long/hard": [
+      2,
+      2
+     ],
+     "pkg/short/easy": [
+      2,
+      2
+     ],
+     "pkg/short/hard": [
+      2,
+      2
+     ],
+     "unicode/long/easy": [
+      2,
+      2
+     ],
+     "unicode/long/hard": [
+      2,
+      2
+     ],
+     "unicode/short/easy": [
+      2,
+      2
+     ],
+     "unicode/short/hard": [
+      1,
+      2
+     ],
+     "zone/long/easy": [
+      2,
+      2
+     ],
+     "zone/long/hard": [
+      1,
+      2
+     ],
+     "zone/short/easy": [
+      2,
+      2
+     ],
+     "zone/short/hard": [
+      1,
+      2
+     ]
+    },
+    "verified_items_per_call_minute": 6.46
+   }
+  }
+ }
+}
