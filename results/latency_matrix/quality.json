@@ -1,0 +1,417 @@
+{
+  "hardware": {
+    "gpu_name": "NVIDIA H100 NVL",
+    "gpu_total_gib": 93.1,
+    "sm_count": 132,
+    "compute_capability": "9.0",
+    "cuda_runtime": "12.8",
+    "uuid_sha8": "d2501e63",
+    "driver": "615.71.09",
+    "max_sm_clock": "1785 MHz",
+    "sm_clock_at_start": "1785 MHz",
+    "power_limit": "400.00 W",
+    "ecc": "Enabled",
+    "persistence": "Disabled"
+  },
+  "env": {
+    "python_version": "3.12.16",
+    "torch_version": "2.11.0+cu128",
+    "device_name": "NVIDIA H100 NVL",
+    "transformers_version": "5.21.0",
+    "fla": "available",
+    "causal_conv1d": "available",
+    "gdn_kernel_path": "fused"
+  },
+  "code_commit": "f057cd8",
+  "shortlist": 3,
+  "sets": {
+    "natural": {
+      "n_items": 231,
+      "by_order": {
+        "canonical": {
+          "list_score_chain": {
+            "n": 231,
+            "correct": 80,
+            "top3": 199,
+            "rank_sum": 259,
+            "accuracy": 0.3463203463203463,
+            "wilson95": [
+              0.2879282460205651,
+              0.4097403101466557
+            ],
+            "top3_recall": 0.8614718614718615,
+            "mean_gold_rank": 1.121212121212121
+          },
+          "list_score_tree": {
+            "n": 231,
+            "correct": 97,
+            "top3": 209,
+            "rank_sum": 216,
+            "accuracy": 0.4199134199134199,
+            "wilson95": [
+              0.3580858556601614,
+              0.4843611383988128
+            ],
+            "top3_recall": 0.9047619047619048,
+            "mean_gold_rank": 0.935064935064935
+          },
+          "panel2": {
+            "n": 231,
+            "correct": 110,
+            "top3": 199,
+            "rank_sum": 215,
+            "accuracy": 0.47619047619047616,
+            "wilson95": [
+              0.4127016104613704,
+              0.5404583066912977
+            ],
+            "top3_recall": 0.8614718614718615,
+            "mean_gold_rank": 0.9307359307359307
+          },
+          "pairwise": {
+            "n": 231,
+            "correct": 116,
+            "top3": 209,
+            "rank_sum": 186,
+            "accuracy": 0.5021645021645021,
+            "wilson95": [
+              0.4381799768888651,
+              0.5660782124608924
+            ],
+            "top3_recall": 0.9047619047619048,
+            "mean_gold_rank": 0.8051948051948052
+          },
+          "pairwise_vs_tree": {
+            "pairwise_only_correct": 66,
+            "tree_only_correct": 47,
+            "mcnemar_p": 0.08995433294496465
+          }
+        },
+        "reverse": {
+          "list_score_chain": {
+            "n": 231,
+            "correct": 81,
+            "top3": 189,
+            "rank_sum": 285,
+            "accuracy": 0.35064935064935066,
+            "wilson95": [
+              0.2920133974257543,
+              0.41417153744098145
+            ],
+            "top3_recall": 0.8181818181818182,
+            "mean_gold_rank": 1.2337662337662338
+          },
+          "list_score_tree": {
+            "n": 231,
+            "correct": 93,
+            "top3": 206,
+            "rank_sum": 231,
+            "accuracy": 0.4025974025974026,
+            "wilson95": [
+              0.3414459501348292,
+              0.46693552912608544
+            ],
+            "top3_recall": 0.8917748917748918,
+            "mean_gold_rank": 1.0
+          },
+          "panel2": {
+            "n": 231,
+            "correct": 104,
+            "top3": 208,
+            "rank_sum": 213,
+            "accuracy": 0.45021645021645024,
+            "wilson95": [
+              0.3873936799298057,
+              0.5146679650257728
+            ],
+            "top3_recall": 0.9004329004329005,
+            "mean_gold_rank": 0.922077922077922
+          },
+          "pairwise": {
+            "n": 231,
+            "correct": 99,
+            "top3": 206,
+            "rank_sum": 225,
+            "accuracy": 0.42857142857142855,
+            "wilson95": [
+              0.36643529604465486,
+              0.49304445541334907
+            ],
+            "top3_recall": 0.8917748917748918,
+            "mean_gold_rank": 0.974025974025974
+          },
+          "pairwise_vs_tree": {
+            "pairwise_only_correct": 45,
+            "tree_only_correct": 39,
+            "mcnemar_p": 0.5856467947212246
+          }
+        },
+        "shuffle": {
+          "list_score_chain": {
+            "n": 231,
+            "correct": 78,
+            "top3": 192,
+            "rank_sum": 288,
+            "accuracy": 0.33766233766233766,
+            "wilson95": [
+              0.27977436647213555,
+              0.4008614322960555
+            ],
+            "top3_recall": 0.8311688311688312,
+            "mean_gold_rank": 1.2467532467532467
+          },
+          "list_score_tree": {
+            "n": 231,
+            "correct": 99,
+            "top3": 203,
+            "rank_sum": 226,
+            "accuracy": 0.42857142857142855,
+            "wilson95": [
+              0.36643529604465486,
+              0.49304445541334907
+            ],
+            "top3_recall": 0.8787878787878788,
+            "mean_gold_rank": 0.9783549783549783
+          },
+          "panel2": {
+            "n": 231,
+            "correct": 114,
+            "top3": 207,
+            "rank_sum": 202,
+            "accuracy": 0.4935064935064935,
+            "wilson95": [
+              0.42966831373069053,
+              0.5575571182200372
+            ],
+            "top3_recall": 0.8961038961038961,
+            "mean_gold_rank": 0.8744588744588745
+          },
+          "pairwise": {
+            "n": 231,
+            "correct": 115,
+            "top3": 203,
+            "rank_sum": 203,
+            "accuracy": 0.49783549783549785,
+            "wilson95": [
+              0.4339217875391076,
+              0.561820023111135
+            ],
+            "top3_recall": 0.8787878787878788,
+            "mean_gold_rank": 0.8787878787878788
+          },
+          "pairwise_vs_tree": {
+            "pairwise_only_correct": 57,
+            "tree_only_correct": 41,
+            "mcnemar_p": 0.12929258395357324
+          }
+        }
+      },
+      "order_agreement": {
+        "list_score_chain": 0.21645021645021645,
+        "list_score_tree": 0.3116883116883117,
+        "panel2": 0.22510822510822512,
+        "pairwise": 0.24675324675324675
+      },
+      "canonical_vs_reverse_agreement": {
+        "list_score_chain": 0.2813852813852814,
+        "list_score_tree": 0.4025974025974026,
+        "panel2": 0.2943722943722944,
+        "pairwise": 0.30735930735930733
+      }
+    },
+    "k32": {
+      "n_items": 139,
+      "by_order": {
+        "canonical": {
+          "list_score_chain": {
+            "n": 139,
+            "correct": 22,
+            "top3": 40,
+            "rank_sum": 1742,
+            "accuracy": 0.15827338129496402,
+            "wilson95": [
+              0.10690493863273456,
+              0.22802270149451123
+            ],
+            "top3_recall": 0.28776978417266186,
+            "mean_gold_rank": 12.532374100719425
+          },
+          "list_score_tree": {
+            "n": 139,
+            "correct": 23,
+            "top3": 54,
+            "rank_sum": 1168,
+            "accuracy": 0.16546762589928057,
+            "wilson95": [
+              0.11286341507330147,
+              0.2360657484196865
+            ],
+            "top3_recall": 0.38848920863309355,
+            "mean_gold_rank": 8.402877697841726
+          },
+          "panel2": {
+            "n": 139,
+            "correct": 14,
+            "top3": 51,
+            "rank_sum": 660,
+            "accuracy": 0.10071942446043165,
+            "wilson95": [
+              0.060947854355534674,
+              0.1619675988457736
+            ],
+            "top3_recall": 0.3669064748201439,
+            "mean_gold_rank": 4.748201438848921
+          },
+          "pairwise": {
+            "n": 139,
+            "correct": 23,
+            "top3": 54,
+            "rank_sum": 1168,
+            "accuracy": 0.16546762589928057,
+            "wilson95": [
+              0.11286341507330147,
+              0.2360657484196865
+            ],
+            "top3_recall": 0.38848920863309355,
+            "mean_gold_rank": 8.402877697841726
+          },
+          "pairwise_vs_tree": {
+            "pairwise_only_correct": 13,
+            "tree_only_correct": 13,
+            "mcnemar_p": 1.0
+          }
+        },
+        "reverse": {
+          "list_score_chain": {
+            "n": 139,
+            "correct": 0,
+            "top3": 6,
+            "rank_sum": 2086,
+            "accuracy": 0.0,
+            "wilson95": [
+              -1.734723475976807e-18,
+              0.026894126080917603
+            ],
+            "top3_recall": 0.04316546762589928,
+            "mean_gold_rank": 15.007194244604317
+          },
+          "list_score_tree": {
+            "n": 139,
+            "correct": 10,
+            "top3": 25,
+            "rank_sum": 1689,
+            "accuracy": 0.07194244604316546,
+            "wilson95": [
+              0.039543811103504606,
+              0.1273655486348349
+            ],
+            "top3_recall": 0.17985611510791366,
+            "mean_gold_rank": 12.151079136690647
+          },
+          "panel2": {
+            "n": 139,
+            "correct": 5,
+            "top3": 15,
+            "rank_sum": 2048,
+            "accuracy": 0.03597122302158273,
+            "wilson95": [
+              0.015460613110063436,
+              0.08144112979956511
+            ],
+            "top3_recall": 0.1079136690647482,
+            "mean_gold_rank": 14.733812949640289
+          },
+          "pairwise": {
+            "n": 139,
+            "correct": 13,
+            "top3": 25,
+            "rank_sum": 1680,
+            "accuracy": 0.09352517985611511,
+            "wilson95": [
+              0.05547186434555986,
+              0.15344206549000625
+            ],
+            "top3_recall": 0.17985611510791366,
+            "mean_gold_rank": 12.086330935251798
+          },
+          "pairwise_vs_tree": {
+            "pairwise_only_correct": 8,
+            "tree_only_correct": 5,
+            "mcnemar_p": 0.5810546875
+          }
+        },
+        "shuffle": {
+          "list_score_chain": {
+            "n": 139,
+            "correct": 12,
+            "top3": 32,
+            "rank_sum": 1570,
+            "accuracy": 0.08633093525179857,
+            "wilson95": [
+              0.05007346475054551,
+              0.1448389417192784
+            ],
+            "top3_recall": 0.2302158273381295,
+            "mean_gold_rank": 11.29496402877698
+          },
+          "list_score_tree": {
+            "n": 139,
+            "correct": 13,
+            "top3": 25,
+            "rank_sum": 2019,
+            "accuracy": 0.09352517985611511,
+            "wilson95": [
+              0.05547186434555986,
+              0.15344206549000625
+            ],
+            "top3_recall": 0.17985611510791366,
+            "mean_gold_rank": 14.525179856115107
+          },
+          "panel2": {
+            "n": 139,
+            "correct": 10,
+            "top3": 34,
+            "rank_sum": 1630,
+            "accuracy": 0.07194244604316546,
+            "wilson95": [
+              0.039543811103504606,
+              0.1273655486348349
+            ],
+            "top3_recall": 0.2446043165467626,
+            "mean_gold_rank": 11.726618705035971
+          },
+          "pairwise": {
+            "n": 139,
+            "correct": 12,
+            "top3": 25,
+            "rank_sum": 2018,
+            "accuracy": 0.08633093525179857,
+            "wilson95": [
+              0.05007346475054551,
+              0.1448389417192784
+            ],
+            "top3_recall": 0.17985611510791366,
+            "mean_gold_rank": 14.517985611510792
+          },
+          "pairwise_vs_tree": {
+            "pairwise_only_correct": 6,
+            "tree_only_correct": 7,
+            "mcnemar_p": 1.0
+          }
+        }
+      },
+      "order_agreement": {
+        "list_score_chain": 0.007194244604316547,
+        "list_score_tree": 0.02158273381294964,
+        "panel2": 0.007194244604316547,
+        "pairwise": 0.02158273381294964
+      },
+      "canonical_vs_reverse_agreement": {
+        "list_score_chain": 0.02158273381294964,
+        "list_score_tree": 0.05755395683453238,
+        "panel2": 0.014388489208633094,
+        "pairwise": 0.050359712230215826
+      }
+    }
+  }
+}

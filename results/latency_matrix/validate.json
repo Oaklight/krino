@@ -1,0 +1,138 @@
+{
+  "attn_implementation": "sdpa",
+  "hardware": {
+    "gpu_name": "NVIDIA H100 NVL",
+    "gpu_total_gib": 93.1,
+    "sm_count": 132,
+    "compute_capability": "9.0",
+    "cuda_runtime": "12.8",
+    "uuid_sha8": "6610596f",
+    "driver": "615.71.09",
+    "max_sm_clock": "1785 MHz",
+    "sm_clock_at_start": "1785 MHz",
+    "power_limit": "400.00 W",
+    "ecc": "Enabled",
+    "persistence": "Disabled"
+  },
+  "env": {
+    "python_version": "3.12.16",
+    "torch_version": "2.11.0+cu128",
+    "device_name": "NVIDIA H100 NVL",
+    "transformers_version": "5.21.0",
+    "fla": "available",
+    "causal_conv1d": "available",
+    "gdn_kernel_path": "fused"
+  },
+  "code_commit": "f057cd8",
+  "exact_lengths": [
+    {
+      "ctx": 128,
+      "got_ctx": 128,
+      "option_tokens": 16,
+      "got_option_min": 16,
+      "got_option_max": 16
+    },
+    {
+      "ctx": 1024,
+      "got_ctx": 1024,
+      "option_tokens": 64,
+      "got_option_min": 64,
+      "got_option_max": 64
+    },
+    {
+      "ctx": 8192,
+      "got_ctx": 8192,
+      "option_tokens": 256,
+      "got_option_min": 256,
+      "got_option_max": 256
+    }
+  ],
+  "variant_equivalence": [
+    {
+      "ctx": 128,
+      "option_tokens": 16,
+      "k": 8,
+      "reference_margin_range": 3.625,
+      "pairwise_batched": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.1875
+      },
+      "pairwise_prefixkv": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.125
+      },
+      "native_prefixkv": {
+        "same_argmax": true,
+        "max_abs_margin_diff": 0.125,
+        "noise_floor_chunk16_vs_chunk4": 0.0,
+        "margin_range": 6.0625
+      }
+    },
+    {
+      "ctx": 1024,
+      "option_tokens": 64,
+      "k": 8,
+      "reference_margin_range": 4.75,
+      "pairwise_batched": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.0
+      },
+      "pairwise_prefixkv": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.25
+      },
+      "native_prefixkv": {
+        "same_argmax": true,
+        "max_abs_margin_diff": 0.1875,
+        "noise_floor_chunk16_vs_chunk4": 0.0,
+        "margin_range": 2.125
+      }
+    },
+    {
+      "ctx": 1024,
+      "option_tokens": 16,
+      "k": 32,
+      "reference_margin_range": 6.1875,
+      "pairwise_batched": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.0
+      },
+      "pairwise_prefixkv": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.125
+      },
+      "native_prefixkv": {
+        "same_argmax": true,
+        "max_abs_margin_diff": 0.4375,
+        "noise_floor_chunk16_vs_chunk4": 0.3125,
+        "margin_range": 8.25
+      }
+    },
+    {
+      "ctx": 4096,
+      "option_tokens": 64,
+      "k": 8,
+      "reference_margin_range": 4.4375,
+      "pairwise_batched": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.0
+      },
+      "pairwise_prefixkv": {
+        "same_winner": true,
+        "max_abs_margin_diff_vs_sequential": 0.125
+      },
+      "native_prefixkv": {
+        "same_argmax": true,
+        "max_abs_margin_diff": 0.1875,
+        "noise_floor_chunk16_vs_chunk4": 0.0,
+        "margin_range": 2.0625
+      }
+    }
+  ],
+  "profiler_vs_events": {
+    "events_gpu_ms": 27.24947166442871,
+    "profiler_device_ms_first": 50.39622700000004,
+    "profiler_device_ms_second": 50.00839200000004,
+    "wall_ms": 33.96240994334221
+  }
+}
