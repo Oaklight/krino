@@ -61,6 +61,7 @@ ARMS = (
     "marker_causal",
     "list_score_chain",
     "list_score_tree",
+    "list_score_cand_tree",
     "pairwise",
 )
 
@@ -166,7 +167,17 @@ def stable_ids(n: int, prefix: str = "C") -> list[str]:
 
 
 def display_order(name: str, k: int, seed: int = 0) -> list[int]:
-    """Natural index shown at each display position."""
+    """Natural index shown at each display position.
+
+    ``name`` may also be an explicit permutation (a sequence of natural
+    indices), which is validated and returned as a list.  The position-bias
+    probe uses this to feed a pre-built battery of orders through the arms.
+    """
+    if not isinstance(name, str):
+        explicit = [int(i) for i in name]
+        if sorted(explicit) != list(range(k)):
+            raise ValueError("explicit display order is not a permutation of range(k)")
+        return explicit
     if name == "canonical":
         return list(range(k))
     if name == "reverse":
@@ -357,8 +368,8 @@ def layout_list_score(
     The slot repeats only the id (the text is already in context), so the
     second pass adds a few tokens per candidate rather than the candidate text.
     """
-    if mask not in ("causal", "tree"):
-        raise ValueError("mask must be 'causal' or 'tree'")
+    if mask not in ("causal", "tree", "cand_tree"):
+        raise ValueError("mask must be 'causal', 'tree' or 'cand_tree'")
     _check_unique(texts)
     head = f"State: {state}\nQuestion: {instructions}\nCandidates:\n"
     segs = [Segment(head, "context")]
@@ -373,7 +384,11 @@ def layout_list_score(
         segs.append(Segment(f"{ids[natural]} correct? Answer:", "slot", natural))
         if mask == "causal":
             segs.append(Segment("\n", "context"))
-    arm = "list_score_chain" if mask == "causal" else "list_score_tree"
+    arm = {
+        "causal": "list_score_chain",
+        "tree": "list_score_tree",
+        "cand_tree": "list_score_cand_tree",
+    }[mask]
     return Layout(segs, arm, mask, "list_then_score", len(texts), list(display_to_natural))
 
 
@@ -499,6 +514,26 @@ def cost_model(
             "attn_pairs": float(pairs),
             "seq_len": float(n),
         }
+    if arm == "list_score_cand_tree":
+        # Candidates attend to the head and themselves only; slots attend to
+        # the head, every candidate and themselves.  ``list_tokens`` is the
+        # head plus candidates, so the head is approximated by 12 tokens.
+        head = 12
+        cand = max(0, list_tokens - head)
+        per_cand = cand / k if k else 0.0
+        n = list_tokens + 12 + k * slot_tokens
+        pairs = (
+            head * (head + 1) / 2
+            + k * (per_cand * head + per_cand * (per_cand + 1) / 2)
+            + 12 * (head + cand)
+            + k * (slot_tokens * (head + cand + 12) + slot_tokens * (slot_tokens + 1) / 2)
+        )
+        return {
+            "forwards": 1.0,
+            "tokens": float(n),
+            "attn_pairs": float(pairs),
+            "seq_len": float(n),
+        }
     if arm == "pairwise":
         raise ValueError("pairwise cost depends on the shortlist; see pairwise_cost")
     raise ValueError(f"unknown arm {arm!r}")
@@ -515,7 +550,7 @@ def max_k_for_context(
     context: int, prefix_tokens: int, cand_tokens: int, slot_tokens: int, arm: str
 ) -> int:
     """Largest K whose single sequence fits ``context`` for a one-forward arm."""
-    per = cand_tokens + (slot_tokens if arm in ("marker_causal", "list_score_chain", "list_score_tree") else 0)
+    per = cand_tokens + (slot_tokens if arm in ("marker_causal", "list_score_chain", "list_score_tree", "list_score_cand_tree") else 0)
     room = context - prefix_tokens - 20
     return max(0, room // per) if per else 0
 
