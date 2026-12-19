@@ -100,3 +100,11 @@ JevBench, 231 items at natural K (2–6) and 139 choice items expanded to K=32 w
 - First commit `a76738b` of the harness had the boolean tree mask with no attention-implementation guard; a peer review (architecture-gate session) flagged that eager attention would silently ignore it. The model uses SDPA, so no number here is affected; `f057cd8` adds the guard and the files record `attn_implementation`.
 - Limits: one item per forward (no cross-item batching), so throughput is per item; one synthetic content type; one repetition of each cell on one card except the repeat slice; bf16 only; no flash-attention; no LoRA; the joint architecture of the other session is not covered; the 3 omitted native cells are K=512 at ctx 8,192 (est. 5.2M+ tokens).
 - Follow-ups not done: a tree that shares the prefix KV with its own comparison stage (the comparison prompt would use the tree's candidate ids, which changes the prompt and needs its own quality run); K=256 order-stability with the position-bias gate's items; LoRA step cost once `peft` is available.
+
+## Addendum: latency of trained smoke adapters (2026-12-19)
+
+Method: the four LoRA adapters from the position-bias smoke run (rank 16, alpha 32, last 8 blocks, q/k/v/o; 200 steps, seed 42, same plan) were merged into the base weights and timed with the same harness (`--adapter`, code commit 80ae69a), one adapter per GPU, then the frozen arm was re-timed straight after on the same GPU. Cells: context 1024 and 4096, 64 tokens per option, K=32 and 256. Data: `results/latency_trained/`. The adapter sha256 is recorded in each trained file. The tree adapter was trained as `list_score_cand_tree` and timed with the `list_score_tree` arm; I assume these are the same mask layout and did not check it.
+
+Result: merged-adapter p50 over frozen p50 is 0.98 to 1.00 in all 16 cells (tree 0.983 to 0.996, others 0.991 to 1.004), inside the 1 to 3% repeat noise of this harness. A merged adapter costs the same per forward as the frozen arm. Cost differences between arms stay as in the main tables: at K=256, ctx 1024, tree 641 ms, chain 291, marker 304, panel-2 226.
+
+Limits: one run per cell pair, p50 only; the adapters are smoke-only (training rows lack an independent leakage PASS) and this addendum says nothing about their quality. An unmerged adapter would add LoRA matmuls and was not timed.
