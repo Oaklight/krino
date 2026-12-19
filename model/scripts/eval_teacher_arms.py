@@ -83,8 +83,37 @@ def per_row(preds: list[dict], meta: dict[str, dict]) -> dict[str, dict]:
             "nll": -math.log(max(probs[gold], 1e-9)),
             "brier": sum((p - (1.0 if i == gold else 0.0)) ** 2 for i, p in enumerate(probs)),
             "conf": max(probs), "kl_teacher": kl,
+            "yes_margin": rec["logits"][1] - rec["logits"][0] if len(probs) == 2 else None,
         }
     return out
+
+
+def auroc(scores: list[float], labels: list[int]) -> float | None:
+    pos = [s for s, y in zip(scores, labels) if y == 1]
+    neg = [s for s, y in zip(scores, labels) if y == 0]
+    if not pos or not neg:
+        return None
+    wins = sum((p > n) + 0.5 * (p == n) for p in pos for n in neg)
+    return wins / (len(pos) * len(neg))
+
+
+def binary_extras(rows: list[dict]) -> dict:
+    """noul only: accuracy at the majority rate is not skill, so report ranking."""
+    rows = [r for r in rows if r["yes_margin"] is not None and r["type"] == "noul"]
+    if not rows:
+        return {}
+    labels = [r["gold"] for r in rows]
+    yes_pred = [int(r["yes_margin"] > 0) for r in rows]
+    tpr = [p for p, y in zip(yes_pred, labels) if y == 1]
+    tnr = [1 - p for p, y in zip(yes_pred, labels) if y == 0]
+    return {
+        "gold_yes_rate": round(statistics.fmean(labels), 4),
+        "pred_yes_rate": round(statistics.fmean(yes_pred), 4),
+        "majority_accuracy": round(max(statistics.fmean(labels), 1 - statistics.fmean(labels)), 4),
+        "balanced_accuracy": round((statistics.fmean(tpr) + statistics.fmean(tnr)) / 2, 4) if tpr and tnr else None,
+        "auroc": None if auroc([r["yes_margin"] for r in rows], labels) is None
+        else round(auroc([r["yes_margin"] for r in rows], labels), 4),
+    }
 
 
 def summarise(rows: list[dict]) -> dict:
@@ -99,6 +128,7 @@ def summarise(rows: list[dict]) -> dict:
         "ece_10bin": round(ece([r["conf"] for r in rows], [r["ok"] for r in rows]) or 0.0, 4),
         "mean_confidence": round(statistics.fmean(r["conf"] for r in rows), 4),
         "kl_teacher_to_model": round(statistics.fmean(kls), 4) if kls else None,
+        **binary_extras(rows),
     }
 
 
