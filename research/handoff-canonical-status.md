@@ -51,7 +51,7 @@ Training the evaluated models used v1/v2 under the pre-policy rules. Future trai
 | lane | status | provenance |
 |---|---|---|
 | 0.6B matched LoRA vs frozen vs full-FT (`68`) | preregistered; full arm `未开始`; blocked on amended budget merge and an 8-GPU idle window | `70` on `main` |
-| 0.6B LM head, K>=256 | pending, runs in progress | L30 |
+| 0.6B LM head, K>=256 | runs complete, note 316 committed locally, unreviewed; frozen only, no arm beat native yes/no | L30 |
 | P0 unified score | implemented, no trained result | L16, L29 |
 | Jev vs Drex teacher | pilot done, n=240; only noul separates | L26 |
 | gold-only baseline | counts and design only | L28 |

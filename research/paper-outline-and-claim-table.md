@@ -63,7 +63,7 @@ C16 cannot enter a paper until its note is merged or reviewed by the owner.
 | H4 | Per-option BCE rewards margin magnitude without ranking (`49` mechanism) | not an intervention | loss swap at fixed data and steps |
 | H5 | The readout, not the objective, drives the panel-2 gain | confounded (L07) | judgement readout with listwise loss, or the reverse |
 | H6 | A joint single-pass model can be made order-invariant by longer shuffled training, permutation averaging or a bidirectional block | untested remedies | R1-R3 follow-ups |
-| H7 | K>=256 option sets are workable on a 0.6B LM-head readout | lane pending | LM-head lane note |
+| H7 | K>=256 option sets are workable on a 0.6B one-forward LM-head readout | the unreviewed pilot (note 316, local branch) reports near-chance one-forward arms from K=32 with gold position randomised, on a 20-item synthetic sweep; not a finding until reviewed | independent review, then a larger sweep |
 | H8 | Drex can serve as a teacher for choice and score | pilot is underpowered | the 1,000-row confirmation proposed in note 76 |
 | H9 | Family-disjoint V3 data trains a model that transfers to benchmarks | no V3 rows exist | V3 batch evaluation after ingestion |
 | H10 | Unified score reuses the choice scorer at no cost | design only | first trained score result |
@@ -79,7 +79,7 @@ C16 cannot enter a paper until its note is merged or reviewed by the owner.
 
 | item | blocker |
 |---|---|
-| 0.6B LM-head results | runs in progress |
+| 0.6B LM-head results | complete but unreviewed, local branch only |
 | V3 feasibility | no work committed |
 | 0.6B matched full arm | budget amendment merge, 8-GPU idle window |
 | committed reversed-order pass for panel-2 admission | not committed |
