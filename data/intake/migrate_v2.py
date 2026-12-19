@@ -213,8 +213,7 @@ def migrate(
                 protected_legacy.append({"id": iid, "state": normalise_text(item["state"]), "question": item["question"], "label": item.get("label")})
             continue
         d = {k: v for k, v in item.items() if k in ("id", "state", "question", "label", "source", "group", "teacher_probs", "label_kind")}
-        d["state"] = normalise_text(d["state"])
-        d["question"] = {**d["question"], "instructions": normalise_text(d["question"].get("instructions", ""))}
+        # Original text is kept; hashing and matching normalise internally.
         d.update(_old_id=iid, _base=base, _group_licence=group, _source_split=item.get("split"), _raw_id=iid)
         cand.append(d)
 
@@ -317,7 +316,7 @@ def migrate(
     shas["adjudications.jsonl"] = _write_jsonl(cand_dir / "adjudications.jsonl", adjud)
     by_new = {r["id"]: r for r in rows_out}
     shas["TEXT.jsonl"] = _write_jsonl(cand_dir / "TEXT.jsonl", [
-        {"row_id": m["id"], "text": record_text(by_new[m["id"]]), "label": by_new[m["id"]]["label"], "origin_split": m["origin_split"]} for m in meta_out])
+        {"row_id": m["id"], "text": record_text(by_new[m["id"]], normalised=False), "label": by_new[m["id"]]["label"], "origin_split": m["origin_split"]} for m in meta_out])
     sources_seen = sorted({(m["source"], m["source_family"]) for m in meta_out})
     (cand_dir / "catalog_fragment.json").write_text(json.dumps([
         {"source_id": src_id, "source_family": g, "migration": True, "corpus_lineage": ["canonical_v2"], "license_verdict": licences["groups"][g]["verdict"], "license_note": licences["groups"][g]["note"],

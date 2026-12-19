@@ -12,7 +12,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-from .normalize import content_key, norm_sha256
+from .normalize import content_key, norm_sha256, normalise_text
 
 SHINGLE_WORDS = 5
 SKETCH_K = 16
@@ -57,10 +57,11 @@ def pii_flags(text: str) -> list[str]:
     return sorted(flags)
 
 
-def record_text(rec: dict[str, Any]) -> str:
+def record_text(rec: dict[str, Any], normalised: bool = True) -> str:
     q = rec["question"]
     crit = q.get("criteria")
-    parts = [rec["state"], q.get("instructions", "")]
+    fix = normalise_text if normalised else str
+    parts = [fix(rec["state"]), fix(q.get("instructions", ""))]
     if isinstance(crit, dict):
         parts += [str(v) for v in crit.values()]
     elif isinstance(crit, list):

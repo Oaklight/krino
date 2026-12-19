@@ -40,7 +40,8 @@ def content_key(rec: dict[str, Any]) -> str:
     crit = q.get("criteria")
     if isinstance(crit, dict):
         crit = sorted(crit.items())
-    return sha256_json([rec["state"], q.get("type"), q.get("instructions"), crit])
+    # Normalise inside the hash so stored text can stay original (NFKC maps "x²" to "x2").
+    return sha256_json([normalise_text(rec["state"]), q.get("type"), normalise_text(q.get("instructions") or ""), crit])
 
 
 def norm_sha256(rec: dict[str, Any]) -> str:

@@ -156,3 +156,22 @@ def test_denylist_file_equals_registry_list():
     assert json.load(open("data/intake/benchmark_families.json")) == REGISTRY_DENYLIST
     for name in ("MedNLI", "ContractNLI", "CodeSearchNet", "2WikiMultihopQA", "2Wiki", "TypedDecisions", "MuSiQue", "STS-B"):
         assert match_families(name), name
+
+
+def test_original_text_is_stored_and_hash_is_normalisation_invariant(tmp_path):
+    # Registry finding: NFKC turned "x²" into "x2" in stored rows and changed the item hash.
+    from data.intake.normalize import norm_sha256
+
+    orig = "Depot 70 grid cell is x² wide and holds 70 crates for plan 1190 today."
+    row = ch(70, state=orig, rid="synthetic-resource_management-0070-sq")
+    p = tmp_path / "v2.jsonl"
+    legacy = ch(71, rid="synthetic-resource_management-0071-test", split="test", state="Warehouse west logged nine pallets awaiting a dispatch ruling by noon.", instr="Pick the dispatch ruling", opts=LEGACY)
+    p.write_text(json.dumps(row) + "\n" + json.dumps(legacy) + "\n")
+    sha = hashlib.sha256(p.read_bytes()).hexdigest()
+    m = migrate_v2.migrate(p, tmp_path / "o", verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha)
+    out = tmp_path / "o" / "batch"
+    stored = json.loads((out / "rows.jsonl").read_text().splitlines()[0])
+    assert stored["state"] == orig and "x²" in json.loads((out / "TEXT.jsonl").read_text().splitlines()[0])["text"]
+    meta = json.loads((out / "meta.jsonl").read_text().splitlines()[0])
+    assert meta["norm_sha256"] == norm_sha256({**stored, "state": orig.replace("²", "2")})  # same hash as the normalised form
+    assert m["gates_passed"] and verify_dir(out) == []
