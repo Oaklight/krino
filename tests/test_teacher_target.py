@@ -64,9 +64,9 @@ def test_build_rows_reads_and_validates_teacher_target():
         for i, text in enumerate(["alpha", "beta"]):
             recs.append({"row_id": "c:1", "split": "train", "q_type": "choice", "option_index": i,
                          "label": 1 if i == 1 else 0, "prefix": "State: x\nQuestion: q",
-                         "suffix": f"\nOption: {text}", **({"teacher_target": target} if target else {})})
+                         "suffix": f"Option: {text}", **({"teacher_target": target} if target else {})})
         return "\n".join(json.dumps(r) for r in recs).encode()
-    rows, _, _ = t.build_rows(plan([0.25, 0.75]))
+    rows, _, _ = t.build_rows(plan([0.25, 0.75]), noul_gold="role")
     assert rows[0].teacher == [0.25, 0.75]
     with pytest.raises(ValueError):
-        t.build_rows(plan([0.9, 0.9]))
+        t.build_rows(plan([0.9, 0.9]), noul_gold="role")
