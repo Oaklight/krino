@@ -28,6 +28,40 @@ def _digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+REQUIRED_CHECKS = ("provenance", "split_disjoint", "exact_overlap", "near_duplicate",
+                   "jevbench_overlap", "stsb_sentinels", "protected_hashes")
+
+
+def _verify_leakage_report(manifest: dict[str, Any]) -> None:
+    """Fail closed: a bare ``"PASS"`` string is never enough.
+
+    The manifest must embed the independent V3 leakage report; its verdict is
+    re-derived by the eval framework's ``verify_report`` (not the ``result``
+    string), every required check must be ``pass``, and the report must bind a
+    registry and dev set and name the batch hash.  If the verifier is not
+    importable here, training is refused.
+    """
+    rep = manifest.get("leakage_report")
+    if not isinstance(rep, dict):
+        raise RowsRefused("manifest lacks an embedded leakage_report")
+    if rep.get("schema") != "krino.v3.leakage_gate/1" or rep.get("result") != "PASS":
+        raise RowsRefused("leakage_report schema/result is not krino.v3.leakage_gate/1 PASS")
+    checks = rep.get("checks", {})
+    bad = [c for c in REQUIRED_CHECKS if checks.get(c, {}).get("status") != "pass"]
+    if bad:
+        raise RowsRefused(f"leakage checks not pass: {bad}")
+    binding = rep.get("binding", {})
+    if not (binding.get("registry_sha256") and binding.get("dev_set_sha256")):
+        raise RowsRefused("leakage_report binding lacks registry_sha256/dev_set_sha256")
+    if not rep.get("train_batch_content_sha256"):
+        raise RowsRefused("leakage_report does not name the train batch content hash")
+    try:
+        from model.evaluation.v3_batch.leakage_gate import verify_report
+    except ImportError as exc:
+        raise RowsRefused("leakage verifier (v3_batch.leakage_gate) is not available; refusing") from exc
+    verify_report(rep)
+
+
 def load_rows(rows_path: str | Path, manifest_path: str | Path, smoke: bool = False) -> dict[str, Any]:
     """Return ``{"rows", "smoke", "rows_sha256", "manifest"}`` or raise :class:`RowsRefused`."""
     raw = Path(rows_path).read_bytes()  # one read: digest and parse the same bytes
@@ -58,6 +92,8 @@ def load_rows(rows_path: str | Path, manifest_path: str | Path, smoke: bool = Fa
     ids = [r["id"] for r in rows]
     if len(set(ids)) != len(ids):
         raise RowsRefused("duplicate row ids")
+    if gate == "PASS":
+        _verify_leakage_report(manifest)
     return {"rows": rows, "smoke": gate != "PASS", "rows_sha256": sha, "manifest": manifest}
 
 

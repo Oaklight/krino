@@ -26,10 +26,57 @@ def _write(tmp_path, rows, **manifest):
     return rp, mp
 
 
-def test_pass_manifest_loads(tmp_path):
-    rp, mp = _write(tmp_path, _rows())
+def _report(**over):
+    rep = {"schema": "krino.v3.leakage_gate/1", "result": "PASS",
+           "checks": {c: {"status": "pass"} for c in pbd.REQUIRED_CHECKS},
+           "binding": {"registry_sha256": "a", "dev_set_sha256": "b"},
+           "train_batch_content_sha256": "c"}
+    rep.update(over)
+    return rep
+
+
+def _install_verifier(monkeypatch, fn):
+    import sys
+    import types
+
+    mod = types.ModuleType("model.evaluation.v3_batch.leakage_gate")
+    mod.verify_report = fn
+    monkeypatch.setitem(sys.modules, "model.evaluation.v3_batch", types.ModuleType("model.evaluation.v3_batch"))
+    monkeypatch.setitem(sys.modules, "model.evaluation.v3_batch.leakage_gate", mod)
+
+
+def test_pass_manifest_loads(tmp_path, monkeypatch):
+    _install_verifier(monkeypatch, lambda rep: None)
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())
     out = pbd.load_rows(rp, mp)
     assert len(out["rows"]) == 40 and out["smoke"] is False
+
+
+def test_bare_pass_string_refused(tmp_path):
+    rp, mp = _write(tmp_path, _rows())
+    with pytest.raises(pbd.RowsRefused, match="leakage_report"):
+        pbd.load_rows(rp, mp)
+
+
+def test_failed_check_or_missing_verifier_refused(tmp_path, monkeypatch):
+    bad = _report()
+    bad["checks"]["near_duplicate"] = {"status": "fail"}
+    rp, mp = _write(tmp_path, _rows(), leakage_report=bad)
+    with pytest.raises(pbd.RowsRefused, match="near_duplicate"):
+        pbd.load_rows(rp, mp)
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())
+    with pytest.raises(pbd.RowsRefused, match="verifier"):
+        pbd.load_rows(rp, mp)  # verifier module not importable here: fail closed
+
+
+def test_verifier_rejection_propagates(tmp_path, monkeypatch):
+    def boom(rep):
+        raise ValueError("recomputed verdict is FAIL")
+
+    _install_verifier(monkeypatch, boom)
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())
+    with pytest.raises(ValueError, match="FAIL"):
+        pbd.load_rows(rp, mp)
 
 
 def test_digest_mismatch_refused(tmp_path):
