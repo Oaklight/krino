@@ -187,3 +187,14 @@ Artifacts: `results/generator_bakeoff/{prompts.jsonl,manifest.json,calls.jsonl,m
 - `muse-spark-open` at a larger completion cap: untested.
 - Label ambiguity needs a harder independent check (a stronger solver or human audit); the solver here saturates.
 - Domain coverage: free prose, multi-hop and judgement material are not covered.
+
+## Addendum: option shuffle (2026-12-19)
+
+The position finding above is fixed in code by `data/option_shuffle.py` (tests: `tests/test_option_shuffle.py`).
+
+- Options are put in a canonical order by a seeded hash of their text, then arranged by a per-row seed, so the output does not depend on the order the generator wrote. In `balanced` mode the gold position comes from a block-randomised schedule over the batch (counts differ by at most 1); the other options are in uniform random order. In `uniform` mode a row shuffled alone equals the same row in a batch.
+- Positional ids (`a b c d`, `option_0`…, `1`…) are re-issued by new position and the label follows the gold text. Semantic ids stay with their text. `teacher_probs` (flat, per-teacher, or position lists) is remapped by the same permutation. Noul and score rows are returned unchanged.
+- Each row gains a `shuffle` block (master seed, row seed, mode, original and permuted order, permutation, id map, gold index before and after, hash of the original criteria). `unshuffle_row` restores the original row exactly.
+- Rows whose text depends on order ("none of the above", "option b") are refused, not shuffled.
+- Real-data check (`results/option_shuffle/realdata_gate.json`): the 80 verified choice items from this bake-off had gold keys a 78, b 90, c 72, d 0 as written. After the shuffle the 45 selected rows have gold positions 11 / 11 / 11 / 12, the gate passes, and unshuffling returns every generator row unchanged. This used the production stage's code path on bake-off output, not the production agent's own rows.
+- Production gap found: shuffling before the quota cut left the selected 45 rows at a 13 / 11 / 9 / 12 split. `results/option_shuffle/production_integration.patch` moves the shuffle after quota selection and drops order-dependent rows first.
