@@ -58,3 +58,19 @@ Ingest also lists one adjudication phrase with status `proposed`; it counts for 
 1. Owner authorisation of the `restrictive` generator-terms verdict.
 2. Evaluation gate on `out_full3` (the 2 added rows are not covered by the `out_full2` PASS). Owned by the evaluation session; not duplicated here.
 3. Decision whether the 2 near-twin rows should stay (1,108) or be removed to make the set an exact subset of `out_full2` (1,106); this is an ingest ordering choice (apply the fractional exclusion after clustering to get 1,106).
+
+## Evaluation gate on out_full3 (added after the evaluation session ran it)
+
+Re-read from the report files, not from the session's summary:
+
+- `out3_gate_salvage_only.json`: result **PASS**, `report_sha256` `6327a80803bf3cc54e62c83e9cd36b253c53e3cf13f87a318892c5c38ebb0cae`
+  (file sha256 `4cbe07e70a04080fa39df379eb14031043a4cf0e0f6c1f7a9dd7235c3373b09c`). All seven checks (provenance, split_disjoint,
+  exact_overlap, near_duplicate, jevbench_overlap, stsb_sentinels, protected_hashes) report 0 violations. The input digests it records match
+  `out_full3`'s `TEXT.jsonl`, `meta.jsonl`, `rows.jsonl` and the 71,334-hash `protected_hashes.txt`.
+- It covers the 2 rows added in `out_full3`. Caveats: **unbound** (`binding` is empty, so `decide` will not accept it); leakage only (no licence, generator-terms or label-validity check);
+  the 2 added rows had no registry split and were placed in train provisionally with intake's cluster ids, so `split_disjoint` cannot judge them and their cross-split protection rests on the near-duplicate check (no pair found);
+  the 1,106 common rows took split and cluster ids from the registry's `out2` export.
+- `out3_gate_salvage_plus_generated.json`: result **FAIL** (`report_sha256` `a5e1b3b54d8654af0f901fcfa1f881724536b7e7b65e68ae142cccad8dbe797b`): `protected_hashes` fails because the generated rows carry no item hash and no protected list was given; the other six checks show 0. It is not a pass and must not be cited as one.
+
+Net effect on the open items: item 2 (a gate run covering the 2 added rows) is now done for leakage, unbound.
+Items 1 and 3 and the licence/label authorisations are unchanged. All 1,108 rows stay QUARANTINED; admitted rows: 0.
