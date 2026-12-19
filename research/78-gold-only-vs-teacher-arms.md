@@ -119,3 +119,23 @@ it falls under teacher targets by construction.
 - Val dumps are evaluated once at the end; no early-stopping or checkpoint selection was
   used.
 - Gold labels for choice rows can disagree with a correct teacher on noisy benchmarks.
+
+## Addendum: second seed at 3 epochs (seed 43)
+
+Same plan, code archive and hyperparameters as the seed-42 3-epoch arms; GPUs 0/1/2, one arm each. Results in `results/teacher_arms/eval_ep3_s43.json`. Still V2-derived and exploratory.
+
+| Seed | Arm | Acc | Δacc vs gold [95% CI] | ΔNLL | choice Δ | score Δ | noul AUROC |
+|---|---|---|---|---|---|---|---|
+| 42 | gold | 0.483 | | | | | 0.583 |
+| 42 | teacher | 0.534 | +0.051 [+0.029, +0.073] | −0.345 | +0.029 | +0.089 | 0.678 |
+| 42 | hybrid | 0.526 | +0.043 [+0.021, +0.066] | −0.311 | +0.031 | +0.091 | 0.639 |
+| 43 | gold | 0.498 | | | | | 0.638 |
+| 43 | teacher | 0.533 | +0.035 [+0.011, +0.058] | −0.203 | +0.017 (CI crosses 0) | +0.067 | 0.732 |
+| 43 | hybrid | 0.536 | +0.038 [+0.016, +0.061] | −0.183 | +0.039 [+0.010, +0.066] | +0.045 | 0.716 |
+
+- The direction replicates: both KL arms beat gold on accuracy and NLL on both seeds. Gold arm spread across seeds is 1.5 pp (was 7.5 pp at 1 epoch).
+- Choice-only gain is small: hybrid's CI excludes 0 on seed 43 and on seed 42 (+0.031 [+0.004, +0.061]); teacher-only's CI crosses 0 on both seeds.
+- Position stability (accuracy spread over the gold slot, K=4): gold 0.117/0.171, teacher 0.222/0.324, hybrid 0.083/0.094 (seed 42/43). Teacher-only is the most slot-dependent on both seeds (pred-vs-gold-slot TV 0.117/0.179 vs gold 0.057/0.085); hybrid is the most stable and lower than gold on both seeds. This revises the earlier "no consistent position-bias difference": at 3 epochs teacher-only shows more position bias, hybrid less. Two seeds, so treat as indicative.
+- noul AUROC: teacher > hybrid > gold on both seeds (0.68/0.73, 0.64/0.72, 0.58/0.64), still weak (n=250).
+- Routing consequence: prefer hybrid over teacher-only for choice and score. Whether noul should use the soft target is now plausible (AUROC), not settled.
+- Not run: larger backbone/budget, JevBench evaluation, Drex as teacher. The same grid should be repeated on V3 once V2 is migrated.
