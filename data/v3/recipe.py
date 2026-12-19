@@ -135,6 +135,14 @@ def validate_recipe(recipe: Mapping[str, Any]) -> list[str]:
     kinds = bx.get("allowed_source_kinds")
     if not isinstance(kinds, list) or not kinds or not set(kinds) <= set(SOURCE_KINDS):
         errs.append(f"benchmark_exclusion.allowed_source_kinds must be a non-empty subset of {list(SOURCE_KINDS)}")
+    qc = recipe.get("quarantined_corpora", {})
+    if qc.get("leakage_gate_status") != "FAIL":
+        errs.append("quarantined_corpora.leakage_gate_status must be FAIL (owner hard gate)")
+    ids = {c.get("id") for c in qc.get("corpora", [])}
+    if not {"canonical_v1", "canonical_v2"} <= ids or any(
+        c.get("status") != "quarantined" for c in qc.get("corpora", [])
+    ):
+        errs.append("quarantined_corpora must list canonical_v1 and canonical_v2 as quarantined")
     prot = recipe.get("protected_eval", {})
     if prot.get("never_in_train") is not True:
         errs.append("protected_eval.never_in_train must be true")
@@ -211,6 +219,27 @@ def _hits_denylist(name: str, deny: set[str]) -> bool:
     cands = {_norm_family(name), *tokens}
     cands |= {tokens[i] + tokens[i + 1] for i in range(len(tokens) - 1)}
     return bool(cands & deny)
+
+
+def quarantine_gate(source: Mapping[str, Any], recipe: Mapping[str, Any]) -> str | None:
+    """Reason a source touches a quarantined corpus (Canonical V2), else None.
+
+    Checks the source id, ``derived_from``, ``corpus_lineage`` and the corpus
+    ``sha256`` fields against ids, aliases and hashes. It is independent of the
+    benchmark gate, and no flag on the source can waive it.
+    """
+    qc = recipe["quarantined_corpora"]
+    names = {_norm_family(c["id"]) for c in qc["corpora"]} | {_norm_family(a) for a in qc["aliases"]}
+    shas = {c["sha256"] for c in qc["corpora"] if c.get("sha256")}
+    prefixes = [c["sha256_prefix"] for c in qc["corpora"] if c.get("sha256_prefix")]
+    refs = [source["source_id"], *source.get("derived_from", []), *source.get("corpus_lineage", [])]
+    for ref in refs:
+        low = str(ref).lower()
+        if low in shas or any(low.startswith(p) for p in prefixes):
+            return f"quarantined_corpus_sha:{ref}"
+        if _hits_denylist(str(ref), names):
+            return f"quarantined_corpus:{ref}"
+    return None
 
 
 def benchmark_gate(
@@ -339,7 +368,15 @@ def allocate(recipe: Mapping[str, Any], catalog: Mapping[str, Any]) -> dict[str,
         for s in catalog["sources"]:
             if s["task_type"] != task:
                 continue
-            if gate_failures[s["source_id"]]:
+            if quarantine_gate(s, recipe):
+                excluded.append(
+                    {
+                        "source_id": s["source_id"],
+                        "gate": "quarantined_corpus",
+                        "reason": quarantine_gate(s, recipe),
+                    }
+                )
+            elif gate_failures[s["source_id"]]:
                 excluded.append(
                     {
                         "source_id": s["source_id"],
@@ -401,6 +438,10 @@ def allocate(recipe: Mapping[str, Any], catalog: Mapping[str, Any]) -> dict[str,
         "tasks": tasks,
         "capability_tags": tag_report,
         "excluded_sources": sorted(excluded, key=lambda e: e["source_id"]),
+        "excluded_by_gate": {
+            g: sum(1 for e in excluded if e["gate"] == g) for g in sorted({e["gate"] for e in excluded})
+        },
+        "canonical_v2_leakage_gate": recipe["quarantined_corpora"]["leakage_gate_status"],
     }
     plan["allocation_sha256"] = sha256_json(plan)
     return plan

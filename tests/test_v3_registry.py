@@ -549,3 +549,88 @@ def test_export_eval_reports_missing_lineage(recipe, catalog):
     t = next(r["row_id"] for r in m["rows"] if r["split"] == "train")
     doc = G.export_eval(recipe, catalog, [m], {"B1": "choice"}, {t: "B1"}, {t: 3}, {"id": "t", "revision": "r"})
     assert doc["batches"][0]["lineage"]["rows_without_lineage"] == 1  # reported, not hidden
+
+
+# ---- canonical V2 quarantine -------------------------------------------------
+
+V2_SHA = "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+
+
+def test_recipe_cannot_relax_v2_gate(recipe):
+    bad = copy.deepcopy(recipe)
+    bad["quarantined_corpora"]["leakage_gate_status"] = "PASS"
+    assert any("must be FAIL" in e for e in R.validate_recipe(bad))
+    bad = copy.deepcopy(recipe)
+    bad["quarantined_corpora"]["corpora"][0]["status"] = "released"
+    assert R.validate_recipe(bad)
+    bad = copy.deepcopy(recipe)
+    del bad["quarantined_corpora"]
+    assert R.validate_recipe(bad)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        {"source_id": "canonical_v2_train"},
+        {"source_id": "krino_canonical_234285"},
+        {"source_id": "ok", "derived_from": ["canonical_v1"]},
+        {"source_id": "ok", "corpus_lineage": [V2_SHA]},
+        {"source_id": "ok", "corpus_lineage": ["768c4e53aaaa"]},
+        {"source_id": "ok", "derived_from": ["Canonical V2"]},
+    ],
+)
+def test_quarantine_gate_hits(recipe, src):
+    assert R.quarantine_gate(src, recipe)
+
+
+def test_quarantine_gate_no_false_positive(recipe):
+    assert R.quarantine_gate({"source_id": "canonical_docs_tool_spec"}, recipe) is None
+    assert R.quarantine_gate({"source_id": "api_spec_v2"}, recipe) is None
+
+
+def test_v2_sources_get_no_quota_and_are_counted(recipe, catalog):
+    plan = R.allocate(recipe, catalog)
+    given = {sid for t in plan["tasks"].values() for sid in t["sources"]}
+    assert not given & {"example_v2_derived", "example_v2_lineage"}
+    assert plan["excluded_by_gate"]["quarantined_corpus"] == 2
+    assert plan["canonical_v2_leakage_gate"] == "FAIL"
+
+
+def test_v2_rows_quarantined_at_build_and_never_exported(recipe, catalog):
+    m = batch(
+        recipe,
+        catalog,
+        [row("v", "example_v2_lineage", text="v"), row("ok", text="ok"), row("rl", text="rl", corpus_lineage=["canonical_v2"])],
+    )
+    st = {r["row_id"]: r for r in m["rows"]}
+    assert st["v"]["state"] == "quarantined" and "quarantined_corpus_gate" in st["v"]["reason"]
+    assert st["rl"]["state"] == "quarantined" and st["ok"]["state"] == "candidate"
+    # even a hand-forced accepted V2 row cannot be exported
+    forged = json.loads(json.dumps(m))
+    for r in forged["rows"]:
+        if r["row_id"] == "rl":
+            r.update(state="accepted", reason="forged", split="train", cluster_id="c")
+    forged = G.seal(forged)
+    with pytest.raises(G.RegistryError, match="quarantined corpus"):
+        G.export_eval(recipe, catalog, [forged], {"B1": "choice"}, {"rl": "B1"}, {"rl": 1}, {"id": "t", "revision": "r"})
+
+
+def test_exclusion_report_exact_counts(recipe, catalog):
+    m = batch(
+        recipe,
+        catalog,
+        [
+            row("a"),
+            row("v", "example_v2_derived", text="v"),
+            row("b", "example_arc_like", text="b"),
+            row("d1", text="dup"),
+            row("d2", text="dup"),
+        ],
+    )
+    m = G.screen(m, recipe, allow_unprotected=True)
+    rep = G.exclusion_report([m], recipe)
+    assert rep["rows_total"] == 5 and rep["canonical_v2_leakage_gate"] == "FAIL"
+    assert rep["excluded_by_gate"] == {"benchmark_gate": 1, "exact_duplicate": 1, "quarantined_corpus_gate": 1}
+    assert rep["rows_without_lineage"] == 5 and rep["unprotected_screens"] == ["b0"]
+    assert sum(rep["by_state"].values()) == 5
+    assert G.exclusion_report([], recipe)["rows_total"] == 0

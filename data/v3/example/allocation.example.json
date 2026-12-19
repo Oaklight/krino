@@ -1,5 +1,6 @@
 {
- "allocation_sha256": "2828804f298ddbad37ab88822bf51816dc17d6bc4b72144b49f088df491d172d",
+ "allocation_sha256": "41b23c009076b45dc1d0b2651dc7ff13248f9ed29f888b763571ce4a93e20cf2",
+ "canonical_v2_leakage_gate": "FAIL",
  "capability_tags": {
   "tool_api": {
    "counts_toward_task_quota": false,
@@ -7,7 +8,13 @@
    "planned_rows_from_tagged_sources": 5572
   }
  },
- "catalog_sha256": "fa0834c6523dff410b625858fe6265fe05875e79564beb9b5bf1cbc7ff18d722",
+ "catalog_sha256": "d6bba4ce7fce9cf48b4ba1ef550e4e603d3808685cc5a5ac00511a52092e60ee",
+ "excluded_by_gate": {
+  "benchmark": 3,
+  "license": 1,
+  "quarantined_corpus": 2,
+  "role": 1
+ },
  "excluded_sources": [
   {
    "gate": "benchmark",
@@ -33,12 +40,22 @@
    "gate": "benchmark",
    "reason": "benchmark_screen_missing",
    "source_id": "example_unscreened"
+  },
+  {
+   "gate": "quarantined_corpus",
+   "reason": "quarantined_corpus:canonical_v2",
+   "source_id": "example_v2_derived"
+  },
+  {
+   "gate": "quarantined_corpus",
+   "reason": "quarantined_corpus_sha:c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+   "source_id": "example_v2_lineage"
   }
  ],
  "kind": "v3_allocation_plan",
  "planned_rows": 20000,
  "recipe_id": "krino-v3-data",
- "recipe_sha256": "02a9a91d3222e42bc10144f12134e583e96cf553d8700924e662870ac2c90d98",
+ "recipe_sha256": "424380cc782860fe99623c61ca53ccfc29ed51bb514ab1445ff5415668bbb628",
  "recipe_version": "v3.0",
  "rows_acquired": 0,
  "schema_version": 1,

@@ -79,6 +79,34 @@
    "v2_val"
   ]
  },
+ "quarantined_corpora": {
+  "aliases": [
+   "krino-canonical",
+   "canonical v1",
+   "canonical v2",
+   "krino-canonical-234285",
+   "krino-canonical-243366"
+  ],
+  "corpora": [
+   {
+    "id": "canonical_v2",
+    "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "status": "quarantined"
+   },
+   {
+    "id": "canonical_v1",
+    "sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+    "status": "quarantined"
+   },
+   {
+    "id": "canonical_v2_nonselected",
+    "sha256_prefix": "768c4e53",
+    "status": "quarantined"
+   }
+  ],
+  "leakage_gate_status": "FAIL",
+  "policy": "Owner hard gate: the Canonical V2 leakage gate is FAIL. These corpora and anything derived from them never enter V3 train, eval or export. The registry never changes the gate status; only an owner-recorded re-evaluation on genuinely corrected data can, through a new recipe version."
+ },
  "recipe_id": "krino-v3-data",
  "schema_version": 1,
  "split": {

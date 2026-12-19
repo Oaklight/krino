@@ -19,6 +19,7 @@ from data.v3.recipe import (
     SPLITS,
     TASK_TYPES,
     benchmark_gate,
+    quarantine_gate,
     canonical_json,
     order_key,
     sha256_json,
@@ -73,6 +74,8 @@ def normalise_row(rec: Mapping[str, Any]) -> dict[str, Any]:
     for k in ("cluster_id", "benchmark_family", "provenance_tier", "source_row_id", "raw_sha256"):
         if rec.get(k):
             row[k] = str(rec[k])
+    if rec.get("corpus_lineage"):
+        row["corpus_lineage"] = [str(x) for x in rec["corpus_lineage"]]
     if rec.get("fabricated"):
         row["fabricated"] = True
     return row
@@ -146,6 +149,13 @@ def new_batch(
         if r["row_id"] in out:
             raise RegistryError(f"duplicate row_id {r['row_id']}")
         why = None
+        qwhy = quarantine_gate(src, recipe)
+        if not qwhy and r.get("corpus_lineage"):
+            qwhy = quarantine_gate({**src, "corpus_lineage": r["corpus_lineage"]}, recipe)
+        if qwhy:
+            r["state"], r["reason"] = "quarantined", f"quarantined_corpus_gate:{qwhy}"
+            out[r["row_id"]] = r
+            continue
         if r.get("benchmark_family"):
             why = f"benchmark_family:{r['benchmark_family']}"
         else:
@@ -531,6 +541,12 @@ def export_eval(
                 raise RegistryError(f"row {r['row_id']}: task {r['task_type']} in {role} batch {bid}")
             if role == "tool_api" and "tool_api" not in r.get("tags", []):
                 raise RegistryError(f"row {r['row_id']}: untagged row in tool_api batch {bid}")
+        for r in rs:
+            qw = quarantine_gate(
+                {**by_src[r["source_id"]], "corpus_lineage": r.get("corpus_lineage", [])}, recipe
+            )
+            if qw:
+                raise RegistryError(f"row {r['row_id']}: quarantined corpus in export ({qw})")
         rows = {t: sum(1 for r in rs if r["task_type"] == t) for t in TASK_TYPES}
         tokens = {
             t: sum(int(token_counts[r["row_id"]]) for r in rs if r["task_type"] == t) for t in TASK_TYPES
@@ -573,3 +589,44 @@ def export_eval(
             }
         )
     return {"schema": EVAL_SCHEMA, "tokenizer": dict(tokenizer), "batches": docs}
+
+
+def exclusion_report(
+    manifests: Sequence[Mapping[str, Any]], recipe: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Exact exclusion counts and lineage coverage across manifests.
+
+    Counts are over the rows in the given manifests only. Nothing is
+    extrapolated, and an empty input gives zeros.
+    """
+    by_reason: dict[str, int] = {}
+    by_gate: dict[str, int] = {}
+    per_source: dict[str, dict[str, int]] = {}
+    states = {s: 0 for s in ROW_STATES}
+    no_lineage = 0
+    for m in manifests:
+        for r in m["rows"]:
+            states[r["state"]] += 1
+            ps = per_source.setdefault(r["source_id"], {s: 0 for s in ROW_STATES})
+            ps[r["state"]] += 1
+            if not r.get("source_row_id"):
+                no_lineage += 1
+            if r["state"] in ("quarantined", "rejected"):
+                reason = r["reason"]
+                by_reason[reason] = by_reason.get(reason, 0) + 1
+                gate = reason.split(":", 1)[0].split("=", 1)[0]
+                by_gate[gate] = by_gate.get(gate, 0) + 1
+    return {
+        "recipe_sha256": sha256_json(recipe),
+        "canonical_v2_leakage_gate": recipe["quarantined_corpora"]["leakage_gate_status"],
+        "manifests": [{"batch_id": m["batch_id"], "manifest_sha256": m["manifest_sha256"]} for m in manifests],
+        "rows_total": sum(states.values()),
+        "by_state": states,
+        "excluded_by_gate": dict(sorted(by_gate.items())),
+        "excluded_by_reason": dict(sorted(by_reason.items())),
+        "per_source": dict(sorted(per_source.items())),
+        "rows_without_lineage": no_lineage,
+        "unprotected_screens": [
+            m["batch_id"] for m in manifests if (m.get("screening") or {}).get("unprotected")
+        ],
+    }

@@ -127,3 +127,25 @@ all raise. Audit fields (benchmark gate count, lineage, overlap with `eval`,
 rows. `content_sha256` is the digest of the batch's sorted (row_id, content
 hash) pairs. Lineage means the row carries `source_row_id`; `fabricated_rows`
 counts rows that intake flagged `fabricated`, so it is only as good as that flag.
+
+## Canonical V2 quarantine (owner hard gate)
+
+The Canonical V2 leakage gate is FAIL. The recipe records this under
+`quarantined_corpora`, and `validate_recipe` rejects any recipe that sets the
+status to anything else or that does not list `canonical_v1` and
+`canonical_v2` as quarantined. The registry does not change, waive or
+re-evaluate the gate. A source is excluded (`quarantined_corpus` gate, apart from
+the benchmark, license and dedup gates) when its id, `derived_from` or
+`corpus_lineage` names a quarantined corpus by id, alias or sha256. A row can
+carry its own `corpus_lineage`, and such a row is quarantined at build time.
+`export-eval` raises if any row traces to a quarantined corpus, even one forced
+to accepted by hand. The V2 files, hashes and pinned plans are never read or written here.
+
+Re-evaluating the gate is a separate job on genuinely corrected data, with
+before/after evidence. If the owner records a pass, the change lands as a new
+recipe version, never as an edit to `v3.0`.
+
+`python -m data.v3 report --recipe R manifests...` writes exact exclusion counts
+by gate, by reason and by source, lineage coverage (`rows_without_lineage`), the
+manifest hashes, and any batch screened with no protected hashes. It counts only
+the rows in the manifests it is given.

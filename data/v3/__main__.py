@@ -129,6 +129,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out")
     p.add_argument("manifest", nargs="+")
 
+    p = sub.add_parser("report", help="exact exclusion counts and lineage over manifests")
+    p.add_argument("--recipe", required=True)
+    p.add_argument("--out")
+    p.add_argument("manifest", nargs="+")
+
     a = ap.parse_args(argv)
     try:
         return _run(a)
@@ -220,6 +225,9 @@ def _run(a: argparse.Namespace) -> int:
     if a.cmd == "select":
         res = G.select(R.load_recipe(a.recipe), R.load_json(a.plan), [_manifest(p) for p in a.manifest])
         _emit(res, a.out)
+        return 0
+    if a.cmd == "report":
+        _emit(G.exclusion_report([_manifest(p) for p in a.manifest], R.load_recipe(a.recipe)), a.out)
         return 0
     if a.cmd == "export-eval":
         roles = dict(x.split("=", 1) for x in a.batch_role)
