@@ -17,10 +17,12 @@ from typing import Any
 
 from model.evaluation.v3_batch.common import (
     BENCHMARK_FAMILY_FLOOR,
+    QUARANTINED_CORPORA,
     SCHEMA_SPEC,
     TASKS,
     TOOL_TAG,
     SpecError,
+    family_hits,
     normalize_family,
     sha256_json,
 )
@@ -113,6 +115,7 @@ class ExperimentSpec:
     benchmark_denylist: tuple[str, ...]
     thresholds: Thresholds = field(default_factory=Thresholds)
     base_registry_batch_id: str = "B0"
+    dev_set_id: str = ""
     dev_set_sha256: str = ""
 
     @property
@@ -158,7 +161,11 @@ class ExperimentSpec:
             "tokenizer": dict(self.tokenizer),
             "evaluation": {
                 "selection_split": "eval",
-                "dev_set_sha256": self.dev_set_sha256,
+                "dev_set": {
+                    "id": self.dev_set_id,
+                    "sha256": self.dev_set_sha256,
+                    "canonical_v2_derived": False,
+                },
                 "permutations": list(self.permutations),
                 "permuted_tasks": list(self.permuted_tasks),
                 "n_bins": self.n_bins,
@@ -300,6 +307,24 @@ def parse_spec(doc: Mapping[str, Any]) -> ExperimentSpec:
         errs.append(
             "evaluation.selection_split must be 'eval': batch selection uses development data only"
         )
+    dev = ev.get("dev_set", {})
+    if not isinstance(dev, dict):
+        dev = {}
+    dev_id, dev_sha = dev.get("id"), dev.get("sha256")
+    if not isinstance(dev_id, str) or not dev_id:
+        errs.append("evaluation.dev_set.id is required: name the V3 development pool")
+    elif family_hits(dev_id, set(QUARANTINED_CORPORA)):
+        errs.append(
+            f"evaluation.dev_set.id {dev_id!r} names a quarantined corpus; "
+            "canonical V2 must not be used in V3 eval"
+        )
+    if not isinstance(dev_sha, str) or len(dev_sha) != 64:
+        errs.append("evaluation.dev_set.sha256 must be a 64-char hex digest")
+    if dev.get("canonical_v2_derived") is not False:
+        errs.append(
+            "evaluation.dev_set.canonical_v2_derived must be explicitly false "
+            "(Canonical V2 is quarantined by the owner's leakage gate)"
+        )
     perms = tuple(ev.get("permutations", ()))
     if not perms or "identity" in perms or len(set(perms)) != len(perms):
         errs.append(
@@ -359,7 +384,8 @@ def parse_spec(doc: Mapping[str, Any]) -> ExperimentSpec:
         benchmark_denylist=deny,
         thresholds=thresholds,
         base_registry_batch_id=str(doc.get("base_registry_batch_id", "B0")),
-        dev_set_sha256=str(ev.get("dev_set_sha256", "")),
+        dev_set_id=str(dev.get("id")),
+        dev_set_sha256=str(dev.get("sha256")),
     )
 
 

@@ -57,6 +57,19 @@ BENCHMARK_FAMILY_FLOOR = (
     "longbench",
 )
 
+# Canonical V2 failed the owner's leakage gate and is quarantined: it must not
+# appear in V3 train, eval or export, and nothing here may relax that.  Names
+# are matched by ``family_hits`` against corpus, family and dev-set ids.  This
+# is a floor; the gate's status is not read or changed by this package.
+QUARANTINED_CORPORA = (
+    "canonicalv2",
+    "canonical",
+    "krinocanonical",
+    "heldout6400",
+    "dev800",
+    "v2",
+)
+
 SCHEMA_SPEC = "krino.v3.batch_eval_spec/1"
 SCHEMA_REGISTRY = "krino.v3.batch_registry/1"
 SCHEMA_MANIFEST = "krino.v3.batch_eval_manifest/1"
@@ -77,6 +90,10 @@ class ContractError(V3BatchError):
 
 class SealedDataError(V3BatchError):
     """A row came from a split this framework must never read."""
+
+
+class QuarantinedDataError(SealedDataError):
+    """A row, batch or dev set derives from a quarantined corpus (canonical V2)."""
 
 
 class IngestError(V3BatchError):

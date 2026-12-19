@@ -58,6 +58,7 @@ def registry_doc(spec_batches=("B1", "B2", "B3", "B4"), **tweak: Any) -> dict[st
                 "tokens": toks,
                 **({"tool_api_rows": sum(rows.values())} if bid == "B4" else {}),
                 "source_families": ["vendor_api_docs", "ops_runbooks"],
+                "quarantine_audit": {"checked": True, "canonical_v2_rows": 0},
                 "benchmark_family_audit": {"checked": True, "benchmark_family_rows": 0},
                 "lineage": {
                     "rows_without_lineage": 0,
@@ -130,6 +131,7 @@ def prediction_rows(
             "item_id": f"{task}-{i}" if not capability else f"tool-{task}-{i}",
             "task": task,
             "split": "eval",
+            "corpus": "v3_dev_pool",
             "perm_id": perm,
             "capability": capability,
             "keys": keys,

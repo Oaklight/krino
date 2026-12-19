@@ -18,11 +18,14 @@ from model.evaluation.gate import Prediction
 from model.evaluation.v3_batch.common import (
     DEV_SPLITS,
     IDENTITY_PERM,
+    QUARANTINED_CORPORA,
     SEALED_SPLITS,
     TASKS,
     TOOL_TAG,
     IngestError,
+    QuarantinedDataError,
     SealedDataError,
+    family_hits,
 )
 
 
@@ -92,12 +95,22 @@ def parse_predictions(
     table = EvalTable()
     errs: list[str] = []
     sealed: list[str] = []
+    quarantined: list[str] = []
     for number, row in _read_jsonl(lines):
         where = f"line {number}"
         split = row.get("split")
         if split not in DEV_SPLITS:
             tag = "sealed" if split in SEALED_SPLITS else "unknown"
             sealed.append(f"{where}: {tag} split {split!r}")
+            continue
+        corpus = row.get("corpus")
+        if not isinstance(corpus, str) or not corpus:
+            errs.append(
+                f"{where}: corpus is required (every eval row names its source corpus)"
+            )
+            continue
+        if family_hits(corpus, set(QUARANTINED_CORPORA)):
+            quarantined.append(f"{where}: corpus {corpus!r} is quarantined")
             continue
         item_id = row.get("item_id")
         if item_id in forbidden_ids:
@@ -168,6 +181,11 @@ def parse_predictions(
             )
             continue
         bucket[pred.item_id] = EvalRow(arm_id, seed, perm_id, capability, pred)
+    if quarantined:
+        raise QuarantinedDataError(
+            f"{len(quarantined)} row(s) from a quarantined corpus, nothing ingested: "
+            + "; ".join(quarantined[:5])
+        )
     if sealed:
         raise SealedDataError(
             f"{len(sealed)} row(s) refused, nothing ingested: " + "; ".join(sealed[:5])

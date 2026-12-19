@@ -7,10 +7,11 @@ Code: `model/evaluation/v3_batch/`. CLI: `python -m model.scripts.v3_batch_eval`
 ## Rules this framework enforces
 
 1. Benchmark families are evaluation-only. A training batch that lists a denylisted family in `source_families`, or whose `benchmark_family_audit` is missing, unchecked or non-zero, makes the registry manifest invalid. A public train split does not change this. The denylist floor is in `common.BENCHMARK_FAMILY_FLOOR` and covers the registry's `benchmark_exclusion.denylist_families`; a spec can add families and cannot remove any. Matching is by whole tokens, so `mmlu_train` and `squad-v2` hit and `research` does not hit `arc`.
-2. Official heldout and test data are never read. Every ingest path accepts the `eval` development split only and refuses the whole file if one row has another split or an id on the sealed-id list. Batch selection uses development data only; the sealed evaluation of a promoted recipe is outside this package.
-3. 20k is a target. `eligible_rows` is the real count, the shortfall is reported in the manifest, and nothing is padded. A shortfall shows up as a repeat factor; an arm that needs more repeats than `max_repeat_factor` is `Investigate`.
-4. Synthetic rows keep source lineage. The registry must attest zero rows without lineage and zero synthetic rows without source lineage.
-5. Tool/API is a tag (`tool_api`), never a task and never part of the 45/30/25 quota. Tool-tagged eval items are excluded from the task metrics and reported as their own slice.
+2. Canonical V2 is quarantined (owner hard gate: its leakage gate is FAIL). Nothing derived from it may be a V3 training batch, a development pool or an export. This package does not read, change or interpret the gate's status; it only refuses V2-derived material. The spec must name a V3 development pool with `evaluation.dev_set.{id, sha256, canonical_v2_derived: false}`; the attestation must be an explicit `false`. Every eval row must carry a `corpus`, and a corpus that names V2 (`canonical`, `v2`, `dev_800`, `heldout_6400`, ...) refuses the whole file. Registry batches must attest `quarantine_audit {checked: true, canonical_v2_rows: 0}`. The existing `dev_800` set is carved from the V2 heldout and therefore cannot serve as the V3 selection split.
+3. Official heldout and test data are never read. Every ingest path accepts the `eval` development split only and refuses the whole file if one row has another split or an id on the sealed-id list. Batch selection uses development data only; the sealed evaluation of a promoted recipe is outside this package.
+4. 20k is a target. `eligible_rows` is the real count, the shortfall is reported in the manifest, and nothing is padded. A shortfall shows up as a repeat factor; an arm that needs more repeats than `max_repeat_factor` is `Investigate`.
+5. Synthetic rows keep source lineage. The registry must attest zero rows without lineage and zero synthetic rows without source lineage.
+6. Tool/API is a tag (`tool_api`), never a task and never part of the 45/30/25 quota. Tool-tagged eval items are excluded from the task metrics and reported as their own slice.
 
 ## Experiment design
 
@@ -78,6 +79,7 @@ The registry emits one JSON document; `registry_contract.py` consumes it and fai
       "tool_api_rows": 0,
       "source_families": ["vendor_api_docs"],
       "benchmark_family_audit": {"checked": true, "benchmark_family_rows": 0},
+      "quarantine_audit": {"checked": true, "canonical_v2_rows": 0},
       "lineage": {"rows_without_lineage": 0, "synthetic_without_source_lineage": 0},
       "fabricated_rows": 0,
       "overlap": {"eval_rows": 0, "protected_eval_rows": 0, "other_batches": {"B0": 0, "B2": 0}}
@@ -100,10 +102,11 @@ python -m model.scripts.v3_batch_eval decide --manifest MANIFEST.json \
     --predictions PRED.jsonl --runs RUNS.jsonl [--sealed-ids IDS.txt] --out REPORT.json
 ```
 
-`plan` is deterministic: same spec, registry and commit give byte-identical output. Prediction rows: `arm_id, seed, item_id, task, split, perm_id, capability, keys, probs, label`. Run records: `arm_id, seed, tokens_seen, optimizer_steps, gpu_seconds, manifest_sha256, peak_mem_gb?`.
+`plan` is deterministic: same spec, registry and commit give byte-identical output. Prediction rows: `arm_id, seed, item_id, task, split, corpus, perm_id, capability, keys, probs, label`. Run records: `arm_id, seed, tokens_seen, optimizer_steps, gpu_seconds, manifest_sha256, peak_mem_gb?`.
 
 ## Limits
 
+- There is no valid V3 development pool yet. One has to be built from independently screened, non-V2 sources, with its own protected-hash screening, before `plan` can name a real `dev_set`. The example spec carries a `PLACEHOLDER` id and an all-zero hash, and `decide` has nothing real to read until that exists.
 - Verified only on synthetic results. How the intervals behave on the real dev set (dev_800, 800 items, clustered) is `未验证`; clustered items make the item bootstrap optimistic, and a cluster-level resample is a follow-up.
 - Default thresholds (`+1.0 pp` gain bar, `-1.0` and `-1.5 pp` guards, ECE `+0.01`, permutation `+2 pp`) are not derived from a power analysis. Set them with `model.evaluation.paired_power` against the real discordance before the first run.
 - The example budget (300 steps of 65,536 tokens) is a placeholder sized so a 20k-row pool at about 400 tokens per row repeats about 3 times.

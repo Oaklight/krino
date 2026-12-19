@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from model.evaluation.v3_batch.common import (
+    QUARANTINED_CORPORA,
     SCHEMA_REGISTRY,
     TASKS,
     TOOL_TAG,
@@ -114,6 +115,16 @@ def _check_batch(
         errs.append(f"{pre}: benchmark_family_audit.checked must be true")
     elif audit.get("benchmark_family_rows") != 0:
         errs.append(f"{pre}: benchmark_family_audit.benchmark_family_rows must be 0")
+
+    quarantine = raw.get("quarantine_audit")
+    if not isinstance(quarantine, dict) or quarantine.get("checked") is not True:
+        errs.append(f"{pre}: quarantine_audit.checked must be true")
+    elif quarantine.get("canonical_v2_rows") != 0:
+        errs.append(f"{pre}: quarantine_audit.canonical_v2_rows must be 0")
+    if isinstance(families, list):
+        q = sorted({f for f in families if family_hits(f, set(QUARANTINED_CORPORA))})
+        if q:
+            errs.append(f"{pre}: quarantined corpus in training batch: {q}")
 
     lineage = raw.get("lineage")
     if not isinstance(lineage, dict):
