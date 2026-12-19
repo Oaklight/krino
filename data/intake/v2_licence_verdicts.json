@@ -1,0 +1,28 @@
+{
+ "schema": "krino-v2-licence-verdicts/v1",
+ "note": "Evidence-backed verdicts per V2 licence group. A group listed here overrides data/licence_manifest.json. status=pending_owner rows are screened and staged but never accepted.",
+ "checked_on": "2026-12-19",
+ "groups": {
+  "project": {
+   "verdict": "restrictive",
+   "status": "verified",
+   "rows_v2": 8759,
+   "evidence": [
+    "per-row: families files carry _seeded=false for exactly the 9 domains spatial_reasoning, product_categorization, education_assessment, safety_moderation, game_strategy, navigation_planning, resource_management, sequential_action, multi_agent_coordination (checked on the CPU host, 1,792 families); the other 14 domains are _seeded=true",
+    "design-level only: data/benchmarks/synthetic/README_en.md says pure-generation domains are LLM-generated, base families by Claude Sonnet, variants by GPT-4.1, validation by Gemini Flash; defaults in data/synthetic.py",
+    "not recorded per row: no model field in families, variants or label files; the generator actually used per row is unconfirmed",
+    "provider output terms fetched 2026-12-19 by the registry session (page hashes in data/v3/evidence/license_evidence.v2_salvage.json on its branch): Anthropic Commercial Terms bar using the Services to build a competing product or service, including to train competing AI models; OpenAI terms bar using Output to develop models that compete with OpenAI. Whether a research model is 'competing' is the owner's call, so the rows are staged with verdict restrictive, never accepted by intake"
+   ],
+   "needed": "owner decision: include or exclude restrictive group `project` (8,759 V2 rows) by one flag",
+   "stage_for_owner": true
+  },
+  "typed_decisions": {
+   "verdict": "restrictive",
+   "status": "verified",
+   "rows_v2": 148,
+   "evidence": [
+    "https://huggingface.co/datasets/LocalLLaMA/typed-decisions card tags benchmark:official and benchmark:eval-yaml, train and test configs; licence apache-2.0 on the card; treated as a benchmark family and excluded from training"
+   ]
+  }
+ }
+}

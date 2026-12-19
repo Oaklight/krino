@@ -54,8 +54,22 @@ def _licence_group(item: dict[str, Any]) -> str:
     return licence_group(item)
 
 
-def load_licence_manifest(path: Path | None = None) -> dict[str, Any]:
-    return json.loads((path or ROOT / "data" / "licence_manifest.json").read_text())
+VERDICTS_PATH = Path(__file__).with_name("v2_licence_verdicts.json")
+
+
+def load_licence_manifest(path: Path | None = None, verdicts_path: Path | None = None) -> dict[str, Any]:
+    """Licence manifest with evidence-backed per-group overrides applied.
+
+    A group in ``v2_licence_verdicts.json`` replaces the manifest entry.
+    ``pending_owner`` groups are screened and staged but never accepted.
+    """
+    m = json.loads((path or ROOT / "data" / "licence_manifest.json").read_text())
+    vp = verdicts_path or VERDICTS_PATH
+    over = json.loads(vp.read_text())["groups"] if vp.exists() else {}
+    for g, e in over.items():
+        keep = [STRICT_BUILD] if e["verdict"] == "permissive" and e["status"] == "verified" else []
+        m["groups"][g] = {"verdict": e["verdict"], "status": e["status"], "stage_for_owner": bool(e.get("stage_for_owner")), "included_in": keep, "note": "; ".join(e["evidence"])[:400]}
+    return m
 
 
 def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any]) -> str | None:
@@ -79,12 +93,17 @@ def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences:
         return "legacy_eval_split"
     if group in EVAL_REFERENCE_GROUPS:
         return "eval_reference_source"
+    if item.get("source") == "synthetic" and group != "project":
+        # Seeded domains draw real benchmark states; derivatives inherit the seed's family.
+        return f"benchmark_family:{group}"
     fams = match_families(group, str(item.get("source")), item["id"].split("-")[0])
     if fams:
-        return "benchmark_family"
+        return "benchmark_family:" + ",".join(sorted(fams))
     entry = licences["groups"].get(group)
     if entry is None:
         return "licence_unclassified"
+    if entry.get("stage_for_owner"):
+        return None  # screened and staged for the owner's include/exclude decision; never accepted here
     if STRICT_BUILD not in entry["included_in"]:
         return f"licence_{entry['verdict']}"
     return None
@@ -151,6 +170,7 @@ def migrate(
     seed: int = 0,
     sample_stride: int = 1,
     licence_path: Path | None = None,
+    verdicts_path: Path | None = None,
     pinned_v2_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Run the pilot or full migration. V2 is opened read-only and never written.
@@ -159,7 +179,7 @@ def migrate(
     pilot); the manifest records that the input is a sample.
     """
     heldout = heldout_ids or set()
-    licences = load_licence_manifest(licence_path)
+    licences = load_licence_manifest(licence_path, verdicts_path)
     raw = Path(v2_path).read_bytes()
     actual = hashlib.sha256(raw).hexdigest()
     pinned = pinned_v2_sha256 or json.loads(FREEZE_PATH.read_text())["canonical_v2"]["sha256"]
@@ -187,7 +207,7 @@ def migrate(
         base["licence_group"] = group
         why = policy_reason(item, group, heldout, licences)
         if why:
-            rejected[(why, qtype)] += 1
+            rejected[(why.split(":")[0], qtype)] += 1
             ledger.append({**base, "new_id": None, "disposition": "rejected", "reason": why})
             if why in ("legacy_eval_split", "heldout_protected") and isinstance(item.get("question"), dict):
                 protected_legacy.append({"id": iid, "state": normalise_text(item["state"]), "question": item["question"], "label": item.get("label")})
@@ -274,7 +294,12 @@ def migrate(
     passed = all(g["passed"] for g in gates.values())
     out_dir.mkdir(parents=True, exist_ok=True)
     ledger_sha = _write_jsonl(out_dir / "migration_ledger.jsonl", ledger)
-    cand_dir = out_dir / ("batch" if passed and is_pinned else "candidate")
+    pending_groups = sorted({g for g in {m["source_family"] for m in meta_out} if licences["groups"][g].get("stage_for_owner")})
+    if pending_groups:
+        tier = "staged_owner_decision"
+    else:
+        tier = "batch" if passed and is_pinned else "candidate"
+    cand_dir = out_dir / tier
     cand_dir.mkdir(exist_ok=True)
     shas = {
         "rows.jsonl": _write_jsonl(cand_dir / "rows.jsonl", rows_out),
@@ -303,6 +328,8 @@ def migrate(
     manifest = {
         "schema": "krino-v3-intake/v1",
         "mode": "v2_migration",
+        "output_tier": tier,
+        "licence_pending_groups": pending_groups,
         "seed": seed,
         "files_sha256": shas,
         "migration_ledger_sha256": ledger_sha,
@@ -313,7 +340,7 @@ def migrate(
         "rows_written": len(rows_out),
         "rows_by_type": dict(counts),
         "rows_by_source": dict(Counter(m["source"] for m in meta_out)),
-        "retained_toward_target": {k: counts.get(k, 0) for k in TARGET_MIX} if (passed and is_pinned) else {k: 0 for k in TARGET_MIX},
+        "retained_toward_target": {k: counts.get(k, 0) for k in TARGET_MIX} if (passed and is_pinned and not pending_groups) else {k: 0 for k in TARGET_MIX},
         "rejected_by_reason_and_type": by(rejected),
         "quarantined_by_reason_and_type": by(quarantined),
         "totals": {"rows_read": n_read, "eligible_written": len(rows_out), "rejected": sum(rejected.values()), "quarantined": sum(quarantined.values())},

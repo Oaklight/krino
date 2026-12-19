@@ -20,8 +20,8 @@ def ch(i, src="synthetic", rid=None, split="train", state=None, label="B", opts=
             "question": {"type": "choice", "instructions": instr, "criteria": opts}, "label": label, "source": src, "split": split, **kw}
 
 
-def noul(i, src="typed_decisions", rid=None, split="train", **kw):
-    return {"id": rid or f"typed-{i}", "state": f"Ticket {i} reports a duplicate charge on invoice {i * 29}.", "question": {"type": "noul", "instructions": "Is this a billing issue?"}, "label": True, "source": src, "split": split, **kw}
+def noul(i, src="synthetic", rid=None, split="train", **kw):
+    return {"id": rid or f"synthetic-resource_management-{200 + i:04d}-noul", "state": f"Ticket {i} reports a duplicate charge on invoice {i * 29}.", "question": {"type": "noul", "instructions": "Is this a billing issue?"}, "label": True, "source": src, "split": split, **kw}
 
 
 def build_v2(tmp_path):
@@ -30,6 +30,7 @@ def build_v2(tmp_path):
     rows += [{"id": "synthetic-resource_management-0100-score", "state": "Customer asks politely for a refund of order 1182.", "question": {"type": "score", "instructions": "Rate the urgency.", "criteria": ["none", "low", "mid", "high", "urgent", "critical"]}, "label": 3.0, "source": "synthetic", "split": "train"}]
     rows += [ch(50, src="arc", rid="arc-arc-easy-train-1"), ch(51, src="mmlu", rid="mmlu-1")]
     rows += [noul(9, src="openjev_authored144", rid="authored144-9")]
+    rows += [noul(10, src="typed_decisions", rid="typed-10")]
     rows += [ch(52, src="apigen", rid="apigen-1")]
     rows += [{**ch(53), "id": "synthetic-resource_management-0300-t", "provenance": "teacher"}]
     rows += [{**ch(54), "id": "synthetic-resource_management-0301-abstain-x", "answerable": False, "reason": "insufficient"}]
@@ -48,13 +49,13 @@ def build_v2(tmp_path):
 
 def run(tmp_path, **kw):
     p, sha = build_v2(tmp_path)
-    return migrate_v2.migrate(p, tmp_path / "out", heldout_ids={"synthetic-resource_management-0303-held"}, pinned_v2_sha256=sha, seed=2, **kw), sha
+    return migrate_v2.migrate(p, tmp_path / "out", verdicts_path=tmp_path / "none.json", heldout_ids={"synthetic-resource_management-0303-held"}, pinned_v2_sha256=sha, seed=2, **kw), sha
 
 
 def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
     m, _ = run(tmp_path)
     rej, q = m["rejected_by_reason_and_type"], m["quarantined_by_reason_and_type"]
-    assert rej["benchmark_family"] == {"choice": 2}
+    assert rej["benchmark_family"] == {"choice": 2, "noul": 1}
     assert rej["eval_reference_source"] == {"noul": 1}
     assert rej["licence_restrictive"] == {"choice": 1}
     assert rej["teacher_label_not_hard"] == {"choice": 1}
@@ -65,7 +66,7 @@ def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
     assert q["exact_duplicate"] == {"choice": 1} and q["pii"] == {"choice": 1}
     assert q["leakage_exact_content"] == {"choice": 1}
     t = m["totals"]
-    assert t["rows_read"] == t["eligible_written"] + t["rejected"] + t["quarantined"] == 24
+    assert t["rows_read"] == t["eligible_written"] + t["rejected"] + t["quarantined"] == 25
     assert m["gates"]["ledger_balance"]["passed"] and m["gates_passed"]
     assert m["rows_by_type"] == {"choice": 7, "noul": 3, "score": 1} and t["eligible_written"] == 11
 
@@ -73,7 +74,7 @@ def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
 def test_ledger_keeps_old_new_ids_hashes_and_reasons(tmp_path):
     m, sha = run(tmp_path)
     led = [json.loads(x) for x in (tmp_path / "out" / "migration_ledger.jsonl").read_text().splitlines()]
-    assert len(led) == 24 and all(e["old_row_sha256"] and e["old_id"] for e in led)
+    assert len(led) == 25 and all(e["old_row_sha256"] and e["old_id"] for e in led)
     done = [e for e in led if e["disposition"] == "eligible"]
     assert all(e["new_id"].startswith("v3m-") for e in done) and all(e["new_id"] is None for e in led if e["disposition"] != "eligible")
     assert m["v2"]["path_sha256"] == sha and m["v2"]["is_pinned_file"]
@@ -108,15 +109,15 @@ def test_template_root_shares_one_cluster(tmp_path):
 def test_unpinned_full_file_refused_and_sample_never_writes_batch(tmp_path):
     p, _ = build_v2(tmp_path)
     with pytest.raises(IntakeRefused):
-        migrate_v2.migrate(p, tmp_path / "o1", pinned_v2_sha256="0" * 64)
-    m = migrate_v2.migrate(p, tmp_path / "o2", pinned_v2_sha256="0" * 64, sample_stride=2)
+        migrate_v2.migrate(p, tmp_path / "o1", verdicts_path=tmp_path / "none.json", pinned_v2_sha256="0" * 64)
+    m = migrate_v2.migrate(p, tmp_path / "o2", verdicts_path=tmp_path / "none.json", pinned_v2_sha256="0" * 64, sample_stride=2)
     assert (tmp_path / "o2" / "candidate").is_dir() and not (tmp_path / "o2" / "batch").exists()
     assert m["v2"]["is_pinned_file"] is False and sum(m["retained_toward_target"].values()) == 0
 
 
 def test_v2_bytes_are_not_modified(tmp_path):
     p, sha = build_v2(tmp_path)
-    migrate_v2.migrate(p, tmp_path / "o", pinned_v2_sha256=sha)
+    migrate_v2.migrate(p, tmp_path / "o", verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha)
     assert hashlib.sha256(p.read_bytes()).hexdigest() == sha
 
 
@@ -126,6 +127,29 @@ def test_shared_template_phrase_with_a_legacy_test_row_is_quarantined_not_waived
     p = tmp_path / "v2.jsonl"
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))
     sha = hashlib.sha256(p.read_bytes()).hexdigest()
-    m = migrate_v2.migrate(p, tmp_path / "o", pinned_v2_sha256=sha)
+    m = migrate_v2.migrate(p, tmp_path / "o", verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha)
     assert m["rows_written"] == 0 and any(k.startswith("leakage_shingle8") for k in m["quarantined_by_reason_and_type"])
     assert m["gates"]["train_eval_leakage"]["passed"] is True  # nothing leaked into the output
+
+
+def test_seeded_synthetic_domains_excluded_by_lineage_and_project_staged_as_restrictive(tmp_path):
+    seeded = {**ch(60), "id": "synthetic-scientific_reasoning-0001-base"}  # seed source: arc
+    seeded2 = {**ch(61), "id": "synthetic-medical_triage-0002-base", "state": "Patient 61 presents with a mild fever and a clear chest x ray today."}
+    p = tmp_path / "v2.jsonl"
+    p.write_text("".join(json.dumps(r) + "\n" for r in [ch(1), ch(2), seeded, seeded2, noul(1), noul(2, src="typed_decisions", rid="typed-2")]))
+    sha = hashlib.sha256(p.read_bytes()).hexdigest()
+    m = migrate_v2.migrate(p, tmp_path / "o", pinned_v2_sha256=sha)  # real verdict file: project=restrictive, typed_decisions=restrictive+benchmark
+    assert m["rejected_by_reason_and_type"]["benchmark_family"]["choice"] == 2  # arc, mednli seeds
+    assert m["output_tier"] == "staged_owner_decision" and (tmp_path / "o" / "staged_owner_decision").is_dir()
+    assert not (tmp_path / "o" / "batch").exists() and sum(m["retained_toward_target"].values()) == 0
+    meta = [json.loads(x) for x in (tmp_path / "o" / "staged_owner_decision" / "meta.jsonl").read_text().splitlines()]
+    assert meta and {x["license_status"] for x in meta} == {"restrictive"}
+    assert m["rejected_by_reason_and_type"]["benchmark_family"]["noul"] == 1  # typed_decisions: benchmark:official on its card
+
+
+def test_denylist_file_equals_registry_list():
+    from data.intake.families import REGISTRY_DENYLIST, match_families
+
+    assert json.load(open("data/intake/benchmark_families.json")) == REGISTRY_DENYLIST
+    for name in ("MedNLI", "ContractNLI", "CodeSearchNet", "2WikiMultihopQA", "2Wiki", "TypedDecisions", "MuSiQue", "STS-B"):
+        assert match_families(name), name

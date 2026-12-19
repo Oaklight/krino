@@ -42,6 +42,10 @@ BENCHMARK_FAMILIES: dict[str, tuple[str, ...]] = {
     "banking77": ("banking77",),
     "clinc": ("clinc", "clincoos"),
     "contractnli": ("contractnli",),
+    "typed_decisions": ("typeddecisions",),
+    "codesearchnet": ("codesearchnet", "codesearch"),
+    "musique": ("musique",),
+    "twowiki": ("2wiki", "2wikimultihopqa", "twowikimultihopqa"),
     "jevbench": ("jevbench",),
     "openjev": ("openjev",),
     "canonical_v2": ("canonicalv2", "canonicalv1", "canonicalcorpus"),
@@ -103,6 +107,15 @@ def check_sources(
     return {"gate": "benchmark_family", "passed": not failures, "failures": failures}
 
 
+# The registry recipe's denylist, verbatim (recipe v3.2). benchmark_families.json must equal it.
+REGISTRY_DENYLIST = [
+    "ARC", "MMLU", "BoolQ", "RACE", "FEVER", "HellaSwag", "PIQA", "CommonsenseQA", "GLUE", "STS-B", "SQuAD", "BEIR", "BFCL",
+    "ANLI", "MNLI", "SST", "Winogrande", "MultiRC", "LogiQA", "SWAG", "TabFact", "AGNews", "Banking77", "Yelp", "HotpotQA",
+    "LongBench", "JevBench", "CLINC", "SST2", "SST5", "MedNLI", "ContractNLI", "CodeSearchNet", "2WikiMultihopQA", "2Wiki",
+    "TypedDecisions", "MuSiQue",
+]
+
+
 def families_list() -> list[str]:
-    """Flat sorted list of family names, as written to benchmark_families.json."""
-    return sorted(BENCHMARK_FAMILIES)
+    """Flat family-name list written to benchmark_families.json (the registry's list)."""
+    return list(REGISTRY_DENYLIST)
