@@ -223,3 +223,28 @@ Every arm fails the hard gates at every K>=8 cell with n=100 and >=23 orders, so
 ### Next (`未开始`)
 
 Enumerate all orders for K<=4; K=2 via nested subsets; rerun K=64/128/255/256 at n=100 with hard and long candidates; fix the null-item pool and rerun the prior decomposition; train a candidate-wise tree-mask arm with balanced slots and the consistency loss, and gate it with this same battery.
+
+## 9. Trained arms, smoke only (V3 rows, producer gate only)
+
+**Status:** `已完成` for the 4 arms x K=8/32/64/256 cells below; every number is **smoke**. The 477 four-option V3 choice rows passed only the producer's own gate (`accepted: false`, empty `checks`); the independent leakage report does not exist, so the loader forced smoke mode (`leakage_gate: UNVERIFIED`). Do not quote these as a result. Code `11c81c2`, local only. Artifacts: `results/position_bias/trained_smoke_v3/<arm>/{result.json,train_log.jsonl,gate_k*.json}`; the LoRA adapters are on the GPU host only (5.3 MB each, not committed).
+
+**Setup.** Qwen3-Reranker-0.6B retained head; LoRA rank 16, alpha 32, last 8 blocks, q/k/v/o; 200 steps x 4 items, lr 1e-4, seed 42; same plan for every arm (`plan_sha256` `c7d91d5e4fad…` in each `result.json`). Per item: K in {8,16,32,64}, half hard and half random distractors, two orders (one with gold at a balanced random slot), loss = symmetric CE + 0.5 x generalised JS. Split by cluster; 16 producer-dev rows are test-only. Gate: n=100 items, 6 random orders + battery, native control on the same items, bf16.
+
+| arm | K | acc [95% CI] | native acc | top-1 flip | slot TV | primacy gap | hard gates failed |
+|---|---|---|---|---|---|---|---|
+| cand_tree | 8 | .198 [.138, .271] | .370 | .166 | .045 | -.010 | G1, G6 |
+| cand_tree | 32 | .191 [.129, .248] | .352 | .204 | .074 | -.014 | G1, G6 |
+| cand_tree | 64 | .265 [.189, .355] | .343 | .163 | .049 | +.010 | G1 |
+| cand_tree | 256 | .264 [.188, .350] | .295 | .199 | .082 | +.013 | G1 |
+| panel2 | 8 / 32 / 64 / 256 | .345 / .282 / .199 / .084 | .36 / .35 / .34 / .29 | .56 / .64 / .83 / .97 | .10 / .09 / .15 / .74 | -.10 / -.10 / -.08 / +.40 | 7 to 11 each |
+| chain | 8 / 32 / 64 / 256 | .225 / .236 / .233 / .186 | .37 / .37 / .35 / .32 | .73 / .68 / .74 / .82 | .18 / .12 / .10 / .14 | -.18 / -.25 / -.24 / -.20 | 9 to 10 each |
+| marker_causal | 8 / 32 / 64 / 256 | .297 / .298 / .278 / .265 | .36 / .36 / .35 / .32 | .61 / .61 / .60 / .62 | .07 / .09 / .06 / .15 | -.04 / -.18 / -.18 / -.20 | 4 to 9 each |
+
+**Readings (smoke, n=100 per cell).**
+1. Training did not make the causal arms order-robust: chain, panel2 and marker flip the top-1 in 56-97% of order pairs at every K, all above the 0.10 gate.
+2. cand_tree is the only arm with flip near the gate (0.16-0.20) and the only one with flat slot histograms and no primacy gap. Its earlier fp32 check gave flip 0.000, so the remaining flip is probably bf16 noise on near-tied scores; that is `未验证` for the trained adapter (no fp32 rerun yet).
+3. cand_tree accuracy is below native at K=8 and K=32 (vacuity gate fails) and within the CI of native at K=64 and K=256. Chain and marker accuracy sit below native at every K.
+4. Panel2 at K=256 collapses (acc .084, slot TV .74), the same as the frozen arm.
+5. The chain and marker primacy gaps are negative: gold is less often ranked first when it is displayed first. Reading that as a position effect is `未确认`; with 4 base options and easy distractors it may also reflect the training mix.
+
+**Not established.** Nothing here supports a K=256 GO or STOP verdict for any trained arm: the data are four-option items with easy distractors, 200 steps, one seed, and the manifest is unverified. A real run needs a larger batch that passes the independent leakage gate, 2+ seeds, an fp32 cand_tree rerun, and the content-null prior decomposition.
