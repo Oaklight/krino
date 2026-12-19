@@ -867,6 +867,29 @@ def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
     return counts, per_item, bins, bin_sources
 
 
+def dispatch_loss(mode, q_type, alpha, route_kl_types, soft_fn, gold_fn):
+    """Select the per-row training loss for ``--loss-mode``.
+
+    Args:
+        mode: One of ``ce``, ``kl``, ``hybrid`` or ``route``.
+        q_type: The row's question type.
+        alpha: Gold weight under ``hybrid``.
+        route_kl_types: Types that take teacher KL under ``route``.
+        soft_fn: Zero-argument callable returning the teacher KL loss.
+        gold_fn: Zero-argument callable returning the gold loss.
+
+    Returns:
+        The loss for the row. A callable that is not needed is not called.
+    """
+    if mode == "ce":
+        return gold_fn()
+    if mode == "kl":
+        return soft_fn()
+    if mode == "route":
+        return soft_fn() if q_type in route_kl_types else gold_fn()
+    return alpha * gold_fn() + (1.0 - alpha) * soft_fn()
+
+
 def teacher_kl(values, probs):
     """KL(teacher || model) over one row's K option logits.
 
@@ -1314,7 +1337,12 @@ def main() -> int:
     )
     parser.add_argument("--teacher-targets-sha256", default=None)
     parser.add_argument(
-        "--loss-mode", choices=["ce", "kl", "hybrid"], default="ce",
+        "--route-kl-types", default="choice",
+        help="comma-separated question types trained with teacher KL under "
+             "--loss-mode route; the other types keep the gold loss",
+    )
+    parser.add_argument(
+        "--loss-mode", choices=["ce", "kl", "hybrid", "route"], default="ce",
         help="ce: gold cross-entropy (shipped); kl: KL to the teacher; "
              "hybrid: alpha * gold + (1 - alpha) * KL",
     )
@@ -1551,6 +1579,9 @@ def main() -> int:
     teacher_targets, teacher_targets_sha = None, None
     if args.loss_mode != "ce" and args.teacher_targets is None:
         raise SystemExit(f"--loss-mode {args.loss_mode} needs --teacher-targets")
+    args.route_kl_types = {t for t in args.route_kl_types.split(",") if t}
+    if not args.route_kl_types <= {"choice", "noul", "score"}:
+        raise SystemExit("--route-kl-types must name choice, noul or score")
     if not 0.0 <= args.hybrid_alpha <= 1.0:
         raise SystemExit("--hybrid-alpha must be in [0, 1]")
     if args.teacher_targets is not None:
@@ -1763,16 +1794,13 @@ def main() -> int:
               f"in {prewarm_seconds:.2f}s", flush=True)
 
     def row_loss(row, values):
-        if args.loss_mode != "ce":
-            if row.teacher is None:
-                raise SystemExit(f"--loss-mode {args.loss_mode}: row "
-                                 f"{row.row_id} has no teacher target")
-            soft = teacher_kl(values, row.teacher)
-            if args.loss_mode == "kl":
-                return soft
-            return (args.hybrid_alpha * gold_row_loss(row, values)
-                    + (1.0 - args.hybrid_alpha) * soft)
-        return gold_row_loss(row, values)
+        if args.loss_mode != "ce" and row.teacher is None:
+            raise SystemExit(f"--loss-mode {args.loss_mode}: row "
+                             f"{row.row_id} has no teacher target")
+        return dispatch_loss(
+            args.loss_mode, row.q_type, args.hybrid_alpha, args.route_kl_types,
+            lambda: teacher_kl(values, row.teacher),
+            lambda: gold_row_loss(row, values))
 
     def gold_row_loss(row, values):
         # Only score rows take an alternative target or loss; choice and noul
@@ -2801,6 +2829,7 @@ def main() -> int:
                    "targets": list(args.lora_targets)},
                "split_field": split_field, "noul_gold": args.noul_gold,
                "loss_mode": args.loss_mode, "hybrid_alpha": args.hybrid_alpha,
+               "route_kl_types": sorted(args.route_kl_types),
                "teacher_targets_sha256": teacher_targets_sha,
                "plan_unpermuted_noul": args.plan_unpermuted_noul,
                "masked_rows": masked, "epochs": args.epochs,

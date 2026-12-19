@@ -52,3 +52,22 @@ def test_build_rows_attaches_teacher_and_checks_length():
     assert rows[0].teacher is None
     with pytest.raises(ValueError):
         build_rows(data, noul_gold="role", teacher_targets={"corpus:r-0": [0.5, 0.5]})
+
+
+def test_dispatch_route_sends_types_to_the_right_loss():
+    from model.scripts.train_panel2_lora import dispatch_loss
+
+    soft, gold = (lambda: "soft"), (lambda: "gold")
+    kinds = {"choice"}
+    assert dispatch_loss("route", "choice", 0.5, kinds, soft, gold) == "soft"
+    assert dispatch_loss("route", "noul", 0.5, kinds, soft, gold) == "gold"
+    assert dispatch_loss("route", "score", 0.5, kinds, soft, gold) == "gold"
+    assert dispatch_loss("ce", "choice", 0.5, kinds, soft, gold) == "gold"
+    assert dispatch_loss("kl", "noul", 0.5, kinds, soft, gold) == "soft"
+
+
+def test_dispatch_hybrid_mixes_by_alpha():
+    from model.scripts.train_panel2_lora import dispatch_loss
+
+    out = dispatch_loss("hybrid", "choice", 0.25, set(), lambda: 4.0, lambda: 8.0)
+    assert out == pytest.approx(0.25 * 8.0 + 0.75 * 4.0)
