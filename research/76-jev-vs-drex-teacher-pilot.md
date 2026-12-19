@@ -1,5 +1,7 @@
 # 76 — Saved Jev scores vs self-hosted Drex v2.0: bounded teacher pilot — 2026-12-18
 
+> **Correction (2026-12-19, see note 77):** every "Drex" result here is the self-hosted **free** deployment (gateway alias `drex-v2.0-free`, which reports its own id as `drex-v2.0`). The commercial model (alias `drex-v2.0`, reports `drex-max-v2`) was not queried. The pilot's conclusions apply to free Drex v2.0 Q4_K_M only.
+
 **Status:** `已完成` for the pilot run (240 rows, 340 requests, 0 errors) and the
 comparison. `已验证`: offline tests (`tests/test_drex_pilot.py`, 9 pass); live smoke
 (20 rows, 27 requests, 0 errors) before the full run. The conclusion is `未确认`
