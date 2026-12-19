@@ -161,10 +161,10 @@ def option_of(suffix: str) -> str:
 
 class Row:
     __slots__ = ("row_id", "split", "q_type", "state", "instructions", "texts",
-                 "gold", "codes", "source")
+                 "gold", "codes", "source", "teacher")
 
     def __init__(self, row_id, split, q_type, state, instructions, texts, gold,
-                 codes, source):
+                 codes, source, teacher=None):
         self.row_id = row_id
         self.split = split
         self.q_type = q_type
@@ -174,6 +174,10 @@ class Row:
         self.gold = gold
         self.codes = codes
         self.source = source
+        # Teacher distribution over this row's presented options (same order as
+        # ``texts``), or None. Present only when the plan carries
+        # ``teacher_target`` (see annotate_plan_teacher.py).
+        self.teacher = teacher
 
 
 def source_class(row_id: str) -> str:
@@ -745,8 +749,18 @@ def build_rows(data: bytes, noul_gold: str = "position",
                 gold = golds[0]
         codes = list(CODES[: len(texts)])
         split = first.get("internal_split") or first.get("split") or "train"
+        teacher = first.get("teacher_target")
+        if teacher is not None:
+            teacher = [float(x) for x in teacher]
+            if (len(teacher) != len(texts) or min(teacher) < 0
+                    or abs(sum(teacher) - 1.0) > 1e-3):
+                raise ValueError(
+                    f"row {row_id!r} teacher_target is not a distribution over "
+                    f"its {len(texts)} options"
+                )
         rows.append(Row(row_id, split, q_type, state,
-                        instructions, texts, gold, codes, source_class(row_id)))
+                        instructions, texts, gold, codes, source_class(row_id),
+                        teacher))
     return rows, split_field, masked
 
 
@@ -782,7 +796,7 @@ def code_logits(model, tokenizer, prompt: str, code_ids, device) -> list[float]:
 
 
 def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
-             sync_rows=None, dummy_row=None):
+             sync_rows=None, dummy_row=None, collect=None):
     """Accuracy and calibration bins per row, natural-order index chosen.
 
     ``sync_rows`` pads the number of model forwards to the global maximum on
@@ -851,6 +865,10 @@ def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
                 cell[0] += int(ok)
                 cell[1] += 1
             per_item.append([row.row_id, int(ok), row.q_type, row.source])
+            if collect is not None:
+                collect.append({"row_id": row.row_id, "q_type": row.q_type,
+                                "source": row.source, "gold": row.gold,
+                                "logits": [float(v) for v in values]})
     model.train()
     return counts, per_item, bins, bin_sources
 
@@ -879,6 +897,33 @@ def target_loss(values, gold: int, mode: str, tau: float = 1.0):
         target = target / target.sum()
         return -(target * torch.log_softmax(values, dim=0)).sum()
     raise ValueError(f"unknown score target {mode!r}")
+
+
+def teacher_kl(values, teacher):
+    """KL(teacher || softmax(values)) over one row's code logits."""
+    target = torch.as_tensor(teacher, dtype=torch.float32, device=values.device)
+    log_p = torch.log_softmax(values.float(), dim=0)
+    return torch.sum(target * (torch.log(target.clamp_min(1e-6)) - log_p))
+
+
+def blend_target(gold_loss, values, row, mode: str, weight: float):
+    """Apply ``--target-mode`` to one row.
+
+    ``gold`` is the shipped loss unchanged. ``teacher`` replaces it with the KL
+    to the row's teacher distribution. ``hybrid`` is
+    ``(1 - weight) * gold_loss + weight * KL``. A row with no teacher target
+    under ``teacher``/``hybrid`` is an error, not a silent fallback: the arms
+    must train on the same targets for the same rows.
+    """
+    if mode == "gold":
+        return gold_loss
+    if row.teacher is None:
+        raise ValueError(f"row {row.row_id!r} has no teacher_target under "
+                         f"--target-mode {mode}")
+    kl = teacher_kl(values, row.teacher)
+    if mode == "teacher":
+        return kl
+    return (1.0 - weight) * gold_loss + weight * kl
 
 
 def score_loss(values, gold: int, loss: str, cramer_weight: float | None,
@@ -1166,6 +1211,30 @@ def main() -> int:
             "weights at that step are saved too, so a longer run produces a "
             "curve and its best point can be kept rather than the last"
         ),
+    )
+    parser.add_argument(
+        "--target-mode",
+        choices=["gold", "teacher", "hybrid"],
+        default="gold",
+        help=(
+            "training target for every row type: gold is the shipped one-hot "
+            "(score rows still follow --score-target/--score-loss); teacher is "
+            "KL to the plan's teacher_target; hybrid mixes the two with "
+            "--teacher-weight. teacher/hybrid need a teacher_target on every "
+            "train row"
+        ),
+    )
+    parser.add_argument(
+        "--teacher-weight",
+        type=float,
+        default=0.5,
+        help="hybrid weight on the teacher KL; the gold term gets 1 - weight",
+    )
+    parser.add_argument(
+        "--dump-val-predictions",
+        type=Path,
+        default=None,
+        help="write the final validation code logits per row (world 1 only)",
     )
     parser.add_argument(
         "--score-target",
@@ -1518,6 +1587,17 @@ def main() -> int:
     )
     train_rows = [r for r in rows if r.split == "train"]
     val_rows = [r for r in rows if r.split == "val"]
+    if args.target_mode != "gold":
+        missing = [r.row_id for r in train_rows if r.teacher is None]
+        if missing:
+            raise SystemExit(
+                f"--target-mode {args.target_mode} needs a teacher_target on every "
+                f"train row; {len(missing)} lack one (first {missing[0]!r})"
+            )
+    if args.dump_val_predictions is not None and args.world != 1:
+        raise SystemExit("--dump-val-predictions supports --world 1 only")
+    if not 0.0 <= args.teacher_weight <= 1.0:
+        raise SystemExit("--teacher-weight must be in [0, 1]")
     eval_plan_sha = None
     if args.eval_plan is not None:
         eval_rows, eval_split_field, _, eval_plan_sha = load_plan_rows(
@@ -1714,10 +1794,13 @@ def main() -> int:
         # Only score rows take an alternative target or loss; choice and noul
         # rows keep the shipped one-hot cross-entropy whatever the flags say.
         if row.q_type == "score":
-            return score_loss(values, row.gold, args.score_loss,
-                              args.score_cramer_weight, args.score_target,
-                              args.score_target_tau)
-        return target_loss(values, row.gold, "onehot")
+            gold_term = score_loss(values, row.gold, args.score_loss,
+                                   args.score_cramer_weight, args.score_target,
+                                   args.score_target_tau)
+        else:
+            gold_term = target_loss(values, row.gold, "onehot")
+        return blend_target(gold_term, values, row, args.target_mode,
+                            args.teacher_weight)
 
     # The token count each row presented, cached from the mask of the encode
     # that fed its forward. Filled in loss_of because the plain path encodes
@@ -2621,6 +2704,13 @@ def main() -> int:
 
     # Validation on the same stride the periodic checkpoints scored.
     counts, per_item, ece_bins, bin_sources = synced_evaluate()
+    if args.dump_val_predictions is not None:
+        dump = []
+        evaluate(model, tokenizer, val_shard, code_ids, device, collect=dump)
+        args.dump_val_predictions.parent.mkdir(parents=True, exist_ok=True)
+        with args.dump_val_predictions.open("w", encoding="utf-8") as handle:
+            for record in dump:
+                handle.write(json.dumps(record) + "\n")
     # Two counts that can disagree, because one comes from the rows handed to
     # evaluate and the other from the rows it binned. If the filter drops or
     # admits the wrong family, the payload carries both numbers and a mismatch.
@@ -2716,6 +2806,8 @@ def main() -> int:
                                    "this run holds the rows",
                "score_target": args.score_target,
                "score_target_tau": args.score_target_tau,
+               "target_mode": args.target_mode,
+               "teacher_weight": args.teacher_weight,
                "score_loss": args.score_loss,
                "score_cramer_weight": args.score_cramer_weight,
                "score_cramer_weight_provenance": cramer_provenance,
