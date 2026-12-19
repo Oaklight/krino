@@ -93,18 +93,44 @@ The registry emits one JSON document; `registry_contract.py` consumes it and fai
 - `other_batches` must list every other batch, so an absent comparison cannot read as zero overlap.
 - A batch the spec names but the registry lacks, or with another role, is a violation.
 
+## Independent leakage gate
+
+`model/evaluation/v3_batch/leakage_gate.py` re-checks the final rows, whatever produced them, so a producer's own screening is never the only defence. `decide` cannot Promote any arm without a gate report that verifies, says PASS, is bound to this experiment's registry sha256 and dev-set sha256, and whose recomputed per-batch content hashes equal the registry's. Salvaged V2 rows (`v2_migrated_rows > 0`) are covered by the same gate, not exempt from it.
+
+| V2 root cause | Gate check | Seeded regression test (V2 audit id) |
+|---|---|---|
+| legacy splits, abstention/external drawn from training | `split_disjoint` | abstention row sharing a train id; `synthetic-medical_triage-0017-*` cluster across train and eval |
+| identical and label-conflict items across splits | `exact_overlap` | `arc-arc-challenge-train-00460`; `contractnli-contractnli_b-train-02004` |
+| templated near-duplicates | `near_duplicate` | one-word variant of a short row (char 5-grams at Jaccard 0.7, the audit's own unit) |
+| public benchmark test/validation material | `provenance` | `banking77-test-00976` / `banking77-train-03103` |
+| JevBench shingle overlaps never adjudicated | `jevbench_overlap` | normalized match (never adjudicable); 3 shared 8-word shingles need an approved ledger entry with reviewer and evidence hash |
+| STS-B `stsb-test-*` zero-label sentinels | `stsb_sentinels` | flagged by id prefix and origin split even when `source_family` is relabelled |
+| a gate that protected nothing | `protected_hashes` | an empty list, an empty JevBench reference, or an empty pool fails |
+| a gate that can be quietly weakened | `resolve_criteria`, `verify_report` | looser criteria refused; a forged PASS or edited report refused |
+
+Input is `krino.v3.leakage_rows/1` JSONL (`row_id, pool, batch, split, cluster_id, source_id, source_family, origin_split, label, text`, optionally `item_sha256` and `state_sha256`). `state_sha256` is cross-checked against this module's normalization (NFC, casefold, non-word to space, whitespace collapsed) and a disagreement refuses the file. `item_sha256` is the producer's full-item hash, matched against the protected item list and used to recompute each batch's `content_sha256` with the registry's serialization.
+
+```bash
+python -m model.scripts.v3_leakage_gate --rows ROWS.jsonl --spec SPEC.json --registry REGISTRY.json \
+    --jevbench-reference REF.jsonl --protected-state-hashes S.txt --out LEAKAGE.json   # exit 1 unless PASS
+```
+
 ## Running it
 
 ```bash
 python -m model.scripts.v3_batch_eval plan --spec SPEC.json --registry REGISTRY.json --out MANIFEST.json
 # train each run in MANIFEST.json["runs"] (outside this package), then:
-python -m model.scripts.v3_batch_eval decide --manifest MANIFEST.json \
+python -m model.scripts.v3_batch_eval decide --manifest MANIFEST.json --leakage-report LEAKAGE.json \
     --predictions PRED.jsonl --runs RUNS.jsonl [--sealed-ids IDS.txt] --out REPORT.json
 ```
 
 `plan` is deterministic: same spec, registry and commit give byte-identical output. Prediction rows: `arm_id, seed, item_id, task, split, corpus, perm_id, capability, keys, probs, label`. Run records: `arm_id, seed, tokens_seen, optimizer_steps, gpu_seconds, manifest_sha256, peak_mem_gb?`.
 
 ## Limits
+
+- The leakage gate has run on synthetic rows only. It has not been run on the real Canonical V2 corpus or on a migration pilot: the corpus is not on the laptop, and corpus-scale runs belong on the designated CPU host. Any V2-versus-V3 before/after counts must come from that run, with the report sha256 and input hashes, not from these tests.
+- The gate re-checks screening; it does not decide which V2 rows are safe to salvage. That is the migration's job, and a salvaged batch is accepted only after this gate passes on it.
+- Near-duplicate recall is exact (prefix filtering) but indexes every training row's prefix shingles in memory; hundreds of thousands of rows need the CPU host.
 
 - There is no valid V3 development pool yet. One has to be built from independently screened, non-V2 sources, with its own protected-hash screening, before `plan` can name a real `dev_set`. The example spec carries a `PLACEHOLDER` id and an all-zero hash, and `decide` has nothing real to read until that exists.
 - Verified only on synthetic results. How the intervals behave on the real dev set (dev_800, 800 items, clustered) is `未验证`; clustered items make the item bootstrap optimistic, and a cluster-level resample is a follow-up.

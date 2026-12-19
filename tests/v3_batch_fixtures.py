@@ -11,6 +11,11 @@ from typing import Any
 
 from model.evaluation.v3_batch.common import TASKS, TOOL_TAG
 from model.evaluation.v3_batch.design import build_design
+from model.evaluation.v3_batch.leakage_gate import (
+    batch_content_sha256,
+    parse_rows,
+    run_gate,
+)
 from model.evaluation.v3_batch.manifest import build_manifest
 from model.evaluation.v3_batch.registry_contract import parse_registry
 from model.evaluation.v3_batch.spec import parse_spec
@@ -33,6 +38,10 @@ def _digest(name: str) -> str:
     return hashlib.sha256(name.encode()).hexdigest()
 
 
+def _train_rows_for(bid: str, n: int = 4) -> list[tuple[str, str]]:
+    return [(f"{bid}-row{i}", _digest(f"{bid}-item{i}")) for i in range(n)]
+
+
 def registry_doc(spec_batches=("B1", "B2", "B3", "B4"), **tweak: Any) -> dict[str, Any]:
     ids = ["B0", *spec_batches]
     roles = {"B0": "base", "B1": "choice", "B2": "noul", "B3": "score", "B4": TOOL_TAG}
@@ -52,7 +61,7 @@ def registry_doc(spec_batches=("B1", "B2", "B3", "B4"), **tweak: Any) -> dict[st
             {
                 "batch_id": bid,
                 "role": roles[bid],
-                "content_sha256": _digest(bid),
+                "content_sha256": batch_content_sha256(_train_rows_for(bid)),
                 "eligible_rows": sum(rows.values()),
                 "rows": rows,
                 "tokens": toks,
@@ -167,3 +176,72 @@ def run_rows(manifest: dict[str, Any], arm_id: str, seeds, *, gpu: float = 100.0
         }
         for s in seeds
     ]
+
+
+def leakage_rows(
+    registry_batches=("B0", "B1", "B2", "B3", "B4"),
+) -> list[dict[str, Any]]:
+    """Clean krino.v3.leakage_rows/1 records consistent with ``registry_doc``."""
+    rows: list[dict[str, Any]] = []
+    for bid in registry_batches:
+        for rid, item in _train_rows_for(bid):
+            body = " ".join(
+                f"{rid}w{k}z{int(_digest(rid + str(k))[:4], 16)}" for k in range(14)
+            )
+            rows.append(
+                {
+                    "row_id": rid,
+                    "pool": "train",
+                    "batch": bid,
+                    "split": "train",
+                    "cluster_id": f"c-{rid}",
+                    "source_id": "ops_src",
+                    "source_family": "ops_runbooks",
+                    "origin_split": "n/a",
+                    "label": 1,
+                    "text": body,
+                    "item_sha256": item,
+                }
+            )
+    for i in range(6):
+        body = " ".join(
+            f"dev{i}w{k}z{int(_digest(f'dev{i}{k}')[:4], 16)}" for k in range(14)
+        )
+        rows.append(
+            {
+                "row_id": f"dev-{i}",
+                "pool": "eval",
+                "split": "eval",
+                "cluster_id": f"c-dev-{i}",
+                "source_id": "v3_dev_src",
+                "source_family": "ops_runbooks",
+                "origin_split": "n/a",
+                "label": 1,
+                "text": body,
+            }
+        )
+    return rows
+
+
+def leakage_report(manifest: dict[str, Any], rows=None, **kw: Any) -> dict[str, Any]:
+    """A gate report bound to ``manifest`` (PASS on the clean rows unless ``rows`` is dirty)."""
+    spec = parse_spec(manifest["spec"])
+    parsed = parse_rows(
+        json.dumps(r) for r in (rows if rows is not None else leakage_rows())
+    )
+    args: dict[str, Any] = {
+        "denylist": spec.benchmark_denylist,
+        "protected_state_hashes": {_digest("some protected reference state")},
+        "jevbench_reference": [
+            (
+                "jev-1",
+                "an unrelated reference question about something else entirely in the bench",
+            )
+        ],
+        "binding": {
+            "registry_sha256": manifest["registry"]["sha256"],
+            "dev_set_sha256": spec.dev_set_sha256,
+        },
+    }
+    args.update(kw)
+    return run_gate(parsed, **args)

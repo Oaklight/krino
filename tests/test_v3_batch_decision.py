@@ -19,14 +19,28 @@ from model.evaluation.v3_batch.decision import (
     Check,
     band_status,
     combine,
-    decide,
     gain_status,
     regression_status,
 )
+from model.evaluation.v3_batch.decision import decide as _decide
 from model.evaluation.v3_batch.ingest import parse_predictions, parse_run_records
 from model.evaluation.v3_batch.spec import Thresholds
 from model.evaluation.v3_batch.stats import Interval
-from tests.v3_batch_fixtures import make_manifest, prediction_rows, run_rows
+from tests.v3_batch_fixtures import (
+    leakage_report,
+    leakage_rows,
+    make_manifest,
+    prediction_rows,
+    run_rows,
+)
+
+
+def decide(manifest, table, runs, **kw):
+    """Decide with a clean, bound leakage report unless a test passes its own (or None)."""
+    if "leakage_report" not in kw and manifest.get("registry_bound"):
+        kw["leakage_report"] = leakage_report(manifest)
+    return _decide(manifest, table, runs, **kw)
+
 
 BASE = {"choice": 0.50, "noul": 0.50, "score": 0.50, "tool_api": 0.50}
 SEEDS = (0, 1, 2)
@@ -291,3 +305,106 @@ def test_unexpected_arms_in_results_are_surfaced(manifest):
     extra = parse_predictions(json.dumps(r) for r in rows)
     table.runs.update(extra.runs)
     assert decide(manifest, table, runs)["unexpected_arms_in_results"] == ["rogue"]
+
+
+# --- independent leakage gate is a precondition of every Promote -------------------
+
+
+def _good(manifest):
+    return scenario(manifest, {"B1-replace": improved("choice", 0.80)})
+
+
+def test_no_leakage_report_means_no_promote(manifest):
+    table, runs = _good(manifest)
+    report = decide(manifest, table, runs, leakage_report=None)
+    assert report["leakage_gate"]["status"] == "unusable"
+    assert all(a["decision"] == INVESTIGATE for a in report["arms"])
+    assert "leakage_gate" in verdict(report, "B1-replace")["reasons"]
+
+
+def test_failing_leakage_gate_blocks_promote_and_says_why(manifest):
+    table, runs = _good(manifest)
+    rows = leakage_rows() + [
+        {
+            **leakage_rows()[0],
+            "row_id": "stsb-test-00001",
+            "pool": "eval",
+            "split": "eval",
+            "batch": "",
+            "cluster_id": "c-s",
+            "text": "a distinct sentence pair about weather today in the city",
+            "item_sha256": "",
+        }
+    ]
+    bad = leakage_report(manifest, rows)
+    assert bad["result"] == "FAIL"
+    report = decide(manifest, table, runs, leakage_report=bad)
+    entry = verdict(report, "B1-replace")
+    assert entry["decision"] == INVESTIGATE and "leakage_gate" in entry["reasons"]
+    assert any("gate result is FAIL" in p for p in report["leakage_gate"]["problems"])
+
+
+def test_leakage_report_bound_to_another_registry_is_refused(manifest):
+    table, runs = _good(manifest)
+    other = leakage_report(
+        manifest,
+        binding={
+            "registry_sha256": "0" * 64,
+            "dev_set_sha256": manifest["spec"]["evaluation"]["dev_set"]["sha256"],
+        },
+    )
+    report = decide(manifest, table, runs, leakage_report=other)
+    assert any("registry_sha256" in p for p in report["leakage_gate"]["problems"])
+    assert verdict(report, "B1-replace")["decision"] == INVESTIGATE
+
+
+def test_leakage_rows_that_do_not_hash_to_the_registry_batch_are_refused(manifest):
+    table, runs = _good(manifest)
+    rows = leakage_rows()
+    rows[0] = {
+        **rows[0],
+        "row_id": "B0-row-swapped",
+    }  # a row the registry never exported
+    report = decide(
+        manifest, table, runs, leakage_report=leakage_report(manifest, rows)
+    )
+    assert any(
+        "batch B0" in p and "registry says" in p
+        for p in report["leakage_gate"]["problems"]
+    )
+
+
+def test_rows_without_item_hashes_cannot_be_tied_to_the_registry(manifest):
+    table, runs = _good(manifest)
+    rows = leakage_rows()
+    rows[0] = {k: v for k, v in rows[0].items() if k != "item_sha256"}
+    report = decide(
+        manifest, table, runs, leakage_report=leakage_report(manifest, rows)
+    )
+    assert any(
+        "no recomputed content hash for batch B0" in p
+        for p in report["leakage_gate"]["problems"]
+    )
+
+
+def test_report_with_no_eval_rows_is_refused(manifest):
+    table, runs = _good(manifest)
+    rows = [r for r in leakage_rows() if r["pool"] == "train"]
+    assert (
+        decide(manifest, table, runs, leakage_report=leakage_report(manifest, rows))[
+            "leakage_gate"
+        ]["status"]
+        == "unusable"
+    )
+
+
+def test_clean_bound_report_is_recorded_in_the_decision(manifest):
+    table, runs = _good(manifest)
+    good = leakage_report(manifest)
+    report = decide(manifest, table, runs, leakage_report=good)
+    assert report["leakage_gate"] == {
+        "status": "bound_pass",
+        "problems": [],
+        "report_sha256": good["report_sha256"],
+    }
+    assert verdict(report, "B1-replace")["decision"] == PROMOTE

@@ -61,6 +61,7 @@ def build_manifest(
                 bid: {
                     "content_sha256": rec.content_sha256,
                     "eligible_rows": rec.eligible_rows,
+                    "v2_migrated_rows": rec.v2_migrated_rows,
                     "tokens": rec.tokens,
                 }
                 for bid, rec in sorted(registry.batches.items())

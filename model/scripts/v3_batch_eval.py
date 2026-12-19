@@ -66,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     dec.add_argument("--manifest", required=True)
     dec.add_argument("--predictions", required=True)
     dec.add_argument("--runs", required=True)
+    dec.add_argument(
+        "--leakage-report",
+        help="report from v3_leakage_gate; without a bound PASS no arm can be promoted",
+    )
     dec.add_argument("--sealed-ids")
     dec.add_argument("--out", required=True)
     args = parser.parse_args(argv)
@@ -88,10 +92,16 @@ def main(argv: list[str] | None = None) -> int:
             forbidden = (
                 load_forbidden_ids(args.sealed_ids) if args.sealed_ids else frozenset()
             )
+            leak = (
+                json.loads(Path(args.leakage_report).read_text(encoding="utf-8"))
+                if args.leakage_report
+                else None
+            )
             report = decide(
                 manifest,
                 load_predictions(args.predictions, forbidden),
                 load_run_records(args.runs),
+                leakage_report=leak,
             )
             _write(args.out, report)
             print(json.dumps(report["summary"]))

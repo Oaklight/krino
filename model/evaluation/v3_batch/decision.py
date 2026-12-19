@@ -39,6 +39,7 @@ from model.evaluation.v3_batch.common import (
     sha256_json,
 )
 from model.evaluation.v3_batch.ingest import EvalTable, RunRecord
+from model.evaluation.v3_batch.leakage_gate import verify_report
 from model.evaluation.v3_batch.manifest import load_manifest
 from model.evaluation.v3_batch.spec import ExperimentSpec, Thresholds
 from model.evaluation.v3_batch.stats import Interval, Series, paired_bootstrap
@@ -116,6 +117,7 @@ class _Ctx:
     th: Thresholds
     level: float
     plans: dict[str, dict[str, Any]]
+    leakage_problems: list[str] = field(default_factory=list)
     _series: dict[tuple[str, int], dict[str, Series]] = field(default_factory=dict)
     _iv: dict[tuple[str, str, str], Interval | str] = field(default_factory=dict)
 
@@ -162,6 +164,39 @@ class _Ctx:
         return result
 
 
+def leakage_problems(
+    manifest: Mapping[str, Any], spec: ExperimentSpec, report: Mapping[str, Any] | None
+) -> list[str]:
+    """Reasons the leakage report cannot back a decision; empty means it can.
+
+    The report must verify (hash, criteria, derived PASS), be bound to this
+    experiment's registry manifest and dev set, and its recomputed per-batch
+    content hashes must equal the registry's for every batch in use.
+    """
+    if report is None:
+        return ["no leakage gate report was supplied"]
+    registry = manifest.get("registry") or {}
+    expected = {
+        "registry_sha256": str(registry.get("sha256")),
+        "dev_set_sha256": spec.dev_set_sha256,
+    }
+    errs = verify_report(report, expected)
+    inputs = report.get("inputs", {})
+    if inputs.get("pools", {}).get("eval", {}).get("rows", 0) < 1:
+        errs.append("leakage report covers no eval rows")
+    got = inputs.get("train_batch_content_sha256", {})
+    for batch_id, rec in sorted((registry.get("batches") or {}).items()):
+        if got.get(batch_id) is None:
+            errs.append(
+                f"leakage report has no recomputed content hash for batch {batch_id}"
+            )
+        elif got[batch_id] != rec["content_sha256"]:
+            errs.append(
+                f"batch {batch_id}: leakage rows hash to {str(got[batch_id])[:12]}, registry says {rec['content_sha256'][:12]}"
+            )
+    return errs
+
+
 def _gate_checks(
     ctx: _Ctx, arm_id: str, comp_id: str, plan: dict[str, Any], comp: dict[str, Any]
 ) -> list[Check]:
@@ -177,6 +212,19 @@ def _gate_checks(
         "registry manifest validated and bound"
         if ctx.manifest.get("registry_bound")
         else "manifest planned without a registry manifest; benchmark-family, lineage and overlap attestations were never checked",
+    )
+    migrated = sum(
+        rec.get("v2_migrated_rows", 0)
+        for rec in ((ctx.manifest.get("registry") or {}).get("batches") or {}).values()
+    )
+    add(
+        "leakage_gate",
+        INVALID if ctx.leakage_problems else PASS,
+        "; ".join(ctx.leakage_problems[:4])
+        if ctx.leakage_problems
+        else "independent leakage gate PASS, bound to the registry manifest, dev set and "
+        f"recomputed batch hashes (v2_migrated_rows={migrated}: salvaged rows are covered "
+        "by this gate, not exempt from it)",
     )
     present = [
         s
@@ -376,6 +424,7 @@ def decide(
     table: EvalTable,
     runs: Mapping[tuple[str, int], RunRecord],
     thresholds: Thresholds | None = None,
+    leakage_report: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return the report for every candidate arm in the manifest.
 
@@ -383,6 +432,9 @@ def decide(
         manifest_doc: The manifest from ``build_manifest``; its hash is verified.
         table: Dev-split predictions from ``ingest``.
         runs: Per-run cost and budget records.
+        leakage_report: The independent leakage gate report. Without a PASS report
+            bound to this manifest's registry, dev set and batch hashes, every
+            decision is Investigate at best.
         thresholds: Optional override.  Anything that differs from the manifest
             thresholds makes every decision Investigate at best, and the report
             says so.
@@ -398,6 +450,7 @@ def decide(
     level = 1.0 - (1.0 - used.confidence) / family
     plans = {a["arm_id"]: a for a in manifest["arms"]}
     ctx = _Ctx(spec, manifest, table, runs, used, level, plans)
+    ctx.leakage_problems = leakage_problems(manifest, spec, leakage_report)
 
     arms_out: list[dict[str, Any]] = []
     for arm_id in candidates:
@@ -481,6 +534,11 @@ def decide(
         "family_size": family,
         "interval_level": level,
         "unexpected_arms_in_results": unexpected,
+        "leakage_gate": {
+            "status": "bound_pass" if not ctx.leakage_problems else "unusable",
+            "problems": ctx.leakage_problems,
+            "report_sha256": (leakage_report or {}).get("report_sha256"),
+        },
         "baseline": {
             "arm_id": "B0",
             "descriptive": M.describe_arm(table, "B0", spec.n_bins)

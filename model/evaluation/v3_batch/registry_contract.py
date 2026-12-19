@@ -46,6 +46,7 @@ class BatchRecord:
     eligible_rows: int
     rows: dict[str, int]
     tokens: dict[str, int]
+    v2_migrated_rows: int = 0
 
     @property
     def total_tokens(self) -> int:
@@ -121,6 +122,10 @@ def _check_batch(
         errs.append(f"{pre}: quarantine_audit.checked must be true")
     elif quarantine.get("canonical_v2_rows") != 0:
         errs.append(f"{pre}: quarantine_audit.canonical_v2_rows must be 0")
+    elif not _nonneg_int(quarantine.get("v2_migrated_rows", 0)):
+        errs.append(
+            f"{pre}: quarantine_audit.v2_migrated_rows must be a non-negative integer"
+        )
     if isinstance(families, list):
         q = sorted({f for f in families if family_hits(f, set(QUARANTINED_CORPORA))})
         if q:
@@ -189,6 +194,7 @@ def parse_registry(doc: Mapping[str, Any], spec: ExperimentSpec) -> RegistryView
             eligible_rows=b["eligible_rows"],
             rows=dict(b["rows"]),
             tokens=dict(b["tokens"]),
+            v2_migrated_rows=int(b["quarantine_audit"].get("v2_migrated_rows", 0)),
         )
         for b in raw_batches
     }
