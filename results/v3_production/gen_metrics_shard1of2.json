@@ -1,0 +1,57 @@
+{
+ "shard": [
+  1,
+  2
+ ],
+ "prompts": 153,
+ "elapsed_s": 156.2,
+ "requests": 104,
+ "req_per_s": 0.666,
+ "limit_history": [
+  [
+   -0.0,
+   16
+  ],
+  [
+   57.7,
+   32
+  ]
+ ],
+ "final_limit": 32,
+ "blocked": [],
+ "replay": {
+  "lines": 456,
+  "skipped_unparsable": 0
+ },
+ "completion_tokens": 112986,
+ "by_model": {
+  "ergo": {
+   "requests": 25,
+   "ok": 25,
+   "errors": {},
+   "latency_p50_s": 5.99,
+   "latency_p95_s": 59.88
+  },
+  "inkling-2-small": {
+   "requests": 31,
+   "ok": 31,
+   "errors": {},
+   "latency_p50_s": 25.89,
+   "latency_p95_s": 50.78
+  },
+  "nemochonk-flash": {
+   "requests": 24,
+   "ok": 24,
+   "errors": {},
+   "latency_p50_s": 6.8,
+   "latency_p95_s": 15.17
+  },
+  "nemochonk-nano": {
+   "requests": 24,
+   "ok": 24,
+   "errors": {},
+   "latency_p50_s": 3.52,
+   "latency_p95_s": 9.71
+  }
+ }
+}
