@@ -396,11 +396,11 @@ def main() -> int:
     deadline = time.time() + 60 * args.budget_min
     result: dict[str, Any] = {"cells": [], "null": []}
     if args.adapter:
-        from peft import PeftModel
+        from model.scripts.position_bias_train import load_and_merge_adapter
 
-        scorer.reader.model = PeftModel.from_pretrained(scorer.reader.model, args.adapter).merge_and_unload()
+        result["adapter_layers_merged"] = load_and_merge_adapter(scorer.reader.model, args.adapter)
         scorer.reader.model.eval()
-        result["adapter"] = args.adapter
+        result["adapter"] = Path(args.adapter).name
     if args.items_file:
         from model.evaluation import position_bias_data as pbd
 

@@ -61,24 +61,52 @@ def plan_digest(plan) -> str:
     return hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
 
 
+def save_adapter(model, path, cfg) -> None:
+    import torch
+
+    state = {k: v.detach().cpu() for k, v in model.state_dict().items() if "lora_" in k}
+    if not state:
+        raise RuntimeError("no LoRA tensors to save")
+    torch.save({"cfg": cfg, "state": state}, path)
+
+
+def load_and_merge_adapter(model, path) -> int:
+    """Rebuild the adapter graph, load every tensor (strict on lora keys), merge into the base weights."""
+    import torch
+
+    from model.src import lora
+
+    blob = torch.load(path, map_location="cpu")
+    c = blob["cfg"]
+    lora.inject_lora(model, targets=("q_proj", "k_proj", "v_proj", "o_proj"), rank=c["rank"],
+                     alpha=c["alpha"], last_n_layers=c["last_n_layers"])
+    want = {k for k in model.state_dict() if "lora_" in k}
+    if want != set(blob["state"]):
+        raise RuntimeError("adapter keys do not match the rebuilt graph")
+    model.load_state_dict(blob["state"], strict=False)
+    return lora.merge_lora(model)
+
+
 class Trainee:
     def __init__(self, arm: str, model_id: str, device: str, dtype: str, lora_blocks: int, rank: int, alpha: int):
         import torch
-        from peft import LoraConfig, get_peft_model
+        from model.src import lora
 
         from model.scripts import lmhead_pilot as lp
 
         self.torch, self.lp, self.arm = torch, lp, arm
         self.reader = lp.Reader(model_id, device, None, dtype)
         m = self.reader.model
-        n = m.config.num_hidden_layers
-        cfg = LoraConfig(r=rank, lora_alpha=alpha, target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
-                         layers_to_transform=list(range(n - lora_blocks, n)), lora_dropout=0.0)
-        self.peft = get_peft_model(m, cfg)  # injects in place; reader.model keeps working
-        self.peft.print_trainable_parameters()
+        n_adapted = lora.inject_lora(m, targets=("q_proj", "k_proj", "v_proj", "o_proj"), rank=rank,
+                                     alpha=alpha, last_n_layers=lora_blocks)
+        for q in m.parameters():
+            if not any(q is x for x in lora.lora_parameters(m)):
+                q.requires_grad_(False)
+        self.lora_cfg = {"rank": rank, "alpha": alpha, "last_n_layers": lora_blocks, "n_adapted": n_adapted}
+        print("lora", self.lora_cfg, flush=True)
         m.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         m.enable_input_require_grads()
-        self.params = [p for p in self.peft.parameters() if p.requires_grad]
+        self.params = lora.lora_parameters(m)
 
     def scores(self, item: dict[str, Any], order: list[int], grad: bool):
         """Canonical (natural-order) score vector as a tensor."""
@@ -234,7 +262,7 @@ def main(argv=None) -> int:
             print(json.dumps(rec), flush=True)
     trainee.reader.model.eval()
     val = evaluate(trainee, parts["val"] or parts["train"][:20], ks, 20, args.seed)
-    trainee.peft.save_pretrained(out / "adapter")
+    save_adapter(trainee.reader.model, out / "adapter.pt", trainee.lora_cfg)
     meta.update({"val_sanity": val, "wall_s": round(time.time() - t0, 1), "code_commit": args.code_commit,
                  "final": rec})
     (out / "result.json").write_text(json.dumps(meta, indent=1, default=float))
