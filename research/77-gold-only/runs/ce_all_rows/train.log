@@ -1,0 +1,24 @@
+rank 0: rows 3900 train 2400 val 1500 masked 0 split_field internal_split plan_sha 1850bd4afece041e
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 9570.82it/s]
+rank 0: trainable 1310720
+rank 0: optimizer precision fp32-native
+rank 0: max_row_tokens 4096 skips 0 of 2400 train rows (longest skipped 0 tokens)
+/home/pding/gold-arm-84dda18/model/scripts/train_panel2_lora.py:1830: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  value = float(loss_of(row))
+rank 0: frozen sample loss 1.6462
+rank 0: 2400 rows, steps 1..300 of 300, 1 epoch(s)
+rank 0: epoch 1 step 25/300 loss 1.3064 elapsed 86s types_this_rank choice 6r 69.6% noul 0r 0.0% score 2r 30.4%
+rank 0: epoch 1 step 50/300 loss 1.3703 elapsed 117s types_this_rank choice 4r 38.1% noul 0r 0.0% score 4r 61.9%
+rank 0: epoch 1 step 75/300 loss 1.3803 elapsed 146s types_this_rank choice 7r 86.9% noul 0r 0.0% score 1r 13.1%
+rank 0: epoch 1 step 100/300 loss 1.1852 elapsed 170s types_this_rank choice 5r 52.9% noul 0r 0.0% score 3r 47.1%
+rank 0: epoch 1 step 125/300 loss 1.9426 elapsed 199s types_this_rank choice 4r 68.2% noul 0r 0.0% score 4r 31.8%
+rank 0: epoch 1 step 150/300 loss 0.6988 elapsed 214s types_this_rank choice 8r 100.0% noul 0r 0.0% score 0r 0.0%
+rank 0: epoch 1 step 175/300 loss 1.8584 elapsed 223s types_this_rank choice 0r 0.0% noul 0r 0.0% score 8r 100.0%
+rank 0: epoch 1 step 200/300 loss 1.5835 elapsed 253s types_this_rank choice 0r 0.0% noul 0r 0.0% score 8r 100.0%
+rank 0: epoch 1 step 225/300 loss 1.3223 elapsed 337s types_this_rank choice 6r 74.8% noul 0r 0.0% score 2r 25.2%
+rank 0: epoch 1 step 250/300 loss 1.0167 elapsed 491s types_this_rank choice 1r 10.4% noul 5r 60.8% score 2r 28.8%
+rank 0: epoch 1 step 275/300 loss 0.9009 elapsed 588s types_this_rank choice 1r 15.2% noul 6r 67.3% score 1r 17.5%
+rank 0: epoch 1 step 300/300 loss 0.4402 elapsed 653s types_this_rank choice 5r 63.4% noul 3r 36.6% score 0r 0.0%
+rank 0: epoch 1 mean loss 1.3279 frozen 1.6462 reweighted 1.3279 vs undefined stop_rule insufficient_sample_composition
+rank 0: wrote /home/pding/gold-arm-runs/ce_all_rows/result.json/shard_0.json

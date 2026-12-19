@@ -1,0 +1,35 @@
+{
+  "dev_ids_sha256": "c2b66d473c360b460b184f3935a8b456a2ab82c9da845c2a720db2e88a503dd6",
+  "option_order": "copied from the pinned plan (per-row permutation, balanced gold slot)",
+  "parent_plan": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+  "parent_plan_sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+  "plan_sha256": "1850bd4afece041e7306eda78634e5671e64f66432a7a16aad00e6a331ffec8a",
+  "rows": {
+    "train": 2400,
+    "val": 1500
+  },
+  "teacher_agreement": {
+    "train": {
+      "choice:n": 927,
+      "choice:teacher_argmax_eq_gold": 774,
+      "noul:n": 31,
+      "noul:teacher_argmax_eq_gold": 30,
+      "score:n": 641,
+      "score:teacher_argmax_eq_gold": 323
+    },
+    "val": {
+      "choice:n": 204,
+      "choice:teacher_argmax_eq_gold": 154,
+      "noul:n": 51,
+      "noul:teacher_argmax_eq_gold": 42,
+      "score:n": 141,
+      "score:teacher_argmax_eq_gold": 62
+    }
+  },
+  "teacher_rows": {
+    "train": 1599,
+    "val": 396
+  },
+  "teacher_targets_sha256": "4ad205d50a299f4e88c4d4cad21264fd3ef0842d66c72342cb0b6bdbfef399a7",
+  "train_ids_sha256": "20dedc6f7d771d584f8519de025aeac1f8636cb2ea0f3ebe3b127cddabf2b320"
+}
