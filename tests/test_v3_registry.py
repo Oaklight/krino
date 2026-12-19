@@ -858,3 +858,39 @@ def test_license_evidence_file_is_complete():
         "content_analysis", "academic_reasoning", "commonsense_decision", "logical_inference",
         "adversarial_inference", "passage_decision", "long_document", "multi_hop_reasoning", "numerical_reasoning",
     }
+
+
+def test_source_with_several_task_types(recipe, catalog):
+    cat = copy.deepcopy(catalog)
+    src = next(s for s in cat["sources"] if s["source_id"] == "example_choice_1")
+    del src["task_type"]
+    src["task_types"] = ["choice", "noul"]
+    assert R.validate_catalog(cat, recipe) == []
+    plan = R.allocate(recipe, cat)
+    assert "example_choice_1" in plan["tasks"]["choice"]["sources"] and "example_choice_1" in plan["tasks"]["noul"]["sources"]
+    m = batch(recipe, cat, [row("a", "example_choice_1", "noul", text="a")])
+    assert m["rows"][0]["state"] == "candidate"
+    with pytest.raises(G.RegistryError):
+        batch(recipe, cat, [row("b", "example_choice_1", "score", text="b")])
+    bad = copy.deepcopy(cat)
+    next(s for s in bad["sources"] if s["source_id"] == "example_choice_1")["task_type"] = "choice"
+    assert R.validate_catalog(bad, recipe)
+
+
+def test_intake_quarantine_without_content_hash(recipe, catalog, tmp_path):
+    d = tmp_path / "i"
+    d.mkdir()
+    (d / "rows.jsonl").write_text("")
+    (d / "meta.jsonl").write_text("")
+    (d / "quarantine.jsonl").write_text(
+        "\n".join(
+            json.dumps({"id": i, "norm_sha256": "", "reason": "heldout_protected", "source": "stsb", "task_type": "score"})
+            for i in ("q1", "q2")
+        )
+        + "\n"
+    )
+    rows, quar = G.read_intake_dir(d)
+    m = G.new_batch("q", recipe, catalog, rows, quar)  # source stsb is not in the catalog: fine for quarantined rows
+    assert [r["state"] for r in m["rows"]] == ["quarantined", "quarantined"]
+    assert m["rows"][0]["content_sha256"] != m["rows"][1]["content_sha256"]
+    assert all(r["content_unhashed"] for r in m["rows"])

@@ -19,6 +19,7 @@ from data.v3.recipe import (
     SPLITS,
     TASK_TYPES,
     benchmark_gate,
+    source_tasks,
     migration_gate,
     quarantine_gate,
     canonical_json,
@@ -98,7 +99,14 @@ def read_intake_dir(path: str | Path) -> tuple[list[dict[str, Any]], list[dict[s
     quarantined = []
     if (d / "quarantine.jsonl").exists():
         for q in read_jsonl(d / "quarantine.jsonl"):
+            unhashed = not (q.get("norm_sha256") or q.get("content_sha256") or "content" in q)
+            if unhashed:
+                # Excluded before normalisation, so no content hash exists; use a
+                # per-id placeholder that cannot collide with real content.
+                q = {**q, "norm_sha256": hashlib.sha256(f"unhashed|{q['id']}".encode()).hexdigest()}
             row = normalise_row(q)
+            if unhashed:
+                row["content_unhashed"] = True
             row["state"] = "quarantined"
             row["reason"] = f"intake:{q.get('reason', 'unspecified')}"
             quarantined.append(row)
@@ -144,12 +152,20 @@ def new_batch(
     by_id = {s["source_id"]: s for s in catalog["sources"]}
     allowed = set(recipe["license_policy"]["allowed_verdicts"])
     out: dict[str, Any] = {}
-    for r in list(rows) + list(quarantined):
+    for r in quarantined:
+        # Rows intake already excluded: kept for audit counts, never candidates, so
+        # their source need not be in the catalog (it often is a benchmark source).
+        r = dict(r)
+        if r["row_id"] in out:
+            raise RegistryError(f"duplicate row_id {r['row_id']}")
+        r["state"] = "quarantined"
+        out[r["row_id"]] = r
+    for r in rows:
         r = dict(r)
         src = by_id.get(r["source_id"])
         if src is None:
             raise RegistryError(f"row {r['row_id']}: unknown source {r['source_id']}")
-        if src["task_type"] != r["task_type"]:
+        if r["task_type"] not in source_tasks(src):
             raise RegistryError(f"row {r['row_id']}: task_type differs from its source")
         if r["row_id"] in out:
             raise RegistryError(f"duplicate row_id {r['row_id']}")

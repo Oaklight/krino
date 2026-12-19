@@ -179,6 +179,13 @@ def load_recipe(path: str | Path) -> dict[str, Any]:
     return recipe
 
 
+def source_tasks(source: Mapping[str, Any]) -> tuple[str, ...]:
+    """Task types a source may supply: ``task_types`` if given, else ``task_type``."""
+    if source.get("task_types"):
+        return tuple(source["task_types"])
+    return (source["task_type"],) if source.get("task_type") else ()
+
+
 def validate_catalog(catalog: Mapping[str, Any], recipe: Mapping[str, Any]) -> list[str]:
     """Check a source catalog against the recipe vocabulary."""
     errs: list[str] = []
@@ -194,8 +201,9 @@ def validate_catalog(catalog: Mapping[str, Any], recipe: Mapping[str, Any]) -> l
         if sid in seen:
             errs.append(f"duplicate source_id {sid}")
         seen.add(sid)
-        if s.get("task_type") not in TASK_TYPES:
-            errs.append(f"{sid}: task_type must be one of {list(TASK_TYPES)}")
+        tasks = source_tasks(s)
+        if not tasks or not set(tasks) <= set(TASK_TYPES) or (s.get("task_type") and s.get("task_types")):
+            errs.append(f"{sid}: give either task_type or task_types, from {list(TASK_TYPES)}")
         if s.get("role", "train") not in SOURCE_ROLES:
             errs.append(f"{sid}: role must be one of {list(SOURCE_ROLES)}")
         if s.get("provenance_tier") not in PROVENANCE_TIERS:
@@ -425,7 +433,7 @@ def allocate(recipe: Mapping[str, Any], catalog: Mapping[str, Any]) -> dict[str,
     for task in TASK_TYPES:
         pool = []
         for s in catalog["sources"]:
-            if s["task_type"] != task:
+            if task not in source_tasks(s):
                 continue
             if quarantine_gate(s, recipe):
                 excluded.append(
