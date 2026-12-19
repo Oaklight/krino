@@ -430,6 +430,26 @@ def test_protected_item_hash_needs_every_row_to_carry_item_sha256():
     )
 
 
+def test_item_list_exempts_reference_rows_but_not_train_rows():
+    rows = clean_rows()
+    for i, r in enumerate(rows):
+        r["item_sha256"] = sha256_bytes(f"item{i}".encode())
+    items = {"f" * 64}
+    ref = next(r for r in rows if r["pool"] != "train")
+    train = next(r for r in rows if r["pool"] == "train")
+    ref.pop("item_sha256")
+    ok = gate(rows, protected_state_hashes=set(), protected_item_hashes=items)
+    assert ok["checks"]["protected_hashes"]["violations"] == 0
+    train.pop("item_sha256")
+    bad = gate(rows, protected_state_hashes=set(), protected_item_hashes=items)
+    assert bad["checks"]["protected_hashes"]["violations"] == 1
+    # a reference row that does carry a protected item hash is still a hit
+    train["item_sha256"] = sha256_bytes(b"x")
+    ref["item_sha256"] = "f" * 64
+    hit = gate(rows, protected_state_hashes=set(), protected_item_hashes=items)
+    assert hit["checks"]["protected_hashes"]["violations"] == 1
+
+
 def test_producer_state_hash_must_agree_with_our_normalization():
     rows = clean_rows()
     rows[0]["text"] = rows[0]["text"].upper() + "!!"

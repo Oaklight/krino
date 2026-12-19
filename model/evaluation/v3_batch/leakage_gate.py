@@ -344,7 +344,7 @@ def near_pairs(
     Jaccard >= t must share a token among the first ``len - ceil(t * len) + 1``
     of each.  Any total order is correct, so candidate generation has exact
     recall, and candidates are verified with the true Jaccard.  Only left-side
-    prefixes are indexed; left sets are rebuilt on demand to bound memory.
+    prefixes are indexed; left sets are cached once built.
     """
 
     def prefix(s: frozenset[str]) -> list[str]:
@@ -357,6 +357,7 @@ def near_pairs(
         for tok in prefix(char_shingles(r.norm, n_chars)):
             index[tok].append(i)
     out: list[tuple[str, str, float]] = []
+    cache: dict[int, frozenset[str]] = {}
     for r in right:
         s = char_shingles(r.norm, n_chars)
         if not s:
@@ -368,7 +369,13 @@ def near_pairs(
             lr = left[i]
             if lr.norm_hash == r.norm_hash:
                 continue
-            lset = char_shingles(lr.norm, n_chars)
+            lset = cache.get(i)
+            if lset is None:
+                lset = cache[i] = char_shingles(lr.norm, n_chars)
+            # Jaccard >= t needs min(|A|,|B|) / max(|A|,|B|) >= t: exact filter.
+            small, big = sorted((len(lset), len(s)))
+            if small < threshold * big - 1e-12:
+                continue
             inter = len(lset & s)
             union = len(lset) + len(s) - inter
             if union and inter / union >= threshold:
@@ -476,8 +483,9 @@ def check_protected(
     ``state_hashes`` are compared with the recomputed hash of the normalized
     state text.  ``item_hashes`` are compared with each row's producer-supplied
     ``item_sha256`` (a hash over the full item including its label, which this
-    module cannot recompute); a row without one is a violation when an item list
-    is in use, because it could not be screened.
+    module cannot recompute); a train-pool row without one is a violation when an
+    item list is in use, because it could not be screened (reference-pool rows are
+    exempt: they are the protected side).
     """
     if not state_hashes and not item_hashes:
         return _not_run("empty protected hash lists: the gate would protect nothing")
@@ -488,8 +496,11 @@ def check_protected(
             hits.append(f"{r.row_id}:{r.pool}:state")
         if item_hashes:
             if not r.item_sha256:
-                unscreened += 1
-                hits.append(f"{r.row_id}:{r.pool}:no_item_sha256")
+                # Only candidate (train) rows must be screenable; reference pools
+                # are what the list protects and carry no producer item hash.
+                if r.pool == "train":
+                    unscreened += 1
+                    hits.append(f"{r.row_id}:{r.pool}:no_item_sha256")
             elif r.item_sha256 in item_hashes:
                 hits.append(f"{r.row_id}:{r.pool}:item")
     return _check(
