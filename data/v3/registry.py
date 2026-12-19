@@ -541,11 +541,22 @@ def export_eval(
                 raise RegistryError(f"row {r['row_id']}: task {r['task_type']} in {role} batch {bid}")
             if role == "tool_api" and "tool_api" not in r.get("tags", []):
                 raise RegistryError(f"row {r['row_id']}: untagged row in tool_api batch {bid}")
+        v2_hits: list[str] = []
         for r in rs:
+            src = by_src[r["source_id"]]
             qw = quarantine_gate(
-                {**by_src[r["source_id"]], "corpus_lineage": r.get("corpus_lineage", [])}, recipe
+                {
+                    **src,
+                    "corpus_lineage": [
+                        *r.get("corpus_lineage", []),
+                        *src.get("corpus_lineage", []),
+                        src.get("source_family") or src["source_id"],
+                    ],
+                },
+                recipe,
             )
             if qw:
+                v2_hits.append(r["row_id"])
                 raise RegistryError(f"row {r['row_id']}: quarantined corpus in export ({qw})")
         rows = {t: sum(1 for r in rs if r["task_type"] == t) for t in TASK_TYPES}
         tokens = {
@@ -578,6 +589,7 @@ def export_eval(
                         and (not r.get("source_row_id") or not by_src[r["source_id"]].get("derived_from"))
                     ),
                 },
+                "quarantine_audit": {"checked": True, "canonical_v2_rows": len(v2_hits)},
                 "fabricated_rows": sum(1 for r in rs if r.get("fabricated")),
                 "overlap": {
                     "eval_rows": sum(1 for r in rs if r["content_sha256"] in eval_hashes),

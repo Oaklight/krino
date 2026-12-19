@@ -634,3 +634,15 @@ def test_exclusion_report_exact_counts(recipe, catalog):
     assert rep["rows_without_lineage"] == 5 and rep["unprotected_screens"] == ["b0"]
     assert sum(rep["by_state"].values()) == 5
     assert G.exclusion_report([], recipe)["rows_total"] == 0
+
+
+def test_export_has_quarantine_audit_and_rejects_v2_family(recipe, catalog):
+    m, train = _export_inputs(recipe, catalog, 60)
+    t = train[0]
+    tk = {"id": "t", "revision": "r"}
+    doc = G.export_eval(recipe, catalog, [m], {"B1": "choice"}, {t: "B1"}, {t: 1}, tk)
+    assert doc["batches"][0]["quarantine_audit"] == {"checked": True, "canonical_v2_rows": 0}
+    cat = copy.deepcopy(catalog)
+    next(s for s in cat["sources"] if s["source_id"] == "example_choice_1")["source_family"] = "dev_800"
+    with pytest.raises(G.RegistryError, match="quarantined corpus"):
+        G.export_eval(recipe, cat, [m], {"B1": "choice"}, {t: "B1"}, {t: 1}, tk)
