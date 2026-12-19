@@ -78,14 +78,14 @@ def _assign(n: int, weights: dict[str, float], rng: random.Random) -> list[str]:
     return seq
 
 
-def build_stage_prompts(seed: int = SEED) -> list[dict[str, Any]]:
+def build_stage_prompts(seed: int = SEED, per_task: dict[str, int] | None = None, tag: str = "") -> list[dict[str, Any]]:
     """Needs the local pacman db, zoneinfo and unicodedata, so run it where those exist."""
     rng = random.Random(seed)
     pools = {"pkg": S.load_pkg_pool(rng, 500), "zone": S.load_zone_pool(rng, 500), "unicode": S.load_unicode_pool(rng, 500)}
     cursor = {d: 0 for d in pools}
     weights = routing_weights()
     prompts: list[dict[str, Any]] = []
-    for task, n in PROMPTS_PER_TASK.items():
+    for task, n in (per_task or PROMPTS_PER_TASK).items():
         gens = _assign(n, weights[task], rng)
         for i in range(n):
             domain = S.DOMAINS[i % 3]
@@ -96,7 +96,7 @@ def build_stage_prompts(seed: int = SEED) -> list[dict[str, Any]]:
             start = cursor[domain] % max(1, len(pool) - k)
             cursor[domain] += k
             records = pool[start:start + k]
-            p = {"prompt_id": f"{task}:{domain}-{size}-{diff}-{i:03d}", "task": task, "source_id": f"{domain}-{i:03d}",
+            p = {"prompt_id": f"{task}:{domain}-{size}-{diff}-{tag}{i:03d}", "task": task, "source_id": f"{domain}-{tag}{i:03d}",
                  "domain": domain, "size": size, "difficulty": diff, "instr_len": "short" if i % 2 == 0 else "long",
                  "state": S.render_state(domain, records, size, rng), "records": records, "fields": P._field_names(domain),
                  "generator": gens[i]}
@@ -455,20 +455,23 @@ def main(argv=None) -> int:
     ap.add_argument("--dir", required=True)
     ap.add_argument("--reference-dir")
     ap.add_argument("--shard", default="0/1")
+    ap.add_argument("--topup", help="tag for an extra prompt batch, e.g. t1 (build only)")
+    ap.add_argument("--task")
+    ap.add_argument("--n", type=int, default=0)
     ap.add_argument("--start", type=int, default=8)
     ap.add_argument("--cap", type=int, default=32)
     a = ap.parse_args(argv)
     d = Path(a.dir)
     d.mkdir(parents=True, exist_ok=True)
-    pf = d / "prompts.jsonl"
+    pf = d / ("prompts.jsonl" if not a.topup else f"prompts.{a.topup}.jsonl")
     if a.cmd == "build":
-        ps = build_stage_prompts()
+        ps = build_stage_prompts(SEED + (sum(map(ord, a.topup)) if a.topup else 0), {a.task: a.n} if a.topup else None, a.topup or "")
         pf.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in ps))
         c = Counter((p["task"], p["generator"]) for p in ps)
         print(json.dumps({"n": len(ps), "routing_weights": routing_weights(), "assigned": {f"{t}/{g}": n for (t, g), n in sorted(c.items())},
                           "prompts_sha256": hashlib.sha256(pf.read_bytes()).hexdigest()}))
         return 0
-    prompts = [json.loads(l) for l in pf.read_text().splitlines() if l.strip()]
+    prompts = [json.loads(l) for f in sorted(d.glob("prompts*.jsonl")) for l in f.read_text().splitlines() if l.strip()]
     if a.cmd == "generate":
         import os
         key = os.environ.get("LLM_API_KEY")
