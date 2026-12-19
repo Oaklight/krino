@@ -171,3 +171,21 @@ def test_manifest_records_exact_exclusions_and_v2_status(tmp_path):
     assert ex["by_reason"] == {"pii": 1, "exact_duplicate": 1, "near_duplicate": 1, "leakage": 1}
     assert m["canonical_v2"]["used"] is False and m["canonical_v2"]["owner_gate_status"].startswith("FAIL")
     assert m["lineage"]["rows_with_lineage"] == m["rows_written"]
+
+
+def test_corpus_lineage_emitted_and_v2_lineage_quarantined(tmp_path):
+    cfg = _cfg(tmp_path)
+    rows = [json.loads(x) for x in (FIX / "choice_rows.jsonl").read_text().splitlines()]
+    rows[0]["corpus_lineage"] = ["spec-repo@abc"]
+    rows[1]["corpus_lineage"] = ["canonical_v2"]
+    raw = Path(cfg["sources"][0]["path"])
+    raw.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    out = tmp_path / "o"
+    m = pipeline.build(cfg, out, _inv(tmp_path))
+    meta = {x["id"]: x for x in map(json.loads, (out / "meta.jsonl").read_text().splitlines())}
+    assert meta["fixture_spec-0000000"]["corpus_lineage"] == ["spec-repo@abc"]
+    assert "corpus_lineage" not in meta["fixture_spec-0000002"]
+    quar = {q["id"]: q["reason"] for q in map(json.loads, (out / "quarantine.jsonl").read_text().splitlines())}
+    assert quar["fixture_spec-0000001"] == "canonical_v2_lineage"
+    assert m["exclusions"]["balanced"]
+    assert m["quarantine_audit"] == {"checked": True, "canonical_v2_rows": 0, "canonical_v2_rows_quarantined": 1}

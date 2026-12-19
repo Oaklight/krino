@@ -133,11 +133,17 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
             d = q.to_dict()
             d["_raw_sha256"] = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
             d["_source_row_id"] = str(i)
+            lin = row.get(spec["mapping"].get("corpus_lineage_field", "corpus_lineage")) if isinstance(row, dict) else None
+            d["_lineage"] = [str(x) for x in lin] if isinstance(lin, list) else []
             recs.append(d)
 
-    # Row-level benchmark screen on names and groups.
+    # Row-level benchmark and V2-lineage screen on names, groups and declared lineage.
+    pinned = v2_pinned_sha256()
     clean = []
     for r in recs:
+        if any(x in pinned or match_families(x) & {"canonical_v2"} or any(x == p[:8] for p in pinned) for x in r["_lineage"]):
+            quarantine.append((r, "canonical_v2_lineage"))
+            continue
         fams = match_families(r["source"], r.get("group"))
         if fams:
             quarantine.append((r, "benchmark_family:" + ",".join(sorted(fams))))
@@ -166,6 +172,7 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         src = sources[r["source"]]
         lab = label_row(r, src.tool_api)
         raw_sha, src_row = r.pop("_raw_sha256"), r.pop("_source_row_id")
+        row_lineage = r.pop("_lineage")
         r["provenance"] = PROVENANCE_TIER.get(src.label_basis, "gold" if mode == "sample" else None) or "gold"
         if src.verdict == "restrictive" or src.split_policy != "train_ok":
             lic = "prohibited" if src.split_policy != "train_ok" else "restrictive"
@@ -194,6 +201,7 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
                 "ability_method": lab["ability_method"],
                 "order_seed": seed,
                 "derived_from": list(src.derived_from),
+                **({"corpus_lineage": row_lineage + list(src.derived_from)} if (row_lineage or src.derived_from) else {}),
             }
         )
 
@@ -223,6 +231,7 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         "raw_input_sha256": raw_digest,
         "files_sha256": shas,
         "protected_hashes": len(prot),
+        "reference_origins": config.get("reference_origins", {}),
         "targets": {"total": TARGET_TOTAL, "mix": TARGET_MIX, "quota": {k: int(TARGET_TOTAL * v) for k, v in TARGET_MIX.items()}},
         "rows_written": len(rows_out),
         "rows_by_type": dict(counts),
@@ -241,6 +250,16 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         "source_families": sorted({sources[m["source"]].family for m in meta_out}),
         "rows_without_lineage": sum(1 for m in meta_out if not (m["source"] and m["raw_sha256"] and m["source_row_id"] != "")),
         "fabricated_rows": 0,
+        "quarantine_audit": {
+            "checked": True,
+            "canonical_v2_rows": sum(
+                1
+                for m in meta_out
+                if any(x in pinned or match_families(x) & {"canonical_v2"} for x in m.get("corpus_lineage", []))
+                or match_families(m["source"]) & {"canonical_v2"}
+            ),
+            "canonical_v2_rows_quarantined": sum(1 for q in quar_out if q["reason"] == "canonical_v2_lineage"),
+        },
         "canonical_v2": {
             "used": False,
             "quarantined": True,
