@@ -11,6 +11,7 @@ from . import report
 from .families import check_sources
 from .inventory import audit_table, load_inventory, raw_entries
 from .pipeline import IntakeRefused, build
+from .verify import verify_dir
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,6 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--inventory", type=Path)
     r = sub.add_parser("report", help="render a manifest")
     r.add_argument("manifest", type=Path)
+    v = sub.add_parser("verify", help="CI gate: recompute every gate from an intake directory; exit 1 on any failure")
+    v.add_argument("dir", type=Path)
     args = ap.parse_args(argv)
 
     if args.cmd == "audit":
@@ -41,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(report.render(m))
         return 0 if m["gates_passed"] else 1
+    if args.cmd == "verify":
+        errs = verify_dir(args.dir)
+        print(json.dumps({"dir": str(args.dir), "passed": not errs, "failures": errs}, indent=1))
+        return 1 if errs else 0
     print(report.render(json.loads(args.manifest.read_text())))
     return 0
 

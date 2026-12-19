@@ -13,6 +13,9 @@ from typing import Any, Iterator
 from .normalize import content_key, norm_sha256, normalise_text
 from .quality import NEAR_DUP_JACCARD, jaccard, record_text, shingles, sketch
 
+import hashlib
+import re
+
 
 def load_reference(path: Path) -> Iterator[dict[str, Any]]:
     """Yield minimal records (state, question, label) from a jsonl or json file.
@@ -36,8 +39,43 @@ def load_reference(path: Path) -> Iterator[dict[str, Any]]:
         }
 
 
+GRAM_WORDS = 8
+GRAM_FAIL = 3  # distinct shared 8-grams at or above this fail (the V2 gate rule)
+ADJUDICATION_PATH = Path(__file__).with_name("shingle_adjudications.json")
+
+
+def grams8(text: str) -> frozenset[int]:
+    """Distinct word 8-gram hashes. Counts are distinct, never occurrences.
+
+    V2 root cause 3: the audit summed per-row occurrences ("15", "54") where the
+    rule means distinct shared shingles (max 2 against the plans).
+    """
+    w = re.findall(r"\w+", text.lower())
+    return frozenset(
+        int.from_bytes(hashlib.blake2b(" ".join(w[i : i + GRAM_WORDS]).encode(), digest_size=8).digest(), "big")
+        for i in range(len(w) - GRAM_WORDS + 1)
+    )
+
+
+def load_adjudications(path: Path | None = None) -> list[dict[str, Any]]:
+    p = path or ADJUDICATION_PATH
+    return json.loads(p.read_text())["entries"] if p.exists() else []
+
+
+def approved_grams(entries: list[dict[str, Any]]) -> frozenset[int]:
+    out: set[int] = set()
+    for e in entries:
+        if e.get("status") == "approved" and e.get("evidence") and e.get("approved_by"):
+            out |= grams8(e["phrase"])
+    return frozenset(out)
+
+
 class ReferenceIndex:
-    def __init__(self) -> None:
+    def __init__(self, adjudications: list[dict[str, Any]] | None = None) -> None:
+        self.adjudications = load_adjudications() if adjudications is None else adjudications
+        self.approved = approved_grams(self.adjudications)
+        self.gram_inv: dict[int, list[int]] = {}
+        self.pending: list[dict[str, Any]] = []
         self.content: dict[str, str] = {}
         self.full: set[str] = set()
         self.recs: list[dict[str, Any]] = []
@@ -61,11 +99,33 @@ class ReferenceIndex:
             self.recs.append(rec)
             for h in sketch(sh):
                 self.inv.setdefault(h, []).append(idx)
+            for g in grams8(record_text(rec)):
+                self.gram_inv.setdefault(g, []).append(idx)
         self.files.append({"path": str(path), "sha256": hashlib.sha256(raw).hexdigest(), "rows": n})
         return n
 
     def protected_hashes(self) -> list[str]:
         return sorted(self.full)
+
+    def gram_overlap(self, rec: dict[str, Any]) -> tuple[int, str, int]:
+        """Return ``(distinct_shared, ref_id, waived)`` for the worst reference item.
+
+        Shared 8-grams that sit inside an approved adjudication phrase are
+        waived and not counted; ``waived`` reports how many were set aside.
+        """
+        mine = grams8(record_text(rec))
+        per: dict[int, set[int]] = {}
+        for g in mine:
+            for idx in self.gram_inv.get(g, ()):
+                per.setdefault(idx, set()).add(g)
+        best = (0, "", 0)
+        waived = 0
+        for idx, shared in per.items():
+            live = shared - self.approved
+            waived = max(waived, len(shared) - len(live))
+            if len(live) > best[0]:
+                best = (len(live), self.recs[idx]["id"], 0)
+        return best[0], best[1], waived
 
     def check(self, rec: dict[str, Any], threshold: float = NEAR_DUP_JACCARD) -> tuple[str, str, float] | None:
         ck = content_key(rec)
@@ -95,16 +155,28 @@ def leakage_gate(kept: list[dict[str, Any]], index: ReferenceIndex) -> tuple[lis
     if not index.files:
         return [], {"gate": "train_eval_leakage", "passed": False, "reason": "no_reference_files_loaded", "references": []}
     leaked = []
+    pending = []
+    waived = 0
     for r in kept:
         hit = index.check(r)
         if hit:
             leaked.append((r, f"leakage:{hit[0]}:{hit[1]}"))
-    return leaked, {"gate": "train_eval_leakage", "passed": True, "quarantined_leaks": len(leaked), "references": index.files, "reference_rows": len(index.recs)}
+            continue
+        n, ref, w = index.gram_overlap(r)
+        waived += 1 if w else 0
+        if n >= GRAM_FAIL:
+            leaked.append((r, f"leakage:shingle8:{ref}:{n}"))
+        elif n >= 1:
+            leaked.append((r, f"leakage:shingle8_unadjudicated:{ref}:{n}"))
+            pending.append({"id": r["id"], "ref": ref, "distinct_shared": n})
+    index.pending = pending
+    index.waived_rows = waived
+    return leaked, {"gate": "train_eval_leakage", "passed": True, "quarantined_leaks": len(leaked), "shingle_pending_adjudication": index.pending, "shingle_waived_rows": index.waived_rows, "adjudication_entries": [{"phrase_sha256": hashlib.sha256(e["phrase"].encode()).hexdigest(), "status": e.get("status")} for e in index.adjudications], "references": index.files, "reference_rows": len(index.recs)}
 
 
 def recheck(survivors: list[dict[str, Any]], index: ReferenceIndex, gate: dict[str, Any]) -> dict[str, Any]:
     """Re-run the match on the rows that will be written; fail if any hit."""
-    residual = [r["id"] for r in survivors if index.check(r)]
+    residual = [r["id"] for r in survivors if index.check(r) or index.gram_overlap(r)[0] >= 1]
     if residual:
         return {**gate, "passed": False, "residual_leaks": residual}
     return {**gate, "residual_leaks": []}

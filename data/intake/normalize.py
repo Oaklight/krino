@@ -78,9 +78,13 @@ def adapt_row(
     mapping: dict[str, Any],
     source: str,
     row_index: int,
-    split: str = "train",
+    split: str = "unassigned",
 ) -> TypedQuestion:
     """Map one raw row. ``mapping['type']`` selects the task type.
+
+    The output split is always ``unassigned``: a source's own train/test/val
+    labels never become V3 splits. Global cluster-first assignment belongs to
+    the registry (V2 root cause 1).
 
     Mapping keys: ``type``; ``state``; ``instructions`` (a literal string) or
     ``instructions_field``; for choice ``options`` (field holding a list or a
@@ -133,3 +137,10 @@ def adapt_row(
         return TypedQuestion.score(rid, state, instructions, levels, lab, source, split, group)
 
     raise AdapterError(f"unknown task type {kind!r}")
+
+
+def state_sha256(state: str) -> str:
+    """Eval-side state hash: NFC, casefold, non-word to space, collapse, sha256."""
+    t = unicodedata.normalize("NFC", state).casefold()
+    t = re.sub(r"\W+", " ", t, flags=re.UNICODE)
+    return hashlib.sha256(" ".join(t.split()).encode("utf-8")).hexdigest()

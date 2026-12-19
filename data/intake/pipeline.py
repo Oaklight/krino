@@ -19,9 +19,9 @@ from .families import check_sources, families_list, match_families
 from .inventory import SMALL_SAMPLE_CAP, load_inventory, raw_entries
 from .labeling import label_row
 from .leakage import ReferenceIndex, leakage_gate, recheck
-from .normalize import AdapterError, adapt_row, content_key, norm_sha256
+from .normalize import AdapterError, adapt_row, content_key, norm_sha256, state_sha256
 from .order import position_gate, position_report, shuffle_options
-from .quality import screen
+from .quality import screen, sentinel_screen
 
 PROVENANCE_TIER = {
     "spec_programmatic": "execution",
@@ -133,6 +133,9 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
             d = q.to_dict()
             d["_raw_sha256"] = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
             d["_source_row_id"] = str(i)
+            sf, idf = spec["mapping"].get("split_field"), spec["mapping"].get("id_field")
+            d["_source_split"] = str(row.get(sf)) if sf and isinstance(row, dict) and row.get(sf) is not None else None
+            d["_raw_id"] = str(row.get(idf)) if idf and isinstance(row, dict) and row.get(idf) is not None else None
             lin = row.get(spec["mapping"].get("corpus_lineage_field", "corpus_lineage")) if isinstance(row, dict) else None
             d["_lineage"] = [str(x) for x in lin] if isinstance(lin, list) else []
             recs.append(d)
@@ -144,12 +147,14 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         if any(x in pinned or match_families(x) & {"canonical_v2"} or any(x == p[:8] for p in pinned) for x in r["_lineage"]):
             quarantine.append((r, "canonical_v2_lineage"))
             continue
-        fams = match_families(r["source"], r.get("group"))
+        fams = match_families(r["source"], r.get("group"), r.get("_raw_id"))
         if fams:
             quarantine.append((r, "benchmark_family:" + ",".join(sorted(fams))))
         else:
             clean.append(r)
 
+    clean, q_sent = sentinel_screen(clean)
+    quarantine += q_sent
     kept, q2, clusters = screen(clean)
     quarantine += q2
 
@@ -173,6 +178,7 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
         lab = label_row(r, src.tool_api)
         raw_sha, src_row = r.pop("_raw_sha256"), r.pop("_source_row_id")
         row_lineage = r.pop("_lineage")
+        origin_split, _raw_id = r.pop("_source_split"), r.pop("_raw_id")
         r["provenance"] = PROVENANCE_TIER.get(src.label_basis, "gold" if mode == "sample" else None) or "gold"
         if src.verdict == "restrictive" or src.split_policy != "train_ok":
             lic = "prohibited" if src.split_policy != "train_ok" else "restrictive"
@@ -184,6 +190,7 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
                 "id": r["id"],
                 "source": r["source"],
                 "source_kind": src.source_kind,
+                "source_family": src.family,
                 "benchmark_family": src.benchmark_family,
                 "source_row_id": src_row,
                 "raw_sha256": raw_sha,
@@ -200,6 +207,8 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
                 "ability": lab["ability"],
                 "ability_method": lab["ability_method"],
                 "order_seed": seed,
+                "origin_split": origin_split,
+                "state_sha256": state_sha256(r["state"]),
                 "derived_from": list(src.derived_from),
                 **({"corpus_lineage": row_lineage + list(src.derived_from)} if (row_lineage or src.derived_from) else {}),
             }
@@ -219,6 +228,9 @@ def build(config: dict[str, Any], out_dir: Path, inventory_path: Path | None = N
     }
     prot = index.protected_hashes()
     (out_dir / "protected_hashes.txt").write_text("".join(h + "\n" for h in prot))
+    from .normalize import state_sha256 as _ssha
+
+    (out_dir / "protected_state_hashes.txt").write_text("".join(h + "\n" for h in sorted({_ssha(r["state"]) for r in index.recs if r["state"]})))
     (out_dir / "benchmark_families.json").write_text(json.dumps(families_list(), indent=1))
 
     counts = Counter(m["task_type"] for m in meta_out)

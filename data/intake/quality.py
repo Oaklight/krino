@@ -200,3 +200,43 @@ def screen(recs: list[dict[str, Any]], near_threshold: float = NEAR_DUP_JACCARD)
             quarantined.append((deduped[m], "near_duplicate"))
     kept.sort(key=lambda r: r["id"])
     return kept, quarantined, clusters
+
+
+SENTINEL_SPLIT = re.compile(r"(^|[^a-z])(test|hidden|blind)([^a-z]|$)")
+SENTINEL_MIN_ROWS = 20
+SENTINEL_MODAL_SHARE = 0.9
+_STSB_TEST = re.compile(r"stsb.*test", re.IGNORECASE)
+
+
+def sentinel_screen(recs: list[dict[str, Any]]):
+    """Quarantine placeholder labels on hidden-label test splits.
+
+    V2 root cause 4: STS-B ``test`` rows carry a constant 0.0 because the
+    public test labels are hidden. A score or noul group is a sentinel when its
+    raw split name says test/hidden/blind and one label value covers at least
+    90% of at least 20 rows. Any ``stsb`` test-prefixed score row with label 0
+    is a sentinel regardless of group size.
+
+    Returns ``(kept, quarantined)`` where ``quarantined`` is ``(record, reason)``.
+    """
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in recs:
+        groups[(r["source"], str(r.get("_source_split") or "").lower())].append(r)
+    bad: set[str] = set()
+    for (_, split), rows in groups.items():
+        if not split or not SENTINEL_SPLIT.search(split) or len(rows) < SENTINEL_MIN_ROWS:
+            continue
+        counts: dict[str, int] = defaultdict(int)
+        for r in rows:
+            counts[str(r["label"])] += 1
+        if max(counts.values()) / len(rows) >= SENTINEL_MODAL_SHARE:
+            bad.update(r["id"] for r in rows)
+    kept, quarantined = [], []
+    for r in recs:
+        ident = f"{r['source']} {r.get('_raw_id') or ''} {r.get('_source_split') or ''}"
+        stsb_zero = r["question"].get("type") == "score" and float(r["label"]) == 0.0 and _STSB_TEST.search(ident)
+        if r["id"] in bad or stsb_zero:
+            quarantined.append((r, "hidden_label_sentinel"))
+        else:
+            kept.append(r)
+    return kept, quarantined
