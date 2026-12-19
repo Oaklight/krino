@@ -1,0 +1,79 @@
+{
+ "schema": "teacher-pairwise-run/v1",
+ "targets": {
+  "commercial": {
+   "gateway_alias": "drex-v2.0",
+   "model_id_reported_by_responses": "drex-max-v2",
+   "gateway_owner_label": "Nace.ai -- Drex",
+   "nature": "vendor API, paid per token",
+   "probability_precision": "unrounded floats",
+   "quantisation": "not disclosed by the API",
+   "weights_runtime": "not observable from the client",
+   "run": {
+    "rows": 20,
+    "requests": 27,
+    "errors": 0,
+    "purpose": "smoke only; full 240-row run not authorised",
+    "first_ts": "2026-12-19T13:12:29Z",
+    "last_ts": "2026-12-19T13:12:36Z"
+   }
+  },
+  "free": {
+   "gateway_alias": "drex-v2.0-free",
+   "model_id_reported_by_responses": "drex-v2.0",
+   "gateway_owner_label": "self-hosted deployment",
+   "nature": "self-hosted, no per-token charge",
+   "probability_precision": "4 decimals",
+   "weights": "drex-v2.0 Q4_K_M GGUF, 21,170,954,464 bytes, sha256 49aa4e6cb4ee04a4f9398e0d4003bf0e755432efbe23217154b47dd29f009dbc (computed 2026-12-19; not computed during the 2026-12-18 pilot)",
+   "file_mtime_utc": "2026-11-23T02:38:12Z",
+   "runtime": "llama.cpp vendor fork, branch drex-v2.0, commit 5ba1949 (systemone pointer head); binary built 2026-11-23T02:52:40Z",
+   "server_flags": "--embedding --pooling none -np 2 -c 32768 -b 1024 -ub 1024 --no-repack -ngl 99 -sm layer",
+   "server_process_start_utc": "2026-12-18T15:02:33Z",
+   "server_process_uptime_note": "the process predates the pilot's first request (2026-12-18T23:43:00Z) and was still the same process on 2026-12-19T13:06Z",
+   "run": {
+    "rows": 240,
+    "requests": 340,
+    "errors": 0,
+    "first_ts": "2026-12-19T13:12:29Z",
+    "last_ts": "2026-12-19T13:15:02Z"
+   }
+  }
+ },
+ "same_for_both": {
+  "payload": "type, instructions, criteria; one question per request; criteria order as stored; choice rows also sent reversed",
+  "transport": "same gateway, same client code, concurrency 2, 120 s timeout, 2 retries",
+  "request_order": "sample order; same row ids and variants",
+  "metrics": "drex_pilot.summarise_type, unchanged"
+ },
+ "jev": {
+  "source": "saved teacher_probs['jev'] in pinned canonical V2 (jev-preview per owner); not re-queried; 2-decimal"
+ },
+ "like_for_like_tokens_27_smoke_requests": {
+  "commercial": {
+   "input": 8635,
+   "output": 3730
+  },
+  "free": {
+   "input": 6855,
+   "output": 2057
+  }
+ },
+ "inputs": {
+  "corpus_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+  "sample_file_sha256": "efa203a3eb82901a7adbf10893054214070bbdc9d07a60c1da39a03fd5f6a038",
+  "sample_ids_sha256": "a9a5bd524e85d194891ac9df2833fb2ef3b651c6c681de3d6e465a4eb1ced58b",
+  "sample_origin": "the original 240-row pilot sample, recovered unchanged (sha256 verified against results/teacher_pilot/sample_manifest.json)"
+ },
+ "code": {
+  "script": "probing/scripts/drex_pairwise.py",
+  "script_sha256": "26fd79359ca035c64c14554aace096e21e8e88ddfe2668d8d38d61e15ffd4d6f",
+  "pilot_helpers": "probing/scripts/drex_pilot.py",
+  "pilot_helpers_sha256": "9c068991a14d6aaf5e456ab6c122cd31ae8bc4df21e38166127c20aba5903fde"
+ },
+ "artifacts_sha256": {
+  "free_responses.jsonl": "5bfe327d438c9ca51e8badf5da53ecd616d3d7f28c1f1e675a445c7f2e91a3fa",
+  "commercial_smoke_responses.jsonl": "37732a26a0c9cb420a80e9fde29160046f4e9239bfcc3ecaa54fb2a4c5ac707a",
+  "summary.json": "72e5a5baa5916de9c05e152591f7c83de5964ab28081ac47879249e35c190499",
+  "paid_run_estimate.json": "87da6a102ada7f5ae6626637d7cfee7daa13fb7f5e33c04acd4b755e4b306a60"
+ }
+}
