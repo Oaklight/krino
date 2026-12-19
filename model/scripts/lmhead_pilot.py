@@ -719,7 +719,7 @@ def main() -> int:
             "device": args.device,
             "device_name": torch.cuda.get_device_name(reader.device),
             "code_commit": args.code_commit,
-            "args": vars(args),
+            "args": {k: v for k, v in vars(args).items() if k != "output"},
             "heads": list(reader.heads),
             "max_ctx": reader.max_ctx,
             "wall_s": time.time() - started,
