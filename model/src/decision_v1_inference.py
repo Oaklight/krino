@@ -40,10 +40,13 @@ def predict_batch(
     decide_token: str = DEFAULT_DECIDE_TOKEN,
     max_length: int | None = None,
     device: str | torch.device | None = None,
+    on_context_overflow: str = "left",
 ) -> list[dict[str, Any]]:
     """Run one batched forward and return one JSON-serializable record per item."""
     parsed = [_as_item(r) for r in items]
-    batch = collate_decision_v1(parsed, tokenizer, cend_token, decide_token, max_length)
+    batch = collate_decision_v1(
+        parsed, tokenizer, cend_token, decide_token, max_length, on_context_overflow=on_context_overflow
+    )
     if device is not None:
         batch = batch.to(device)
 
@@ -66,7 +69,9 @@ def predict_batch(
         n = int(batch.candidate_mask[i].sum().item())
         record: dict[str, Any] = {
             "id": item.id,
+            "n_candidates": n,
             "candidate_probs": [float(p) for p in outputs["cand_probs"][i, :n].tolist()],
+            "context_tokens_dropped": int(batch.context_tokens_dropped[i]),
         }
         if item.is_score:
             record["task"] = "score"

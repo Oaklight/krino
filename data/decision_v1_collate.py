@@ -33,6 +33,10 @@ Score items (ordered rubric; ``target.type == "score"``) add four tensors:
   score_mask           BoolTensor [B]         True on score rows
   score_values         FloatTensor [B]        gold (maybe fractional) level; 0 elsewhere
   fractional_mask      BoolTensor [B]         score rows whose value is not an integer
+  context_tokens_dropped LongTensor [B]       context tokens cut from the LEFT to fit
+                                               ``max_length`` (0 = nothing cut). Candidates
+                                               and rubric levels are never cut: when they do
+                                               not fit, collation raises.
   ce_mask              BoolTensor [B]         rows with a distribution target for the
                                                cross-entropy: every row except fractional
                                                score rows. A fractional mean does not
@@ -72,6 +76,7 @@ class DecisionV1Batch:
     score_values: torch.Tensor | None = None
     fractional_mask: torch.Tensor | None = None
     ce_mask: torch.Tensor | None = None
+    context_tokens_dropped: torch.Tensor | None = None
 
     def to(self, device) -> "DecisionV1Batch":
         return DecisionV1Batch(
@@ -89,6 +94,9 @@ class DecisionV1Batch:
             score_values=None if self.score_values is None else self.score_values.to(device),
             fractional_mask=None if self.fractional_mask is None else self.fractional_mask.to(device),
             ce_mask=None if self.ce_mask is None else self.ce_mask.to(device),
+            context_tokens_dropped=(
+                None if self.context_tokens_dropped is None else self.context_tokens_dropped.to(device)
+            ),
         )
 
 
@@ -116,12 +124,14 @@ def _build_sequence(
     cend_id: int,
     decide_id: int,
     max_length: int | None,
-) -> tuple[list[int], list[int], int]:
+    on_context_overflow: str = "left",
+) -> tuple[list[int], list[int], int, int]:
     context_ids = _encode(tokenizer, item.context)
 
     candidate_token_runs = [_encode(tokenizer, c) for c in item.candidates]
     tail_len = sum(len(run) + 1 for run in candidate_token_runs) + 1  # +[CEND] each, +[DECIDE]
 
+    dropped = 0
     if max_length is not None:
         budget = max_length - tail_len
         if budget < 0:
@@ -130,7 +140,13 @@ def _build_sequence(
                 f"which already exceeds max_length={max_length}"
             )
         if len(context_ids) > budget:
-            context_ids = context_ids[-budget:]  # keep the most recent context
+            if on_context_overflow == "error":
+                raise ValueError(
+                    f"item {item.id!r}: context has {len(context_ids)} tokens but only {budget} fit "
+                    f"(max_length={max_length}, {len(item.candidates)} candidates need {tail_len})"
+                )
+            dropped = len(context_ids) - budget
+            context_ids = context_ids[-budget:] if budget else []  # keep the most recent context
 
     ids = list(context_ids)
     candidate_positions = []
@@ -141,7 +157,7 @@ def _build_sequence(
     ids.append(decide_id)
     decision_position = len(ids) - 1
 
-    return ids, candidate_positions, decision_position
+    return ids, candidate_positions, decision_position, dropped
 
 
 def collate_decision_v1(
@@ -151,19 +167,22 @@ def collate_decision_v1(
     decide_token: str = DEFAULT_DECIDE_TOKEN,
     max_length: int | None = None,
     pad_token_id: int | None = None,
+    on_context_overflow: str = "left",
 ) -> DecisionV1Batch:
     if not items:
         raise ValueError("collate_decision_v1 needs at least one item")
 
+    if on_context_overflow not in ("left", "error"):
+        raise ValueError("on_context_overflow must be 'left' (cut the oldest context, recorded in the batch) or 'error'")
     cend_id = _token_id(tokenizer, cend_token)
     decide_id = _token_id(tokenizer, decide_token)
     pad_id = pad_token_id if pad_token_id is not None else getattr(tokenizer, "pad_token_id", None)
     if pad_id is None:
         pad_id = 0
 
-    built = [_build_sequence(item, tokenizer, cend_id, decide_id, max_length) for item in items]
-    seq_len = max(len(ids) for ids, _, _ in built)
-    n_max = max(len(positions) for _, positions, _ in built)
+    built = [_build_sequence(item, tokenizer, cend_id, decide_id, max_length, on_context_overflow) for item in items]
+    seq_len = max(len(b[0]) for b in built)
+    n_max = max(len(b[1]) for b in built)
 
     batch_size = len(items)
     input_ids = torch.full((batch_size, seq_len), pad_id, dtype=torch.long)
@@ -180,7 +199,7 @@ def collate_decision_v1(
     fractional_mask = torch.zeros((batch_size,), dtype=torch.bool)
     ce_mask = torch.ones((batch_size,), dtype=torch.bool)
 
-    for row, (item, (ids, positions, decision_position)) in enumerate(zip(items, built)):
+    for row, (item, (ids, positions, decision_position, _)) in enumerate(zip(items, built)):
         length = len(ids)
         n = len(positions)
         input_ids[row, :length] = torch.tensor(ids, dtype=torch.long)
@@ -223,4 +242,5 @@ def collate_decision_v1(
         score_values=score_values,
         fractional_mask=fractional_mask,
         ce_mask=ce_mask,
+        context_tokens_dropped=torch.tensor([b[3] for b in built], dtype=torch.long),
     )

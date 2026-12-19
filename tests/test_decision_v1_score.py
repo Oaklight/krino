@@ -64,20 +64,26 @@ def test_score_items_cannot_be_permuted_but_choice_items_still_follow_the_permut
 
 # ---- torch-dependent ------------------------------------------------------------------------
 
-torch = pytest.importorskip("torch")
+try:
+    import torch
 
-from data.decision_v1_collate import DEFAULT_CEND_TOKEN, DEFAULT_DECIDE_TOKEN, collate_decision_v1  # noqa: E402
-from model.src.decision_v1_inference import predict_batch  # noqa: E402
-from model.src.joint_decision_model import JointDecisionModel  # noqa: E402
-from model.training.decision_v1_losses import (  # noqa: E402
-    decision_v1_loss,
-    expected_level,
-    rps_loss,
-    score_mean_loss,
-    soft_distribution_loss,
-)
-from tests._decision_v1_stub import CallCountingBackbone, CausalCumsumBackbone, StubTokenizer  # noqa: E402
+    from data.decision_v1_collate import DEFAULT_CEND_TOKEN, DEFAULT_DECIDE_TOKEN, collate_decision_v1
+    from model.src.decision_v1_inference import predict_batch
+    from model.src.joint_decision_model import JointDecisionModel
+    from model.training.decision_v1_losses import (
+        decision_v1_loss,
+        expected_level,
+        rps_loss,
+        score_mean_loss,
+        soft_distribution_loss,
+    )
+    from tests._decision_v1_stub import CallCountingBackbone, CausalCumsumBackbone, StubTokenizer
 
+
+except ImportError:  # the torch-free tests above still run
+    torch = None
+
+needs_torch = pytest.mark.skipif(torch is None, reason="torch not installed")
 
 def _tok():
     tok = StubTokenizer()
@@ -107,6 +113,7 @@ def _mixed_items():
     ]
 
 
+@needs_torch
 def test_collator_marks_score_rows_and_does_not_fabricate_a_distribution_for_fractional():
     batch = collate_decision_v1(_mixed_items(), _tok())
     assert batch.score_mask.tolist() == [False, False, True, True]
@@ -118,6 +125,7 @@ def test_collator_marks_score_rows_and_does_not_fabricate_a_distribution_for_fra
     assert batch.target_probs[0].tolist() == [0.0, 1.0, 0.0, 0.0]  # choice unchanged
 
 
+@needs_torch
 def test_legacy_batch_without_score_fields_still_trains_through_the_loss():
     legacy = [DecisionV1Item(id="c", context="p", candidates=["a", "b"], target={"type": "hard_choice", "index": 0})]
     batch = collate_decision_v1(legacy, _tok())
@@ -128,6 +136,7 @@ def test_legacy_batch_without_score_fields_still_trains_through_the_loss():
     assert "score_loss" not in decision_v1_loss(out, batch)
 
 
+@needs_torch
 def test_choice_noul_and_score_share_one_forward_and_the_same_candidate_scorer():
     model = _model()
     batch = collate_decision_v1(_mixed_items(), _tok())
@@ -138,6 +147,7 @@ def test_choice_noul_and_score_share_one_forward_and_the_same_candidate_scorer()
     assert out["expected_level"].shape == (4,)
 
 
+@needs_torch
 def test_expected_level_is_the_probability_weighted_level_and_stays_in_range():
     logits = torch.tensor([[0.0, 0.0, 0.0, float("-inf")], [50.0, 0.0, 0.0, 0.0], [-50.0, -50.0, -50.0, 50.0]])
     mask = torch.tensor([[True, True, True, False], [True] * 4, [True] * 4])
@@ -147,6 +157,7 @@ def test_expected_level_is_the_probability_weighted_level_and_stays_in_range():
     assert e[2].item() == pytest.approx(3.0, abs=1e-4)  # boundary: all mass on top level
 
 
+@needs_torch
 def test_integer_score_level_uses_the_same_cross_entropy_as_hard_choice():
     logits = torch.randn(1, 4)
     mask = torch.ones(1, 4, dtype=torch.bool)
@@ -158,6 +169,7 @@ def test_integer_score_level_uses_the_same_cross_entropy_as_hard_choice():
     assert "score_loss" not in got
 
 
+@needs_torch
 def test_fractional_loss_constrains_only_the_mean_and_is_zero_when_the_mean_matches():
     mask = torch.ones(1, 4, dtype=torch.bool)
     rows = torch.ones(1, dtype=torch.bool)
@@ -168,6 +180,7 @@ def test_fractional_loss_constrains_only_the_mean_and_is_zero_when_the_mean_matc
     assert score_mean_loss(far, mask, value, rows).item() == pytest.approx((2.5 / 3) ** 2, abs=1e-4)
 
 
+@needs_torch
 def test_fractional_rows_are_excluded_from_ce_and_mixed_batches_backprop():
     model = _model()
     batch = collate_decision_v1(_mixed_items(), _tok())
@@ -180,6 +193,7 @@ def test_fractional_rows_are_excluded_from_ce_and_mixed_batches_backprop():
     assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.candidate_head.parameters())
 
 
+@needs_torch
 def test_all_fractional_batch_has_zero_ce_and_finite_gradients():
     model = _model()
     batch = collate_decision_v1([_score(0.5, id="a"), _score(2.5, id="b")], _tok())
@@ -189,6 +203,7 @@ def test_all_fractional_batch_has_zero_ce_and_finite_gradients():
     assert all(torch.isfinite(p.grad).all() for p in model.candidate_head.parameters())
 
 
+@needs_torch
 def test_training_on_a_fractional_label_moves_the_expected_level_toward_it():
     torch.manual_seed(1)
     model = _model(causal=True)
@@ -203,6 +218,7 @@ def test_training_on_a_fractional_label_moves_the_expected_level_toward_it():
     assert abs(end - 2.5) < 0.1 < abs(start - 2.5)
 
 
+@needs_torch
 def test_score_order_is_meaningful_expected_level_depends_on_rubric_position():
     model = _model(causal=True).eval()
     tok = _tok()
@@ -215,6 +231,7 @@ def test_score_order_is_meaningful_expected_level_depends_on_rubric_position():
     assert not torch.allclose(a["cand_probs"].flip(-1), b["cand_probs"], atol=1e-6)
 
 
+@needs_torch
 def test_predict_batch_reports_expected_level_for_score_items_only():
     items = [
         {"id": "c", "context": "pick", "candidates": ["a", "b"]},
@@ -274,6 +291,7 @@ RISK = ["negligible", "low", "high", "critical"]  # higher level = worse
 QUALITY = ["poor", "fair", "good", "excellent"]  # higher level = better
 
 
+@needs_torch
 def test_polarity_is_recorded_validated_and_never_changes_the_label_or_the_batch():
     risk = DecisionV1Item.score("r", "ctx", RISK, 3, metadata={"score_polarity": "higher_is_worse"})
     plain = DecisionV1Item.score("r", "ctx", RISK, 3)
@@ -284,6 +302,7 @@ def test_polarity_is_recorded_validated_and_never_changes_the_label_or_the_batch
         DecisionV1Item.score("r", "ctx", RISK, 3, metadata={"score_polarity": "descending"})
 
 
+@needs_torch
 def test_negative_polarity_rubric_keeps_level_index_equal_to_rubric_position():
     # "critical" is the worst outcome and sits at the HIGHEST level; the expected level of a model sure of
     # "critical" is 3 -- a risk score is not inverted into a quality score.
@@ -302,6 +321,7 @@ def test_converter_does_not_guess_polarity_but_keeps_a_stated_one():
     assert bad is None and skip == "invalid_score_polarity"
 
 
+@needs_torch
 def test_rps_is_zero_on_the_gold_level_and_grows_with_distance():
     mask = torch.ones(1, 4, dtype=torch.bool)
     target = torch.tensor([[0.0, 0.0, 0.0, 1.0]])
@@ -315,6 +335,7 @@ def test_rps_is_zero_on_the_gold_level_and_grows_with_distance():
     assert vals[1] == pytest.approx(1 / 3, abs=1e-4)  # cross-entropy would score near and far alike
 
 
+@needs_torch
 def test_rps_weight_is_off_by_default_and_skips_fractional_and_non_score_rows():
     model = _model()
     batch = collate_decision_v1(_mixed_items(), _tok())
