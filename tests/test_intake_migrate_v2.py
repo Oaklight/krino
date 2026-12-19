@@ -65,6 +65,8 @@ def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
     assert rej["invalid_label"] == {"choice": 1}
     assert q["exact_duplicate"] == {"choice": 1} and q["pii"] == {"choice": 1}
     assert q["leakage_exact_content"] == {"choice": 1}
+    quar = [json.loads(x) for x in (tmp_path / "out" / "batch" / "quarantine.jsonl").read_text().splitlines()]
+    assert {q["disposition"] for q in quar} == {"rejected", "quarantined"}
     t = m["totals"]
     assert t["rows_read"] == t["eligible_written"] + t["rejected"] + t["quarantined"] == 25
     assert m["gates"]["ledger_balance"]["passed"] and m["gates_passed"]
@@ -95,6 +97,7 @@ def test_batch_written_only_with_gates_and_meets_registry_interface(tmp_path):
     text = [json.loads(x) for x in (b / "TEXT.jsonl").read_text().splitlines()]
     assert {t["row_id"] for t in text} == {x["id"] for x in meta}
     frag = json.loads((b / "catalog_fragment.json").read_text())
+    assert {f["source_id"] for f in frag} == {x["source"] for x in meta}  # fragment ids match meta.source
     assert all(f["migration"] and f["corpus_lineage"] == ["canonical_v2"] and f["benchmark_screen"]["verdict"] == "not_benchmark" for f in frag)
     assert verify_dir(b) == []
 

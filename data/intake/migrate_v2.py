@@ -305,7 +305,7 @@ def migrate(
         "rows.jsonl": _write_jsonl(cand_dir / "rows.jsonl", rows_out),
         "meta.jsonl": _write_jsonl(cand_dir / "meta.jsonl", meta_out),
         "quarantine.jsonl": _write_jsonl(cand_dir / "quarantine.jsonl", [
-            {"id": e["old_id"], "source": e["source"], "task_type": e["task_type"], "reason": e["reason"], "norm_sha256": e.get("norm_sha256", "")} for e in ledger if e["disposition"] != "eligible"]),
+            {"id": e["old_id"], "source": e["source"], "task_type": e["task_type"], "disposition": e["disposition"], "reason": e["reason"], "norm_sha256": e.get("norm_sha256", "")} for e in ledger if e["disposition"] != "eligible"]),
     }
     prot = index.protected_hashes()
     flags = [{"row_id": new_id_of.get(f["row"], f["row"]), "ref": f["ref"], "score": f["score"]} for f in index.flags]
@@ -318,11 +318,11 @@ def migrate(
     by_new = {r["id"]: r for r in rows_out}
     shas["TEXT.jsonl"] = _write_jsonl(cand_dir / "TEXT.jsonl", [
         {"row_id": m["id"], "text": record_text(by_new[m["id"]]), "label": by_new[m["id"]]["label"], "origin_split": m["origin_split"]} for m in meta_out])
-    sources_seen = sorted({m["source_family"] for m in meta_out})
+    sources_seen = sorted({(m["source"], m["source_family"]) for m in meta_out})
     (cand_dir / "catalog_fragment.json").write_text(json.dumps([
-        {"source_id": g, "migration": True, "corpus_lineage": ["canonical_v2"], "license_verdict": licences["groups"][g]["verdict"], "license_note": licences["groups"][g]["note"],
+        {"source_id": src_id, "source_family": g, "migration": True, "corpus_lineage": ["canonical_v2"], "license_verdict": licences["groups"][g]["verdict"], "license_note": licences["groups"][g]["note"],
          "source_kind": SOURCE_KIND_BY_GROUP.get(g, "synthetic_derived"), "benchmark_screen": {"verdict": "not_benchmark", "evidence": "v2 migration policy: match_families(group, source, id prefix) empty"},
-         "origin": "canonical V2 row-level migration"} for g in sources_seen], indent=1))
+         "origin": "canonical V2 row-level migration"} for src_id, g in sources_seen], indent=1))
     (cand_dir / "protected_hashes.txt").write_text("".join(h + "\n" for h in prot))
     (cand_dir / "benchmark_families.json").write_text(json.dumps(families_list(), indent=1))
     manifest = {
