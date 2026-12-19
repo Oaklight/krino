@@ -447,8 +447,36 @@ def make_reader(args) -> TimedReader:
         # The tree arms pass a boolean 4D mask.  SDPA reads it as allow/deny;
         # eager attention ADDS it to the scores and would silently mask nothing.
         raise RuntimeError(f"attention implementation is {impl!r}; the boolean tree mask is only valid under 'sdpa'")
+    adapter = getattr(args, "adapter", None)
+    if adapter:
+        r.adapter_sha256 = merge_adapter(r.model, adapter)
     r.vocab = lm.single_token_words(r.enc)
     return r
+
+
+def merge_adapter(model, path) -> str:
+    """Merge a LoRA-factors-only adapter (as saved by the position-bias trainer) into the base weights.
+
+    A merged adapter has the same shapes and kernels as the base, so it costs the same per
+    forward; only quality differs.  The digest of the file is returned for provenance.
+    """
+    import hashlib
+
+    import torch
+
+    from model.src import lora
+
+    raw = Path(path).read_bytes()
+    blob = torch.load(__import__("io").BytesIO(raw), map_location="cpu")
+    c = blob["cfg"]
+    lora.inject_lora(model, targets=("q_proj", "k_proj", "v_proj", "o_proj"), rank=c["rank"],
+                     alpha=c["alpha"], last_n_layers=c["last_n_layers"])
+    want = {k for k in model.state_dict() if "lora_" in k}
+    if want != set(blob["state"]):
+        raise RuntimeError("adapter keys do not match the rebuilt graph")
+    model.load_state_dict(blob["state"], strict=False)
+    lora.merge_lora(model)
+    return hashlib.sha256(raw).hexdigest()
 
 
 def mode_matrix(args) -> None:
@@ -466,6 +494,7 @@ def mode_matrix(args) -> None:
         "hardware": hardware_record(args.device),
         "code_commit": args.code_commit,
         "model": args.model,
+        "adapter_sha256": getattr(r, "adapter_sha256", None),
         "dtype": args.dtype,
         "attn_implementation": getattr(r.model.config, "_attn_implementation", "unknown"),
         "max_position_embeddings": r.max_ctx,
@@ -882,6 +911,7 @@ def main() -> int:
     p.add_argument("--mode", required=True, choices=["validate", "matrix", "train", "quality", "report"])
     p.add_argument("--model", default="Qwen/Qwen3-Reranker-0.6B")
     p.add_argument("--device", default="cuda:0")
+    p.add_argument("--adapter", default=None, help="LoRA adapter.pt to merge before timing (provenance: sha256 is recorded)")
     p.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32"])
     p.add_argument("--output", required=True)
     p.add_argument("--code-commit", default="unresolved")
