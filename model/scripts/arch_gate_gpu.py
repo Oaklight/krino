@@ -188,6 +188,7 @@ def main() -> int:
     ap.add_argument("--stability-items", type=int, default=8)
     ap.add_argument("--parity-ks", type=int, nargs="+", default=[8, 32, 128])
     ap.add_argument("--parity-items", type=int, default=4)
+    ap.add_argument("--skip-cost", action="store_true", help="parity and stability only (safe on a shared GPU)")
     ap.add_argument("--code-commit", required=True)
     ap.add_argument("--output", required=True)
     args = ap.parse_args()
@@ -221,19 +222,20 @@ def main() -> int:
     for k in args.ks:
         item = make_item(tok, words, k, args.state_tokens, args.option_tokens, 0)
         for readout in args.readouts:
-            res = guarded(
-                lambda: cost_cell(reader, item, readout, args.reps, args.cell_budget_s)
-            )
-            emit(out, cell="cost", family=args.family, k=k, readout=readout, **res)
-            print(
-                "cost",
-                args.family,
-                k,
-                readout,
-                res.get("status"),
-                round(res.get("p50_ms", 0), 1),
-                flush=True,
-            )
+            if not args.skip_cost:
+                res = guarded(
+                    lambda: cost_cell(reader, item, readout, args.reps, args.cell_budget_s)
+                )
+                emit(out, cell="cost", family=args.family, k=k, readout=readout, **res)
+                print(
+                    "cost",
+                    args.family,
+                    k,
+                    readout,
+                    res.get("status"),
+                    round(res.get("p50_ms", 0), 1),
+                    flush=True,
+                )
             n_items = (
                 args.stability_items if k <= 128 else max(2, args.stability_items // 4)
             )
