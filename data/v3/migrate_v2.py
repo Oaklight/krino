@@ -9,7 +9,7 @@ source, task, content sha and state (eligible / rejected / quarantined):
 
 License is evaluated last, and only a supplied verdict file can resolve it.  Rows that pass every
 other screen but lack a verdict are counted as ``eligible_pending_license``; nothing is invented.
-A batch is written only if the independent V3 gate passes on the output and no row is pending.
+A batch is written only if the independent V3 gate passes on the admitted rows; pending rows stay staged.
 """
 
 from __future__ import annotations
@@ -27,7 +27,42 @@ from data.intake.normalize import content_key, sha256_json
 from data.v3 import gates as G
 
 V2_SHA = "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
-ALLOWED_LICENSE = {"permissive", "restrictive"}
+# Licence verdicts.  Only "permissive" admits a row.  "restrictive" (non-commercial, credentialed,
+# no-derivatives) rejects it.  "conditional" (share-alike or other terms that need an owner policy) and
+# "unresolved" (or no verdict) keep it pending.  Nothing is inferred.
+SEVERITY = {"permissive": 0, "unresolved": 1, "conditional": 2, "restrictive": 3}
+GENERATED_SOURCES = {"synthetic", "typed_decisions"}  # text written by an LLM: the generator's terms also apply
+
+
+def seed_source(row: dict[str, Any]) -> str | None:
+    """Benchmark a synthetic row's state was copied from (None for pure-generation domains)."""
+    from data.synthetic_templates import DOMAIN_TEMPLATES
+    if str(row["source"]) != "synthetic":
+        return None
+    parts = str(row["id"]).split("-")
+    return (DOMAIN_TEMPLATES.get(parts[1]) or {}).get("seed_source") if len(parts) > 2 else None
+
+
+def license_key(row: dict[str, Any]) -> str:
+    """Verdict key for a row: ``synthetic`` rows are keyed by seed domain, read from the id."""
+    src = str(row["source"])
+    if src == "synthetic":
+        parts = str(row["id"]).split("-")
+        if len(parts) > 2 and parts[1]:
+            return f"synthetic:{parts[1]}"
+    return src
+
+
+def resolve_license(row: dict[str, Any], licenses: dict[str, str]) -> tuple[str, str]:
+    """Worst of the seed/source verdict and, for LLM-written sources, the generator-terms verdict."""
+    key = license_key(row)
+    seed = licenses.get(key, licenses.get(str(row["source"]), "unresolved"))
+    verdicts = {key: seed}
+    if str(row["source"]) in GENERATED_SOURCES:
+        verdicts["_generator_terms"] = licenses.get("_generator_terms", "unresolved")
+    bad = {k: (v if v in SEVERITY else "unresolved") for k, v in verdicts.items()}
+    worst_key = max(bad, key=lambda k: SEVERITY[bad[k]])
+    return bad[worst_key], worst_key
 
 
 def sha_file(p: Path) -> str:
@@ -97,6 +132,8 @@ def screen(corpus: Path, protected: dict[str, Path], heldout: Path | None, licen
             why, state = "constant_label_sentinel", "quarantined"
         elif (why := G.source_split_gate(row, fams)):
             state = "quarantined"
+        elif (seed := seed_source(row)) and (fam := G.benchmark_hit(seed, fams)):
+            why, state = f"benchmark_family_seed:{fam}", "quarantined"  # state text is copied verbatim from the seed
         elif rid in held_ids or (row["source"], row.get("group")) in held_clusters:
             why, state = "protected_heldout_id_or_cluster", "quarantined"
         else:
@@ -140,14 +177,18 @@ def screen(corpus: Path, protected: dict[str, Path], heldout: Path | None, licen
         if i % 20000 == 0:
             log(f"dedup {i}/{len(kept)} kept {len(final)} {time.time() - t0:.0f}s")
     # license last
-    eligible, pending = [], []
+    eligible, pending, lic_rejected = [], [], Counter()
     for s in final:
         e = ledger[str(s["row"]["id"])]
-        if licenses.get(s["row"]["source"]) in ALLOWED_LICENSE:
+        verdict, why = resolve_license(s["row"], licenses)
+        if verdict == "permissive":
             e["state"], e["reason"] = "eligible", None
             eligible.append(s)
+        elif verdict == "restrictive":
+            e["state"], e["reason"] = "rejected", f"license_restrictive:{why}"
+            lic_rejected[why] += 1
         else:
-            e["state"], e["reason"] = "eligible_pending_license", f"license_unresolved:{s['row']['source']}"
+            e["state"], e["reason"] = "eligible_pending_license", f"license_{verdict}:{why}"
             pending.append(s)
     # global cluster split on eligible rows; ids and clusters assigned here, never from the legacy split
     out_rows = []
@@ -161,7 +202,7 @@ def screen(corpus: Path, protected: dict[str, Path], heldout: Path | None, licen
                          "state": r["state"], "question": r["question"], "label": r["label"], "cluster_id": cid,
                          "split": G.global_split(cid, seed, eval_fraction), "content_sha256": sha,
                          "provenance": "v2_migrated", "legacy_split": r.get("split")})
-    return {"ledger": ledger, "rows": out_rows, "pending": len(pending), "protected": pinfo, "n_rows": n,
+    return {"ledger": ledger, "rows": out_rows, "pending": len(pending), "license_rejected": dict(lic_rejected), "protected": pinfo, "n_rows": n,
             "elapsed_s": round(time.time() - t0), "const_groups": sorted(map(list, const_groups))}
 
 
@@ -201,7 +242,7 @@ def summarise(ledger: dict[str, dict[str, Any]]) -> dict[str, Any]:
     by_state_reason_task: dict[str, Counter] = defaultdict(Counter)
     by_source: dict[str, Counter] = defaultdict(Counter)
     for e in ledger.values():
-        reason = (e["reason"] or "").split(":")[0] if e["state"] != "eligible_pending_license" else "license_unresolved"
+        reason = (e["reason"] or "").split(":")[0]
         key = f"{e['state']}|{reason or 'ok'}"
         by_state_reason_task[key][e["task"]] += 1
         by_source[e["source"]][e["state"]] += 1
@@ -238,7 +279,8 @@ def main(argv=None) -> int:
     (out / "ledger.jsonl").write_text("".join(json.dumps({k: v for k, v in e.items() if k != "content_key"}) + "\n"
                                               for e in sorted(res["ledger"].values(), key=lambda e: e["old_id"])))
     wrote = False
-    if gate["passed"] and res["pending"] == 0:
+    # admitted rows are written as soon as the independent gate passes; pending rows stay staged, not admitted
+    if gate["passed"]:
         (out / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in res["rows"]))
         wrote = True
     man = {"schema": "v2-to-v3-migration/v1", "v2_corpus_sha256": digest, "v2_rows": res["n_rows"], "v2_status": "FAIL (unchanged)",
@@ -246,7 +288,7 @@ def main(argv=None) -> int:
            "protected_references": res["protected"], "heldout_manifest_sha256": sha_file(Path(a.heldout)) if a.heldout else None,
            "license_verdicts_supplied": len(licenses), "adjudicated_shingles": len(adjud),
            "constant_label_groups": res["const_groups"], "eligible": len(res["rows"]), "eligible_pending_license": res["pending"],
-           "gate": gate, "batch_written": wrote, "elapsed_s": res["elapsed_s"], "summary": summ,
+           "license_rejected": res["license_rejected"], "gate": gate, "batch_written": wrote, "elapsed_s": res["elapsed_s"], "summary": summ,
            "ledger_sha256": sha_file(out / "ledger.jsonl"), "rows_sha256": sha_file(out / "rows.jsonl") if wrote else None}
     (out / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
     print(json.dumps({k: man[k] for k in ("v2_rows", "eligible", "eligible_pending_license", "batch_written")} | {"gate_passed": gate["passed"]}))

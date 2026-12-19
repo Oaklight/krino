@@ -29,3 +29,20 @@ def test_score_levels_cover_unit_interval():
     c = g.level_criteria(5)
     assert c[0] == "0% to under 20%" and c[-1] == "80% or more" and len(c) == 5
     assert len(g.level_criteria(6)) == 6
+
+
+def test_dedup_against_corpora_rejects_exact_and_near_duplicates(tmp_path):
+    import json
+    from data.v3 import gen_stage as G
+    base = ("Package alpha-tools, version 1.2.3-1, from extra: Parses configuration files for several build systems. "
+            "It needs 0.5 MiB to download and 2.1 MiB on disk; 3 runtime dependencies; licensed MIT.")
+    old = {"id": "v2-1", "state": base, "question": {"type": "noul", "instructions": "Is the package licensed MIT?"}, "label": True}
+    f = tmp_path / "v2.jsonl"
+    f.write_text(json.dumps(old) + "\n")
+    same = dict(old, id="n1")
+    fresh = {"id": "n2", "state": "Zone Europe/Oslo has offset +01:00 and observes daylight saving in summer months only for this test.",
+             "question": {"type": "noul", "instructions": "Does the zone observe daylight saving?"}, "label": True}
+    kept, rej, info = G.dedup_against_corpora([same, fresh], [f], log=lambda *_: None)
+    assert [r["id"] for r in kept] == ["n2"]
+    assert rej[0]["reason"].startswith("corpus_") and rej[0]["matches"] == "v2-1"
+    assert info["corpus_rows"] == 1

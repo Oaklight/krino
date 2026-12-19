@@ -432,6 +432,32 @@ def select_quota(rows: list[dict]) -> list[dict]:
     return out
 
 
+def dedup_against_corpora(rows: list[dict], corpora: list[Path], log=print) -> tuple[list[dict], list[dict], dict[str, Any]]:
+    """Reject new rows that exactly or nearly duplicate ANY row of the given corpora (all of V2, not only the
+    admitted part, plus any accepted batch).  Returns ``(kept, rejected, info)``; kept rows also dedup among themselves."""
+    from data.v3 import gates as G
+    idx = G.CandidateIndex()
+    n = 0
+    for f in corpora:
+        for line in f.open(encoding="utf-8"):
+            if line.strip():
+                r = json.loads(line)
+                idx.add(G.canon(r) | {"label": r.get("label")})
+                n += 1
+    kept, rej = [], []
+    for r in rows:
+        c = G.canon(r)
+        hit = idx.check(c)
+        if hit:
+            rej.append({"id": r["id"], "reason": f"corpus_{hit[0]}", "matches": hit[1]})
+        else:
+            idx.add(c)
+            kept.append(r)
+    info = {"corpus_files": [f.name for f in corpora], "corpus_rows": n, "checked": len(rows), "rejected": len(rej)}
+    log(json.dumps(info))
+    return kept, rej, info
+
+
 def ngram_leak(rows: list[dict], ref_dir: Path, n: int = 8) -> dict[str, Any]:
     ref: set[str] = set()
     files = 0
@@ -454,6 +480,7 @@ def main(argv=None) -> int:
     ap.add_argument("cmd", choices=["build", "generate", "finalize"])
     ap.add_argument("--dir", required=True)
     ap.add_argument("--reference-dir")
+    ap.add_argument("--dedup-corpus", action="append", default=[], help="jsonl corpus every new row must not duplicate (repeatable)")
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--topup", help="tag for an extra prompt batch, e.g. t1 (build only)")
     ap.add_argument("--task")
@@ -483,6 +510,10 @@ def main(argv=None) -> int:
     records, lstats = load_calls(sorted(d.glob("calls*.jsonl")))
     acc, rej = gate_items(prompts, records)
     rows = to_rows(acc)
+    corpus_info = None
+    if a.dedup_corpus:
+        rows, corpus_rej, corpus_info = dedup_against_corpora(rows, [Path(x) for x in a.dedup_corpus])
+        rej = rej + corpus_rej
     sel = select_quota(rows)
     leak = ngram_leak(sel, Path(a.reference_dir)) if a.reference_dir else {"checked": False}
     (d / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sel))
@@ -493,7 +524,7 @@ def main(argv=None) -> int:
            "generated_by_model": dict(Counter(r["generator"] for r in sel)),
            "noul_true_fraction": (lambda xs: round(sum(xs) / len(xs), 3) if xs else None)([r["label"] for r in sel if r["question"]["type"] == "noul"]),
            "choice_gold_position": dict(Counter(r["label"] for r in sel if r["question"]["type"] == "choice")),
-           "ngram_leakage_scan": leak, "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
+           "corpus_dedup": corpus_info, "ngram_leakage_scan": leak, "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
            "bakeoff_routing_weights": routing_weights()}
     (d / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
     print(json.dumps(man, indent=1))
