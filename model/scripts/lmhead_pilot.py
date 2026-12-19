@@ -345,7 +345,15 @@ def make_row(item, k, gold, scores, tokens, forwards, elapsed, q_type=None):
     }
 
 
+#: When true, ``timed`` runs the call once untimed first.  A new sequence shape
+#: pays a one-off kernel/allocator cost that would otherwise be billed to the
+#: first arm that sees it, so latency cells are warm second calls.
+WARM_TWICE = False
+
+
 def timed(fn, *a, **kw):
+    if WARM_TWICE:
+        fn(*a, **kw)
     sync()
     t0 = time.perf_counter()
     out = fn(*a, **kw)
@@ -680,6 +688,8 @@ def main() -> int:
     p.add_argument("--output", required=True)
     args = p.parse_args()
 
+    global WARM_TWICE
+    WARM_TWICE = args.mode in ("ksweep", "limits", "interaction")
     reader = Reader(
         args.model, args.device, None if args.no_base_head else args.base_head, args.dtype
     )
