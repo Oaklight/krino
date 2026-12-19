@@ -1,0 +1,108 @@
+{
+ "audit": {
+  "dropped_first_reason": {
+   "abstention_unsafe": 5765,
+   "cluster_protected": 53651,
+   "duplicate_content": 12056,
+   "duplicate_id": 0,
+   "invalid_label": 0,
+   "label_conflict": 52,
+   "malformed_record": 0,
+   "not_train_split": 12874,
+   "protected_content": 0,
+   "protected_id": 0,
+   "score_fractional": 1903,
+   "score_pending_unified_extension": 0,
+   "tier_teacher": 0,
+   "unverifiable_provenance": 0
+  },
+  "eligible_rows": 147984,
+  "input_by_type": {
+   "choice": 93685,
+   "noul": 111314,
+   "score": 29286
+  },
+  "input_rows": 234285,
+  "reasons_any": {
+   "abstention_unsafe": 5765,
+   "cluster_protected": 59548,
+   "duplicate_content": 12056,
+   "duplicate_id": 0,
+   "invalid_label": 1979,
+   "label_conflict": 52,
+   "malformed_record": 0,
+   "not_train_split": 17668,
+   "protected_content": 865,
+   "protected_id": 16856,
+   "score_fractional": 1903,
+   "score_pending_unified_extension": 0,
+   "tier_teacher": 0,
+   "unverifiable_provenance": 0
+  },
+  "score_policy": "integer_levels"
+ },
+ "by_provenance": {
+  "gold": 10074
+ },
+ "by_source": {
+  "agnews": 351,
+  "banking77": 143,
+  "boolq": 10,
+  "commonsenseqa": 70,
+  "fever": 114,
+  "hellaswag": 444,
+  "logiqa": 90,
+  "multirc": 72,
+  "piqa": 1071,
+  "sst5": 1320,
+  "stsb": 1069,
+  "swag": 1212,
+  "synthetic": 1249,
+  "tabfact": 916,
+  "winogrande": 1136,
+  "yelp": 807
+ },
+ "by_type": {
+  "choice": 5616,
+  "noul": 1001,
+  "score": 3457
+ },
+ "corpus_sha256": "9278736a34255f1d242f26e89669ad9a899fe0b87b3b00bffc3f49feb5f8af16",
+ "eligible_rows": 147984,
+ "ids_sha256": "1f55f84511fe7988466cfc6d4e5c4a6772f6e79b12e2591ab4ef2429ac36d371",
+ "inputs": {
+  "abstention": {
+   "ids": 11262,
+   "sha256": "4bc6598558f2df499d8fd1d3a0aae9742269e0b5404335945ccea505345fd2a2"
+  },
+  "authored144": {
+   "sha256": "6414a3a3a2434cf4cf3ffc35caf84aec7fe310bd84acd4b6189ccf389f323bbc"
+  },
+  "authored_holdout": {
+   "sha256": "fe83099b27684a828c9fab598f391ca98160b9a237999895fdceaa6ebe05bd38"
+  },
+  "canonical": {
+   "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+  },
+  "dev800": {
+   "sha256": "3a8af06e0acdd95b2e2ce58d36ffb9fc57c9bc0d2ecf7db05d5aae3622fc6a04"
+  },
+  "heldout": {
+   "ids": 6424,
+   "sha256": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221"
+  },
+  "jevbench_easy": {
+   "sha256": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b"
+  },
+  "jevbench_hard": {
+   "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb"
+  },
+  "jevbench_original": {
+   "sha256": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180"
+  }
+ },
+ "schema": "teacher-arm-corpus/v1",
+ "score_policy": "integer_levels",
+ "teacher": "jev",
+ "teacher_valid_rows": 10074
+}
