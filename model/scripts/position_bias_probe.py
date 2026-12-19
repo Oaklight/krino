@@ -148,38 +148,53 @@ class ModelScorer:
 
     def _cand_tree(self, item_id, state, instr, texts, d2n):
         """One forward; candidates and slots isolated (order equivariant)."""
-        lp, reader, torch = self.lp, self.reader, self.torch
-        k = len(texts)
-        layout = lh.layout_list_score(state, instr, texts, self._ids(k, item_id), d2n, "cand_tree")
-        ids, spans = lp.tokenize_layout(reader, layout)
-        roles = [s.role for s in layout.segments]
-        lens = [e - b for b, e in spans]
-        sees, start = pb.attention_spec(roles, lens, "cand_tree")
-        total = len(ids)
-        mask = torch.zeros(total, total, dtype=torch.bool, device=reader.device)
-        pos = [0] * total
-        for i, (b, e) in enumerate(spans):
-            n = e - b
-            pos[b:e] = range(start[i], start[i] + n)
-            mask[b:e, b:e] = torch.tril(torch.ones(n, n, dtype=torch.bool, device=reader.device))
-            for j in sees[i]:
-                if j != i:
-                    jb, je = spans[j]
-                    mask[b:e, jb:je] = True
-        tensor = torch.tensor([ids], device=reader.device)
-        position = torch.tensor([pos], device=reader.device)
-        # Eager attention ADDS the mask to the scores, so a bool mask would
-        # mask nothing there (SDPA accepts bool).  Always pass an additive bias.
-        dtype = reader.model.dtype
-        bias = torch.zeros(total, total, dtype=dtype, device=reader.device)
-        bias.masked_fill_(~mask, torch.finfo(dtype).min)
-        h = reader.hidden(tensor, attention_mask=bias[None, None], position_ids=position)[0]
+        reader = self.reader
+        layout = lh.layout_list_score(state, instr, texts, self._ids(len(texts), item_id), d2n, "cand_tree")
+        h = cand_tree_hidden(self.lp, reader, layout)
         slots = layout.slot_indices()
-        margins = reader.margin(h[[spans[i][1] - 1 for i in slots]], reader.yes_sp, reader.no_sp).tolist()
-        natural = [0.0] * k
+        margins = reader.margin(h, reader.yes_sp, reader.no_sp).tolist()
+        natural = [0.0] * len(texts)
         for seg_index, value in zip(slots, margins):
             natural[layout.segments[seg_index].cand] = value
         return natural
+
+
+def cand_tree_hidden(lp, reader, layout, grad: bool = False):
+    """Slot hidden states under the candidate-wise tree mask.
+
+    Eager attention ADDS the mask to the scores, so a bool mask would mask
+    nothing there (SDPA accepts bool).  Always pass an additive bias.
+    ``grad=True`` runs with autograd for training.
+    """
+    import torch
+
+    ids, spans = lp.tokenize_layout(reader, layout)
+    roles = [s.role for s in layout.segments]
+    lens = [e - b for b, e in spans]
+    sees, start = pb.attention_spec(roles, lens, "cand_tree")
+    total = len(ids)
+    dev = reader.device
+    mask = torch.zeros(total, total, dtype=torch.bool, device=dev)
+    pos = [0] * total
+    for i, (b, e) in enumerate(spans):
+        n = e - b
+        pos[b:e] = range(start[i], start[i] + n)
+        mask[b:e, b:e] = torch.tril(torch.ones(n, n, dtype=torch.bool, device=dev))
+        for j in sees[i]:
+            if j != i:
+                jb, je = spans[j]
+                mask[b:e, jb:je] = True
+    dtype = reader.model.dtype
+    bias = torch.zeros(total, total, dtype=dtype, device=dev)
+    bias.masked_fill_(~mask, torch.finfo(dtype).min)
+    tensor = torch.tensor([ids], device=dev)
+    position = torch.tensor([pos], device=dev)
+    kwargs = dict(attention_mask=bias[None, None], position_ids=position)
+    if grad:
+        h = reader.model.model(input_ids=tensor, **kwargs).last_hidden_state[0]
+    else:
+        h = reader.hidden(tensor, **kwargs)[0]
+    return h[[spans[i][1] - 1 for i in layout.slot_indices()]]
 
 
 # --------------------------------------------------------------------------
@@ -349,6 +364,10 @@ def main() -> int:
     p.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32"])
     p.add_argument("--dev-path", default="data/benchmarks/dev/dev_800.jsonl")
     p.add_argument("--code-commit", default="unresolved")
+    p.add_argument("--items-file", help="clean flat rows JSONL; gates on its protected test split")
+    p.add_argument("--manifest", help="manifest sidecar for --items-file")
+    p.add_argument("--smoke", action="store_true", help="allow a non-PASS manifest; tags the result smoke-only")
+    p.add_argument("--adapter", help="LoRA adapter directory merged into the backbone before gating")
     p.add_argument("--output")
     args = p.parse_args()
 
@@ -375,9 +394,29 @@ def main() -> int:
     scorer = ModelScorer(args.model, args.base_head, args.device, args.dtype, args.random_ids)
     lp = scorer.lp
     deadline = time.time() + 60 * args.budget_min
-    base_items = make_items(args, lp)
-    pool = lp.distractor_pool(set()) + lp.dev_pool(args.dev_path)
     result: dict[str, Any] = {"cells": [], "null": []}
+    if args.adapter:
+        from peft import PeftModel
+
+        scorer.reader.model = PeftModel.from_pretrained(scorer.reader.model, args.adapter).merge_and_unload()
+        scorer.reader.model.eval()
+        result["adapter"] = args.adapter
+    if args.items_file:
+        from model.evaluation import position_bias_data as pbd
+
+        loaded = pbd.load_rows(args.items_file, args.manifest, smoke=args.smoke)
+        parts = pbd.split_rows(loaded["rows"])
+        base_items = [
+            {"id": r["id"], "state": r["state"], "instr": r["instr"], "texts": list(r["texts"]),
+             "gold": int(r["gold"]), "group": {"tier": "clean"}}
+            for r in parts["test"]
+        ]
+        pool = pbd.option_pool(loaded["rows"])  # distractors only; never a gold in a test item
+        result["data"] = {"rows_sha256": loaded["rows_sha256"], "smoke": loaded["smoke"],
+                          "n_test": len(parts["test"]), "n_pool": len(pool)}
+    else:
+        base_items = make_items(args, lp)
+        pool = lp.distractor_pool(set()) + lp.dev_pool(args.dev_path)
     for head in args.heads.split(","):
         scorer.set_head(head)
         native_acc: dict[str, float] = {}

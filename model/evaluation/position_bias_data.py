@@ -1,0 +1,81 @@
+"""Clean-row contract for position-bias training and gating (torch-free).
+
+A rows file is flat JSONL: ``{"id", "state", "instr", "texts", "gold"}``.
+A manifest sidecar binds the file to its digest and to a leakage verdict.
+Training refuses a file unless the manifest carries ``leakage_gate == "PASS"``
+and a matching ``rows_sha256``.  ``smoke=True`` relaxes only the PASS
+requirement (and tags the result), never the V2 refusal or the digest check.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import zlib
+from pathlib import Path
+from typing import Any
+
+# Canonical V2 and everything derived from it is barred (owner leakage gate).
+QUARANTINE_TOKENS = ("canonical_v2", "canonical-v2", "heldout_6400", "dev_800", "dev800", "v2_derived")
+V2_SOURCE_VALUES = ("v2", "canonical_v2", "canonical-v2")
+
+
+class RowsRefused(ValueError):
+    pass
+
+
+def _digest(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_rows(rows_path: str | Path, manifest_path: str | Path, smoke: bool = False) -> dict[str, Any]:
+    """Return ``{"rows", "smoke", "rows_sha256", "manifest"}`` or raise :class:`RowsRefused`."""
+    raw = Path(rows_path).read_bytes()  # one read: digest and parse the same bytes
+    manifest = json.loads(Path(manifest_path).read_text())
+    sha = _digest(raw)
+    if manifest.get("rows_sha256") != sha:
+        raise RowsRefused(f"manifest rows_sha256 does not match the rows file ({sha[:12]})")
+    name = f"{rows_path} {manifest_path}".lower()
+    if any(tok in name for tok in QUARANTINE_TOKENS):
+        raise RowsRefused("path names a quarantined corpus")
+    if manifest.get("v2_derived") or str(manifest.get("source", "")).lower() in V2_SOURCE_VALUES:
+        raise RowsRefused("manifest marks the rows V2-derived")
+    gate = manifest.get("leakage_gate")
+    if gate != "PASS" and not smoke:
+        raise RowsRefused(f"leakage_gate is {gate!r}; training needs PASS (use smoke for pipeline checks only)")
+    rows = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+    for r in rows:
+        for key in ("id", "state", "instr", "texts", "gold"):
+            if key not in r:
+                raise RowsRefused(f"row {r.get('id')!r} lacks {key!r}")
+        src = str(r.get("corpus", r.get("source", ""))).lower()
+        if src in V2_SOURCE_VALUES or any(t in src for t in QUARANTINE_TOKENS):
+            raise RowsRefused(f"row {r['id']!r} comes from a quarantined corpus")
+        if not 0 <= int(r["gold"]) < len(r["texts"]):
+            raise RowsRefused(f"row {r['id']!r} gold out of range")
+        if len(set(r["texts"])) != len(r["texts"]):
+            raise RowsRefused(f"row {r['id']!r} has duplicate candidates")
+    ids = [r["id"] for r in rows]
+    if len(set(ids)) != len(ids):
+        raise RowsRefused("duplicate row ids")
+    return {"rows": rows, "smoke": gate != "PASS", "rows_sha256": sha, "manifest": manifest}
+
+
+def split_of(item_id: str, salt: str = "pbtrain-v1", fractions: tuple[float, float] = (0.7, 0.1)) -> str:
+    """Deterministic ``train``/``val``/``test`` by id hash; the test part is the protected holdout."""
+    u = (zlib.crc32(f"{salt}:{item_id}".encode()) % 10_000) / 10_000
+    if u < fractions[0]:
+        return "train"
+    return "val" if u < fractions[0] + fractions[1] else "test"
+
+
+def split_rows(rows: list[dict[str, Any]], **kw) -> dict[str, list[dict[str, Any]]]:
+    out: dict[str, list[dict[str, Any]]] = {"train": [], "val": [], "test": []}
+    for r in rows:
+        out[split_of(r["id"], **kw)].append(r)
+    return out
+
+
+def option_pool(rows: list[dict[str, Any]]) -> list[str]:
+    """Distinct candidate texts, for distractor growth, from the given rows only."""
+    return sorted({t for r in rows for t in r["texts"] if t.strip()})
