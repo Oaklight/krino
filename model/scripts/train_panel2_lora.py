@@ -161,10 +161,11 @@ def option_of(suffix: str) -> str:
 
 class Row:
     __slots__ = ("row_id", "split", "q_type", "state", "instructions", "texts",
-                 "gold", "codes", "source")
+                 "gold", "codes", "source", "teacher")
 
     def __init__(self, row_id, split, q_type, state, instructions, texts, gold,
-                 codes, source):
+                 codes, source, teacher=None):
+        self.teacher = teacher
         self.row_id = row_id
         self.split = split
         self.q_type = q_type
@@ -643,7 +644,8 @@ def cap_rows(rows, token_counts, cap: int) -> tuple[list, int, int]:
 
 
 def build_rows(data: bytes, noul_gold: str = "position",
-               plan_unpermuted_noul: bool = False) -> tuple[list[Row], str, int]:
+               plan_unpermuted_noul: bool = False,
+               teacher_targets: dict | None = None) -> tuple[list[Row], str, int]:
     """Rows from plan bytes, the field that supplied their split, and masks.
 
     ``data`` is the buffer that was hashed, not a path: the reader must not be
@@ -745,8 +747,16 @@ def build_rows(data: bytes, noul_gold: str = "position",
                 gold = golds[0]
         codes = list(CODES[: len(texts)])
         split = first.get("internal_split") or first.get("split") or "train"
+        teacher = None
+        if teacher_targets is not None and row_id in teacher_targets:
+            teacher = teacher_targets[row_id]
+            if len(teacher) != len(texts):
+                raise ValueError(
+                    f"row {row_id!r}: {len(teacher)} teacher probs for "
+                    f"{len(texts)} options")
         rows.append(Row(row_id, split, q_type, state,
-                        instructions, texts, gold, codes, source_class(row_id)))
+                        instructions, texts, gold, codes, source_class(row_id),
+                        teacher))
     return rows, split_field, masked
 
 
@@ -846,13 +856,28 @@ def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
                     bin_sources["by_source"].get(row.source, 0) + 1)
                 bin_sources["by_type"][row.q_type] = (
                     bin_sources["by_type"].get(row.q_type, 0) + 1)
-            for key in ("all", f"type:{row.q_type}", f"source:{row.source}"):
+            for key in ("all", f"type:{row.q_type}", f"source:{row.source}",
+                        f"goldslot:{row.q_type}:{row.gold}",
+                        f"predslot:{row.q_type}:{chosen}"):
                 cell = counts.setdefault(key, [0, 0])
                 cell[0] += int(ok)
                 cell[1] += 1
             per_item.append([row.row_id, int(ok), row.q_type, row.source])
     model.train()
     return counts, per_item, bins, bin_sources
+
+
+def teacher_kl(values, probs):
+    """KL(teacher || model) over one row's K option logits.
+
+    The teacher distribution is a fixed target in the plan's option order.
+    Its entropy is subtracted, so the value is zero when the model matches the
+    teacher and the gradient equals soft cross-entropy.
+    """
+    target = torch.tensor(probs, dtype=torch.float32, device=values.device)
+    logp = torch.log_softmax(values.float(), dim=0)
+    positive = target > 0
+    return (target[positive] * (target[positive].log() - logp[positive])).sum()
 
 
 def target_loss(values, gold: int, mode: str, tau: float = 1.0):
@@ -1282,6 +1307,18 @@ def main() -> int:
     )
     parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch-rows", type=int, default=8)
+    parser.add_argument(
+        "--teacher-targets", type=Path, default=None,
+        help="JSONL of per-row teacher probabilities in this plan's option "
+             "order (model/src/teacher_targets.py); required for kl and hybrid",
+    )
+    parser.add_argument("--teacher-targets-sha256", default=None)
+    parser.add_argument(
+        "--loss-mode", choices=["ce", "kl", "hybrid"], default="ce",
+        help="ce: gold cross-entropy (shipped); kl: KL to the teacher; "
+             "hybrid: alpha * gold + (1 - alpha) * KL",
+    )
+    parser.add_argument("--hybrid-alpha", type=float, default=0.5)
     parser.add_argument("--rank", type=int, default=int(os.environ.get("RANK", "0")))
     parser.add_argument("--world", type=int, default=int(os.environ.get("WORLD_SIZE", "1")))
     parser.add_argument(
@@ -1511,11 +1548,26 @@ def main() -> int:
     # startup, not train a distribution nobody can name. The bytes hashed are
     # the bytes parsed, and every rank must agree on the digest before any of
     # them trains.
+    teacher_targets, teacher_targets_sha = None, None
+    if args.loss_mode != "ce" and args.teacher_targets is None:
+        raise SystemExit(f"--loss-mode {args.loss_mode} needs --teacher-targets")
+    if not 0.0 <= args.hybrid_alpha <= 1.0:
+        raise SystemExit("--hybrid-alpha must be in [0, 1]")
+    if args.teacher_targets is not None:
+        from model.src.teacher_targets import load_targets
+        teacher_targets, teacher_targets_sha = load_targets(
+            args.teacher_targets.read_bytes(), args.teacher_targets_sha256)
     rows, split_field, masked, plan_sha = load_plan_rows(
         args.plan, args.plan_sha256, "plan",
         world=args.world, rank=args.rank,
         noul_gold=args.noul_gold, plan_unpermuted_noul=args.plan_unpermuted_noul,
+        teacher_targets=teacher_targets,
     )
+    if args.loss_mode != "ce":
+        missing = [r.row_id for r in rows if r.split == "train" and r.teacher is None]
+        if missing:
+            raise SystemExit(f"{len(missing)} train rows lack a teacher target, "
+                             f"e.g. {missing[0]}")
     train_rows = [r for r in rows if r.split == "train"]
     val_rows = [r for r in rows if r.split == "val"]
     eval_plan_sha = None
@@ -1711,6 +1763,18 @@ def main() -> int:
               f"in {prewarm_seconds:.2f}s", flush=True)
 
     def row_loss(row, values):
+        if args.loss_mode != "ce":
+            if row.teacher is None:
+                raise SystemExit(f"--loss-mode {args.loss_mode}: row "
+                                 f"{row.row_id} has no teacher target")
+            soft = teacher_kl(values, row.teacher)
+            if args.loss_mode == "kl":
+                return soft
+            return (args.hybrid_alpha * gold_row_loss(row, values)
+                    + (1.0 - args.hybrid_alpha) * soft)
+        return gold_row_loss(row, values)
+
+    def gold_row_loss(row, values):
         # Only score rows take an alternative target or loss; choice and noul
         # rows keep the shipped one-hot cross-entropy whatever the flags say.
         if row.q_type == "score":
@@ -2736,6 +2800,8 @@ def main() -> int:
                    "layers": args.lora_layers,
                    "targets": list(args.lora_targets)},
                "split_field": split_field, "noul_gold": args.noul_gold,
+               "loss_mode": args.loss_mode, "hybrid_alpha": args.hybrid_alpha,
+               "teacher_targets_sha256": teacher_targets_sha,
                "plan_unpermuted_noul": args.plan_unpermuted_noul,
                "masked_rows": masked, "epochs": args.epochs,
                "epoch_mean_loss": (sum(history) / len(history)) if history else None,

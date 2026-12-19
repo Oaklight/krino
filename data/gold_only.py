@@ -431,8 +431,28 @@ def draw_strata(
     return sorted(picked, key=lambda r: _rank(seed, tag + ":order", r["id"]))
 
 
+TEACHER = "jev"
+
+
+def has_teacher(rec: dict, name: str = TEACHER, aligned: set | None = None) -> bool:
+    """Whether the row carries a stored target from teacher ``name``.
+
+    ``aligned`` optionally limits this to ids whose target maps onto the
+    plan's option order (see ``model/scripts/build_teacher_arm_plans.py``).
+    """
+    probs = rec.get("teacher_probs")
+    if not (isinstance(probs, dict) and probs.get(name)):
+        return False
+    return aligned is None or rec["id"] in aligned
+
+
 def matched_arms(
-    train_pool: list[dict], budget_rows: int, seed: int, batch_rows: int, world: int
+    train_pool: list[dict],
+    budget_rows: int,
+    seed: int,
+    batch_rows: int,
+    world: int,
+    aligned: set | None = None,
 ) -> dict:
     """Matched-budget arm selections.
 
@@ -448,7 +468,7 @@ def matched_arms(
     order is the plan's per-row permutation
     (``model.src.plan_rows.permute_options``), not corpus order.
     """
-    teacher_pool = [r for r in train_pool if r.get("teacher_probs")]
+    teacher_pool = [r for r in train_pool if has_teacher(r, aligned=aligned)]
     if budget_rows > len(teacher_pool):
         raise ValueError(
             f"teacher-present eligible rows {len(teacher_pool)} < budget {budget_rows}"
@@ -480,7 +500,7 @@ def matched_arms(
                 sorted(Counter(question_of(r)["type"] for r in rows).items())
             ),
             "proxy_tokens": sum(approx_tokens(r) for r in rows),
-            "teacher_present": sum(1 for r in rows if r.get("teacher_probs")),
+            "teacher_present": sum(1 for r in rows if has_teacher(r)),
             "uses_teacher_target": name == "gold_teacher",
             "ids_sha256": ids_digest(r["id"] for r in rows),
             "by_source": dict(sorted(Counter(r["source"] for r in rows).items())),
@@ -520,6 +540,17 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--score-policy", choices=SCORE_POLICIES, default="exclude")
     build.add_argument("--seed", type=int, default=42)
     build.add_argument("--dev-fraction", type=float, default=0.05)
+    build.add_argument(
+        "--restrict-ids",
+        type=Path,
+        help="keep only ids in this file (e.g. rows present in a pinned plan)",
+    )
+    build.add_argument(
+        "--teacher-aligned-ids",
+        type=Path,
+        help="ids whose teacher target maps onto the plan's option order",
+    )
+    build.add_argument("--dev-max", type=int, default=0, help="cap the dev set (seeded)")
     build.add_argument("--budget-rows", type=int, default=0)
     build.add_argument("--batch-rows", type=int, default=8)
     build.add_argument("--world", type=int, default=8)
@@ -559,7 +590,18 @@ def main(argv: list[str] | None = None) -> int:
     eligible, audit = build_eligible(
         load_jsonl(args.canonical), protected, args.score_policy
     )
+    if args.restrict_ids:
+        allowed = set(read_ids_file(args.restrict_ids))
+        audit["restrict_ids"] = {
+            "sha256": sha256_file(args.restrict_ids),
+            "ids": len(allowed),
+            "eligible_before": len(eligible),
+        }
+        eligible = [r for r in eligible if r["id"] in allowed]
+        audit["restrict_ids"]["eligible_after"] = len(eligible)
     train_pool, dev = split_dev(eligible, args.seed, args.dev_fraction)
+    if args.dev_max and len(dev) > args.dev_max:
+        dev = sorted(dev, key=lambda r: _rank(args.seed, "devcap", r["id"]))[: args.dev_max]
     audit["protected"] = protected.summary()
     audit["eligible_effective"] = effective_counts(eligible)
     audit["train_pool_effective"] = effective_counts(train_pool)
@@ -575,7 +617,16 @@ def main(argv: list[str] | None = None) -> int:
     arms_report = None
     if args.budget_rows:
         selection = matched_arms(
-            train_pool, args.budget_rows, args.seed, args.batch_rows, args.world
+            train_pool,
+            args.budget_rows,
+            args.seed,
+            args.batch_rows,
+            args.world,
+            aligned=(
+                set(read_ids_file(args.teacher_aligned_ids))
+                if args.teacher_aligned_ids
+                else None
+            ),
         )
         arms_report = {"quota": selection["quota"], "arms": selection["arms"]}
         for name in ("gold_only_all", "gold_only_teacher_rows"):
