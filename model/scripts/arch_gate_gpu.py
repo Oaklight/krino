@@ -46,7 +46,12 @@ WORDS = ["alpha", "bravo", "cedar", "delta", "ember", "fjord", "grove", "harbor"
 
 
 def single_token_words(tok) -> list[str]:
-    out = [w for w in WORDS if len(tok.encode(f" {w}", add_special_tokens=False)) == 1]
+    """Words that are one token both bare and after a space, so joined text has exactly one token per word."""
+    out = [
+        w
+        for w in WORDS
+        if len(tok.encode(w, add_special_tokens=False)) == 1 and len(tok.encode(f" {w}", add_special_tokens=False)) == 1
+    ]
     if len(out) < 20:
         raise RuntimeError("too few single-token words to build exact-length text")
     return out
