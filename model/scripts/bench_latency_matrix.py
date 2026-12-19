@@ -230,6 +230,7 @@ def run_pairwise(variant: str):
         return {
             "real_tokens": tok1 + tok2,
             "scores": scores,
+            "margins": margins if variant != "full" else None,
             "stages": {"tree_ms": (t1 - t0) * 1e3, "comparisons_ms": (t2 - t1) * 1e3},
         }
 
@@ -290,6 +291,7 @@ def run_once(r: TimedReader, arm: str, inp: Inp, check: bool = False) -> dict[st
         "peak_vram_gib": torch.cuda.max_memory_allocated(r.device) / 2**30,
         "stages": info.get("stages"),
         "scores": info["scores"],
+        "margins": info.get("margins"),
     }
 
 
@@ -440,6 +442,11 @@ def hardware_record(device: str) -> dict[str, Any]:
 
 def make_reader(args) -> TimedReader:
     r = TimedReader(args.model, args.device, None, args.dtype)
+    impl = getattr(r.model.config, "_attn_implementation", "unknown")
+    if impl != "sdpa":
+        # The tree arms pass a boolean 4D mask.  SDPA reads it as allow/deny;
+        # eager attention ADDS it to the scores and would silently mask nothing.
+        raise RuntimeError(f"attention implementation is {impl!r}; the boolean tree mask is only valid under 'sdpa'")
     r.vocab = lm.single_token_words(r.enc)
     return r
 
@@ -527,7 +534,7 @@ def mode_matrix(args) -> None:
 
 def mode_validate(args) -> None:
     r = make_reader(args)
-    res: dict[str, Any] = {"hardware": hardware_record(args.device), "env": environment_info(), "code_commit": args.code_commit}
+    res: dict[str, Any] = {"attn_implementation": r.model.config._attn_implementation, "hardware": hardware_record(args.device), "env": environment_info(), "code_commit": args.code_commit}
     # 1. exact lengths with the real tokenizer
     exact = []
     for ctx, c, k in [(128, 16, 4), (1024, 64, 8), (8192, 256, 4)]:
@@ -543,19 +550,31 @@ def mode_validate(args) -> None:
         inp = Inp(f"v-{ctx}-{c}-{k}", cell["state"], cell["instr"], cell["texts"])
         full = run_once(r, "pairwise_full", inp, check=True)
         row = {"ctx": ctx, "option_tokens": c, "k": k}
+        # Sequential reference for the comparison margins, from the full prompts.
+        short = lm.shortlist(run_once(r, "list_score_tree", inp)["scores"])
+        comps = lm.comparison_pairs(short)
+        codes, block, code_id = _pair_setup(r, inp)
+        ref = []
+        for (x, y), (pre, suf) in zip(comps, _pair_prompts(inp, codes, block, comps)):
+            ids = r.enc(pre + suf)
+            h = lp.forward_causal(r, ids, [len(ids) - 1])
+            ref.append(float(_pair_margins(r, h, [(x, y)], code_id)[0]))
+        row["reference_margin_range"] = max(ref) - min(ref)
         for name in ("pairwise_batched", "pairwise_prefixkv"):
             alt = run_once(r, name, inp, check=True)
             row[name] = {
                 "same_winner": lh.argmax_first(alt["scores"]) == lh.argmax_first(full["scores"]),
-                "scores_equal": alt["scores"] == full["scores"],
-                "max_abs_score_diff": max(abs(a - b) for a, b in zip(alt["scores"], full["scores"])),
+                "max_abs_margin_diff_vs_sequential": max(abs(a - b) for a, b in zip(alt["margins"], ref)),
             }
         nat = run_once(r, "native", inp, check=True)
         kv = run_once(r, "native_prefixkv", inp, check=True)
-        diffs = [abs(a - b) for a, b in zip(nat["scores"], kv["scores"])]
+        # bf16 noise floor: the same native scores with a different batch shape.
+        opts = [(chr(65 + i) if i < 26 else str(i), t) for i, t in enumerate(inp.texts)]
+        small = lp.native_from_options(r, inp.state, inp.instr, opts, chunk=4)[0]
         row["native_prefixkv"] = {
             "same_argmax": lh.argmax_first(nat["scores"]) == lh.argmax_first(kv["scores"]),
-            "max_abs_margin_diff": max(diffs),
+            "max_abs_margin_diff": max(abs(a - b) for a, b in zip(nat["scores"], kv["scores"])),
+            "noise_floor_chunk16_vs_chunk4": max(abs(a - b) for a, b in zip(nat["scores"], small)),
             "margin_range": max(nat["scores"]) - min(nat["scores"]),
         }
         pairs.append(row)
@@ -567,7 +586,8 @@ def mode_validate(args) -> None:
     one = run_once(r, "list_score_chain", inp)
     res["profiler_vs_events"] = {
         "events_gpu_ms": one["gpu_backbone_ms"],
-        "profiler_device_ms": kernel_ms(r, "list_score_chain", inp),
+        "profiler_device_ms_first": kernel_ms(r, "list_score_chain", inp),
+        "profiler_device_ms_second": kernel_ms(r, "list_score_chain", inp),
         "wall_ms": one["wall_ms"],
     }
     Path(args.output).write_text(json.dumps(res, indent=2))
@@ -699,6 +719,9 @@ def mode_train(args) -> None:
     from model.src.backbone import load_causal_lm
 
     model, tok = load_causal_lm(args.model, device=args.device, dtype=torch.float32, freeze=False)
+    impl = getattr(model.config, "_attn_implementation", "unknown")
+    if impl != "sdpa":
+        raise RuntimeError(f"attention implementation is {impl!r}; the boolean tree mask is only valid under 'sdpa'")
     for p in model.parameters():
         p.requires_grad_(True)
     tk = _Tok(tok, int(model.config.max_position_embeddings))
@@ -711,6 +734,7 @@ def mode_train(args) -> None:
         "hardware": hardware_record(args.device),
         "code_commit": args.code_commit,
         "model": args.model,
+        "attn_implementation": impl,
         "regime": "fp32 master weights, bf16 autocast, AdamW(fused), full fine-tune, batch = 1 item, one optimiser step",
         "lora": "not measured: peft is not installed in the benchmark environment",
         "k": args.train_k,
