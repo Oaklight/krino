@@ -1,0 +1,83 @@
+{
+ "elapsed_s": 998.4,
+ "fatal": null,
+ "finished": true,
+ "gold_verified_items": 270,
+ "gold_verified_per_min_last60s": 5.0,
+ "gold_verified_per_min_overall": 16.23,
+ "ledger_records_written": 492,
+ "ledger_tail_bytes_repaired": 0,
+ "models": {
+  "ergo": {
+   "breaker_trips": 0,
+   "errors_by_status": {
+    "502": 1
+   },
+   "inflight": 0,
+   "latency_p50_s": 6.52,
+   "latency_p95_s": 73.024,
+   "limit_cuts": 1,
+   "limit_now": 8.0,
+   "peak_inflight": 8,
+   "requests_failed": 1,
+   "requests_ok": 138,
+   "retries": 1,
+   "unavailable": false
+  },
+  "inkling-2-small": {
+   "breaker_trips": 0,
+   "errors_by_status": {
+    "429": 11,
+    "502": 3
+   },
+   "inflight": 0,
+   "latency_p50_s": 21.145,
+   "latency_p95_s": 66.907,
+   "limit_cuts": 8,
+   "limit_now": 4,
+   "peak_inflight": 10,
+   "requests_failed": 14,
+   "requests_ok": 133,
+   "retries": 14,
+   "unavailable": false
+  },
+  "nemochonk-flash": {
+   "breaker_trips": 0,
+   "errors_by_status": {
+    "503": 1
+   },
+   "inflight": 0,
+   "latency_p50_s": 5.299,
+   "latency_p95_s": 25.548,
+   "limit_cuts": 1,
+   "limit_now": 14.0,
+   "peak_inflight": 8,
+   "requests_failed": 1,
+   "requests_ok": 107,
+   "retries": 1,
+   "unavailable": false
+  },
+  "nemochonk-nano": {
+   "breaker_trips": 0,
+   "errors_by_status": {},
+   "inflight": 0,
+   "latency_p50_s": 2.865,
+   "latency_p95_s": 10.573,
+   "limit_cuts": 0,
+   "limit_now": 16,
+   "peak_inflight": 8,
+   "requests_failed": 0,
+   "requests_ok": 114,
+   "retries": 0,
+   "unavailable": false
+  }
+ },
+ "pid": 1977220,
+ "prompts_done": 315,
+ "prompts_failed": 0,
+ "prompts_total": 315,
+ "requests_per_s_last30s": 0.2,
+ "requests_per_s_overall": 0.509,
+ "requests_total": 508,
+ "shard": "all"
+}
