@@ -27,7 +27,8 @@ def noul(i, src="synthetic", rid=None, split="train", **kw):
 def build_v2(tmp_path):
     rows = [ch(i) for i in range(1, 7)] + [noul(i) for i in range(1, 4)]
     rows += [ch(7, rid="synthetic-resource_management-0002-neg-x", state="Depot two holds crates under template twin number four hundred.")]  # shares template root 0002 with row 2
-    rows += [{"id": "synthetic-resource_management-0100-score", "state": "Customer asks politely for a refund of order 1182.", "question": {"type": "score", "instructions": "Rate the urgency.", "criteria": ["none", "low", "mid", "high", "urgent", "critical"]}, "label": 3.0, "source": "synthetic", "split": "train"}]
+    rows += [{"id": "synthetic-resource_management-0100-score", "state": "Customer asks politely for a refund of order 1182.", "question": {"type": "score", "instructions": "Rate the urgency.", "criteria": ["none", "low", "mid", "high", "urgent", "critical"]}, "label": 3.0, "label_kind": "level", "source": "synthetic", "split": "train"}]
+    rows += [{"id": "synthetic-resource_management-0101-score", "state": "Customer asks again about a delayed parcel numbered 4417.", "question": {"type": "score", "instructions": "Rate the urgency.", "criteria": ["none", "low", "mid", "high", "urgent", "critical"]}, "label": 2.5, "label_kind": "fractional", "source": "synthetic", "split": "train"}]
     rows += [ch(50, src="arc", rid="arc-arc-easy-train-1"), ch(51, src="mmlu", rid="mmlu-1")]
     rows += [noul(9, src="openjev_authored144", rid="authored144-9")]
     rows += [noul(10, src="typed_decisions", rid="typed-10")]
@@ -56,6 +57,7 @@ def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
     m, _ = run(tmp_path)
     rej, q = m["rejected_by_reason_and_type"], m["quarantined_by_reason_and_type"]
     assert rej["benchmark_family"] == {"choice": 2, "noul": 1}
+    assert rej["fractional_score_label"] == {"score": 1}
     assert rej["eval_reference_source"] == {"noul": 1}
     assert rej["licence_restrictive"] == {"choice": 1}
     assert rej["teacher_label_not_hard"] == {"choice": 1}
@@ -68,7 +70,7 @@ def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
     quar = [json.loads(x) for x in (tmp_path / "out" / "batch" / "quarantine.jsonl").read_text().splitlines()]
     assert {q["disposition"] for q in quar} == {"rejected", "quarantined"}
     t = m["totals"]
-    assert t["rows_read"] == t["eligible_written"] + t["rejected"] + t["quarantined"] == 25
+    assert t["rows_read"] == t["eligible_written"] + t["rejected"] + t["quarantined"] == 26
     assert m["gates"]["ledger_balance"]["passed"] and m["gates_passed"]
     assert m["rows_by_type"] == {"choice": 7, "noul": 3, "score": 1} and t["eligible_written"] == 11
 
@@ -76,7 +78,7 @@ def test_counts_by_reason_and_type_and_ledger_balance(tmp_path):
 def test_ledger_keeps_old_new_ids_hashes_and_reasons(tmp_path):
     m, sha = run(tmp_path)
     led = [json.loads(x) for x in (tmp_path / "out" / "migration_ledger.jsonl").read_text().splitlines()]
-    assert len(led) == 25 and all(e["old_row_sha256"] and e["old_id"] for e in led)
+    assert len(led) == 26 and all(e["old_row_sha256"] and e["old_id"] for e in led)
     done = [e for e in led if e["disposition"] == "eligible"]
     assert all(e["new_id"].startswith("v3m-") for e in done) and all(e["new_id"] is None for e in led if e["disposition"] != "eligible")
     assert m["v2"]["path_sha256"] == sha and m["v2"]["is_pinned_file"]
@@ -175,3 +177,19 @@ def test_original_text_is_stored_and_hash_is_normalisation_invariant(tmp_path):
     meta = json.loads((out / "meta.jsonl").read_text().splitlines()[0])
     assert meta["norm_sha256"] == norm_sha256({**stored, "state": orig.replace("²", "2")})  # same hash as the normalised form
     assert m["gates_passed"] and verify_dir(out) == []
+
+
+def test_label_kind_is_carried_and_fractional_scores_are_opt_in(tmp_path):
+    rows = [
+        {"id": "synthetic-resource_management-0500-s1", "state": "Order 5001 arrived late and the customer wrote twice.", "question": {"type": "score", "instructions": "Rate urgency.", "criteria": ["a", "b", "c", "d"]}, "label": 2.0, "label_kind": "level", "source": "synthetic", "split": "train"},
+        {"id": "synthetic-resource_management-0501-s2", "state": "Order 5002 arrived damaged and the customer called support.", "question": {"type": "score", "instructions": "Rate urgency.", "criteria": ["a", "b", "c", "d"]}, "label": 1.5, "label_kind": "fractional", "source": "synthetic", "split": "train"},
+        ch(80, rid="synthetic-resource_management-0502-t", split="test", instr="Pick the dock", opts=LEGACY, state="East dock reports two idle forklifts and a late truck this morning."),
+    ]
+    p = tmp_path / "v2.jsonl"
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    sha = hashlib.sha256(p.read_bytes()).hexdigest()
+    off = migrate_v2.migrate(p, tmp_path / "a", verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha)
+    on = migrate_v2.migrate(p, tmp_path / "b", verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha, include_fractional_scores=True)
+    assert off["rows_written"] == 1 and on["rows_written"] == 2
+    kept = [json.loads(x) for x in (tmp_path / "a" / "batch" / "rows.jsonl").read_text().splitlines()]
+    assert kept[0]["label_kind"] == "level"

@@ -72,7 +72,7 @@ def load_licence_manifest(path: Path | None = None, verdicts_path: Path | None =
     return m
 
 
-def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any]) -> str | None:
+def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any], include_fractional: bool = False) -> str | None:
     """Return the first policy rejection reason for one V2 row, or None."""
     q = item.get("question")
     if not isinstance(item.get("id"), str) or not isinstance(item.get("state"), str) or not isinstance(q, dict) or q.get("type") not in TARGET_MIX:
@@ -87,6 +87,11 @@ def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences:
         return "teacher_label_not_hard"
     if not provenance.may_drive_hard_label(item):
         return "invalid_label"
+    if q.get("type") == "score" and not include_fractional:
+        lab = item.get("label")
+        if item.get("label_kind") == "fractional" or (isinstance(lab, (int, float)) and not float(lab).is_integer()):
+            # A score between two rubric levels is an expected level, not a level: ambiguous for hard-label use.
+            return "fractional_score_label"
     if item["id"] in heldout:
         return "heldout_protected"
     if str(item.get("split") or "").lower() not in ("train", ""):
@@ -171,6 +176,7 @@ def migrate(
     sample_stride: int = 1,
     licence_path: Path | None = None,
     verdicts_path: Path | None = None,
+    include_fractional_scores: bool = False,
     pinned_v2_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Run the pilot or full migration. V2 is opened read-only and never written.
@@ -205,7 +211,7 @@ def migrate(
         base = {"old_id": iid, "source": item.get("source"), "old_split": item.get("split"), "task_type": qtype, "old_row_sha256": row_sha}
         group = _licence_group(item) if isinstance(item.get("source"), str) else "missing"
         base["licence_group"] = group
-        why = policy_reason(item, group, heldout, licences)
+        why = policy_reason(item, group, heldout, licences, include_fractional_scores)
         if why:
             rejected[(why.split(":")[0], qtype)] += 1
             ledger.append({**base, "new_id": None, "disposition": "rejected", "reason": why})
@@ -253,6 +259,8 @@ def migrate(
         row = {"id": nid, "state": r["state"], "question": r["question"], "label": r["label"], "source": r["source"], "split": "unassigned", "provenance": tier}
         if r.get("group"):
             row["group"] = r["group"]
+        if r.get("label_kind"):
+            row["label_kind"] = r["label_kind"]  # data/labels.py: consumers must not infer it
         rows_out.append(row)
         meta_out.append(
             {
@@ -334,6 +342,7 @@ def migrate(
         "migration_ledger_sha256": ledger_sha,
         "v2": {"path_sha256": actual, "pinned_sha256": pinned, "is_pinned_file": is_pinned, "pinned_shas_in_freeze": len(v2_pinned_sha256()), "sample_stride": sample_stride, "rows_read": n_read},
         "canonical_v2": {"used": True, "quarantined": False, "owner_gate_status": "FAIL (original V2 verdict unchanged; row-level salvage only)", "pinned_sha256_checked": len(v2_pinned_sha256())},
+        "include_fractional_scores": include_fractional_scores,
         "migration": {"owner_approval": "2026-12-19 row-level salvage; not a gate waiver", "written_to": cand_dir.name},
         "targets": {"total": TARGET_TOTAL, "mix": TARGET_MIX, "quota": {k: int(TARGET_TOTAL * v) for k, v in TARGET_MIX.items()}},
         "rows_written": len(rows_out),

@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("--heldout-ids", type=Path, help="JSON with an 'ids' list")
     mg.add_argument("--sample-stride", type=int, default=1, help="pilot: keep every Nth row by id hash; never writes batch/")
     mg.add_argument("--seed", type=int, default=0)
+    mg.add_argument("--include-fractional-scores", action="store_true", help="keep label_kind=fractional score rows (excluded by default as ambiguous)")
     args = ap.parse_args(argv)
 
     if args.cmd == "audit":
@@ -56,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
 
         held = set(json.loads(args.heldout_ids.read_text())["ids"]) if args.heldout_ids else set()
         try:
-            m = migrate(args.v2, args.out, reference_files=args.reference, heldout_ids=held, seed=args.seed, sample_stride=args.sample_stride)
+            m = migrate(args.v2, args.out, reference_files=args.reference, heldout_ids=held, seed=args.seed, sample_stride=args.sample_stride, include_fractional_scores=args.include_fractional_scores)
         except IntakeRefused as exc:
             print(f"REFUSED: {exc}", file=sys.stderr)
             return 2
