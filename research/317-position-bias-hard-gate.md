@@ -1,12 +1,12 @@
 # 317 — Position bias as a hard STOP/GO gate: battery, metrics, pre-registered thresholds, train-time controls — 2026-12-19
 
-**Status:** harness and tests `已完成` and `已验证` offline. The GPU battery is `未开始` (`阻塞`: this host has no torch, no GPU and no `machines.md`). The numbers in section 2 come from existing 2-3-order pilot artifacts, not from the battery. Code is committed locally on `experiment/position-bias-hard-gates`, not pushed.
+**Status:** harness and tests `已完成` and `已验证` offline. The real-checkpoint battery ran on a dedicated GPU host and is reported in section 8 (partial: see the list of what did not run). The numbers in section 2 come from existing 2-3-order pilot artifacts, not from the battery. Code is committed locally on `experiment/position-bias-hard-gates`, not pushed.
 
 ## 0. Answers first
 
 1. **Is there position bias in the existing 0.6B arms?** Yes, large, on JevBench-public (231 items, K 2-6, 2-3 orders per item). Top-1 pairwise flip between orders is 0.25-0.70 across the arms in the table below, against a gate of 0.10 (section 2). Only the tree-masked list arm has near-uniform predicted slots (slot TV 0.03-0.07), and it still flips 0.25-0.51 of top-1 decisions. This is a diagnostic, not a gate result: `INSUFFICIENT` by the gate's own rule (fewer than 12 orders).
 2. **Which design is order-equivariant by construction?** None of the existing arms. `list_score_tree` isolates slots from each other but candidates are still causal in list order, with position ids that depend on list order. `list_score_cand_tree` (new) gives candidates the same start position id and hides them from each other, so permuting the list permutes only tensor rows. The segment-level spec is tested for exact equivariance (`tests/test_position_bias.py`). The torch forward is `未验证`.
-3. **GO or STOP for K256?** `未确认`. No K>=8 cell has run, and a missing cell is HOLD, never GO.
+3. **GO or STOP for K256?** STOP for every frozen 0.6B arm tested: all fail the hard gates at K=8 and K=32 (n=100), and the K=256 cells (n=40, underpowered) point the same way (flip 0.93-0.99). See section 8.
 
 ## 1. Protocol
 
@@ -101,3 +101,125 @@ At n=100, 24 orders: one-forward arms need 2,400 forwards per K; native needs 10
 - GPU host and time budget: need the operator's designation (`machines.md` absent).
 - Latency/architecture sessions: `list_score_cand_tree` cost is in `lmhead_readout.cost_model`; unified-interface session should reuse its `TreeInputs.attention_bias` once merged.
 - Scale gap: the existing pilot has no K>6 order data, so there is no evidence yet for K256.
+
+## 8. Real-checkpoint run (2026-12-19, dedicated GPU host, bf16, code `ed1fef1`)
+
+Pinned checkpoints: `Qwen/Qwen3-Reranker-0.6B` retained head and the `Qwen/Qwen3-0.6B-Base` head swap, local snapshot, no training. Four concurrent jobs on four GPUs, 55 min wall budget each; artifacts in `results/position_bias/rbh_run/`. Distractors for K>natural are other JevBench choice options plus the dev-800 option pool, used here only as candidate text for a position diagnostic, not as train or eval data. Item counts are per cell; `budget` means the wall budget ended the cell early.
+
+### What ran and what did not
+
+- `已完成` natural K (n=100), K=8, K=32 for 8 arms on the retained head; natural K, 8, 32 for 7 arms on the base head; K=128 native and panel2 (n=100); K=256 for 6 arms (n=40, 18 orders); K=512 native (n=100).
+- `跳过`/`失败`: **K=2** (item growth cannot shrink 5-option items; the sweep needs nested subsets, not built). **K=64** only native finished (69 items, budget). **K=128** only native and panel2 (the first job was stopped at K=128 to free GPU time for K=256). **K=512 hard distractors**: panel2 refused (the tokenizer has 304 single-token codes), tree reached 11 items, the rest hit the budget. **Content-null prior and its code-shuffle decomposition: not obtained**; the base-head job crashed in `null_items` (candidate pool too small for the requested count) before writing a final file. **hard vs random distractors: hard only attempted at K=512, no result**. **Long candidates: not run.** The pairwise arm ran only on the retained head at natural K, 8, 32.
+- K=256 cells have n=40, below the 100-item floor, so they are `INSUFFICIENT` by rule. Their numbers are evidence, not a gate result.
+- Natural-K cells are `INSUFFICIENT` because the battery does not saturate K=3 items (5 of 6 orders); fix is to enumerate all orders for K<=4 (`未开始`).
+
+### Result
+
+Every arm fails the hard gates at every K>=8 cell with n=100 and >=23 orders, so the gate verdict for every arm is **STOP** (`已验证` by the pre-registered rule, retained head, K=8 and K=32). Gate G1 (flip <= 0.10) fails everywhere except the native control. Section 5's pre-registered thresholds were not changed after seeing these numbers.
+
+| head | K | arm | status | acc | chance | flip | slot TV | bias SD | primacy | gold rank | gate (hard fails) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | natural | list_score_cand_tree | ok 100it/5runs | 0.167 | 0.238 | 0.197 | 0.014 | 0.05 | +0.01 | 1.9 | INSUFFICIENT (G1,G5,G6) |
+| base | natural | list_score_chain | ok 100it/5runs | 0.292 | 0.238 | 0.772 | 0.540 | 1.20 | +0.76 | 1.5 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G7,G6) |
+| base | natural | list_score_tree | ok 100it/5runs | 0.398 | 0.238 | 0.559 | 0.104 | 0.21 | +0.12 | 1.2 | INSUFFICIENT (G1,G2,G3,G4,G5,G6) |
+| base | natural | marker_causal | ok 100it/5runs | 0.437 | 0.238 | 0.562 | 0.198 | 0.74 | +0.27 | 1.1 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5) |
+| base | natural | native | ok 100it/4runs | 0.530 | 0.238 | 0.000 | 0.048 | 0.04 | +0.00 | 0.8 | - |
+| base | natural | panel2 | ok 100it/5runs | 0.458 | 0.238 | 0.547 | 0.072 | 0.45 | -0.07 | 1.1 | INSUFFICIENT (G1,G2,G2b,G4) |
+| base | natural | panel2_codeshuf | ok 100it/5runs | 0.372 | 0.238 | 0.659 | 0.067 | 0.26 | -0.14 | 1.3 | INSUFFICIENT (G1,G2,G2b,G4,G6) |
+| base | 8 | list_score_cand_tree | ok 100it/23runs | 0.107 | 0.125 | 0.211 | 0.021 | 0.03 | -0.01 | 4.0 | FAIL (G1,G6) |
+| base | 8 | list_score_chain | ok 100it/23runs | 0.175 | 0.125 | 0.856 | 0.556 | 1.36 | +0.62 | 2.9 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 8 | list_score_tree | ok 100it/23runs | 0.246 | 0.125 | 0.735 | 0.147 | 0.30 | +0.18 | 2.6 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 8 | marker_causal | ok 100it/23runs | 0.377 | 0.125 | 0.674 | 0.262 | 0.46 | +0.41 | 1.7 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 8 | native | ok 100it/4runs | 0.510 | 0.125 | 0.000 | 0.142 | 0.36 | -0.00 | 0.8 | - |
+| base | 8 | panel2 | ok 100it/23runs | 0.296 | 0.125 | 0.713 | 0.277 | 0.97 | +0.16 | 2.4 | FAIL (G1,G2,G2b,G3,G4,G5,G8,G6) |
+| base | 8 | panel2_codeshuf | ok 100it/23runs | 0.275 | 0.125 | 0.781 | 0.029 | 0.10 | -0.08 | 2.6 | FAIL (G1,G2,G5,G6) |
+| base | 32 | list_score_cand_tree | ok 100it/24runs | 0.006 | 0.031 | 0.270 | 0.022 | 0.02 | -0.01 | 19.9 | FAIL (G1,G6) |
+| base | 32 | list_score_chain | ok 100it/24runs | 0.066 | 0.031 | 0.961 | 0.436 | 0.28 | +0.37 | 12.2 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 32 | list_score_tree | ok 100it/24runs | 0.064 | 0.031 | 0.934 | 0.298 | 0.34 | +0.27 | 16.0 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 32 | marker_causal | ok 100it/24runs | 0.248 | 0.031 | 0.831 | 0.300 | 0.55 | +0.47 | 6.1 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 32 | native | ok 100it/4runs | 0.530 | 0.031 | 0.010 | 0.412 | 0.51 | -0.16 | 0.9 | - |
+| base | 32 | panel2 | ok 100it/24runs | 0.102 | 0.031 | 0.934 | 0.479 | 0.92 | +0.14 | 11.0 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| base | 32 | panel2_codeshuf | ok 100it/24runs | 0.060 | 0.031 | 0.960 | 0.056 | 0.10 | -0.03 | 13.9 | FAIL (G1,G5,G6) |
+| retained | natural | list_score_cand_tree | ok 100it/5runs | 0.167 | 0.238 | 0.177 | 0.015 | 0.03 | +0.01 | 1.9 | INSUFFICIENT (G1,G6) |
+| retained | natural | list_score_chain | ok 100it/5runs | 0.282 | 0.238 | 0.766 | 0.510 | 1.15 | +0.71 | 1.5 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G7,G8,G6) |
+| retained | natural | list_score_tree | ok 100it/5runs | 0.392 | 0.238 | 0.564 | 0.116 | 0.25 | +0.13 | 1.2 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | natural | marker_causal | ok 100it/5runs | 0.437 | 0.238 | 0.556 | 0.150 | 0.63 | +0.17 | 1.1 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5) |
+| retained | natural | native | ok 100it/4runs | 0.510 | 0.238 | 0.000 | 0.050 | 0.04 | +0.01 | 0.8 | - |
+| retained | natural | pairwise | ok 100it/5runs | 0.494 | 0.238 | 0.497 | 0.138 | 0.30 | +0.15 | 1.0 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5) |
+| retained | natural | panel2 | ok 100it/5runs | 0.465 | 0.238 | 0.543 | 0.112 | 0.40 | -0.14 | 1.1 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5) |
+| retained | natural | panel2_codeshuf | ok 100it/5runs | 0.365 | 0.238 | 0.665 | 0.063 | 0.26 | -0.13 | 1.3 | INSUFFICIENT (G1,G2,G2b,G4,G6) |
+| retained | 2 | list_score_cand_tree | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | list_score_chain | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | list_score_tree | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | marker_causal | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | native | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | pairwise | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | panel2 | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 2 | panel2_codeshuf | pool_exhausted: k=2 is smaller than the 5 base c |  |  |  |  |  |  |  |  |
+| retained | 8 | list_score_cand_tree | ok 100it/23runs | 0.113 | 0.125 | 0.207 | 0.019 | 0.03 | -0.00 | 4.0 | FAIL (G1,G6) |
+| retained | 8 | list_score_chain | ok 100it/23runs | 0.179 | 0.125 | 0.853 | 0.547 | 1.33 | +0.61 | 2.9 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 8 | list_score_tree | ok 100it/23runs | 0.252 | 0.125 | 0.719 | 0.138 | 0.34 | +0.18 | 2.5 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 8 | marker_causal | ok 100it/23runs | 0.382 | 0.125 | 0.660 | 0.182 | 0.24 | +0.26 | 1.6 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 8 | native | ok 100it/4runs | 0.510 | 0.125 | 0.000 | 0.147 | 0.36 | -0.02 | 0.8 | - |
+| retained | 8 | pairwise | ok 100it/23runs | 0.377 | 0.125 | 0.624 | 0.198 | 0.41 | +0.24 | 2.3 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 8 | panel2 | ok 100it/23runs | 0.297 | 0.125 | 0.721 | 0.283 | 0.99 | +0.09 | 2.5 | FAIL (G1,G2,G2b,G3,G4,G5,G8,G6) |
+| retained | 8 | panel2_codeshuf | ok 100it/23runs | 0.281 | 0.125 | 0.784 | 0.037 | 0.09 | -0.09 | 2.7 | FAIL (G1,G2,G5,G6) |
+| retained | 32 | list_score_cand_tree | ok 100it/24runs | 0.011 | 0.031 | 0.264 | 0.026 | 0.02 | -0.00 | 19.6 | FAIL (G1,G6) |
+| retained | 32 | list_score_chain | ok 100it/24runs | 0.072 | 0.031 | 0.958 | 0.362 | 0.16 | +0.31 | 12.1 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 32 | list_score_tree | ok 100it/24runs | 0.071 | 0.031 | 0.931 | 0.284 | 0.33 | +0.27 | 15.3 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 32 | marker_causal | ok 100it/24runs | 0.250 | 0.031 | 0.823 | 0.275 | 0.67 | +0.33 | 6.2 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 32 | native | ok 100it/4runs | 0.512 | 0.031 | 0.005 | 0.407 | 0.52 | -0.14 | 0.9 | - |
+| retained | 32 | pairwise | ok 100it/24runs | 0.092 | 0.031 | 0.938 | 0.292 | 0.40 | +0.45 | 15.3 | FAIL (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 32 | panel2 | ok 100it/24runs | 0.104 | 0.031 | 0.930 | 0.422 | 1.01 | +0.07 | 11.1 | FAIL (G1,G2,G3,G4,G5,G6) |
+| retained | 32 | panel2_codeshuf | ok 100it/24runs | 0.064 | 0.031 | 0.962 | 0.040 | 0.09 | -0.02 | 14.0 | FAIL (G1,G5,G6) |
+| retained | 64 | list_score_cand_tree | budget |  |  |  |  |  |  |  |  |
+| retained | 64 | list_score_chain | budget |  |  |  |  |  |  |  |  |
+| retained | 64 | list_score_tree | budget |  |  |  |  |  |  |  |  |
+| retained | 64 | marker_causal | budget |  |  |  |  |  |  |  |  |
+| retained | 64 | native | budget 69it/4runs | 0.583 | 0.016 | 0.017 | 0.370 | 0.19 | -0.12 | 0.9 | - |
+| retained | 64 | pairwise | budget |  |  |  |  |  |  |  |  |
+| retained | 64 | panel2 | budget |  |  |  |  |  |  |  |  |
+| retained | 64 | panel2_codeshuf | budget |  |  |  |  |  |  |  |  |
+| retained | 128 | native | ok 100it/4runs | 0.490 | 0.008 | 0.000 | 0.410 | 0.12 | -0.12 | 1.3 | - |
+| retained | 128 | panel2 | ok 100it/24runs | 0.068 | 0.008 | 0.978 | 0.548 | 1.32 | +0.13 | 57.1 | FAIL (G1,G2,G2b,G3,G4,G5,G8,G6) |
+| retained | 256 | list_score_cand_tree | ok 40it/18runs | 0.032 | 0.004 | 0.441 | 0.031 | 0.04 | +0.06 | 95.2 | INSUFFICIENT (G1,G2,G6) |
+| retained | 256 | list_score_cand_tree | budget |  |  |  |  |  |  |  |  |
+| retained | 256 | list_score_chain | ok 40it/18runs | 0.028 | 0.004 | 0.989 | 0.347 | 0.71 | +0.13 | 126.9 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 256 | list_score_chain | budget |  |  |  |  |  |  |  |  |
+| retained | 256 | list_score_tree | ok 40it/18runs | 0.032 | 0.004 | 0.977 | 0.403 | 0.25 | +0.20 | 131.1 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 256 | list_score_tree | budget |  |  |  |  |  |  |  |  |
+| retained | 256 | marker_causal | ok 40it/18runs | 0.110 | 0.004 | 0.934 | 0.285 | 1.55 | +0.21 | 75.8 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 256 | marker_causal | budget |  |  |  |  |  |  |  |  |
+| retained | 256 | native | ok 40it/4runs | 0.450 | 0.004 | 0.037 | 0.450 | 0.09 | -0.12 | 1.8 | - |
+| retained | 256 | native | budget |  |  |  |  |  |  |  |  |
+| retained | 256 | panel2 | ok 40it/18runs | 0.054 | 0.004 | 0.993 | 0.688 | 1.57 | +0.43 | 105.5 | INSUFFICIENT (G1,G2,G2b,G3,G4,G5,G6) |
+| retained | 256 | panel2 | budget |  |  |  |  |  |  |  |  |
+| retained | 512 | list_score_cand_tree | budget |  |  |  |  |  |  |  |  |
+| retained | 512 | list_score_chain | budget |  |  |  |  |  |  |  |  |
+| retained | 512 | list_score_tree | budget 11it/24runs | 0.057 | 0.002 | 0.945 | 0.205 | 0.09 | +0.10 | 193.1 | - |
+| retained | 512 | marker_causal | budget |  |  |  |  |  |  |  |  |
+| retained | 512 | native | ok 100it/4runs | 0.455 | 0.002 | 0.010 | 0.465 | 0.16 | -0.08 | 2.5 | - |
+| retained | 512 | panel2 | refused: tokenizer offers only 304 single-token  |  |  |  |  |  |  |  |  |
+
+
+(`gate` shows the status and the hard gates that FAIL; `-` is the native control, which is not gated. Chance is the mean of 1/K.)
+
+### Readings
+
+1. **Position-driven top-1 flips are large for every LM-head arm and grow with K.** At K=256 (n=40): panel2 flip 0.99, tree 0.98, chain 0.99, marker_causal 0.93. Accuracy is 0.03-0.11 against a chance of 0.004 and a native control of 0.45.
+2. **The native control is order-stable and strong.** Flip 0.00-0.04 (batch-padding noise only), accuracy 0.45-0.58 up to K=512. The LM-head arms lose 0.4 or more of accuracy against it once K>=32, so at K>=32 the failure is mostly discrimination, not only position.
+3. **Slot prior, not label prior.** `panel2_codeshuf` (codes decoupled from slots) has slot TV 0.03-0.06 versus 0.28-0.48 for position-coded panel2 at K=8/32, yet flips just as often (0.78-0.96) and is no more accurate. Removing the slot-to-code coupling removes the concentrated slot histogram but not the instability. The null-content control that would separate attention prior from label prior directly did not complete.
+4. **The causal chain is the most position-driven** (slot TV 0.35-0.56, primacy gap +0.31 to +0.76) and tree isolation of slots only partly helps (TV 0.14-0.30).
+5. **`list_score_cand_tree` is order-equivariant but unusable zero-shot.** fp32 check (K=8, n=50, 16 orders, `pb_fp32.json`): flip **0.000**, so the construction is exact; the 0.2-0.44 flips in bf16 are numerical noise on near-tied scores. Accuracy is at or below chance (0.11-0.17 at K=8) and gold rank is about 4 of 8: the frozen checkpoint was never trained under that mask. Invariance without discrimination fails G6, as designed. The fp32 tree control flips 0.74, so the difference is the mask, not the precision.
+6. **K=512 cannot use panel-2 codes** with this tokenizer (304 single-token codes), independent of position bias.
+
+### Caveats
+
+- Distractors from other items can be trivially easy, which flatters native and does not bound LM-head difficulty; `hard` distractors at K<=256 were not run.
+- 0.6B frozen zero-shot only. Nothing here says a trained arm fails; it says the frozen arms do and sets the gates a trained arm must pass.
+- bf16 throughout except the fp32 check; K=256 used 40 items and 18 orders.
+- `lmhead_pilot.forward_tree` still passes a bool mask; whether `list_score_tree` numbers are affected under eager attention is `未确认` (SDPA is the default here).
+
+### Next (`未开始`)
+
+Enumerate all orders for K<=4; K=2 via nested subsets; rerun K=64/128/255/256 at n=100 with hard and long candidates; fix the null-item pool and rerun the prior decomposition; train a candidate-wise tree-mask arm with balanced slots and the consistency loss, and gate it with this same battery.
