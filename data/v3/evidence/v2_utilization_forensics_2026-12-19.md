@@ -112,3 +112,14 @@ The eval agent's gate on the S2R STRICT set still FAILED on near-duplicates only
 | TRAIN_ONLY (S4R2) | 65,039 | 63,427 / 1,612 | `180fafc6db8e46f36adb1eb6d7db22eef7ad142a5d9945a0a0a5d6187f9c77e7` |
 
 Files: train S2R2 `32ff5a3513ab52dd15af6b0722e5fb78d6a0e16fd0c6581fdac9acebaba85c27`, eval (both) `a24e967ef6349c94336cf6fb7d059faa912fd74f720c31d9d488af49b8198847`, train S4R2 `74c230a81d358f1983197909979d566ae3fa3e701cc939ebe432ac5e1017ef00`. Own checks: 0 cross-split pairs under both definitions, 0 protected hits, 0 clusters in two splits. The independent gate on these files is 未验证 until the eval agent reruns it.
+
+## 14. Third gate result and exhaustive repair (supersedes section 13)
+
+The eval agent's gate on S2R2 STRICT still FAILED on near-duplicates: 3 pairs (report sha256 `fac613f40a44c70f956be5a077a024ef67d6d6e31088ef84a95da41d16c6809e`). It recomputed two of them by hand with the definition I had stated, so the definition was not the cause. The cause was my candidate search: it indexed a bottom-128 sketch of rare character 5-grams (document frequency <= 60), which loses sibling variants that share mostly common grams. `forensics/repair3.py` replaces it with an exhaustive comparison of every train-versus-eval row pair (size-bounded only, no sketch) under both the gate's and the registry's shingle definitions. It merged the clusters of every pair with Jaccard >= 0.7, re-split, and repeated: 382 row pairs in the first pass, 0 in the second (both sets share the same eval rows).
+
+| set | rows | train / eval | manifest self hash (`manifest_sha256` field) |
+|---|---:|---|---|
+| STRICT (S2R3) | 33,417 | 31,840 / 1,577 | `a0b67d7a69f61b98adb6a71478999e3fcbe51baa0290b7255d1b34628997346c` |
+| TRAIN_ONLY (S4R3) | 65,039 | 63,462 / 1,577 | `a820cb756b1de1cfee982e722e6588ebf0ba321d033a8354ff613249a7a2144a` |
+
+Files: train S2R3 `bb629f5dc2aac58359d9b18e4e0681d5f2a0fceb0a29da8cd1726dfbb33e9531`, eval (both) `605cfa2766ac078b0beb5a20f00a4170fc78b8ce792c9be3951dcb76ef27f7d8`, train S4R3 `40c724cbe645c6dd2e9b8c9173950ce64a1b5e0fa50ed978ab34a958f8716ef2`. Own checks: 0 cross-split pairs >= 0.7 by exhaustive comparison, 0 protected hits, no cluster in two splits, no exploratory or benchmark-derived row in eval. Pairs between 0.6 and 0.7 are not merged. The independent gate on S2R3 is 未验证 until the eval agent reruns it. Run B (V2-derived pools) for earlier versions reported 57 exact and 109 near pairs for S2R; those pools are informational and I have not tried to remove them.
