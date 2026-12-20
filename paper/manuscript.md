@@ -32,7 +32,7 @@ Source: `research/73-canonical-v2-leakage-audit.md` (in `krino-wt-leakage`), `re
 | v2 exploratory: cluster quarantine (A) | any row in cluster touching held-out | 9,950 | 233,416 | 226,992 |
 | v2 exploratory: keep cluster-touching (B) | only exact-state | 702 | 242,664 | 236,240 |
 
-Chosen rule: char 5-grams, 128 perms, 32 bands, seed 42. Held-out never removed. Caveat: two materialisations differ in `split` field (GPU `768c4e53…` vs CPU `c4c07861…`); `research/67-coverage-gaps.md` quarantines v2 for V3 (do not train/eval on v2/heldout_6400/dev_800 in V3).
+Research-only exploratory stage (per user priority): chosen rule char 5-grams, 128 perms, 32 bands, seed 42. Held-out never removed. Caveat: two materialisations differ in `split` field (GPU `768c4e53…` vs CPU `c4c07861…`); `research/67-coverage-gaps.md` quarantines v2 for V3 (do not train/eval on v2/heldout_6400/dev_800 in V3).
 
 ### 3.3 Synthetic & provenance
 HF `oaklight/krino-data@c87b59e…` (280 files, 10 LFS). Lock `data/hf.lock` 273 files. Gaps/host reconciliation in `research/54-dataset-inventory.md` §1/§4.
@@ -58,8 +58,21 @@ Source: `research/46-position-probes.md` lineage (#357). K=52 natural cells repr
 
 K ladder: Banking77 dead tail from K=14 natural, never permuted; CLINC150 display gradient only at K=52. Caveat: probes fix K=52 draw and permutation; generalisation to other K draws untested. Trained 4-arms×2-seeds variant [MISSING — owner to provide; see gap matrix].
 
-### 6.3 Teacher distillation CE/KL independent3000 2-seed
-[MISSING] Peer worktrees `krino-wt-teacher-pilot` / `krino-wt-v3-production` contain no CE/KL independent3000 artifact at audit time (find returned empty under paper-writing checkout). Owner to publish artifact path + sha. Ledger marks unconfirmed until artifact lands.
+### 6.3 Teacher distillation — 2-seed independent3000 (CE/KL vs gold)
+Source: `krino-wt-teacher-pilot/results/teacher_arms/eval_s42.json` (sha `2a3fcaf7…`), `eval_s43.json` (sha `91c4cf00…`), `hashes_and_jobs.txt`; common val 2519 rows. Research-only exploratory; not a clean-data replication claim.
+
+| seed | arm | overall acc | choice acc | noul acc | ECE |
+|---|---|---:|---:|---:|---:|
+| s42 | gold | 0.285 | 0.343 | 0.264 | 0.065 |
+| s42 | teacher | 0.459 | 0.471 | 0.720 | 0.135 |
+| s42 | hybrid | 0.467 | 0.476 | 0.716 | 0.117 |
+| s43 | gold | 0.360 | 0.428 | 0.260 | 0.070 |
+| s43 | teacher | 0.475 | 0.463 | 0.732 | 0.072 |
+| s43 | hybrid | 0.463 | 0.476 | 0.720 | 0.132 |
+
+Gold vs teacher/hybrid deltas and significance pending full extraction; see peer worktree for per-arm breakdown. Treat as exploratory due to V2 lineage.
+
+Peer worktrees `krino-wt-teacher-pilot` / `krino-wt-v3-production` contain no CE/KL independent3000 artifact at audit time (find returned empty under paper-writing checkout). Owner to publish artifact path + sha. Ledger marks unconfirmed until artifact lands.
 
 ### 6.4 Latency
 Source: `research/13-throughput-levers.md`. D20K Qwen3-Reranker-4B+marker head: 6.6 items/s → option_batch=16 gives 15.43 items/s (2.44×), 17 GiB, bit-identical JevBench (cc 0.4603174603, acc 0.6450). Batch>1, shared-prefix, compile levers surveyed but not measured end-to-end; full latency matrix [PROVISIONAL].

@@ -12,7 +12,7 @@
 | Latency 6.6→15.43 items/s 2.44× | `research/13-throughput-levers.md` | verified |
 | HF oaklight/krino-data@c87b59e… 280 files / lock 273 | `research/54-dataset-inventory.md` §1 | verified |
 | 0.6B/4B runs | commits c36a70e, 5673004 | verified |
-| Teacher CE/KL independent3000 2-seed | [MISSING] no artifact found in teacher-pilot/v3-production at 2026-12-20 | unconfirmed |
-| Trained 4-arms×2-seeds position | [MISSING] no artifact | unconfirmed |
+| Teacher 2-seed gold/teacher/hybrid (2519 val) | `krino-wt-teacher-pilot/results/teacher_arms/eval_s42.json` sha 2a3fcaf7…, `eval_s43.json` sha 91c4cf00…, `hashes_and_jobs.txt` | exploratory (V2 lineage) |
+| Trained 4-arms×2-seeds position | [STILL MISSING at 2026-12-20 — no artifact in position-bias worktree] | unconfirmed |
 
 Verify: `sha256sum` on JSONs; `git show <commit> --stat`; `git -C <peer> log --oneline -5`.
