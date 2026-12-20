@@ -155,6 +155,7 @@ class LRow:
     norm: str
     norm_hash: str
     item_sha256: str = ""
+    train_only: bool = False
 
 
 def parse_rows(lines: Iterable[str]) -> list[LRow]:
@@ -186,6 +187,10 @@ def parse_rows(lines: Iterable[str]) -> list[LRow]:
             errs.append(f"line {number}: duplicate row {key}")
             continue
         seen.add(key)
+        train_only = rec.get("train_only", False)
+        if not isinstance(train_only, bool):
+            errs.append(f"line {number}: train_only must be a boolean")
+            continue
         norm = normalize_state(rec["text"])
         state_hash = sha256_bytes(norm.encode("utf-8"))
         claimed = rec.get("state_sha256")
@@ -210,6 +215,7 @@ def parse_rows(lines: Iterable[str]) -> list[LRow]:
                 norm=norm,
                 norm_hash=state_hash,
                 item_sha256=str(rec.get("item_sha256") or ""),
+                train_only=train_only,
             )
         )
     if errs:
@@ -246,6 +252,11 @@ def check_provenance(rows: Sequence[LRow], denylist: set[str]) -> dict[str, Any]
     bad: list[str] = []
     reasons: Counter[str] = Counter()
     for r in rows:
+        if r.train_only and (r.pool != "train" or r.split != "train"):
+            # Marked train-only (e.g. exploratory benchmark-derived): never an eval row.
+            reasons["train_only_outside_train"] += 1
+            bad.append(f"{r.row_id}:train_only_outside_train")
+            continue
         if r.pool != "train":
             continue
         why = []

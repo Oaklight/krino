@@ -191,6 +191,30 @@ def test_missing_source_fails_provenance():
     )
 
 
+def test_train_only_row_in_an_eval_pool_or_split_fails_provenance():
+    rows = clean_rows()
+    for r in rows:
+        if r["pool"] == "train":
+            r["train_only"] = True
+    assert gate(rows)["result"] == "PASS"  # train-only rows in train are fine
+    for bad in (row("ex0", "eval"), row("ex1", "train", split="eval")):
+        bad["train_only"] = True
+        report = gate(rows + [bad])
+        assert "provenance" in failed(report)
+        assert report["checks"]["provenance"]["detail"]["by_reason"] == {
+            "train_only_outside_train": 1
+        }
+    unmarked = gate(rows + [row("ex2", "eval")])  # the same row without the mark passes
+    assert unmarked["result"] == "PASS"
+
+
+def test_train_only_must_be_a_boolean():
+    rows = clean_rows()
+    rows[0]["train_only"] = "yes"
+    with pytest.raises(LeakageInputError, match="train_only must be a boolean"):
+        gate(rows)
+
+
 # Root cause: templated variants split across splits (V2: synthetic-medical_triage-0017-*).
 def test_cluster_split_across_train_and_eval_fails_disjointness_and_near():
     base = (
