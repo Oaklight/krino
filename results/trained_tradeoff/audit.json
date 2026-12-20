@@ -1,0 +1,253 @@
+{
+ "facts": {
+  "cells_where_trained_acc_ge_native": [],
+  "k256_acc_by_arm": {
+   "list_score_cand_tree": [
+    0.22,
+    0.27
+   ],
+   "list_score_chain": [
+    0.19,
+    0.19
+   ],
+   "marker_causal": [
+    0.27,
+    0.28
+   ],
+   "panel2": [
+    0.09,
+    0.09
+   ]
+  },
+  "k256_flip_by_arm": {
+   "list_score_cand_tree": [
+    0.26,
+    0.27
+   ],
+   "list_score_chain": [
+    0.76,
+    0.82
+   ],
+   "marker_causal": [
+    0.56,
+    0.6
+   ],
+   "panel2": [
+    0.96,
+    0.97
+   ]
+  },
+  "native_acc_range_by_k": {
+   "32": [
+    0.37,
+    0.393
+   ],
+   "256": [
+    0.333,
+    0.347
+   ]
+  },
+  "not_comparable": [
+   "n_random",
+   "n_boot",
+   "budget_min"
+  ],
+  "null_runs_present": {
+   "hard_group": [
+    "0"
+   ],
+   "random_group": [
+    "0"
+   ]
+  },
+  "plan_sha256_by_seed": {
+   "42": "4690a1134da2f66a",
+   "43": "9fd20c9be085f18b"
+  },
+  "provenance_by_group": {
+   "base_head": {
+    "hard_group": [
+     "Qwen/Qwen3-0.6B-Base"
+    ],
+    "random_group": [
+     "Qwen/Qwen3-0.6B-Base"
+    ],
+    "same": true
+   },
+   "budget_min": {
+    "hard_group": [
+     "60.0"
+    ],
+    "random_group": [
+     "40.0"
+    ],
+    "same": false
+   },
+   "code_commit": {
+    "hard_group": [
+     "unresolved"
+    ],
+    "random_group": [
+     "unresolved"
+    ],
+    "same": true
+   },
+   "dtype": {
+    "hard_group": [
+     "bfloat16"
+    ],
+    "random_group": [
+     "bfloat16"
+    ],
+    "same": true
+   },
+   "merged_modules": {
+    "hard_group": [
+     "32"
+    ],
+    "random_group": [
+     "32"
+    ],
+    "same": true
+   },
+   "model": {
+    "hard_group": [
+     "Qwen/Qwen3-Reranker-0.6B"
+    ],
+    "random_group": [
+     "Qwen/Qwen3-Reranker-0.6B"
+    ],
+    "same": true
+   },
+   "n_boot": {
+    "hard_group": [
+     "400"
+    ],
+    "random_group": [
+     "200"
+    ],
+    "same": false
+   },
+   "n_items": {
+    "hard_group": [
+     "100"
+    ],
+    "random_group": [
+     "100"
+    ],
+    "same": true
+   },
+   "n_null": {
+    "hard_group": [
+     "60"
+    ],
+    "random_group": [
+     "60"
+    ],
+    "same": true
+   },
+   "n_random": {
+    "hard_group": [
+     "10"
+    ],
+    "random_group": [
+     "6"
+    ],
+    "same": false
+   },
+   "n_test": {
+    "hard_group": [
+     "139"
+    ],
+    "random_group": [
+     "139"
+    ],
+    "same": true
+   },
+   "null_runs": {
+    "hard_group": [
+     "0"
+    ],
+    "random_group": [
+     "0"
+    ],
+    "same": true
+   },
+   "revision": {
+    "hard_group": [
+     "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+    ],
+    "random_group": [
+     "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+    ],
+    "same": true
+   },
+   "rows_sha256": {
+    "hard_group": [
+     "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f"
+    ],
+    "random_group": [
+     "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f"
+    ],
+    "same": true
+   },
+   "seed": {
+    "hard_group": [
+     "0"
+    ],
+    "random_group": [
+     "0"
+    ],
+    "same": true
+   },
+   "smoke": {
+    "hard_group": [
+     "True"
+    ],
+    "random_group": [
+     "True"
+    ],
+    "same": true
+   }
+  },
+  "seed_independence": "both seeds gate the same protected test rows with the same 100 items and probe seed 0; they differ in training plan and adapter only",
+  "split_sizes": {
+   "42": [
+    263,
+    46,
+    139
+   ],
+   "43": [
+    263,
+    46,
+    139
+   ]
+  },
+  "train_final_loss": {
+   "s42/list_score_cand_tree": 2.116,
+   "s42/list_score_chain": 2.258,
+   "s42/marker_causal": 2.182,
+   "s42/panel2": 2.498,
+   "s43/list_score_cand_tree": 1.344,
+   "s43/list_score_chain": 2.098,
+   "s43/marker_causal": 1.656,
+   "s43/panel2": 1.699
+  },
+  "train_wall_s": {
+   "s42/list_score_cand_tree": 1298.5,
+   "s42/list_score_chain": 967.0,
+   "s42/marker_causal": 1004.5,
+   "s42/panel2": 946.0,
+   "s43/list_score_cand_tree": 1318.6,
+   "s43/list_score_chain": 985.1,
+   "s43/marker_causal": 1001.8,
+   "s43/panel2": 933.4
+  },
+  "unresolved_code_commit": [
+   "unresolved",
+   "unresolved"
+  ]
+ },
+ "n_files_read": 48,
+ "problems": []
+}

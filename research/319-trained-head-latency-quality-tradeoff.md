@@ -49,7 +49,7 @@ Source: eight adapters (seeds 42 and 43) each gated on three extra configuration
 
 Validation I ran on the files (read-only, no GPU): 24 of 24 final files present, each with a matching partial file whose cells are identical; 3 configurations x 4 arms x 2 seeds complete; file names agree with the recorded distractor, long-factor and K; every file names the adapter of its own seed and arm directory; adapter sha256 on the host matches the digests above and the files predate the gate runs; rows sha256 d1244b21... and 139 protected test rows in all 24; probe seed 0 and 100 items in all 24; head `retained`; 32 adapter modules merged; no error in the gate logs; every cell status ok. Not checked: the hard-distractor construction itself (read from the probe's docstring only) and per-item results (not saved).
 
-Result: no arm's picture changes. All 24 cells are STOP. Against the random-distractor cells of the same arm, seed and K, hard distractors change trained accuracy by -0.06 to +0.02 (the largest drop is the tree, seed 43, K=256: 0.21 against 0.27; its interval is about 0.14 wide) and top-1 flip by -0.01 to +0.04. Tree keeps the lowest flip (0.15 to 0.28); the others stay at 0.59 to 0.97. Candidates 3x longer at K=32 change accuracy by -0.02 to +0.03 and flip by -0.02 to +0.03 against the normal K=32 cell. The native cell stays at 0.35 to 0.40 under all three configurations. Per-cell numbers: `table_hard.json`.
+Result: no arm's picture changes. All 24 cells are STOP. Against the random-distractor cells of the same arm, seed and K, hard distractors change trained accuracy by -0.06 to +0.02 (the largest drop is the tree, seed 43, K=256: 0.21 against 0.27; its interval is about 0.14 wide) and top-1 flip by -0.01 to +0.04. Tree keeps the lowest flip (0.15 to 0.28); the others stay at 0.59 to 0.97. Candidates 3x longer at K=32 change accuracy by -0.02 to +0.03 and flip by -0.02 to +0.03 against the normal K=32 cell. The native cell stays at 0.35 to 0.40 under all three configurations. Per-cell numbers: `table_hard.json`. Comparability caveat (found in the audit, note 319a): the hard and long files were gated with 10 random permutations and 400 bootstrap draws, the random-distractor files with 6 and 200, so these differences compare point values from different permutation sets, and the interval widths of the two groups are not comparable.
 
 ## Limits
 
@@ -59,6 +59,8 @@ Result: no arm's picture changes. All 24 cells are STOP. Against the random-dist
 - Latency: one run per cell, p50 only; unmerged adapters not timed; tree arm mapping assumed.
 - Pairwise arm: 未开始. It needs a pairwise training objective and loop that no session has written, and 13 to 16 independent test choice items could not support a pairwise vs tree claim. Pairwise inference cost and untrained quality are in note 318.
 - Checkpoints, raw gate files and host logs stay on the training host (they hold host paths); the digests above identify them.
+
+See note 319a for the audit of both tables against the raw files, a paired held-out evaluation plan (not run) and the missing-artifact checklist.
 
 ## Reproduce
 
