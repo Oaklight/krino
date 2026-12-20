@@ -165,3 +165,11 @@ Still pending after run 2: 7,785 rows (code_review 5,665; long_document 97; shar
 The integration dedups every candidate against all 234,285 V2 rows and each other, applies the global cluster split, and runs the protected-reference gate. The gate is production's own implementation (`data/v3/integrate.py`, `migrate_v2.v3_gate`). The eval owner's independent gate has not yet run on these files, so the manifests keep `accepted: false`.
 
 Teacher labels are separate ledgers keyed by row id. All 1,098 V3 rows have one: choice and score by Jev (`jev-1.16.0`), noul by commercial Drex (`drex-max-v2`), HTTP 200 on every call. Choice rows were also sent in reversed option order. Argmax agreement with the program gold: choice 0.935 (493 rows), score 0.913 (275), noul 0.930 (330).
+
+# Correction: seed variable rebinding in `screen()` (found by the registry session)
+
+Runs 1 and 2 are superseded. In `screen()` the seed-family screen reused the name `seed` as a walrus target, which rebound the function parameter. The near-duplicate representative choice and the global split then used the last scanned row's seed source (the string `None`) instead of the recipe seed `krino-v3-split-0`. The fix renames the target to `seed_src`. The regression test fails with the bug and passes without it. The V3-only integration and its gate are unaffected, because `integrate.py` never calls `screen()`.
+
+Reruns with the fix: `v2_migration_run3_seedfix_manifest.json` (no assumption: eligible 0, pending 16,693) and `v2_migration_run4_seedfix_provisional_manifest.json` (generator terms assumed permissive, provisional: eligible 8,907, pending 7,786; rows sha256 `e47468cedd9878f98b34bcb4e05677d8115a313e4dbdc9b6483d51e9330349a6`, ledger sha256 `0d0858ecd050054bc1f4a6fce7270dc636f45a61397ff165fe47d4f7eec8652e`).
+
+Effect on the provisional batch: 1,926 rows of the old 8,933 are not in the fixed 8,907 (1,900 rows are new), because dedup representatives differ. Of the 7,007 rows common to both, 647 get a different split. The run 1 and run 2 tables and `integrated_provisional_v2plus_v3gen` are void. The registry's 1,136-row subset came from ingest's own screen and is not affected by this bug.

@@ -132,7 +132,7 @@ def screen(corpus: Path, protected: dict[str, Path], heldout: Path | None, licen
             why, state = "constant_label_sentinel", "quarantined"
         elif (why := G.source_split_gate(row, fams)):
             state = "quarantined"
-        elif (seed := seed_source(row)) and (fam := G.benchmark_hit(seed, fams)):
+        elif (seed_src := seed_source(row)) and (fam := G.benchmark_hit(seed_src, fams)):
             why, state = f"benchmark_family_seed:{fam}", "quarantined"  # state text is copied verbatim from the seed
         elif rid in held_ids or (row["source"], row.get("group")) in held_clusters:
             why, state = "protected_heldout_id_or_cluster", "quarantined"
