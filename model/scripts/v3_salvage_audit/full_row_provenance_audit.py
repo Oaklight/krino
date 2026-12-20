@@ -46,7 +46,6 @@ res = lg.check_provenance(rows, deny)
 res["train_file_sha256"] = hashlib.sha256(raw).hexdigest()
 res["rows"] = len(rows)
 res["train_only_rows"] = sum(r.train_only for r in rows)
-res["not_train_only_but_floor_hit"] = 0
 json.dump(res, open(sys.argv[3], "w"), indent=1, default=str)
 print(
     res["status"],
