@@ -906,3 +906,44 @@ def test_intake_quarantine_without_content_hash(recipe, catalog, tmp_path):
     assert [r["state"] for r in m["rows"]] == ["quarantined", "quarantined"]
     assert m["rows"][0]["content_sha256"] != m["rows"][1]["content_sha256"]
     assert all(r["content_unhashed"] for r in m["rows"])
+
+
+def _load_fix5():
+    import importlib.util, pathlib
+    p = pathlib.Path(__file__).resolve().parent.parent / "data/v3/evidence/forensics/fix_strict5_eval_overlap.py"
+    spec = importlib.util.spec_from_file_location("fix5", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_fix_strict5_moves_clusters_that_overlap_eval(tmp_path):
+    import hashlib, json
+    fix5 = _load_fix5()
+    base = "the supply officer must allocate scarce medical stock across three remote clinics this week"
+    near = base + " today"          # Jaccard well above 0.7, not identical
+    other = "a completely different question about route planning for a delivery drone fleet in winter"
+    rows = [("a1", "g1", "c1", base), ("a2", "g1", "c1", other + " one"),   # a1 identical to eval, a2 is a cluster mate
+            ("b1", "g2", "c2", near),                                       # near-duplicate of eval
+            ("k1", "g3", "c3", other)]                                      # clean
+    sd = tmp_path / "staged"; sd.mkdir()
+    with open(sd / "rows.jsonl", "w") as r, open(sd / "meta.jsonl", "w") as m, open(sd / "TEXT.jsonl", "w") as t:
+        for i, g, c, s in rows:
+            r.write(json.dumps({"id": i, "group": g, "state": s}) + "\n")
+            m.write(json.dumps({"id": i, "cluster_id": c}) + "\n")
+            t.write(json.dumps({"row_id": i, "text": s}) + "\n")
+    ev = tmp_path / "eval.jsonl"
+    ev.write_text(json.dumps({"old_id": "e1", "group": "ge", "state": base}) + "\n"
+                  + json.dumps({"old_id": "e2", "group": "ge", "state": base + " now"}) + "\n")
+    sha = hashlib.sha256(ev.read_bytes()).hexdigest()
+    out = tmp_path / "out"
+    assert fix5.main(str(sd), str(ev), sha, str(out)) == 0
+    man = json.loads((out / "manifest.json").read_text())
+    assert man["counts"]["state_pairs_before"] >= 2 and man["counts"]["exact_before"] == 1
+    assert man["counts"]["state_pairs_after"] == 0 and man["counts"]["kept"] == 1
+    assert {json.loads(l)["id"] for l in (out / "quarantined_eval_overlap.jsonl").read_text().splitlines()} == {"a1", "a2", "b1"}
+    assert hashlib.sha256(ev.read_bytes()).hexdigest() == sha          # eval untouched
+    with pytest.raises(Exception):                                      # never overwrite an output
+        fix5.main(str(sd), str(ev), sha, str(out))
+    with pytest.raises(AssertionError):                                 # pinned eval hash is enforced
+        fix5.main(str(sd), str(ev), "0" * 64, str(tmp_path / "out2"))
