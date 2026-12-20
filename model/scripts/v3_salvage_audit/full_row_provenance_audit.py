@@ -27,7 +27,7 @@ for line in raw.decode().splitlines():
     r = json.loads(line)
     rows.append(
         dict(
-            row_id=r["id"],
+            row_id=r.get("id") or r["old_id"],
             pool="train",
             batch="audit",
             split="train",
