@@ -1,0 +1,554 @@
+{
+ "schema": "krino.v3.research_use_tiers/1",
+ "checked_on": "2026-12-20",
+ "policy": "research/30-canonical-source-licences.md (2026-11-06): research use only; keep every group; restrictive = commercial use restricted, not training forbidden",
+ "enums": {
+  "research_training": [
+   "allowed_on_stated_terms",
+   "allowed_with_conditions",
+   "unresolved",
+   "owner_decision"
+  ]
+ },
+ "v2_total_rows": 234285,
+ "original_total_records": 243366,
+ "v2_rows_note": "counts by ledger source in migration_run4_seedfix_provisional (234,285 rows); synthetic = 152,807 rows, not split between seeded and pure-generation domains here",
+ "groups": [
+  {
+   "group": "anli",
+   "original_records": 8185,
+   "v2_rows": 1223,
+   "original_verdict": "restrictive",
+   "stated_terms": "License: cc-by-nc-4.0 (HF dataset page metadata)",
+   "source_url": "https://huggingface.co/datasets/facebook/anli",
+   "restriction_flags": [
+    "non_commercial"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "contractnli",
+   "original_records": 11181,
+   "v2_rows": 4603,
+   "original_verdict": "restrictive",
+   "stated_terms": "License: cc-by-nc-sa-4.0 (HF dataset page metadata)",
+   "source_url": "https://huggingface.co/datasets/kiddothe2b/contract-nli",
+   "restriction_flags": [
+    "non_commercial",
+    "share_alike"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "apigen",
+   "original_records": 16081,
+   "v2_rows": 9501,
+   "original_verdict": "restrictive",
+   "stated_terms": "\"This release is for research purposes only in support of an academic paper.\"; License: cc-by-nc-4.0",
+   "source_url": "https://huggingface.co/datasets/Salesforce/APIGen-MT-5k",
+   "restriction_flags": [
+    "non_commercial",
+    "research_only"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "race",
+   "original_records": 2546,
+   "v2_rows": 2532,
+   "original_verdict": "restrictive",
+   "stated_terms": "\"RACE dataset is available for non-commercial research purpose only. ... You agree not to reproduce, duplicate, copy, sell, trade, resell or exploit for any commercial purpose, any portion of the contexts and any portion of derived data.\"",
+   "source_url": "https://huggingface.co/datasets/ehovy/race",
+   "restriction_flags": [
+    "non_commercial",
+    "derived_data_not_for_commercial_use",
+    "terminable_access"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "agnews",
+   "original_records": 1118,
+   "v2_rows": 1113,
+   "original_verdict": "restrictive",
+   "stated_terms": "\"The dataset is provided by the academic comunity for research purposes in data mining (clustering, classification, etc), information retrieval (ranking, search, etc), xml, data compression, data streaming, and any other non-commercial activity.\" HF license field: unknown",
+   "source_url": "https://huggingface.co/datasets/fancyzhx/ag_news",
+   "restriction_flags": [
+    "non_commercial"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "mednli",
+   "original_records": 9422,
+   "v2_rows": 2449,
+   "original_verdict": "restrictive",
+   "stated_terms": "\"Only credentialed users who sign the DUA can access the files.\" PhysioNet Credentialed Health Data License 1.5.0: \"The LICENSEE will use the data for the sole purpose of lawful use in scientific research and no other.\" \"The LICENSEE will not share access to PhysioNet restricted data with anyone else.\" Required training: CITI Data or Specimens Only Research",
+   "source_url": "https://physionet.org/content/mednli/1.0.0/ ; https://physionet.org/content/mednli/view-license/1.0.0/",
+   "restriction_flags": [
+    "credentialed_access",
+    "no_sharing",
+    "research_only"
+   ],
+   "research_training": "allowed_with_conditions",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": "Research training is within the licence only for a credentialed licensee. Whether this project's access was credentialed is unconfirmed; corpus or checkpoint sharing is not permitted by 'will not share access'. Treat as category (d)."
+  },
+  {
+   "group": "yelp",
+   "original_records": 1070,
+   "v2_rows": 1067,
+   "original_verdict": "restrictive",
+   "stated_terms": "\"The Yelp Open Dataset is a subset of Yelp data that is intended for educational use.\" Dataset User Agreement not retrieved (HTTP 403)",
+   "source_url": "https://business.yelp.com/data/resources/open-dataset/",
+   "restriction_flags": [
+    "educational_use",
+    "agreement_unread"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": "Agreement text not read; do not assume research training is covered."
+  },
+  {
+   "group": "multirc",
+   "original_records": 6184,
+   "v2_rows": 5982,
+   "original_verdict": "restrictive",
+   "stated_terms": "\"We refer users to the original licenses accompanying each dataset, but it is our understanding that these licenses allow for their use and redistribution in a research context.\" (SuperGLUE card, HF license: other)",
+   "source_url": "https://huggingface.co/datasets/aps/super_glue",
+   "restriction_flags": [
+    "secondhand_statement"
+   ],
+   "research_training": "allowed_with_conditions",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": "Stated understanding by the aggregator, not the MultiRC licence itself."
+  },
+  {
+   "group": "hellaswag",
+   "original_records": 2571,
+   "v2_rows": 2559,
+   "original_verdict": "unresolved",
+   "stated_terms": "HF card: \"Licensing Information MIT\" -> github.com/rowanz/hellaswag/blob/master/LICENSE. GitHub repository page: \"Repository unavailable due to DMCA takedown.\"",
+   "source_url": "https://huggingface.co/datasets/Rowan/hellaswag ; https://github.com/rowanz/hellaswag",
+   "restriction_flags": [
+    "dmca_takedown",
+    "licence_claim_unreliable"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "sst2",
+   "original_records": 1876,
+   "v2_rows": 1829,
+   "original_verdict": "unresolved",
+   "stated_terms": "HF dataset page: License: unknown",
+   "source_url": "https://huggingface.co/datasets/stanfordnlp/sst2",
+   "restriction_flags": [
+    "no_licence_stated"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "sst5",
+   "original_records": 1741,
+   "v2_rows": 1718,
+   "original_verdict": "unresolved",
+   "stated_terms": "no licence field (source: Stanford Sentiment Treebank)",
+   "source_url": "https://huggingface.co/datasets/SetFit/sst5",
+   "restriction_flags": [
+    "no_licence_stated"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "swag",
+   "original_records": 1890,
+   "v2_rows": 1877,
+   "original_verdict": "permissive",
+   "stated_terms": "MIT in the release repository (rowanz/swagaf); HF card says unknown",
+   "source_url": "https://github.com/rowanz/swagaf/blob/master/LICENSE",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "piqa",
+   "original_records": 1425,
+   "v2_rows": 1412,
+   "original_verdict": "permissive",
+   "stated_terms": "Academic Free License 3.0 (project page)",
+   "source_url": "https://yonatanbisk.com/piqa/",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "logiqa",
+   "original_records": 10931,
+   "v2_rows": 3960,
+   "original_verdict": "unresolved",
+   "stated_terms": "HF card: \"Licensing Information [More Information Needed]\"",
+   "source_url": "https://huggingface.co/datasets/lucasmccabe/logiqa",
+   "restriction_flags": [
+    "no_licence_stated"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "codesearchnet",
+   "original_records": 7468,
+   "v2_rows": 456,
+   "original_verdict": "unresolved",
+   "stated_terms": "HF license: other. Card: \"any projects that do not have a license or whose license does not explicitly permit the re-distribution of parts of the project were removed.\" Per-repository licences, not recorded per example",
+   "source_url": "https://huggingface.co/datasets/code-search-net/code_search_net",
+   "restriction_flags": [
+    "per_repository_licences"
+   ],
+   "research_training": "allowed_with_conditions",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": "Filtered for redistribution-permitting repositories; training use per repository licence is not recorded per example."
+  },
+  {
+   "group": "quality",
+   "original_records": 2380,
+   "v2_rows": 0,
+   "original_verdict": "unresolved",
+   "stated_terms": "README documents a per-article `license` field; no repository licence file identified in this audit",
+   "source_url": "https://github.com/nyu-mll/quality",
+   "restriction_flags": [
+    "per_article_licence"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": "v2_rows is 0 directly; QuALITY reaches V2 only through the seeded long_document domain."
+  },
+  {
+   "group": "2wiki",
+   "original_records": 345,
+   "v2_rows": 345,
+   "original_verdict": "unresolved",
+   "stated_terms": "no licence in the official repository; the xanhho mirror states Apache-2.0",
+   "source_url": "https://github.com/Alab-NLP/2WikiMultiHopQA",
+   "restriction_flags": [
+    "no_licence_stated"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 repository page returned 404; research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "stsb",
+   "original_records": 1430,
+   "v2_rows": 1418,
+   "original_verdict": "unresolved",
+   "stated_terms": "GLUE card: \"We refer users to the original licenses accompanying each dataset.\" HF license: other",
+   "source_url": "https://huggingface.co/datasets/nyu-mll/glue",
+   "restriction_flags": [
+    "no_licence_stated"
+   ],
+   "research_training": "unresolved",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": ""
+  },
+  {
+   "group": "mnli",
+   "original_records": 1955,
+   "v2_rows": 1908,
+   "original_verdict": "permissive",
+   "stated_terms": "MIT",
+   "source_url": "https://huggingface.co/datasets/nyu-mll/multi_nli",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "mmlu",
+   "original_records": 9109,
+   "v2_rows": 2180,
+   "original_verdict": "permissive",
+   "stated_terms": "MIT",
+   "source_url": "https://huggingface.co/datasets/cais/mmlu",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "mmlu_pro",
+   "original_records": 9965,
+   "v2_rows": 9961,
+   "original_verdict": "permissive",
+   "stated_terms": "MIT",
+   "source_url": "https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "commonsenseqa",
+   "original_records": 10404,
+   "v2_rows": 3386,
+   "original_verdict": "permissive",
+   "stated_terms": "MIT",
+   "source_url": "https://huggingface.co/datasets/tau/commonsense_qa",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "boolq",
+   "original_records": 8397,
+   "v2_rows": 1374,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY-SA 3.0",
+   "source_url": "https://huggingface.co/datasets/google/boolq",
+   "restriction_flags": [
+    "share_alike"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "fever",
+   "original_records": 8732,
+   "v2_rows": 1725,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY-SA 3.0; GPL-3.0 (code)",
+   "source_url": "https://huggingface.co/datasets/copenlu/fever_gold_evidence",
+   "restriction_flags": [
+    "share_alike"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "tabfact",
+   "original_records": 8976,
+   "v2_rows": 2079,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY 4.0",
+   "source_url": "https://huggingface.co/datasets/wenhu/tab_fact",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "banking77",
+   "original_records": 2979,
+   "v2_rows": 2962,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY 4.0",
+   "source_url": "https://huggingface.co/datasets/legacy-datasets/banking77",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "arc",
+   "original_records": 8114,
+   "v2_rows": 1115,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY-SA 4.0",
+   "source_url": "https://huggingface.co/datasets/allenai/ai2_arc",
+   "restriction_flags": [
+    "share_alike"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "hotpotqa",
+   "original_records": 7140,
+   "v2_rows": 899,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY-SA 4.0",
+   "source_url": "https://huggingface.co/datasets/hotpotqa/hotpot_qa",
+   "restriction_flags": [
+    "share_alike"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "musique",
+   "original_records": 476,
+   "v2_rows": 0,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY 4.0",
+   "source_url": "https://github.com/StonyBrookNLP/musique/blob/main/LICENSE",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": "v2_rows 0 directly; reaches V2 through seeded domains only."
+  },
+  {
+   "group": "longbench",
+   "original_records": 426,
+   "v2_rows": 426,
+   "original_verdict": "permissive",
+   "stated_terms": "MIT",
+   "source_url": "https://github.com/THUDM/LongBench/blob/main/LICENSE",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "drop",
+   "original_records": 6820,
+   "v2_rows": 0,
+   "original_verdict": "permissive",
+   "stated_terms": "CC BY-SA 4.0",
+   "source_url": "https://huggingface.co/datasets/ucinlp/drop",
+   "restriction_flags": [
+    "share_alike"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": "v2_rows 0 directly; reaches V2 through the seeded numerical_reasoning domain."
+  },
+  {
+   "group": "winogrande",
+   "original_records": 1393,
+   "v2_rows": 1383,
+   "original_verdict": "permissive",
+   "stated_terms": "Apache-2.0",
+   "source_url": "https://github.com/allenai/winogrande/blob/master/LICENSE",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  },
+  {
+   "group": "typed_decisions",
+   "original_records": 8037,
+   "v2_rows": 7995,
+   "original_verdict": "permissive",
+   "stated_terms": "HF license: apache-2.0; the card also tags benchmark:official and benchmark:eval-yaml",
+   "source_url": "https://huggingface.co/datasets/LocalLLaMA/typed-decisions",
+   "restriction_flags": [
+    "benchmark_tagged_upstream"
+   ],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "2026-12-20 primary page re-read",
+   "note": "Licence permits use; the benchmark tag is a leakage issue, handled by the family floor, not a licence issue."
+  },
+  {
+   "group": "openjev_authored144",
+   "original_records": 41,
+   "v2_rows": 41,
+   "original_verdict": "permissive",
+   "stated_terms": "project-authored; repository MIT",
+   "source_url": "scripts/build_authored_holdout.py",
+   "restriction_flags": [],
+   "research_training": "allowed_on_stated_terms",
+   "training_prohibition_found": false,
+   "evidence_checked": "not re-fetched; relies on research/30-canonical-source-licences.md (read 2026-11-06)",
+   "note": ""
+  }
+ ],
+ "providers": [
+  {
+   "group": "provider:anthropic_claude",
+   "role": "synthetic base families (documented default LLM_GEN_MODEL claude-sonnet-4-20250514)",
+   "terms_version": "Commercial Terms of Service, fetched 2026-12-20 (no effective date found on the page)",
+   "stated_terms": "D.4: \"Customer may not and must not attempt to (a) access the Services to build a competing product or service, including to train competing AI models or resell the Services except as expressly approved by Anthropic\". B: \"Customer ... owns its Outputs. ... Anthropic hereby assigns to Customer its right, title and interest (if any) in and to Outputs.\"",
+   "source_url": "https://www.anthropic.com/legal/commercial-terms",
+   "research_training": "owner_decision",
+   "training_prohibition_found": "conditional: bars training 'competing AI models'; 'competing' is not defined in the clause",
+   "note": "Applicability to a small typed-decision model is an interpretation, not a fact. The account, route and terms version in force at generation time are not recorded."
+  },
+  {
+   "group": "provider:openai_gpt",
+   "role": "synthetic variants and repair (documented defaults GPT-4.1-mini, gpt-4.1-nano)",
+   "terms_version": "OpenAI Services Agreement (API) Effective 2026-01-01; Terms of Use (consumer) Effective 2026-01-01",
+   "stated_terms": "Services Agreement: \"(e) except for a Permitted Exception, use Output to develop artificial intelligence models that compete with OpenAI's products and services\". \"Permitted Exception\" means Customer using Output to \"(a) develop artificial intelligence models primarily intended to categorize, classify, or organize data (e.g., embeddings or classifiers), if these models are not distributed or made commercially available to third parties\". Consumer Terms of Use: \"Use Output to develop models that compete with OpenAI.\" (no exception stated). Output ownership: \"Customer ... owns all Output.\"",
+   "source_url": "https://openai.com/policies/business-terms/ ; https://openai.com/policies/terms-of-use/",
+   "research_training": "owner_decision",
+   "training_prohibition_found": "conditional: exception covers classifier-type models only if NOT distributed to third parties",
+   "note": "A typed decision head is plausibly a classifier, so the exception may apply to private research use. An open release of the model would be distribution to third parties and falls outside the exception as written. Which agreement governed the generation account is unconfirmed."
+  },
+  {
+   "group": "provider:google_gemini",
+   "role": "synthetic validation judge (documented default gemini-2.0-flash)",
+   "terms_version": "Gemini API Additional Terms of Service, Effective 2026-03-23",
+   "stated_terms": "\"You may not use the Services to develop models that compete with the Services (e.g., Gemini API or Google AI Studio).\"",
+   "source_url": "https://ai.google.dev/gemini-api/terms",
+   "research_training": "owner_decision",
+   "training_prohibition_found": "conditional: bars models that compete with the Services; 'compete' is not defined",
+   "note": "The judge only filtered families; Gemini text is not documented as training content. The version in force at generation time is not the fetched 2026 version."
+  },
+  {
+   "group": "provider:gateway",
+   "role": "route used for calls (LLM_BASE_URL gateway; 'argo:' model prefixes in repo defaults)",
+   "terms_version": "not audited",
+   "stated_terms": "not read",
+   "source_url": "",
+   "research_training": "unresolved",
+   "training_prohibition_found": "unknown",
+   "note": "Gateway terms and the contracting party behind the provider accounts were not available to this audit."
+  }
+ ]
+}
