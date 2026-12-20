@@ -139,3 +139,7 @@ Same plan, code archive and hyperparameters as the seed-42 3-epoch arms; GPUs 0/
 - noul AUROC: teacher > hybrid > gold on both seeds (0.68/0.73, 0.64/0.72, 0.58/0.64), still weak (n=250).
 - Routing consequence: prefer hybrid over teacher-only for choice and score. Whether noul should use the soft target is now plausible (AUROC), not settled.
 - Not run: larger backbone/budget, JevBench evaluation, Drex as teacher. The same grid should be repeated on V3 once V2 is migrated.
+
+### Step-count clarification
+
+The trainer log line `steps 1..945 of 945, N epoch(s)` gives steps per epoch, not total steps. In `gold_s42_ep3` the log shows `epoch 1/2/3 step 945/945` and `metrics_rank0.jsonl` has 2840 lines (3 × 945 = 2835 optimizer steps plus 5 non-step lines). A 3-epoch run is therefore 2835 steps. The separate gold-only grid (different plan, LoRA, 2400 train / 1500 val rows) is a complementary replication, not the same population; its CE/KL/route paired comparison awaits row-level predictions.
