@@ -48,9 +48,38 @@ def verify_dir(out: Path) -> list[str]:
     if m.get("canonical_v2", {}).get("used") and not m.get("migration", {}).get("owner_approval"):
         errs.append("canonical V2 rows present without recorded owner approval")
     fam_hits = [x["id"] for x in meta if x.get("benchmark_family") or match_families(x["source"], x.get("source_family"))]
-    if fam_hits:
+    if m.get("profile") == "train_only":
+        protected_fams = {"jevbench", "typed_decisions"}
+        if m.get("output_tier") != "train_only_exploratory" or out.name != "train_only_exploratory":
+            errs.append("train_only profile must be written to train_only_exploratory/")
+        for x in meta:
+            fams = {f for f in (x.get("benchmark_family") or "").split(",") if f} | match_families(x["source"], x.get("source_family"))
+            if fams and not (x.get("benchmark_derived") and x.get("benchmark_family") and x.get("source_kind") == "benchmark_derivative"):
+                errs.append(f"{x['id']}: benchmark-derived row is not tagged")
+                break
+            if fams & protected_fams:
+                errs.append(f"{x['id']}: eval-reference family {sorted(fams & protected_fams)} in a train-only tier")
+                break
+            if x["source"] == "synthetic":
+                errs.append(f"{x['id']}: synthetic row with unresolved generator terms in a train-only tier")
+                break
+            if x.get("usage") != "train_only_exploratory":
+                errs.append(f"{x['id']}: usage tag is not train_only_exploratory")
+                break
+    elif fam_hits:
         errs.append(f"{len(fam_hits)} rows in a benchmark family, e.g. {fam_hits[0]}")
     by_id = {x["id"]: x for x in meta}
+    for r in rows:
+        q, lab = r["question"], r["label"]
+        kind = r.get("label_kind")
+        bad = (
+            (q["type"] == "noul" and not isinstance(lab, bool))
+            or (q["type"] == "score" and (isinstance(lab, bool) or not isinstance(lab, (int, float)) or (kind is not None and kind != ("level" if float(lab).is_integer() else "fractional"))))
+            or (q["type"] == "choice" and (lab not in (q.get("criteria") or {}) or (kind is not None and kind != "option")))
+        )
+        if bad:
+            errs.append(f"{r['id']}: label {lab!r} is not valid for a {q['type']} row (kind {r.get('label_kind')!r})")
+            break
     for r in rows:
         h = norm_sha256(r)
         if by_id[r["id"]]["norm_sha256"] != h:

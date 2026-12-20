@@ -84,8 +84,16 @@ class ReferenceIndex:
         self.sets: list[frozenset[int]] = []
         self.inv: dict[int, list[int]] = {}
         self.files: list[dict[str, Any]] = []
+        self.cls: list[str] = []  # origin class per reference record
+        self.src: list[str] = []  # origin file label per reference record
+        self.content_by_cls: dict[str, dict[str, str]] = {}
 
-    def add_file(self, path: Path) -> int:
+    def _tag(self, rec: dict[str, Any], origin: str, label: str) -> None:
+        self.cls.append(origin)
+        self.src.append(label)
+        self.content_by_cls.setdefault(origin, {}).setdefault(content_key(rec), str(rec.get("id", "")))
+
+    def add_file(self, path: Path, origin: str = "independent") -> int:
         n = 0
         raw = Path(path).read_bytes()
         import hashlib
@@ -95,6 +103,7 @@ class ReferenceIndex:
             self.content.setdefault(content_key(rec), rec["id"])
             if rec["label"] is not None:
                 self.full.add(norm_sha256(rec))
+            self._tag(rec, origin, Path(path).name)
             sh = shingles(record_text(rec))
             idx = len(self.sets)
             self.sets.append(sh)
@@ -103,10 +112,10 @@ class ReferenceIndex:
                 self.inv.setdefault(h, []).append(idx)
             for g in grams8(record_text(rec)):
                 self.gram_inv.setdefault(g, []).append(idx)
-        self.files.append({"path": str(path), "sha256": hashlib.sha256(raw).hexdigest(), "rows": n})
+        self.files.append({"path": str(path), "sha256": hashlib.sha256(raw).hexdigest(), "rows": n, "origin_class": origin})
         return n
 
-    def add_records(self, recs: list[dict[str, Any]], name: str, sha256: str = "") -> int:
+    def add_records(self, recs: list[dict[str, Any]], name: str, sha256: str = "", origin: str = "independent") -> int:
         """Add in-memory reference rows, e.g. legacy test/heldout rows of a corpus."""
         n = 0
         for rec in recs:
@@ -116,6 +125,7 @@ class ReferenceIndex:
             self.content.setdefault(content_key(rec), str(rec.get("id", "")))
             if rec.get("label") is not None:
                 self.full.add(norm_sha256(rec))
+            self._tag(rec, origin, name)
             sh = shingles(record_text(rec))
             idx = len(self.sets)
             self.sets.append(sh)
@@ -124,7 +134,7 @@ class ReferenceIndex:
                 self.inv.setdefault(h, []).append(idx)
             for g in grams8(record_text(rec)):
                 self.gram_inv.setdefault(g, []).append(idx)
-        self.files.append({"path": name, "sha256": sha256, "rows": n})
+        self.files.append({"path": name, "sha256": sha256, "rows": n, "origin_class": origin})
         return n
 
     def protected_hashes(self) -> list[str]:
@@ -206,6 +216,117 @@ def leakage_gate(kept: list[dict[str, Any]], index: ReferenceIndex) -> tuple[lis
 def recheck(survivors: list[dict[str, Any]], index: ReferenceIndex, gate: dict[str, Any]) -> dict[str, Any]:
     """Re-run the match on the rows that will be written; fail if any hit."""
     residual = [r["id"] for r in survivors if index.check(r) or index.gram_overlap(r)[0] >= 1]
+    if residual:
+        return {**gate, "passed": False, "residual_leaks": residual}
+    return {**gate, "residual_leaks": []}
+
+
+# --- per-reference-class attribution -------------------------------------------------
+# Reference classes. ``independent`` sets were authored or sealed apart from V2 (JevBench,
+# the authored sets) and always block. ``v2_eval_split`` sets are V2's own held-out rows
+# (legacy test/validation/heldout, dev pools). ``v2_derived`` sets were constructed from V2
+# rows (the abstention eval); a V2 row overlapping its own derivative is circular, so a
+# profile may release phrase-level overlap with them without weakening independent protection.
+REF_CLASSES = ("independent", "v2_eval_split", "v2_derived")
+BLOCKING_RULES: dict[str, dict[str, frozenset[str]]] = {
+    "strict": {"independent": frozenset({"exact", "near", "gram"}), "v2_eval_split": frozenset({"exact", "near", "gram"}), "v2_derived": frozenset({"exact", "near"})},
+    "train_only": {"independent": frozenset({"exact", "near", "gram"}), "v2_eval_split": frozenset({"exact", "near"}), "v2_derived": frozenset()},
+}
+
+
+def attribute(index: ReferenceIndex, rec: dict[str, Any], threshold: float = NEAR_DUP_JACCARD) -> dict[str, dict[str, Any]]:
+    """Every overlap of ``rec`` with the references, grouped by reference class.
+
+    Returns ``{class: {"exact": ref|None, "near": (ref, jaccard)|None,
+    "gram": (live_distinct, ref, waived, src)}}`` for the classes that overlap at all.
+    """
+    out: dict[str, dict[str, Any]] = {}
+
+    def slot(c: str) -> dict[str, Any]:
+        return out.setdefault(c, {"exact": None, "near": None, "gram": (0, "", 0, "")})
+
+    ck = content_key(rec)
+    for c, table in index.content_by_cls.items():
+        if ck in table:
+            slot(c)["exact"] = table[ck]
+    sh = shingles(record_text(rec))
+    cand: set[int] = set()
+    for h in sketch(sh):
+        cand.update(index.inv.get(h, ()))
+    for j in cand:
+        sc = jaccard(index.sets[j], sh)
+        if sc >= threshold:
+            e = slot(index.cls[j])
+            if e["near"] is None or sc > e["near"][1]:
+                e["near"] = (index.recs[j]["id"], sc)
+    per: dict[int, set[int]] = {}
+    for g in grams8(record_text(rec)):
+        for idx in index.gram_inv.get(g, ()):
+            per.setdefault(idx, set()).add(g)
+    for idx, shared in per.items():
+        live = shared - index.approved
+        e = slot(index.cls[idx])
+        if len(live) > e["gram"][0] or (not e["gram"][1] and shared):
+            e["gram"] = (len(live), index.recs[idx]["id"], len(shared) - len(live), index.src[idx])
+    return out
+
+
+def decide(att: dict[str, dict[str, Any]], rules: dict[str, frozenset[str]]) -> str | None:
+    """First blocking reason under ``rules`` (same reason strings as ``leakage_gate``)."""
+    for kind, tag in (("exact", "exact_content"), ("near", "near_duplicate")):
+        for c in REF_CLASSES:
+            e = att.get(c)
+            if e and e[kind] and kind in rules.get(c, ()):
+                ref = e[kind] if kind == "exact" else e[kind][0]
+                return f"leakage:{tag}:{ref}"
+    worst = (0, "")
+    for c in REF_CLASSES:
+        e = att.get(c)
+        if e and "gram" in rules.get(c, ()) and e["gram"][0] > worst[0]:
+            worst = (e["gram"][0], e["gram"][1])
+    if worst[0] >= GRAM_FAIL:
+        return f"leakage:shingle8:{worst[1]}:{worst[0]}"
+    if worst[0] >= 1:
+        return f"leakage:shingle8_unadjudicated:{worst[1]}:{worst[0]}"
+    return None
+
+
+def attributed_gate(kept: list[dict[str, Any]], index: ReferenceIndex, profile: str) -> tuple[list[tuple[dict[str, Any], str]], dict[str, Any], dict[str, list[dict[str, Any]]]]:
+    """Profile-aware leakage gate. Returns ``(leaked, gate, released)``.
+
+    ``released`` maps a surviving row id to the overlaps it has with classes the
+    profile does not block on, so the release is visible in the output and never silent.
+    """
+    rules = BLOCKING_RULES[profile]
+    if not index.files:
+        return [], {"gate": "train_eval_leakage", "passed": False, "reason": "no_reference_files_loaded", "references": []}, {}
+    leaked, pending, released, waived = [], [], {}, 0
+    index.flags = []
+    for r in kept:
+        att = attribute(index, r)
+        why = decide(att, rules)
+        for c, e in att.items():
+            if e["gram"][0] or e["gram"][2]:
+                index.flags.append({"row": r["id"], "ref": e["gram"][1], "score": e["gram"][0], "live": e["gram"][0], "waived": e["gram"][2], "ref_class": c, "ref_src": e["gram"][3]})
+        if why:
+            leaked.append((r, why))
+            if why.startswith("leakage:shingle8_unadjudicated"):
+                pending.append({"id": r["id"], "ref": why.split(":")[2], "distinct_shared": int(why.split(":")[3])})
+            continue
+        rel = [
+            {"ref_class": c, "exact": e["exact"], "near": e["near"][0] if e["near"] else None, "gram_distinct": e["gram"][0], "gram_ref": e["gram"][1]}
+            for c, e in att.items() if (e["exact"] or e["near"] or e["gram"][0])
+        ]
+        if rel:
+            released[r["id"]] = rel
+    index.pending = pending
+    gate = {"gate": "train_eval_leakage", "passed": True, "profile": profile, "blocking_rules": {c: sorted(v) for c, v in rules.items()}, "quarantined_leaks": len(leaked), "released_overlap_rows": len(released), "shingle_pending_adjudication": pending, "adjudication_entries": [{"phrase_sha256": hashlib.sha256(e["phrase"].encode()).hexdigest(), "status": e.get("status")} for e in index.adjudications], "references": index.files, "reference_rows": len(index.recs)}
+    return leaked, gate, released
+
+
+def recheck_attributed(survivors: list[dict[str, Any]], index: ReferenceIndex, gate: dict[str, Any], profile: str) -> dict[str, Any]:
+    rules = BLOCKING_RULES[profile]
+    residual = [r["id"] for r in survivors if decide(attribute(index, r), rules)]
     if residual:
         return {**gate, "passed": False, "residual_leaks": residual}
     return {**gate, "residual_leaks": []}
