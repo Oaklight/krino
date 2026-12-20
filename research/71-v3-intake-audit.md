@@ -65,3 +65,26 @@ Quarantined by screening: near_duplicate 3,913 / 22,727 / 3,500; leakage_shingle
 Only licence group `project` (the 9 unseeded, LLM-generated domains) survives policy: 62,525 V2 rows, of which 1,136 pass every screen. The group's verdict is `restrictive` on evidence (generator provider output terms bar training competing models; the per-row generator is unrecorded; see `data/intake/v2_licence_verdicts.json`). The rows are therefore in `staged_owner_decision/` with `license_status=restrictive` and count 0 toward the target until the owner includes the group.
 
 Open issues: the 8-gram rule removes about 19,000 templated project rows that share a phrase with a protected V2 eval row; adjudication entries (0 approved) are the only way to release them. Salvaged rows must stay out of any V3 dev/eval pool that attests it is not V2-derived; the registry places rows by global cluster, so that needs an owner decision.
+
+## V2 salvage forensics and tiered outputs (2026-12-20, commit `07d13ca`, full pinned V2, 234,285 rows)
+
+Both profiles ran on the CPU host from a `git archive` of the commit, seed 0, with reference classes `independent` (JevBench easy/hard/original, authored holdout, authored144), `v2_eval_split` (dev_800, legacy V2 test/val/heldout rows, the external val pool) and `v2_derived` (the abstention eval). `verify` passed on both tiers. V2 was not modified.
+
+| Tier | Rows | Notes |
+|---|---:|---|
+| strict, `staged_owner_decision/` | 1,212 (choice 319, noul 810, score 83) | all `project` group, synthetic, licence `restrictive`, staged for the owner; 0 toward the 20k target; 83 labels repaired by deterministic coercion; 104 rows released from phrase overlap with a V2-derived reference |
+| train_only, `train_only_exploratory/` | 7,448 (choice 5,774, noul 1,674) | benchmark-derived, tagged, public train token required; 0 toward the 20k target; never in `batch/`, eval or export |
+
+The two tiers share no v2 id and no normalised content hash.
+
+Train-only rows by source: commonsenseqa 1,861; mmlu 1,170; swag 977; mnli 964; winogrande 901; piqa 865; tabfact 710.
+
+Licence rule fixed at `07d13ca`: a note that says "CC BY-SA" counts as share-alike even without that word. The first train-only run (`dca767c`) had 8,240 rows, including 792 `fever` rows. The corrected run holds 0 rows from fever, boolq, arc, hotpotqa and drop (conditional). Conditional first-match rejections rose from 1,686 to 2,931.
+
+Source-level licence verdicts (rows in V2 / synthetic rows): permissive and usable in train_only only for non-synthetic rows: commonsenseqa, mmlu, mmlu_pro, mnli, piqa, swag, tabfact, winogrande, banking77, longbench, musique. Conditional (share-alike): arc 8,083 / 6,968; boolq 8,083 / 6,709; drop 6,820 / 6,820; hotpotqa 7,113 / 6,690; fever 8,707 / 6,982. Restrictive: anli, apigen, agnews, contractnli, mednli, multirc, race, yelp, typed_decisions, and `project` (62,525 / 62,525, staged for the owner). Unresolved: 2wiki, codesearchnet, hellaswag, logiqa, quality, sst2, sst5, stsb. Synthetic rows from every seeded domain inherit the seed benchmark's group.
+
+Synthetic rows: 0 are admitted in train_only (`generator_terms_unresolved`, 150,462 first-match). V2 stores no per-row generator or teacher evidence for them, so their terms stay unresolved.
+
+Forensic attribution (all-rows pool; strict profile): first-match leaves `benchmark_family` at 134,050, but only 10,323 rows have it as their sole cause. Only 118 rows overlap an independent reference at all and 2 are blocked there. 2,545 rows are blocked only by phrase overlap with the V2-derived abstention eval. Public-split evidence is per row id token, because V2's legacy split is a per-source assignment.
+
+Unverified: the independent leakage gate by the eval session has not run on these tiers (`independent_gate: pending`). Licence status of every row stays "pending owner decision" or "conditional"; no tier is licence-signed-off.
