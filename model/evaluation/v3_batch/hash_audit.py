@@ -221,3 +221,81 @@ def seal(report: dict[str, Any]) -> dict[str, Any]:
     body = {"schema": SCHEMA, "intake_definition": INTAKE_DEFINITION, **report}
     body["report_sha256"] = _report_sha(body)
     return body
+
+
+def _gap_reasons(row: Mapping[str, Any]) -> str:
+    """Why intake's migration rejects a protected-by-split row before it protects it."""
+    why: list[str] = []
+    if (
+        row.get("answerable") is False
+        or "-abstain-" in str(row.get("id"))
+        or row.get("reason")
+    ):
+        why.append("abstention_constructed")
+    q = row.get("question")
+    label = row.get("label")
+    if (
+        isinstance(q, dict)
+        and q.get("type") == "score"
+        and isinstance(label, (int, float))
+        and not float(label).is_integer()
+    ):
+        why.append("fractional_score")
+    if row.get("provenance") not in ("gold", None):
+        why.append(f"provenance:{row.get('provenance')}")
+    return "+".join(why) or "other"
+
+
+def protection_gap(
+    protected_rows: Iterable[tuple[str, Mapping[str, Any]]],
+    protected: set[str],
+    candidates: Mapping[str, Iterable[Mapping[str, Any]]],
+) -> dict[str, Any]:
+    """V2 rows that must be protected but whose item hash is not on the list.
+
+    ``protected_rows`` yields ``(basis, row)`` for rows protected by heldout id or
+    legacy split.  For each candidate set the report gives the overlap with the
+    gap rows by item hash, by content key (label-agnostic) and by normalised
+    state text, so a gap that touches no candidate is distinguishable from one
+    that does.
+    """
+    gap: list[tuple[str, Mapping[str, Any], dict[str, Any]]] = []
+    unhashable = 0
+    for basis, row in protected_rows:
+        ref = reference_record(row)
+        if ref is None:
+            unhashable += 1
+        elif item_sha256(ref) not in protected:
+            gap.append((basis, row, ref))
+    by: dict[str, int] = {}
+    for basis, row, _ in gap:
+        key = f"{basis}|{_gap_reasons(row)}"
+        by[key] = by.get(key, 0) + 1
+    g_item = {item_sha256(ref) for _, _, ref in gap}
+    g_content = {content_key(ref) for _, _, ref in gap}
+    g_state = {normalise_text(ref["state"]) for _, _, ref in gap}
+    overlaps: dict[str, Any] = {}
+    for name, rows in candidates.items():
+        item: set[str] = set()
+        cont: set[str] = set()
+        state: set[str] = set()
+        for r in rows:
+            ref = reference_record(r)
+            if ref is None:
+                continue
+            item.add(item_sha256(ref))
+            cont.add(content_key(ref))
+            state.add(normalise_text(ref["state"]))
+        overlaps[name] = {
+            "item_hash": len(g_item & item),
+            "content_key": len(g_content & cont),
+            "state_text": len(g_state & state),
+        }
+    return {
+        "gap_rows": len(gap),
+        "gap_distinct_item_hashes": len(g_item),
+        "unhashable_rows": unhashable,
+        "gap_by_basis_and_reason": dict(sorted(by.items())),
+        "gap_hashes_sha256": digest(g_item),
+        "candidate_overlap": overlaps,
+    }

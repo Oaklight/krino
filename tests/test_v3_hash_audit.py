@@ -259,3 +259,54 @@ def test_cli_rejects_bad_arguments(tmp_path):
         )
         == 2
     )
+
+
+def test_protection_gap_reasons_and_candidate_overlap():
+    held, ab, frac = (
+        row(1, id="h"),
+        row(2, id="x-abstain-y", provenance="execution"),
+        row(3, id="f"),
+    )
+    frac["question"] = {"type": "score", "instructions": "r"}
+    frac["label"] = 1.5
+    protected = {ha.item_sha256(held)}
+    cand = [row(9, state=ab["state"], id="c1", label=False), row(8, id="c2")]
+    out = ha.protection_gap(
+        [("heldout_id", held), ("heldout_id", ab), ("legacy_split", frac)],
+        protected,
+        {"cand": cand},
+    )
+    assert out["gap_rows"] == 2
+    assert out["gap_by_basis_and_reason"] == {
+        "heldout_id|abstention_constructed+provenance:execution": 1,
+        "legacy_split|fractional_score": 1,
+    }
+    ov = out["candidate_overlap"]["cand"]
+    assert ov["state_text"] == 1 and ov["item_hash"] == 0 and ov["content_key"] == 1
+
+
+def test_cli_gap_finding_and_clean(tmp_path):
+    held, ab = row(1, id="h1"), row(2, id="a-abstain-1")
+    _write(tmp_path / "v2.jsonl", [held, ab, row(3, id="t", split="train")])
+    (tmp_path / "held.json").write_text(json.dumps({"ids": ["h1", "a-abstain-1"]}))
+    (tmp_path / "p.txt").write_text(ha.item_sha256(held) + "\n")
+    _write(tmp_path / "c.jsonl", [row(7, id="c")])
+    out = tmp_path / "g.json"
+    args = [
+        "gap",
+        "--protected",
+        str(tmp_path / "p.txt"),
+        "--v2-corpus",
+        str(tmp_path / "v2.jsonl"),
+        "--heldout-ids",
+        str(tmp_path / "held.json"),
+        "--candidates",
+        f"c={tmp_path / 'c.jsonl'}",
+        "--out",
+        str(out),
+    ]
+    assert cli.main(args) == 1 and json.loads(out.read_text())["gap_rows"] == 1
+    (tmp_path / "p.txt").write_text(
+        ha.item_sha256(held) + "\n" + ha.item_sha256(ab) + "\n"
+    )
+    assert cli.main(args) == 0

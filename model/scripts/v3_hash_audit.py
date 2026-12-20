@@ -5,6 +5,7 @@ Subcommands:
 ``selfcheck``  recompute intake's ``norm_sha256`` for staged rows and compare.
 ``generated``  hash generated rows, count protected-list hits and overlaps.
 ``trace``      attribute every hash on the protected list to a source file.
+``gap``        list V2 heldout/legacy rows missing from the list and check candidate overlap.
 
 Exit codes: 0 audit clean, 1 a finding (mismatch, hit, residual hashes or a
 coverage gap), 2 usage or input error.  Reports carry input sha256 values and
@@ -16,7 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,15 @@ def _v2_sources(corpus: str, heldout_ids: str) -> dict[str, list[dict]]:
     return {"v2_heldout_by_id": by_id, "v2_legacy_nontrain_split": by_split}
 
 
+def _v2_gap_rows(corpus: str, heldout_ids: str) -> Iterator[tuple[str, dict]]:
+    held = set(json.loads(Path(heldout_ids).read_text(encoding="utf-8"))["ids"])
+    for r in ha.read_jsonl(corpus):
+        if r.get("id") in held:
+            yield "heldout_id", r
+        elif str(r.get("split") or "").lower() not in ("train", ""):
+            yield "legacy_split", r
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -66,6 +76,14 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--v2-corpus")
     t.add_argument("--heldout-ids")
     t.add_argument("--out", required=True)
+    p = sub.add_parser("gap")
+    p.add_argument("--protected", required=True)
+    p.add_argument("--v2-corpus", required=True)
+    p.add_argument("--heldout-ids", required=True)
+    p.add_argument(
+        "--candidates", action="append", default=[], metavar="NAME=ROWS.jsonl"
+    )
+    p.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     body: dict[str, Any]
     try:
@@ -100,6 +118,28 @@ def main(argv: list[str] | None = None) -> int:
                 or body["unhashable"] > 0
                 or any(v for k, v in body.items() if k.startswith("overlap_with_"))
             )
+        elif args.cmd == "gap":
+            protected = ha.load_hash_list(args.protected)
+            inputs = {
+                "protected": ha.file_sha256(args.protected),
+                "v2_corpus": ha.file_sha256(args.v2_corpus),
+                "heldout_ids": ha.file_sha256(args.heldout_ids),
+            }
+            cands = {}
+            for name, path in _named(args.candidates).items():
+                cands[name] = list(ha.read_jsonl(path))
+                inputs[name] = ha.file_sha256(path)
+            body = {
+                "command": "gap",
+                "inputs": inputs,
+                **ha.protection_gap(
+                    _v2_gap_rows(args.v2_corpus, args.heldout_ids), protected, cands
+                ),
+            }
+            touched = any(
+                v for o in body["candidate_overlap"].values() for v in o.values()
+            )
+            finding = body["gap_rows"] > 0 or touched
         else:
             protected = ha.load_hash_list(args.protected)
             inputs = {"protected": ha.file_sha256(args.protected)}
