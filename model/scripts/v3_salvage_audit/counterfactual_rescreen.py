@@ -46,6 +46,7 @@ if SC["abst"]:
     prot["abstention_eval"] = Path(a.abst)
 if SC["ext"]:
     prot["external_val"] = Path(a.ext)
+BOOL_TEXT = {"true": True, "false": False}
 repaired = {}
 orig_read = M.read_rows
 
@@ -60,12 +61,13 @@ def read_repaired(p):
         ):
             lab, t = r.get("label"), r["question"].get("type")
             new = None
+            # Lossless type repair of a stored bool string, corpus-side (not a scorer polarity parse).
             if (
                 t == "noul"
                 and isinstance(lab, str)
-                and lab.strip().lower() in ("true", "false")
+                and lab.strip().lower() in BOOL_TEXT
             ):
-                new = lab.strip().lower() == "true"
+                new = BOOL_TEXT[lab.strip().lower()]
             elif (
                 t == "score"
                 and isinstance(lab, str)
