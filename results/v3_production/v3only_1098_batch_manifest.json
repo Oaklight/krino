@@ -1,7 +1,7 @@
 {
  "batch": "v3only-1098",
  "kind": "v3_train_val_manifest",
- "status": "PENDING independent re-run: eval run4 reports are SUPERSEDED (driver bug dropped reference-pool states equal to a batch state before exact_overlap). Only the item-hash audit (0 hits) stands from run4. Production own gate (data.v3.integrate, v3_gate) PASS on all 1,098 rows.",
+ "status": "LEAKAGE GATE PASS (independent, eval run4_v3only, re-run with the fixed driver) on the 998-row subset and on all 1,098 rows. Scope: leakage only. Generator terms and source licences are unconfirmed.",
  "licence": "no V2-derived rows; generators are the free gateway models; gold is program-computed",
  "full": {
   "train": {
@@ -74,9 +74,11 @@
    "dev_set_sha256"
   ],
   "known_issue": "3 same-state sibling pairs sit in different clusters (all in train); strict all-rows exact_overlap FAILS on them (reports in eval strict_all_rows/). Fixed for future integrations by union_state_clusters; delivered files unchanged.",
-  "superseded": true,
-  "superseded_reason": "eval reported a bug in its own run4 driver; a corrected re-run is in progress; new report hashes to follow",
-  "valid_from_run4": "item-hash audit over every row: 0 hits (unaffected by the bug)"
+  "rerun_with_fixed_driver": {
+   "note": "eval found and fixed a driver bug (reference-pool states equal to a batch state were dropped before exact_overlap); both reports were rewritten after the fix and are byte-identical to the earlier ones",
+   "reports_rewritten": "2026-12-19 23:42 after driver mtime 23:39",
+   "driver_sha256": "4ac81632757c8eb916fdb7ceb8a13562236b67a5e969063f7ff40ef9045f5028"
+  }
  },
  "note_stale": "the evidence block under independently_gated predates run4 and cites only the earlier stage1000 reports"
 }
