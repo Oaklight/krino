@@ -55,6 +55,17 @@ BENCHMARK_FAMILY_FLOOR = (
     "yelp",
     "hotpotqa",
     "longbench",
+    # Seeded-domain sources and their relatives (recipe v3.2/v3.3). Whole-token
+    # match, fail closed: an id containing the word "drop" or "quality" hits.
+    "mednli",
+    "contractnli",
+    "codesearchnet",
+    "2wikimultihopqa",
+    "2wiki",
+    "musique",
+    "typeddecisions",
+    "drop",
+    "quality",
 )
 
 # Canonical V2 failed the owner's leakage gate and is quarantined: it must not

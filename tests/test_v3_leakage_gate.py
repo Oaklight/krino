@@ -585,3 +585,24 @@ def test_malformed_rows_are_refused():
 def test_normalize_state_is_the_documented_one():
     assert normalize_state("  Hello,\tWORLD!! ") == "hello world"
     assert norm_sha256("Hello, World") == norm_sha256("hello   world")
+
+
+@pytest.mark.parametrize(
+    "family",
+    ["mednli", "contractnli", "codesearchnet", "drop", "quality", "musique", "2wiki"],
+)
+def test_seeded_domain_sources_hit_the_built_in_floor(family):
+    rows = clean_rows()
+    rows.append(row("seeded-1", "train", family=family, origin="train"))
+    report = gate(rows)
+    assert "provenance" in failed(report)
+    assert (
+        report["checks"]["provenance"]["detail"]["by_reason"]["benchmark_family"] == 1
+    )
+
+
+def test_a_mixed_case_denylist_still_matches():
+    rows = clean_rows()
+    rows.append(row("seeded-2", "train", family="medNLI", origin="train"))
+    report = gate(rows, denylist=["MedNLI", "Hella-Swag"])
+    assert "provenance" in failed(report)

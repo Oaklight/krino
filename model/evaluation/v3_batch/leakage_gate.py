@@ -58,6 +58,7 @@ from typing import Any
 from model.evaluation.v3_batch.common import (
     V3BatchError,
     family_hits,
+    normalize_family,
     sha256_bytes,
     sha256_json,
 )
@@ -567,7 +568,7 @@ def run_gate(
     protected_state = set(protected_state_hashes)
     protected_item = set(protected_item_hashes)
     ledger = ledger or {}
-    deny = set(denylist)
+    deny = {normalize_family(x) for x in denylist}
     pools = {p: [r for r in rows if r.pool == p] for p in POOLS}
     checks: dict[str, dict[str, Any]] = {}
     if not pools["train"] or not pools["eval"]:
