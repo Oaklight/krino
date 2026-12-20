@@ -254,3 +254,52 @@ def test_leakage_gate_cli_exits_nonzero_on_fail_and_on_relaxation(
         )
         == 2
     )
+
+
+def test_leakage_gate_cli_binds_and_pins_the_protected_list_digest(
+    tmp_path: Path, capsys
+):
+    from model.evaluation.v3_batch.hash_audit import digest
+
+    spec_p, reg_p = tmp_path / "spec.json", tmp_path / "reg.json"
+    spec_p.write_text(json.dumps(SPEC_DOC))
+    reg_p.write_text(json.dumps(registry_doc()))
+    rows_p, ref_p, prot_p = (
+        tmp_path / "rows.jsonl",
+        tmp_path / "ref.jsonl",
+        tmp_path / "prot.txt",
+    )
+    rows_p.write_text("\n".join(json.dumps(r) for r in leakage_rows()))
+    ref_p.write_text(
+        json.dumps(
+            {"id": "j", "text": "an unrelated reference about nothing else at all here"}
+        )
+    )
+    prot_p.write_text("0" * 64 + "\n")
+    base = [
+        "--rows", str(rows_p), "--spec", str(spec_p), "--registry", str(reg_p),
+        "--jevbench-reference", str(ref_p), "--protected-state-hashes", str(prot_p),
+    ]  # fmt: skip
+    good = digest({"0" * 64})
+    out = tmp_path / "o.json"
+    assert (
+        gate_main([*base, "--expect-protected-state-sha256", good, "--out", str(out)])
+        == 0
+    )
+    binding = json.loads(out.read_text())["binding"]
+    assert binding["protected_state_hashes_sha256"] == good
+    assert binding["protected_item_hashes_sha256"] == digest(set())
+    assert (
+        gate_main(
+            [
+                *base,
+                "--expect-protected-state-sha256",
+                "f" * 64,
+                "--out",
+                str(tmp_path / "o2.json"),
+            ]
+        )
+        == 2
+    )
+    assert "is not the expected" in capsys.readouterr().err
+    assert not (tmp_path / "o2.json").exists()
