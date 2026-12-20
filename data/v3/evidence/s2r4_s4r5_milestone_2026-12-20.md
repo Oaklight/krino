@@ -41,3 +41,16 @@ Not checked here: the independent gate on S2R4 and S4R5 (not run yet; the eval a
 ## Eval gate history for the record
 
 S2R3 run A PASS (leakage only, report `1dc7464a4486a72e...`), not lineage-clean and not to be cited as a clean STRICT. S4R3 run A with independent references: provenance FAIL, 2,602 benchmark_family rows, other six checks 0. Both superseded.
+
+## Independent gate results on S2R4 and S4R5 (read from the report files; report hashes read, not recomputed)
+
+| set | mode | result | report_sha256 | detail |
+|---|---|---|---|---|
+| S2R4 STRICT | independent refs | PASS | `ae7910ff4909d86361875df2567eee039b3b409a3ee36c0fcb457eb4c762ab34` | 7 of 7 checks, 0 violations, item audit 0 hits; binds train `0a68fd4c35d3...`, withheld `e4d31d1601b6...`, `train_only_rows` 0 |
+| S2R4 STRICT | V2-derived refs added (run B) | FAIL | `d25cca3a5cdbe3d0c7d01185fb9e54ca3dd5e2bdce16ecc8d78a34d41ae4b486` | exact 41, near 84, against abstention and external/val rows; all other checks 0 |
+| S4R5 | independent refs | FAIL | `91ba0c3efcb793a457f46b409ee51b2282a78384087241ddc23e27afc448d71a` | provenance 6,281 (`benchmark_family`); six other checks 0; binds `train_only_rows` 42,343 |
+| S4R5 | all refs | 进行中 | no report file yet | |
+
+Reading: S2R4 has no leakage against the independent references. It is not disjoint from V2 text: 41 exact and 84 near pairs against V2-derived pools remain, as S2R3 had 57 and 100. Those pools are V2-derived, and whether they are protected is an owner decision. Licences, generator terms and near-duplicates inside train are not covered by these gates, so S2R4 stays 0 accepted, 22,696 pending.
+
+Gap: the gate's benchmark floor flags 6,281 of the 42,343 exploratory rows. The rest are seeded from ContractNLI, MedNLI, CodeSearchNet, DROP and QuALITY, which are absent from the gate's floor list; they are caught only by the `train_only` mark plus the gate's `train_only_outside_train` check. A smaller provenance count is not a smaller exploratory set. The registry's recipe v3.3 list (sha256 of the file `b174b1fc9b46b56cfcd6067afe1f7be37479198a704e02e32e5de4f9cc6595b7`) covers all five sources; the gate takes its list as input, so using that list would close the gap without a code change.
