@@ -1,19 +1,18 @@
-# Evidence Ledger
+# Evidence Ledger — v0.2
 
-Each claim → file:line or file hash. [PROVISIONAL] = peer worktree not yet ingested.
+| Claim | Evidence | Status |
+|---|---|---|
+| Jev primitives & latency 70–500ms | `research/00-overview.md`, `research/01-api-testing.md` | verified |
+| Canonical v1 243,366 (113594/100257/29515) | `research/54-dataset-inventory.md`, `research/54-dataset-inventory.json` (sha 8eb3b2a4… / 63b0f62b…) | verified |
+| Held-out 6424 ids sha 492ee0af… | `model/experiments/canonical/heldout_6400.json` | verified |
+| V2 per-row 9081 removed → 234285 (227861 train) | `research/48-near-duplicate-remove-manifest.json` (sha 3ca8c3cd…), `research/73-*.md` in krino-wt-leakage | verified |
+| V2 exploratory A/B counts | `research/48-near-duplicate-remove-manifest.md` table | verified |
+| V2 materialisation split divergence | `research/54-dataset-inventory.md`, `research/67-coverage-gaps.md` | verified |
+| Position bias numbers | `research/46-position-probes.md` lineage (#357) in position-bias worktree | verified |
+| Latency 6.6→15.43 items/s 2.44× | `research/13-throughput-levers.md` | verified |
+| HF oaklight/krino-data@c87b59e… 280 files / lock 273 | `research/54-dataset-inventory.md` §1 | verified |
+| 0.6B/4B runs | commits c36a70e, 5673004 | verified |
+| Teacher CE/KL independent3000 2-seed | [MISSING] no artifact found in teacher-pilot/v3-production at 2026-12-20 | unconfirmed |
+| Trained 4-arms×2-seeds position | [MISSING] no artifact | unconfirmed |
 
-| Claim | Evidence |
-|---|---|
-| Jev primitives & latency | `research/00-overview.md`, `research/01-api-testing.md` |
-| Canonical v1 243,366 breakdown | `research/54-dataset-inventory.md`, `research/54-dataset-inventory.json` |
-| HF revision c87b59e… 280 files | `research/54-dataset-inventory.md` §1 |
-| v1 published vs rebuilt sha diff 591 rows | `research/54-dataset-inventory.md`, issue #377 |
-| Held-out 6,424 ids sha 492ee0af… | `model/experiments/canonical/heldout_6400.json` |
-| v2 234,285 kept / 227,861 train | `research/48-near-duplicate-remove-manifest.json`, `research/54-dataset-inventory.md` |
-| Coverage gaps (synthetic 65%, etc.) | `research/67-coverage-gaps.json` |
-| 0.6B / 4B training runs | commits c36a70e, 5673004 |
-| Position bias note 317 | [PROVISIONAL] `~/projects/krino-wt-position-bias/research/46-position-probes.md` etc. |
-| Latency note 318 | [PROVISIONAL] `~/projects/krino-wt-latency-matrix/results/latency/` |
-| Teacher/V3 note 78 | [PROVISIONAL] `~/projects/krino-wt-teacher-pilot/`, `~/projects/krino-wt-v3-production/` |
-
-Verification: `sha256sum` of cited JSONs; `git show <commit> --stat`.
+Verify: `sha256sum` on JSONs; `git show <commit> --stat`; `git -C <peer> log --oneline -5`.

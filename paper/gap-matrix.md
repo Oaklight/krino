@@ -1,13 +1,13 @@
-# Experiment Gap Matrix
+# Experiment Gap Matrix — v0.2
 
-| Gap | Status | Owner / Next Step |
-|---|---|---|
-| Position bias quantification (note 317) | ⏳ awaiting peer files | Ingest from `krino-wt-position-bias`; add table to §6 |
-| Latency matrix full sweep (note 318) | ⏳ awaiting peer files | Ingest from `krino-wt-latency-matrix` |
-| Teacher soft labels coverage (note 78) | ⏳ partial (1,135 score rows lack Jev label) | V3 production worktree |
-| V3 130K plan reproducibility | Blocked — plans off-repo, not in `data/hf.lock` | Publish plan artifact or freeze |
-| Score ECE / calibration | Provisional — needs blind eval | Run `research/39`, `53` arms on frozen held-out |
-| Abstention eval | Only confirmed positive arm | Expand `research/237-*`, `30-*` |
-| v2 split divergence (GPU vs CPU) | Needs owner decision | Reconcile `768c4e53…` vs `c4c07861…` |
+| Gap | Status | Owner / Next Step | Blocks |
+|---|---|---|---|
+| Teacher CE/KL independent3000 2-seed | MISSING — no artifact in teacher-pilot/v3-production 2026-12-20 | @teacher-pilot / @v3-production to publish path+sha+table | RQ1/RQ2 |
+| Trained position bias 4 arms × 2 seeds | MISSING | @position-bias to run/publish | RQ3 trained claim |
+| Latency full matrix vs Jev | PROVISIONAL — only D20K option_batch measured | @latency-matrix to fill | RQ4 |
+| V3 plan reproducibility (130K) | Blocked — 7 hashes only, files off-repo | Publish plan artifact or freeze | RQ1 |
+| Score ECE / calibration | Provisional — blind eval needed | Run research/39,53 on frozen held-out | RQ2 |
+| Abstention eval (single positive arm) | Partial | Expand research/237,30 | RQ1 |
+| V2 split divergence GPU vs CPU | Needs owner decision | Reconcile 768c4e5… vs c4c0786… | Data |
 
-All gaps derived from `research/67-coverage-gaps.json` and `research/54-dataset-inventory.md`.
+Source: `research/67-coverage-gaps.json`, `research/54-dataset-inventory.md`, `research/48-*.json`. All MISSING marked unconfirmed per ledger.
