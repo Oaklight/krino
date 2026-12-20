@@ -34,3 +34,21 @@ def test_duplicate_ids_are_rejected(tmp_path):
     b = w(tmp_path / "b.jsonl", [row("n1", "State two is about unicode block names for the Cyrillic supplement range of code points.")])
     res = I.integrate(None, [("a", a), ("b", b)], corpus, {}, "s", 0.5)
     assert len(res["accepted"]) == 1 and res["rejected"][0]["reason"] == "duplicate_id"
+
+
+def test_same_state_siblings_share_one_cluster_and_split(tmp_path):
+    corpus = w(tmp_path / "v2.jsonl", [row("v2-1", LONG, src="synthetic")])
+    shared = "Zone Africa/Lagos has a fixed offset of plus one hour from UTC all year and never observes daylight saving time."
+    rows = []
+    for i in range(40):
+        a = row(f"a{i}", shared + f" Variant {i} of the shared state text for this sibling test row.")
+        b = dict(row(f"b{i}", a["state"], label=False), group=f"other{i}")
+        b["question"] = {"type": "noul", "instructions": "Is the offset constant throughout the whole year for this zone?"}
+        rows += [a, b]
+    staged = w(tmp_path / "s.jsonl", rows)
+    res = I.integrate(None, [("stage", staged)], corpus, {}, "seed", 0.5)
+    by = {}
+    for r in res["accepted"]:
+        by.setdefault(r["state"], set()).add((r["cluster_id"], r["split"]))
+    assert len(res["accepted"]) == 80 and res["clusters_merged_by_state"] > 0
+    assert all(len(v) == 1 for v in by.values())  # one cluster and one split per state

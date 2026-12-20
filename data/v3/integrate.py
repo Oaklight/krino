@@ -42,6 +42,39 @@ def prep(row: dict[str, Any], seed: str, frac: float) -> dict[str, Any]:
     return out
 
 
+def union_state_clusters(rows: list[dict[str, Any]], seed: str, frac: float) -> int:
+    """Rows that share one normalised state text (different questions about it) join one cluster, so they
+    can never straddle train and eval.  The representative is the smallest cluster id of the component.
+    Returns the number of rows whose cluster changed."""
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    by_state: dict[str, str] = {}
+    for r in rows:
+        find(r["cluster_id"])
+        h = hashlib.sha256(G.canon(r)["state"].encode()).hexdigest()
+        if h in by_state:
+            a, b = find(by_state[h]), find(r["cluster_id"])
+            if a != b:
+                parent[max(a, b)] = min(a, b)
+        else:
+            by_state[h] = r["cluster_id"]
+    changed = 0
+    for r in rows:
+        root = find(r["cluster_id"])
+        if root != r["cluster_id"]:
+            r["cluster_id"] = root
+            changed += 1
+        r["split"] = G.global_split(root, seed, frac)
+    return changed
+
+
 def integrate(v2_batch: Path | None, staged: list[tuple[str, Path]], v2_corpus: Path, protected: dict[str, Path],
               seed: str, frac: float, log=print) -> dict[str, Any]:
     idx_all = G.CandidateIndex()  # whole V2 corpus plus accepted new rows
@@ -71,7 +104,8 @@ def integrate(v2_batch: Path | None, staged: list[tuple[str, Path]], v2_corpus: 
             idx_acc.add(c)
             if origin != "v2_migrated":
                 idx_all.add(c)
-    return {"accepted": accepted, "rejected": rejected, "v2_corpus_rows": n_corpus}
+    merged = union_state_clusters(accepted, seed, frac)
+    return {"accepted": accepted, "rejected": rejected, "v2_corpus_rows": n_corpus, "clusters_merged_by_state": merged}
 
 
 def main(argv=None) -> int:
@@ -103,7 +137,7 @@ def main(argv=None) -> int:
            "inputs": {o: {"path_name": p.name, "sha256": sha_file(p)} for o, p in ([("v2_migrated", Path(a.v2_batch))] if a.v2_batch else []) + staged},
            "v2_corpus_rows_indexed": res["v2_corpus_rows"], "rows": len(rows),
            "by_origin_task": cnt("origin"), "by_split_task": cnt("split"),
-           "rejected": len(res["rejected"]), "rejected_by_reason_origin": {f"{k[0]}|{k[1]}": v for k, v in Counter((r["origin"], r["reason"]) for r in res["rejected"]).items()},
+           "clusters_merged_by_state": res["clusters_merged_by_state"], "rejected": len(res["rejected"]), "rejected_by_reason_origin": {f"{k[0]}|{k[1]}": v for k, v in Counter((r["origin"], r["reason"]) for r in res["rejected"]).items()},
            "split_seed": seed, "eval_fraction": frac,
            "files_sha256": {n: sha_file(out / n) for n in ("train.jsonl", "dev.jsonl", "rejected.jsonl") if (out / n).exists()}}
     (out / "manifest.json").write_text(json.dumps(man, indent=1, default=str) + "\n")

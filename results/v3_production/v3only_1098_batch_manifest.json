@@ -1,7 +1,7 @@
 {
  "batch": "v3only-1098",
  "kind": "v3_train_val_manifest",
- "status": "PARTIAL: 998 rows independently gated, 100 rows pending eval",
+ "status": "LEAKAGE GATE PASS (independent, eval run4_v3only) on the 998-row subset and on all 1,098 rows. Scope: leakage only. Generator terms and source licences are unconfirmed.",
  "licence": "no V2-derived rows; generators are the free gateway models; gold is program-computed",
  "full": {
   "train": {
@@ -43,10 +43,37 @@
    "rows_input_sha256": "9550e11dbd8093e066cd01cd750f9d7e6848fe7767b016b751c089807c2e87e0"
   }
  },
- "pending_independent_gate": {
-  "origin": "v3gen_stage100",
-  "rows": 100
- },
+ "pending_independent_gate": null,
  "production_gate": "data.v3.integrate / migrate_v2.v3_gate PASS, 0 rejected, dedup vs all 234,285 V2 rows",
- "teacher_labels": "teacher_v3int/ledger_*.jsonl, joined on id, not part of the rows files"
+ "teacher_labels": "teacher_v3int/ledger_*.jsonl, joined on id, not part of the rows files",
+ "independent_gate": {
+  "scope": "leakage only: distinct-state gate plus item-hash audit of every row; says nothing about generator terms, licences or label validity",
+  "code": "eval audit commit c92232a",
+  "subset_998": {
+   "report": "gate_v3only_998.json",
+   "file_sha256": "8661408b14a3da34249d6c19b8f59fe84d663d3556d455fca523be6b5f4653da",
+   "report_sha256": "b67f9e6a1f29c897d1604a6915a0f42242ca6d5b497e62e5dd045794075cbd48",
+   "result": "PASS",
+   "binds_train_file_sha256": "1308f4b06cf2427dde9d3a59b68d2a0ed8c0fa309ee60197d67b6a9ee7619929",
+   "binds_dev_file_sha256": "cfe040f4fd44a64dafd575cdbd135896bcebd0850302b138b93039fbfdcc715a"
+  },
+  "full_1098": {
+   "report": "gate_v3only_1098.json",
+   "file_sha256": "939eb0cf7e8d622b03c9c7b314eaa9be9606e867171fb52ed6bfdf18cd098efa",
+   "report_sha256": "b06c47241bc81f88aea15b609fd81c9c2d5f6585f1688e4f63f61c8d6ee77573",
+   "result": "PASS",
+   "binds_train_file_sha256": "7d3abbbe9e1d16f83b618a4cdd134b5463389df65e4efe979a3312f19a1d2b00",
+   "binds_dev_file_sha256": "d74c2a57ce68cba32d67e0d3c66ca2a26571b35f6ccb5f3202a1e884a5bc3cf6"
+  },
+  "protected_item_hashes_sha256": "38bfdc05d0e8f695c8356a25fef4b87c45e80946318f42cefb9f6e6eeff9fe94",
+  "protected_item_hashes": 71334,
+  "salvage_rows": 0,
+  "not_bound": [
+   "train_batch_content_sha256 (the gate defines it over (row_id,item_sha256) pairs, not a file hash)",
+   "registry_sha256",
+   "dev_set_sha256"
+  ],
+  "known_issue": "3 same-state sibling pairs sit in different clusters (all in train); strict all-rows exact_overlap FAILS on them (reports in eval strict_all_rows/). Fixed for future integrations by union_state_clusters; delivered files unchanged."
+ },
+ "note_stale": "the evidence block under independently_gated predates run4 and cites only the earlier stage1000 reports"
 }
