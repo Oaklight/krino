@@ -34,6 +34,7 @@ def main() -> int:
     p.add_argument("--train", required=True)
     p.add_argument("--dev")
     p.add_argument("--out", required=True)
+    p.add_argument("--batch-manifest", help="producer BATCH_MANIFEST.json; its sha and reported gate are recorded")
     a = p.parse_args()
     rows = flatten(Path(a.train), "train")
     dev = flatten(Path(a.dev), "dev") if a.dev else []
@@ -50,6 +51,15 @@ def main() -> int:
         "source": "v3gen", "n_train_origin": len(rows), "n_dev_origin": len(dev),
         "train_sha256": hashlib.sha256(Path(a.train).read_bytes()).hexdigest(),
         "dev_sha256": hashlib.sha256(Path(a.dev).read_bytes()).hexdigest() if a.dev else None}, indent=1))
+    if a.batch_manifest:
+        bm = Path(a.batch_manifest)
+        man = json.loads((out / "manifest.json").read_text())
+        ev = json.loads(bm.read_text()).get("independently_gated", {}).get("evidence", {})
+        man.update({"batch_manifest_sha256": hashlib.sha256(bm.read_bytes()).hexdigest(),
+                    "reported_gate_result": ev.get("gate_result"),
+                    "reported_gate_report_sha256": ev.get("gate_mixed_report_sha256"),
+                    "note": "gate report not embedded: leakage_gate stays UNVERIFIED until it is"})
+        (out / "manifest.json").write_text(json.dumps(man, indent=1))
     print(len(rows), len(dev))
     return 0
 
