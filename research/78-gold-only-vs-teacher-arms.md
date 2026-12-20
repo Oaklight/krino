@@ -143,3 +143,18 @@ Same plan, code archive and hyperparameters as the seed-42 3-epoch arms; GPUs 0/
 ### Step-count clarification
 
 The trainer log line `steps 1..945 of 945, N epoch(s)` gives steps per epoch, not total steps. In `gold_s42_ep3` the log shows `epoch 1/2/3 step 945/945` and `metrics_rank0.jsonl` has 2840 lines (3 × 945 = 2835 optimizer steps plus 5 non-step lines). A 3-epoch run is therefore 2835 steps. The separate gold-only grid (different plan, LoRA, 2400 train / 1500 val rows) is a complementary replication, not the same population; its CE/KL/route paired comparison awaits row-level predictions.
+
+### Cross-check of the gold-only CE/KL/route grid
+
+The gold-only session's per-row dumps (LoRA, 3 epochs, seeds 42/43, 3,000 independent rows, plan sha256 `86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da`) were rescored here with `eval_teacher_arms.py` (a `q_type` alias was added in a scratch copy; the dumps stay on the GPU host). The scoring code is separate from theirs.
+
+| Seed | Arm | Acc | NLL | ECE | Δacc vs CE [95% CI] | ΔNLL | choice Δacc |
+|---|---|---|---|---|---|---|---|
+| 42 | CE | 0.351 | 1.351 | 0.126 | | | |
+| 42 | KL | 0.361 | 1.321 | 0.103 | +0.011 [−0.003, +0.025] | −0.030 | +0.022 [+0.005, +0.040] |
+| 42 | route | 0.356 | 1.332 | 0.122 | +0.006 [−0.005, +0.016] | −0.019 | +0.008 [−0.006, +0.023] |
+| 43 | CE | 0.348 | 1.361 | 0.135 | | | |
+| 43 | KL | 0.359 | 1.327 | 0.109 | +0.011 [−0.003, +0.024] | −0.033 | +0.026 [+0.007, +0.043] |
+| 43 | route | 0.356 | 1.343 | 0.131 | +0.008 [−0.001, +0.019] | −0.018 | +0.009 [−0.006, +0.023] |
+
+This matches the gold-only session's reported deltas. Direction agrees with the full-FT grid above (KL ≥ CE on accuracy, NLL and ECE). The effect is smaller (+1.1 pp overall vs +3.5 to +5 pp), and route is not better than KL. noul AUROC is ≈0.5 for all six LoRA arms on these rows, so no noul claim can rest on this grid. The two grids differ in plan, adapter vs full-FT, lr and size, so they are replications, not pooled evidence.
