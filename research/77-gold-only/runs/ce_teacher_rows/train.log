@@ -3,7 +3,7 @@ rank 0: rows 3900 train 2400 val 1500 masked 0 split_field internal_split plan_s
 rank 0: trainable 1310720
 rank 0: optimizer precision fp32-native
 rank 0: max_row_tokens 4096 skips 0 of 2400 train rows (longest skipped 0 tokens)
-/home/pding/gold-arm-84dda18/model/scripts/train_panel2_lora.py:1830: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+<home>/gold-arm-84dda18/model/scripts/train_panel2_lora.py:1830: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
 Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
   value = float(loss_of(row))
 rank 0: frozen sample loss 1.3263
@@ -21,4 +21,4 @@ rank 0: epoch 1 step 250/300 loss 1.8225 elapsed 635s types_this_rank choice 0r 
 rank 0: epoch 1 step 275/300 loss 0.2597 elapsed 688s types_this_rank choice 0r 0.0% noul 8r 100.0% score 0r 0.0%
 rank 0: epoch 1 step 300/300 loss 1.6958 elapsed 751s types_this_rank choice 0r 0.0% noul 0r 0.0% score 8r 100.0%
 rank 0: epoch 1 mean loss 1.3148 frozen 1.3263 reweighted 1.3148 vs 1.4558 stop_rule disabled_by_flag
-rank 0: wrote /home/pding/gold-arm-runs/ce_teacher_rows/result.json/shard_0.json
+rank 0: wrote <home>/gold-arm-runs/ce_teacher_rows/result.json/shard_0.json

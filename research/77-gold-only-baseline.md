@@ -93,9 +93,9 @@ Paired delta against gold CE on the same rows (percentage points, 95% CI; row-le
 
 **Limits.** One backbone, one budget (2,400 rows), two seeds, V2-derived dev. Absolute accuracy is low (0.33 to 0.36), because 300 LoRA steps is a short run on a weak readout. Drex was not tested: no Drex target is stored, and the pilot (research/76) found it no better than Jev. Mixed noul/score effects and larger budgets are open.
 
-### GPU, job, PID and output map (rbh101, no claim files used)
+### GPU, job, PID and output map (GPU host, no claim files used)
 
-Ledger on the host: `~/gpu_ledger_rbh101.tsv`. Outputs under `~/gold-arm-runs/<name>/` (`train.log`, `result.json/shard_0.json`, `lora.pt`).
+Ledger on the GPU host: a shared tab-separated file. Outputs under `~/gold-arm-runs/<name>/` (`train.log`, `result.json/shard_0.json`, `lora.pt`).
 
 | job | GPU | PID | status |
 |---|---:|---:|---|
@@ -109,3 +109,102 @@ Ledger on the host: `~/gpu_ledger_rbh101.tsv`. Outputs under `~/gold-arm-runs/<n
 | s43_hybrid_teacher_rows | 5 | 452577 | finished |
 
 Failures and faults: the first launch of three arms and the frozen eval was refused because other sessions' CUDA processes held GPUs 0, 1, 4 and 6 (those arms were relaunched on shared GPUs); the first launcher's busy-GPU guard had a parsing fault and was a no-op, so the jobs ran on lightly loaded shared GPUs (others' probes at up to 100% utilisation) without the guard; the repository copy of the launcher has the corrected guard and no claim-file logic. W&B is not configured on the host, so there is no W&B run.
+
+
+## 7. Three-epoch CE vs teacher KL vs per-task route, independent evaluation
+
+Status: 已完成 (six 3-epoch arms trained, all six checkpoints re-evaluated on two row sets). Everything here is V2-derived, exploratory, not formal P2 and not a V3 input. No weights, plans or per-row predictions leave the GPU host; this note holds only aggregates and hashes.
+
+### Setup
+
+Same as §6 except for the epoch count and the new `route` arm: Qwen3-Reranker-0.6B, LoRA last 8 blocks, lr 3e-5, plan `cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7`, 2,400 train rows, batch 8, 3 epochs. `route` trains teacher soft KL on choice rows and gold CE on noul and score rows. Seeds 42 and 43. Every arm ran the same 900 optimizer steps (300 per epoch) and peaked at 4.88 GiB. Epochs 2 and 3 each took about 96 to 114 s; epoch 1 took about 715 to 721 s because it includes start-up, the frozen-loss sample and other jobs on the shared host, so wall time is not a clean timing.
+
+Step audit: "steps 1..300 of 300, 3 epoch(s)" counts steps per epoch. `steps_run` is 900 and `step_losses` has 900 entries in every arm. The teacher-pilot's "945" is steps per epoch on its larger plan (7,553 rows, 945 steps per epoch, 2,835 in total). There is no discrepancy; the two grids use different plans and are complementary replications.
+
+### Two evaluation sets
+
+* `dev1500`: the 1,500-row cluster-disjoint dev set of §6. The training runs scored it at the end, and a reload of each checkpoint reproduced the training-time correct counts exactly (551, 565, 584, 553, 569, 577 of 1,500), so loading and scoring are deterministic.
+* `indep3000` (independent, primary): 3,000 rows drawn with a fixed seed from the gate-filtered train pool. None of them was trained on by either arm plan, none shares a cluster with any trained row, and none is in `dev1500`. It never entered training, monitoring or any selection. Plan sha256 `86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da`, row-id list sha256 `32f7ccd7008b93faada6c7282712598036a3c8e156c26bbc48d70a3744544cf1`. The rows come from the same V2-derived pool, so they are independent of training but not V3-valid. The cap-based dev carve held only 78 spare rows, which is why the independent set is drawn from the pool instead.
+
+Types in `indep3000`: choice 1427, noul 872, score 701.
+
+### Independent set (`indep3000`), accuracy, NLL, calibration, position
+
+| arm | n | acc | choice | noul | score | NLL | ECE | choice slot TV | JevBench gap | flip |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| e3_s42_ce | 3000 | 0.351 | 0.324 | 0.495 | 0.224 | 1.350 | 0.125 | 0.286 | 0.078 | 0.528 |
+| e3_s42_kl | 3000 | 0.361 | 0.346 | 0.484 | 0.240 | 1.321 | 0.103 | 0.212 | 0.017 | 0.576 |
+| e3_s42_route | 3000 | 0.356 | 0.333 | 0.494 | 0.233 | 1.332 | 0.122 | 0.249 | 0.039 | 0.541 |
+| e3_s43_ce | 3000 | 0.348 | 0.322 | 0.497 | 0.215 | 1.361 | 0.135 | 0.275 | 0.069 | 0.494 |
+| e3_s43_kl | 3000 | 0.359 | 0.348 | 0.479 | 0.230 | 1.327 | 0.109 | 0.205 | 0.017 | 0.580 |
+| e3_s43_route | 3000 | 0.356 | 0.331 | 0.498 | 0.231 | 1.343 | 0.131 | 0.240 | 0.039 | 0.537 |
+| frozen | 3000 | 0.345 | 0.303 | 0.518 | 0.213 | 1.589 | 0.228 | 0.130 | 0.026 | 0.442 |
+
+JevBench has 231 items per order, so its gap and flip rate carry no interval. Flip is the share of items whose chosen option changes when the options are reversed.
+
+Paired row-level bootstrap on identical rows (95% interval, 4,000 draws):
+
+| contrast | all (pp) | choice (pp) | noul (pp) | score (pp) | NLL all |
+|---|---:|---:|---:|---:|---:|
+| e3_s42_kl - e3_s42_ce | +1.07 [-0.37, +2.47] | +2.17 [+0.42, +3.92] | -1.15 [-4.13, +1.95] | +1.57 [-1.43, +4.56] | -0.03 [-0.04, -0.02] |
+| e3_s42_route - e3_s42_ce | +0.57 [-0.47, +1.67] | +0.84 [-0.56, +2.17] | -0.11 [-2.41, +2.18] | +0.86 [-1.43, +3.14] | -0.02 [-0.03, -0.01] |
+| e3_s42_route - e3_s42_kl | -0.50 [-1.70, +0.77] | -1.33 [-2.66, +0.07] | +1.03 [-1.72, +3.78] | -0.71 [-3.42, +2.00] | +0.01 [+0.00, +0.02] |
+| e3_s43_kl - e3_s43_ce | +1.07 [-0.37, +2.43] | +2.59 [+0.84, +4.34] | -1.72 [-4.59, +1.26] | +1.43 [-1.43, +4.42] | -0.03 [-0.04, -0.02] |
+| e3_s43_route - e3_s43_ce | +0.83 [-0.20, +1.87] | +0.91 [-0.42, +2.24] | +0.11 [-2.06, +2.29] | +1.57 [-0.57, +3.71] | -0.02 [-0.02, -0.01] |
+| e3_s43_route - e3_s43_kl | -0.23 [-1.47, +1.03] | -1.68 [-3.08, -0.14] | +1.83 [-0.92, +4.59] | +0.14 [-2.57, +2.57] | +0.02 [+0.01, +0.02] |
+| seed_gap ce s42 - s43 | +0.27 [-0.40, +1.00] | | | | |
+| seed_gap kl s42 - s43 | +0.27 [-0.37, +0.93] | | | | |
+| seed_gap route s42 - s43 | +0.00 [-0.60, +0.60] | | | | |
+
+### Original dev set (`dev1500`)
+
+| arm | n | acc | choice | noul | score | NLL | ECE | choice slot TV |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| e3_s42_ce | 1500 | 0.367 | 0.353 | 0.565 | 0.208 | 1.310 | 0.087 | 0.289 |
+| e3_s42_kl | 1500 | 0.377 | 0.377 | 0.546 | 0.225 | 1.263 | 0.068 | 0.181 |
+| e3_s42_route | 1500 | 0.389 | 0.375 | 0.581 | 0.235 | 1.278 | 0.070 | 0.243 |
+| e3_s43_ce | 1500 | 0.369 | 0.358 | 0.555 | 0.214 | 1.314 | 0.094 | 0.284 |
+| e3_s43_kl | 1500 | 0.379 | 0.384 | 0.551 | 0.221 | 1.266 | 0.067 | 0.165 |
+| e3_s43_route | 1500 | 0.385 | 0.375 | 0.565 | 0.235 | 1.282 | 0.079 | 0.234 |
+
+| contrast | all (pp) | choice (pp) | noul (pp) | score (pp) | NLL all |
+|---|---:|---:|---:|---:|---:|
+| e3_s42_kl - e3_s42_ce | +0.93 [-1.20, +2.87] | +2.41 [-0.69, +5.51] | -1.84 [-6.22, +2.76] | +1.65 [-1.86, +5.15] | -0.05 [-0.06, -0.03] |
+| e3_s42_route - e3_s42_ce | +2.20 [+0.87, +3.60] | +2.24 [+0.00, +4.65] | +1.61 [-0.92, +4.38] | +2.68 [+0.41, +4.95] | -0.03 [-0.04, -0.02] |
+| e3_s42_route - e3_s42_kl | +1.27 [-0.53, +3.13] | -0.17 [-2.75, +2.58] | +3.46 [-0.46, +7.60] | +1.03 [-2.06, +4.33] | +0.01 [+0.01, +0.02] |
+| e3_s43_kl - e3_s43_ce | +1.07 [-1.00, +3.07] | +2.58 [-0.69, +5.85] | -0.46 [-4.61, +3.92] | +0.62 [-2.89, +4.12] | -0.05 [-0.06, -0.03] |
+| e3_s43_route - e3_s43_ce | +1.60 [+0.13, +3.07] | +1.72 [-0.69, +4.13] | +0.92 [-1.84, +3.92] | +2.06 [-0.21, +4.33] | -0.03 [-0.04, -0.02] |
+| e3_s43_route - e3_s43_kl | +0.53 [-1.33, +2.47] | -0.86 [-3.61, +1.89] | +1.38 [-2.77, +5.76] | +1.44 [-1.65, +4.54] | +0.02 [+0.01, +0.02] |
+| seed_gap ce s42 - s43 | -0.13 [-0.93, +0.67] | | | | |
+| seed_gap kl s42 - s43 | -0.27 [-1.13, +0.60] | | | | |
+| seed_gap route s42 - s43 | +0.47 [-0.33, +1.33] | | | | |
+
+### Reading
+
+* On `indep3000`, KL beats CE by +1.07 pp overall in both seeds (intervals include 0), by +2.2 and +2.6 pp on choice (intervals exclude 0), and lowers NLL by 0.03 (interval excludes 0). KL's ECE is 0.103 and 0.109 against 0.125 and 0.135 for CE.
+* Noul and score show no resolved KL effect. Noul accuracy goes down for every trained arm relative to the frozen base (0.48 to 0.50 against 0.518).
+* The route arm is not supported as an improvement. On `indep3000` it gains +0.57 and +0.83 pp over CE (intervals include 0), and on choice it is below KL by 1.3 and 1.7 pp (the second interval excludes 0). On `dev1500` route looked best (+2.20 and +1.60 pp over CE) and the two sets disagree about route versus KL, so the route ranking is not stable.
+* Against the frozen base, CE gains +0.3 to +0.6 pp and KL +1.4 to +1.6 pp overall on `indep3000`. All three trained arms raise the choice slot bias (TV 0.205 to 0.286, frozen 0.130); KL raises it least.
+* JevBench: KL has the smallest natural-versus-reversed gap (0.017) but a higher flip rate (0.576 and 0.580) than CE (0.528 and 0.494) and route (0.541 and 0.537). KL does not make the answer more consistent under reversal.
+* From one to three epochs the KL minus CE gap on `dev1500` fell from about +2.2 pp (§6) to +0.9 and +1.1 pp, because CE gained more from the extra epochs (0.337 to 0.367).
+* Seed variance: the two seeds of one arm differ by at most 0.27 pp overall on `indep3000` (all intervals include 0), against arm-to-arm gaps of about 1 pp. Two seeds are too few for a variance estimate.
+* Limits: row-level bootstrap treats rows as independent and is optimistic; no cluster-level bootstrap was run. One backbone, one budget, absolute accuracy 0.35 to 0.39.
+
+### Hashes
+
+Checkpoint sha256 (adapter files, kept on the GPU host):
+
+| arm | lora.pt sha256 |
+|---|---|
+| e3_s42_ce | `6199a737763b5949cd01762da1761b8fae74b3e8fecf8fe0e8f0b17058cf32f1` |
+| e3_s42_kl | `bed63db62f7279b93d0251f820284533d39b054b1545622d00603697801db552` |
+| e3_s42_route | `5ffecd586883168049f55d2aaeeafdf5ca0036a5ae9fd6cb8eab0d27791fc084` |
+| e3_s43_ce | `a9a2e60eae876fd096874674593669c4a8883c784cc2482888d397ba4b8aa0f6` |
+| e3_s43_kl | `da53267a3784fa40ec1ba806b110ba87d9c3dc2abcbfd7df0e18e91927ae6b41` |
+| e3_s43_route | `1d95477f2aefc600fdaf231004112a944663888f7de7aa3117c2c50ac6e11a79` |
+
+Plan `cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7` (training and `dev1500`), teacher targets sha256 `a34da826168163906803d8aef746c2e74a4efdfce55eed8bbf3a75fe94888a74`, independent plan `86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da`.
+
+### Artifacts
+
+`research/77-gold-only/e3/analysis_plan_indep.json`, `analysis_plan_gold_only_teacher_rows.json` and `jevbench_flip.json`. Scripts: `model/scripts/analyze_eval_dumps.py` (scoring), `model/scripts/run_gold_eval.sh` (eval-only on a saved adapter with `--dump-val-predictions`). The per-row dumps stay on the GPU host.

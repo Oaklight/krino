@@ -791,6 +791,37 @@ def code_logits(model, tokenizer, prompt: str, code_ids, device) -> list[float]:
     return [float(v) for v in values]
 
 
+VAL_DUMP = None  # list filled by evaluate() when --dump-val-predictions is set
+
+
+def load_checkpoint_state(model, state):
+    """Load a full state dict, or a ``{"lora": {...}}`` adapter file, strictly.
+
+    Args:
+        model: The model to load into.
+        state: Either a complete state dict or ``{"lora": tensors}`` as written
+            at the end of a run.
+
+    Raises:
+        RuntimeError: If an adapter file misses a LoRA parameter, carries a
+            key the model does not have, or the model has LoRA parameters the
+            file does not cover.
+    """
+    if set(state) != {"lora"}:
+        model.load_state_dict(state, strict=True)
+        return
+    adapter = state["lora"]
+    expected = {k for k in model.state_dict() if "lora" in k}
+    if set(adapter) != expected:
+        raise RuntimeError(
+            f"adapter keys differ from the model's LoRA keys: "
+            f"{len(set(adapter) - expected)} unexpected, "
+            f"{len(expected - set(adapter))} missing")
+    result = model.load_state_dict(adapter, strict=False)
+    if result.unexpected_keys:
+        raise RuntimeError(f"unexpected keys {result.unexpected_keys[:3]}")
+
+
 def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
              sync_rows=None, dummy_row=None):
     """Accuracy and calibration bins per row, natural-order index chosen.
@@ -863,6 +894,12 @@ def evaluate(model, tokenizer, rows, code_ids, device, limit=None,
                 cell[0] += int(ok)
                 cell[1] += 1
             per_item.append([row.row_id, int(ok), row.q_type, row.source])
+            if VAL_DUMP is not None:
+                VAL_DUMP.append({
+                    "row_id": row.row_id, "type": row.q_type,
+                    "source": row.source, "gold": int(row.gold),
+                    "chosen": int(chosen),
+                    "logits": [float(v) for v in values]})
     model.train()
     return counts, per_item, bins, bin_sources
 
@@ -1365,6 +1402,10 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--val-limit", type=int, default=None)
     parser.add_argument("--eval-only", action="store_true")
+    parser.add_argument(
+        "--dump-val-predictions", type=Path, default=None,
+        help="write one JSON line per validation row with the K option "
+             "logits of the final evaluation; --world 1 only")
     parser.add_argument("--frozen-loss-sample", type=int, default=512)
     parser.add_argument("--log-every", type=int, default=25)
     add_wandb_arguments(parser)
@@ -1676,7 +1717,7 @@ def main() -> int:
         # records optimizer_state: fresh rather than claiming a continuation.
         state = torch.load(args.load_weights, map_location=device,
                            weights_only=True)
-        model.load_state_dict(state, strict=True)
+        load_checkpoint_state(model, state)
         weights_loaded_sha = file_sha256(args.load_weights)
         print(f"rank {args.rank}: loaded weights {args.load_weights} "
               f"sha256 {weights_loaded_sha[:16]}", flush=True)
@@ -2712,7 +2753,18 @@ def main() -> int:
               f"{json.dumps(profile_payload['mean_seconds_this_rank'])}", flush=True)
 
     # Validation on the same stride the periodic checkpoints scored.
+    global VAL_DUMP
+    if args.dump_val_predictions is not None:
+        if args.world != 1:
+            raise SystemExit("--dump-val-predictions supports --world 1 only")
+        VAL_DUMP = []
     counts, per_item, ece_bins, bin_sources = synced_evaluate()
+    if VAL_DUMP is not None:
+        args.dump_val_predictions.parent.mkdir(parents=True, exist_ok=True)
+        with args.dump_val_predictions.open("w", encoding="utf-8") as handle:
+            for record in VAL_DUMP:
+                handle.write(json.dumps(record) + "\n")
+        VAL_DUMP = None
     # Two counts that can disagree, because one comes from the rows handed to
     # evaluate and the other from the rows it binned. If the filter drops or
     # admits the wrong family, the payload carries both numbers and a mismatch.

@@ -71,3 +71,24 @@ def test_dispatch_hybrid_mixes_by_alpha():
 
     out = dispatch_loss("hybrid", "choice", 0.25, set(), lambda: 4.0, lambda: 8.0)
     assert out == pytest.approx(0.25 * 8.0 + 0.75 * 4.0)
+
+
+def test_load_checkpoint_state_adapter_is_strict():
+    from model.scripts.train_panel2_lora import load_checkpoint_state
+
+    class Tiny(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.base = torch.nn.Linear(2, 2)
+            self.lora_a = torch.nn.Parameter(torch.zeros(2))
+
+    model = Tiny()
+    base_before = model.base.weight.clone()
+    load_checkpoint_state(model, {"lora": {"lora_a": torch.ones(2)}})
+    assert torch.equal(model.lora_a.data, torch.ones(2))
+    assert torch.equal(model.base.weight, base_before)
+    with pytest.raises(RuntimeError):
+        load_checkpoint_state(model, {"lora": {}})
+    with pytest.raises(RuntimeError):
+        load_checkpoint_state(model, {"lora": {"lora_a": torch.ones(2),
+                                               "lora_b": torch.ones(2)}})

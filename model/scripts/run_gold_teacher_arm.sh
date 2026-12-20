@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: run_arm.sh NAME GPU LOSS_MODE PLAN_DIR [extra trainer args...]
 # No claim files: the GPU is checked through nvidia-smi compute processes and
-# the shared ledger ~/gpu_ledger_rbh101.tsv.
+# the shared ledger ${GPU_LEDGER:-~/gpu_ledger.tsv}.
 set -u
 NAME=$1
 GPU=$2
@@ -26,5 +26,5 @@ if [ "$MODE" != "ce" ]; then ARGS="$ARGS --loss-mode $MODE --teacher-targets $PD
 cd $SRC
 CUDA_VISIBLE_DEVICES=$GPU nohup $HOME/miniforge3/envs/jev-ladder/bin/python -m model.scripts.train_panel2_lora $ARGS "$@" >$OUT/train.log 2>&1 &
 PID=$!
-printf '%s\t%s\tgpu%s\tpid%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$NAME" "$GPU" "$PID" "$OUT/train.log" "$OUT/result.json" >>$HOME/gpu_ledger_rbh101.tsv
+printf '%s\t%s\tgpu%s\tpid%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$NAME" "$GPU" "$PID" "$OUT/train.log" "$OUT/result.json" >>${GPU_LEDGER:-$HOME/gpu_ledger.tsv}
 echo "$NAME gpu=$GPU pid=$PID log=$OUT/train.log result=$OUT/result.json plan_sha=$PLAN_SHA"
