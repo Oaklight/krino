@@ -54,3 +54,19 @@ S2R3 run A PASS (leakage only, report `1dc7464a4486a72e...`), not lineage-clean 
 Reading: S2R4 has no leakage against the independent references. It is not disjoint from V2 text: 41 exact and 84 near pairs against V2-derived pools remain, as S2R3 had 57 and 100. Those pools are V2-derived, and whether they are protected is an owner decision. Licences, generator terms and near-duplicates inside train are not covered by these gates, so S2R4 stays 0 accepted, 22,696 pending.
 
 Gap: the gate's benchmark floor flags 6,281 of the 42,343 exploratory rows. The rest are seeded from ContractNLI, MedNLI, CodeSearchNet, DROP and QuALITY, which are absent from the gate's floor list; they are caught only by the `train_only` mark plus the gate's `train_only_outside_train` check. A smaller provenance count is not a smaller exploratory set. The registry's recipe v3.3 list (sha256 of the file `b174b1fc9b46b56cfcd6067afe1f7be37479198a704e02e32e5de4f9cc6595b7`) covers all five sources; the gate takes its list as input, so using that list would close the gap without a code change.
+
+## Rerun on the corrected gate floor (read from the report and audit files)
+
+The eval agent fixed two gate bugs of its own (the built-in floor lacked mednli, contractnli, codesearchnet, drop, quality, musique, 2wiki and typeddecisions; and `run_gate` did not normalise mixed-case names such as "MedNLI") and added a full-row provenance audit, because the gate's state checks run on one row per distinct state. Its code commit is `d803e1f` (suite 2125 passed, its own report), rerun code `f1ebbda`. I did not run that code.
+
+| artifact | result | detail |
+|---|---|---|
+| S2R4, independent refs, new floor | PASS, `0738e1102a4a3f5850ffa400d973ee6a34c7e656b064bfdcb87a2407a45ddad9` | 7 of 7 checks 0; train `0a68fd4c35d3...` |
+| S4R5, independent refs, new floor | FAIL, `b696c41b6e8e35b062d15c803a622c7373e2c9d2d1ce661eac665a554b4b97c7` | provenance 7,772 (representative rows); other six checks 0 |
+| S4R5, all refs, older floor | FAIL, `638dd283bb59281d6ab9a4c9254d393e3ce901d35649ccc7b4ecedc4ef2be0c8` | provenance, plus 235 exact and 243 near pairs against V2-derived pools |
+| full-row audit S4R5 (`audit_prov_S4R5_train_only.json`) | 42,343 violations, all `benchmark_family`, over 63,978 train rows | equals the `train_only` count exactly; no strict row hit |
+| full-row audit S2R4 / S2R3 | 0 violations / 0 violations | rows 21,635 / 31,840 |
+
+Correction to the eval message: S2R4 train rows do carry a `source_family` key (21,635 of 21,635, value `synthetic`). The value is what matters: it hits no list. The S2R3 audit also passes with 0 violations although 10,721 of its rows were seeded, which shows that a source-name floor cannot see synthetic seed lineage. The lineage of S2R4 therefore rests on the domain-template screen and its agreement with the ingest lineage lists (section above), not on the gate. The results are sealed by the eval agent in `OUTPUTS_p0b.sha256` (8 lines, sha256 prefix `3a53888658c42e66`).
+
+Status is unchanged: 0 accepted, 22,696 pending in S2R4, nothing admitted.
