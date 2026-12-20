@@ -24,6 +24,18 @@ from .normalize import norm_sha256, normalise_text
 from .quality import screen, sentinel_screen
 
 PROFILES = ("strict", "train_only")
+SPLIT_TOKENS = ("auxiliary_train", "train", "validation", "val", "dev", "test")
+
+
+def split_token(row_id: str) -> str | None:
+    """The public-split token an id carries, if any. Recorded so the benchmark-family cause does not hide it."""
+    toks = set(row_id.lower().replace("_", "-").split("-"))
+    if "auxiliary-train" in row_id.lower().replace("_", "-"):
+        return "auxiliary_train"
+    for t in SPLIT_TOKENS[1:]:
+        if t in toks:
+            return t
+    return None
 
 
 def _head(cause: str) -> str:
@@ -54,7 +66,7 @@ def run(
         iid = str(it.get("id"))
         q = it.get("question") if isinstance(it.get("question"), dict) else {}
         grp = _licence_group(it) if isinstance(it.get("source"), str) else "missing"
-        rec = {"old_id": iid, "source": it.get("source"), "group": grp, "task": q.get("type", "unknown"), "legacy_split": it.get("split"), "causes": {}}
+        rec = {"old_id": iid, "source": it.get("source"), "group": grp, "task": q.get("type", "unknown"), "legacy_split": it.get("split"), "id_split_token": split_token(iid), "causes": {}}
         for prof in PROFILES:
             rec["causes"][prof] = policy_causes(it, grp, heldout_ids, licences, include_fractional, prof)
         rec["is_reference_row"] = any(_head(c) in ("legacy_eval_split", "heldout_protected") for c in rec["causes"]["strict"]) and "malformed_row" not in rec["causes"]["strict"]
@@ -181,6 +193,14 @@ def run(
                 ind["rows_blocked_by_independent"] += 1
     report["independent_protection"] = dict(ind)
 
+    # public-split evidence on rows whose first strict cause is a benchmark family
+    ev: Counter = Counter()
+    for rec in base.values():
+        cs = rec["causes"]["strict"]
+        if cs and _head(cs[0]) == "benchmark_family":
+            ev[(rec["group"], rec["id_split_token"] or "none")] += 1
+    report["benchmark_family_public_split_evidence"] = {f"{g}|{t}": v for (g, t), v in sorted(ev.items())}
+
     # licence audit
     lic: dict[str, dict[str, Any]] = {}
     for rec in base.values():
@@ -226,7 +246,7 @@ def run(
     with open(out_dir / "forensic_causes.jsonl", "w") as fh:
         for iid in sorted(base):
             rec = base[iid]
-            fh.write(json.dumps({"old_id": iid, "source": rec["source"], "licence_group": rec["group"], "task": rec["task"], "legacy_split": rec["legacy_split"],
+            fh.write(json.dumps({"old_id": iid, "source": rec["source"], "licence_group": rec["group"], "task": rec["task"], "legacy_split": rec["legacy_split"], "id_split_token": rec["id_split_token"],
                                  "strict_causes": all_causes(rec, "strict"), "train_only_causes": all_causes(rec, "train_only"), "leak": rec["leak"]}, sort_keys=True) + "\n")
     (out_dir / "forensic_report.json").write_text(json.dumps(report, indent=1, sort_keys=True, default=str))
     return report

@@ -113,7 +113,8 @@ def test_exact_content_hit_on_a_v2_eval_split_blocks_in_both_profiles(tmp_path):
     for prof in ("strict", "train_only"):
         assert BLOCKING_RULES[prof]["v2_eval_split"] >= {"exact", "near"} and "exact" in BLOCKING_RULES[prof]["independent"]
     assert "gram" in BLOCKING_RULES["strict"]["v2_eval_split"] and "gram" not in BLOCKING_RULES["train_only"]["v2_eval_split"]
-    assert BLOCKING_RULES["train_only"]["v2_derived"] == frozenset() and "gram" not in BLOCKING_RULES["strict"]["v2_derived"]
+    for prof in BLOCKING_RULES:  # content overlap with a V2-built eval still blocks; only phrase overlap is released
+        assert BLOCKING_RULES[prof]["v2_derived"] == frozenset({"exact", "near"})
 
 
 def test_independent_class_always_blocks_phrase_overlap_under_every_profile(tmp_path):
@@ -128,6 +129,8 @@ def test_independent_class_always_blocks_phrase_overlap_under_every_profile(tmp_
     assert decide(att, BLOCKING_RULES["strict"]).startswith("leakage:shingle8:r1")
     only_derived = {"v2_derived": att["v2_derived"]}
     assert decide(only_derived, BLOCKING_RULES["strict"]) is None and decide(only_derived, BLOCKING_RULES["train_only"]) is None
+    exact_derived = {"v2_derived": {**att["v2_derived"], "exact": "r2"}}
+    assert all(decide(exact_derived, BLOCKING_RULES[p]).startswith("leakage:exact_content:r2") for p in BLOCKING_RULES)
 
 
 def test_unknown_profile_and_class_are_refused(tmp_path):

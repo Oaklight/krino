@@ -230,7 +230,9 @@ def recheck(survivors: list[dict[str, Any]], index: ReferenceIndex, gate: dict[s
 REF_CLASSES = ("independent", "v2_eval_split", "v2_derived")
 BLOCKING_RULES: dict[str, dict[str, frozenset[str]]] = {
     "strict": {"independent": frozenset({"exact", "near", "gram"}), "v2_eval_split": frozenset({"exact", "near", "gram"}), "v2_derived": frozenset({"exact", "near"})},
-    "train_only": {"independent": frozenset({"exact", "near", "gram"}), "v2_eval_split": frozenset({"exact", "near"}), "v2_derived": frozenset()},
+    # Training on exact or near copies of an eval's items contaminates that eval whatever its origin, so
+    # content overlap blocks for every class. Only phrase overlap with V2-built sets is released (circular).
+    "train_only": {"independent": frozenset({"exact", "near", "gram"}), "v2_eval_split": frozenset({"exact", "near"}), "v2_derived": frozenset({"exact", "near"})},
 }
 
 
