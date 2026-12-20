@@ -311,6 +311,16 @@ def main(argv: list[str]) -> int:
         print(
             c["name"], c["result"], "exact", c["exact_total"], "near", c["near_total"]
         )
+    for w in out["within_train"]:
+        print(
+            "within_train",
+            w["name"],
+            w["near_pairs_total"],
+            "same_cluster",
+            w["near_pairs_same_cluster"],
+            "cross_cluster",
+            w["near_pairs_cross_cluster"],
+        )
     print(
         "seal",
         out["seal"]["result"],
