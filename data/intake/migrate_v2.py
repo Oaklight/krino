@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -76,6 +77,10 @@ def _licence_group(item: dict[str, Any]) -> str:
 VERDICTS_PATH = Path(__file__).with_name("v2_licence_verdicts.json")
 
 
+# "CC BY-SA 3.0" carries share-alike even when the note never uses the word.
+SHARE_ALIKE = re.compile(r"share-?alike|\bby-sa\b", re.I)
+
+
 def load_licence_manifest(path: Path | None = None, verdicts_path: Path | None = None) -> dict[str, Any]:
     """Licence manifest with evidence-backed per-group overrides applied.
 
@@ -86,7 +91,7 @@ def load_licence_manifest(path: Path | None = None, verdicts_path: Path | None =
     vp = verdicts_path or VERDICTS_PATH
     over = json.loads(vp.read_text())["groups"] if vp.exists() else {}
     for g, e in m["groups"].items():
-        if e.get("verdict") == "permissive" and "share-alike" in str(e.get("note", "")).lower():
+        if e.get("verdict") == "permissive" and SHARE_ALIKE.search(str(e.get("note", ""))):
             # Share-alike terms are conditional, not permissive: whether they reach a trained model is not settled.
             m["groups"][g] = {**e, "verdict": "conditional", "included_in": [], "note": e["note"] + " [policy: share-alike is conditional]"}
     for g, e in over.items():

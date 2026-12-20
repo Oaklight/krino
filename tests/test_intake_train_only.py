@@ -172,3 +172,14 @@ def test_reconcile_names_lineage_rows_and_group_verdicts(tmp_path):
     assert rep["by_licence_group"]["arc"]["verdict"] == "conditional"  # share-alike is not permissive
     ex = [json.loads(x) for x in (tmp_path / "rc" / "lineage_exclusions.c.jsonl").read_text().splitlines()]
     assert {e["old_id"] for e in ex} == {"mmlu-train-1", "arc-arc-easy-train-5", "synthetic-arc-0007-base"}
+
+
+def test_by_sa_note_without_the_word_share_alike_is_conditional(tmp_path):
+    from data.intake import migrate_v2
+
+    m = {"groups": {"fever": {"verdict": "permissive", "note": "CC BY-SA 3.0; GPL-3.0 (code)", "included_in": ["full"]},
+                    "mmlu": {"verdict": "permissive", "note": "MIT", "included_in": ["full"]}}}
+    f = tmp_path / "m.json"
+    f.write_text(json.dumps(m))
+    got = migrate_v2.load_licence_manifest(f, verdicts_path=tmp_path / "none.json")["groups"]
+    assert got["fever"]["verdict"] == "conditional" and got["mmlu"]["verdict"] == "permissive"
