@@ -101,3 +101,14 @@ Repair (`forensics/repair.py`), new files only:
 | TRAIN_ONLY (S4R) | 65,039 | 63,406 / 1,633 | `e564782e0c6646dd8503a33c5e89d0e137a39685872fc11d7d8510efdf021d13` |
 
 Files: train S2R `1f6b72f777fa3664c85e23aaa7fc319ed15f922509f808065047012b57554c8d`, eval (both sets) `75e4971f94a171305209e8f361bb8c6066726292a2e7ccf51311e7caf60cbaa8`, train S4R `477852d35226f4d502e1e262350b9f6c65e3573fe2bc6e12bac6de8d3774c6d9`. Own checks on the repaired sets: 0 cross-split pairs >= 0.7 (same candidate generator as the merge, so not independent), 0 hits against the six independent references and ingest's hash list, no cluster in two splits. 已验证 for those checks; the independent gate on the repaired files is 未验证 until the eval agent reruns it. The TRAIN_ONLY seed-family rows still carry verbatim benchmark text by design.
+
+## 13. Second gate result and repair (supersedes the S2R and S4R files in section 12)
+
+The eval agent's gate on the S2R STRICT set still FAILED on near-duplicates only: 9 train-versus-eval pairs at Jaccard 0.7088 to 0.7528 (report sha256 `cd9f3aac180812fc472852bc86826a755a686525a1e69c9970b0cdad6db35c6a`). All other checks passed, item-hash audit 0 hits. Cause: my merge shingled state plus instructions with a different normalisation; the gate shingles the normalised state alone (NFC, casefold, non-word characters to space, whitespace collapsed, character 5-grams). `forensics/repair2.py` merges clusters when either definition gives Jaccard >= 0.7 (66 merges for STRICT, 132 for TRAIN_ONLY). The lineage screen is unchanged (same 1,780 rows, same list hash).
+
+| set | rows | train / eval | manifest sha256 |
+|---|---:|---|---|
+| STRICT (S2R2) | 33,417 | 31,805 / 1,612 | `20c07194c6437251e555b0f83b6c466a351ce610287072cf050305925fab516e` |
+| TRAIN_ONLY (S4R2) | 65,039 | 63,427 / 1,612 | `180fafc6db8e46f36adb1eb6d7db22eef7ad142a5d9945a0a0a5d6187f9c77e7` |
+
+Files: train S2R2 `32ff5a3513ab52dd15af6b0722e5fb78d6a0e16fd0c6581fdac9acebaba85c27`, eval (both) `a24e967ef6349c94336cf6fb7d059faa912fd74f720c31d9d488af49b8198847`, train S4R2 `74c230a81d358f1983197909979d566ae3fa3e701cc939ebe432ac5e1017ef00`. Own checks: 0 cross-split pairs under both definitions, 0 protected hits, 0 clusters in two splits. The independent gate on these files is 未验证 until the eval agent reruns it.
