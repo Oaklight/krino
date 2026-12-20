@@ -44,7 +44,7 @@ def batch(recipe, catalog, rows, quar=()):
 # ---- recipe -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("version", ["v3.0", "v3.1", "v3.2"])
+@pytest.mark.parametrize("version", ["v3.0", "v3.1", "v3.2", "v3.3"])
 def test_recipe_pinned_hash(version):
     want = (ROOT / f"data/v3/recipe.{version}.sha256").read_text().strip()
     assert hashlib.sha256((ROOT / f"data/v3/recipe.{version}.json").read_bytes()).hexdigest() == want
@@ -845,6 +845,18 @@ def test_v32_denylist_covers_v2_pilot_leaks():
         src = {**R.load_json(CATALOG_PATH)["sources"][0], "source_id": sid}
         assert R.benchmark_gate(src, r, {sid: src}), sid
     assert R.quarantine_gate({"source_id": "x", "derived_from": ["canonical_v2"]}, r)  # still quarantined
+
+
+def test_v33_denylist_covers_every_seed_in_the_evidence_map():
+    """The S2R3 tiering error: DROP and QuALITY seeded domains passed as unseeded because the list lacked them."""
+    ev = R.load_json(ROOT / "data/v3/evidence/license_evidence.v2_salvage.json")
+    seeds = set(ev["verdicts"]["seeded_synthetic_domains"]["domain_to_seed"].values())
+    r33 = R.load_recipe(ROOT / "data/v3/recipe.v3.3.json")
+    r32 = R.load_recipe(ROOT / "data/v3/recipe.v3.2.json")
+    deny33 = {R._norm_family(x) for x in r33["benchmark_exclusion"]["denylist_families"]}
+    deny32 = {R._norm_family(x) for x in r32["benchmark_exclusion"]["denylist_families"]}
+    assert [s for s in seeds if not R._hits_denylist(s, deny33)] == []
+    assert sorted(s for s in seeds if not R._hits_denylist(s, deny32)) == ["drop", "quality"]  # the gap v3.3 closes
 
 
 def test_license_evidence_file_is_complete():
