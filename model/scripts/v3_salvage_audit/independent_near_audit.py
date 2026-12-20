@@ -13,13 +13,18 @@ CONFIG_JSON keys:
     cases: list of {name, train, others: {label: path}}  (jsonl paths)
     r1: train, eval, parent_train, parent_eval, heldout_ids_json, refs_dir
     seal: dir, file
+    within_train: list of {name, train}  (optional; near pairs inside one train file)
+    workers (default 8)
     threshold (default 0.7), shingle_chars (default 5)
 """
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
+import math
+import multiprocessing as mp
 import re
 import sys
 import unicodedata
@@ -74,16 +79,21 @@ def pairs(
     train: dict[str, str], other: dict[str, str], thr: float, n: int
 ) -> tuple[list, list]:
     exact = [(train[s], other[s]) for s in other if s in train]
-    tsh = {s: shingles(s, n) for s in train}
+    tsh = sorted(
+        ((len(sh), s, sh) for s, sh in ((s, shingles(s, n)) for s in train)),
+        key=lambda x: x[0],
+    )
+    lens = [x[0] for x in tsh]
     near = []
     for s, oid in other.items():
-        if s in train:
-            continue
         a = shingles(s, n)
-        for t, b in tsh.items():
-            la, lb = len(a), len(b)
-            if min(la, lb) < thr * max(la, lb):
-                continue
+        la = len(a)
+        # Jaccard >= thr needs thr * la <= lb <= la / thr
+        lo = bisect.bisect_left(lens, math.ceil(thr * la - 1e-9))
+        hi = bisect.bisect_right(lens, math.floor(la / thr + 1e-9))
+        for lb, t, b in tsh[lo:hi]:
+            if t == s:
+                continue  # the equal pair is an exact pair, not a near pair
             inter = len(a & b)
             union = la + lb - inter
             j = inter / union if union else 0.0
@@ -121,6 +131,75 @@ def run_case(case: dict, thr: float, n: int) -> dict:
     res["near_total"] = sum(v["near_pairs"] for v in res["others"].values())
     res["result"] = "PASS" if not (res["exact_total"] or res["near_total"]) else "FAIL"
     return res
+
+
+_WT: dict = {}
+
+
+def _wt_chunk(rng: tuple[int, int]) -> list[tuple[int, int, float]]:
+    order, sets, thr = _WT["order"], _WT["sets"], _WT["thr"]
+    out = []
+    for ii in range(*rng):
+        a = sets[order[ii]]
+        la = len(a)
+        for jj in range(ii + 1, len(order)):
+            b = sets[order[jj]]
+            lb = len(b)
+            if la < thr * lb:
+                break
+            inter = len(a & b)
+            union = la + lb - inter
+            if union and inter / union >= thr:
+                out.append((order[ii], order[jj], round(inter / union, 4)))
+    return out
+
+
+def within_train(case: dict, thr: float, n: int, workers: int) -> dict:
+    """Near pairs among distinct train states; splits same-cluster from cross-cluster."""
+    rows = read_jsonl(case["train"])
+    states: dict[str, int] = {}
+    info: list[dict] = []
+    for r in rows:
+        k = norm(state_of(r))
+        if k not in states:
+            states[k] = len(info)
+            info.append(
+                {"id": row_key(r), "clusters": set(), "family": r.get("source_family")}
+            )
+        info[states[k]]["clusters"].add(r.get("cluster_id"))
+    keys = list(states)
+    sets = [shingles(k, n) for k in keys]
+    order = sorted(range(len(keys)), key=lambda i: len(sets[i]))
+    _WT.update(order=order, sets=sets, thr=thr)
+    step = max(1, len(order) // (workers * 16))
+    chunks = [(i, min(i + step, len(order))) for i in range(0, len(order), step)]
+    with mp.get_context("fork").Pool(workers) as pool:
+        found = [x for part in pool.map(_wt_chunk, chunks) for x in part]
+    same = cross = 0
+    fam: Counter = Counter()
+    cross_ex = []
+    for i, j, jac in found:
+        if info[i]["clusters"] & info[j]["clusters"]:
+            same += 1
+        else:
+            cross += 1
+            fam[tuple(sorted((str(info[i]["family"]), str(info[j]["family"]))))] += 1
+            if len(cross_ex) < 5:
+                cross_ex.append((info[i]["id"], info[j]["id"], jac))
+    return {
+        "name": case["name"],
+        "train_path": case["train"],
+        "train_sha256": sha256_file(case["train"]),
+        "train_rows": len(rows),
+        "distinct_states": len(keys),
+        "near_pairs_total": len(found),
+        "near_pairs_same_cluster": same,
+        "near_pairs_cross_cluster": cross,
+        "cross_cluster_family_pairs_top": [
+            [list(k), v] for k, v in fam.most_common(10)
+        ],
+        "cross_cluster_examples": cross_ex,
+    }
 
 
 def r1_audit(cfg: dict) -> dict:
@@ -219,6 +298,10 @@ def main(argv: list[str]) -> int:
         "threshold": thr,
         "shingle_chars": n,
         "cases": [run_case(c, thr, n) for c in cfg["cases"]],
+        "within_train": [
+            within_train(c, thr, n, int(cfg.get("workers", 8)))
+            for c in cfg.get("within_train", [])
+        ],
         "r1": r1_audit(cfg["r1"]),
         "seal": seal_audit(cfg["seal"]),
     }
