@@ -51,15 +51,25 @@ def _verify_leakage_report(manifest: dict[str, Any]) -> None:
     if bad:
         raise RowsRefused(f"leakage checks not pass: {bad}")
     binding = rep.get("binding", {})
-    if not (binding.get("registry_sha256") and binding.get("dev_set_sha256")):
-        raise RowsRefused("leakage_report binding lacks registry_sha256/dev_set_sha256")
-    if not rep.get("train_batch_content_sha256"):
-        raise RowsRefused("leakage_report does not name the train batch content hash")
+    registry_bound = bool(binding.get("registry_sha256") and binding.get("dev_set_sha256")
+                          and rep.get("train_batch_content_sha256"))
+    expected: dict[str, str] = {}
+    if not registry_bound:
+        # No batch-registry document exists yet: bind on the producer file hashes instead.
+        for key, mkey in (("train_file_sha256", "train_sha256"), ("dev_file_sha256", "dev_sha256")):
+            if not manifest.get(mkey):
+                raise RowsRefused(f"leakage_report is not registry-bound and manifest lacks {mkey}")
+            expected[key] = manifest[mkey]
+        if not binding.get("protected_item_hashes_sha256"):
+            raise RowsRefused("leakage_report does not bind the protected hash list")
     try:
         from model.evaluation.v3_batch.leakage_gate import verify_report
     except ImportError as exc:
         raise RowsRefused("leakage verifier (v3_batch.leakage_gate) is not available; refusing") from exc
-    verify_report(rep)
+    # verify_report RETURNS the problems; an empty list is the only acceptable answer.
+    problems = verify_report(rep, expected or None)
+    if problems:
+        raise RowsRefused(f"leakage_report does not verify: {problems}")
 
 
 def load_rows(rows_path: str | Path, manifest_path: str | Path, smoke: bool = False) -> dict[str, Any]:

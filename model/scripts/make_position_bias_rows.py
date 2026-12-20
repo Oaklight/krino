@@ -34,6 +34,7 @@ def main() -> int:
     p.add_argument("--train", required=True)
     p.add_argument("--dev")
     p.add_argument("--out", required=True)
+    p.add_argument("--gate-report", help="independent leakage report JSON; embedded and flips the manifest to PASS")
     p.add_argument("--batch-manifest", help="producer BATCH_MANIFEST.json; its sha and reported gate are recorded")
     a = p.parse_args()
     rows = flatten(Path(a.train), "train")
@@ -59,6 +60,13 @@ def main() -> int:
                     "reported_gate_result": ev.get("gate_result"),
                     "reported_gate_report_sha256": ev.get("gate_mixed_report_sha256"),
                     "note": "gate report not embedded: leakage_gate stays UNVERIFIED until it is"})
+        (out / "manifest.json").write_text(json.dumps(man, indent=1))
+    if a.gate_report:
+        man = json.loads((out / "manifest.json").read_text())
+        rep = json.loads(Path(a.gate_report).read_text())
+        man.update({"leakage_report": rep, "leakage_gate": rep.get("result"),
+                    "gate_report_file_sha256": hashlib.sha256(Path(a.gate_report).read_bytes()).hexdigest()})
+        man.pop("note", None)
         (out / "manifest.json").write_text(json.dumps(man, indent=1))
     print(len(rows), len(dev))
     return 0

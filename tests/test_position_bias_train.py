@@ -29,8 +29,7 @@ def _write(tmp_path, rows, **manifest):
 def _report(**over):
     rep = {"schema": "krino.v3.leakage_gate/1", "result": "PASS",
            "checks": {c: {"status": "pass"} for c in pbd.REQUIRED_CHECKS},
-           "binding": {"registry_sha256": "a", "dev_set_sha256": "b"},
-           "train_batch_content_sha256": "c"}
+           "binding": {"train_file_sha256": "T", "dev_file_sha256": "D", "protected_item_hashes_sha256": "P"}}
     rep.update(over)
     return rep
 
@@ -46,8 +45,8 @@ def _install_verifier(monkeypatch, fn):
 
 
 def test_pass_manifest_loads(tmp_path, monkeypatch):
-    _install_verifier(monkeypatch, lambda rep: None)
-    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())
+    _install_verifier(monkeypatch, lambda rep, exp=None: [])
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report(), train_sha256="T", dev_sha256="D")
     out = pbd.load_rows(rp, mp)
     assert len(out["rows"]) == 40 and out["smoke"] is False
 
@@ -64,18 +63,32 @@ def test_failed_check_or_missing_verifier_refused(tmp_path, monkeypatch):
     rp, mp = _write(tmp_path, _rows(), leakage_report=bad)
     with pytest.raises(pbd.RowsRefused, match="near_duplicate"):
         pbd.load_rows(rp, mp)
-    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report(), train_sha256="T", dev_sha256="D")
     with pytest.raises(pbd.RowsRefused, match="verifier"):
         pbd.load_rows(rp, mp)  # verifier module not importable here: fail closed
 
 
-def test_verifier_rejection_propagates(tmp_path, monkeypatch):
-    def boom(rep):
-        raise ValueError("recomputed verdict is FAIL")
+def test_verifier_problem_list_is_enforced(tmp_path, monkeypatch):
+    """verify_report returns problems rather than raising: a non-empty list must refuse."""
+    _install_verifier(monkeypatch, lambda rep, exp=None: ["report_sha256 does not match"])
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report(), train_sha256="T", dev_sha256="D")
+    with pytest.raises(pbd.RowsRefused, match="does not verify"):
+        pbd.load_rows(rp, mp)
 
-    _install_verifier(monkeypatch, boom)
-    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())
-    with pytest.raises(ValueError, match="FAIL"):
+
+def test_file_binding_is_passed_to_the_verifier(tmp_path, monkeypatch):
+    seen = {}
+
+    def spy(rep, exp=None):
+        seen["exp"] = exp
+        return []
+
+    _install_verifier(monkeypatch, spy)
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report(), train_sha256="T", dev_sha256="D")
+    pbd.load_rows(rp, mp)
+    assert seen["exp"] == {"train_file_sha256": "T", "dev_file_sha256": "D"}
+    rp, mp = _write(tmp_path, _rows(), leakage_report=_report())  # manifest lacks file hashes
+    with pytest.raises(pbd.RowsRefused, match="train_sha256"):
         pbd.load_rows(rp, mp)
 
 
