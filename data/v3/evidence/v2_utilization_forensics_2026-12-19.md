@@ -84,3 +84,20 @@ Independent re-screen of the kept rows through `ReferenceIndex` (six independent
 3. Whether the exploratory tier may exist at all, and a waiver of the benchmark-family floor for it.
 4. Whether abstention_eval stays protected by cluster (S1 to S4) or is released (S5, instrument contaminated).
 5. Fractional scores and execution-provenance labels.
+
+## 12. Independent gate result and repair (supersedes the S2 and S4 files in section 10)
+
+The eval agent's leakage gate FAILED the first STRICT set (S2, 35,197 rows). With only the independent references plus ingest's protected hashes it passed provenance, split disjointness, exact overlap, JevBench, STS-B and protected hashes (0 item hits), and failed near-duplicate: 27 train-versus-eval pairs at character 5-gram Jaccard >= 0.7, across different groups that the cluster split had separated (report sha256 `e72bd4d117b4704acef9d88162b215559faba7cf640395fd3f942b9a9ffbf3fa`). With the V2-derived pools added as informational references it found 85 exact pairs (80 label conflicts) and 168 near-duplicate pairs (report sha256 `71f82d29bc13204e51c51cd4c6f54343abeb37a088f2c446614e78a29a7c8ec7`). The exact pairs are synthetic rows whose state equals a ContractNLI row: the seed map labels those domains as unseeded, so the family and seed screens could not see it. My earlier "0 hits" check covered only references and hashes, not train-versus-eval near-duplicates, so it could not catch this.
+
+Repair (`forensics/repair.py`), new files only:
+
+1. Lineage screen of strict-tier rows, independent of the seed map: state text equal to, or at least 50% 8-gram covered by, any non-synthetic V2 row is dropped. 1,780 of 35,197 rows dropped (666 exact state matches). List: `dropped.lineage_screen.jsonl`, sha256 `852cbabb38af6ce86f9420d66ac6d3990e56e67d114db1963fe59237539190c3`.
+2. Clusters are merged before the split when any two rows have character 5-gram Jaccard >= 0.7 (60 merges for STRICT, 119 for TRAIN_ONLY). Pairs between 0.6 and 0.7 are not merged (32,283 and 63,657 pairs); they are a known residual.
+3. Split by merged cluster, same seed and fraction; a merged cluster with an exploratory row goes whole to train.
+
+| set | rows | train / eval | manifest sha256 |
+|---|---:|---|---|
+| STRICT (S2R) | 33,417 | 31,784 / 1,633 | `6b7ac60fe2a176135428b0f369c43d2fa662fe81b393a772903d47978ba294f4` |
+| TRAIN_ONLY (S4R) | 65,039 | 63,406 / 1,633 | `e564782e0c6646dd8503a33c5e89d0e137a39685872fc11d7d8510efdf021d13` |
+
+Files: train S2R `1f6b72f777fa3664c85e23aaa7fc319ed15f922509f808065047012b57554c8d`, eval (both sets) `75e4971f94a171305209e8f361bb8c6066726292a2e7ccf51311e7caf60cbaa8`, train S4R `477852d35226f4d502e1e262350b9f6c65e3573fe2bc6e12bac6de8d3774c6d9`. Own checks on the repaired sets: 0 cross-split pairs >= 0.7 (same candidate generator as the merge, so not independent), 0 hits against the six independent references and ingest's hash list, no cluster in two splits. 已验证 for those checks; the independent gate on the repaired files is 未验证 until the eval agent reruns it. The TRAIN_ONLY seed-family rows still carry verbatim benchmark text by design.
