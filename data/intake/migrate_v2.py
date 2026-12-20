@@ -43,6 +43,22 @@ ROOT = Path(__file__).resolve().parents[2]
 STRICT_BUILD = "exclude_restrictive_and_unresolved"
 EVAL_REFERENCE_GROUPS = frozenset({"openjev_authored144"})
 PROFILES = ("strict", "train_only")
+SPLIT_TOKENS = ("validation", "val", "dev", "test")
+PUBLIC_TRAIN_TOKENS = frozenset({"train", "auxiliary_train"})
+
+
+def split_token(row_id: str) -> str | None:
+    """The public-split token a V2 id carries, if any (``auxiliary_train``, ``train``, ``validation``, ``val``, ``dev``, ``test``)."""
+    norm = row_id.lower().replace("_", "-")
+    if "auxiliary-train" in norm:
+        return "auxiliary_train"
+    toks = set(norm.split("-"))
+    if "train" in toks:
+        return "train"
+    for t in SPLIT_TOKENS:
+        if t in toks:
+            return t
+    return None
 # Families whose rows are the project's own evaluation or typed-decision benchmark: never train-only.
 PROTECTED_EVAL_FAMILIES = frozenset({"jevbench", "typed_decisions"})
 SOURCE_KIND_BY_GROUP = {"project": "synthetic_derived", "typed_decisions": "verified_label_set"}
@@ -140,6 +156,10 @@ def policy_causes(item: dict[str, Any], group: str, heldout: set[str], licences:
             out.append("eval_family_protected:" + ",".join(sorted(fams | {group})))
         if item.get("source") == "synthetic":
             out.append("generator_terms_unresolved")  # the registry's own verdict file: _generator_terms unresolved
+        elif fams and split_token(item["id"]) not in PUBLIC_TRAIN_TOKENS:
+            # V2's legacy ``split`` is a per-source assignment (a V2 root cause); a benchmark row is train-only
+            # only if its id carries a public train token. Absence of proof is not a pass.
+            out.append("public_split_unproven")
     entry = licences["groups"].get(group)
     if entry is None:
         out.append("licence_unclassified")

@@ -28,10 +28,11 @@ def score(rid, src, state, label, kind):
 
 def v2_rows():
     return [
+        ch("mmlu-unproven-split-13", "mmlu", "Depot thirteen holds nine crates and needs restock plan 1313."),  # no public train token in the id
         ch("mmlu-train-1", "mmlu", "Depot one holds nine crates and needs restock plan 1701."),
         ch("mmlu-train-2", "mmlu", "Depot two holds forty crates and needs restock plan 2802."),
-        noul("mmlu-noul-3", "mmlu", "Ticket three reports a duplicate charge on invoice 3903.", label="true"),
-        score("mmlu-score-4", "mmlu", "Customer four asks politely for a refund of order 4404.", "3", "level"),
+        noul("mmlu-train-noul-3", "mmlu", "Ticket three reports a duplicate charge on invoice 3903.", label="true"),
+        score("mmlu-train-score-4", "mmlu", "Customer four asks politely for a refund of order 4404.", "3", "level"),
         ch("arc-arc-easy-train-5", "arc", "Depot five holds ten crates and needs restock plan 5505."),  # CC BY-SA: conditional
         ch("synthetic-resource_management-0006-base", "synthetic", "Depot six holds crates and needs restock plan 6606."),  # generator terms unresolved
         ch("synthetic-arc-0007-base", "synthetic", "Depot seven holds crates and needs restock plan 7707."),  # seeded by a benchmark and generated
@@ -68,6 +69,7 @@ def test_train_only_admits_tagged_benchmark_rows_and_holds_back_the_rest(tmp_pat
     assert rej["licence_conditional"] == {"choice": 1}  # arc is CC BY-SA: conditional, never permissive
     assert rej["generator_terms_unresolved"] == {"choice": 2}  # synthetic rows, seeded or not
     assert rej["eval_family_protected"] == {"noul": 1} and rej["eval_reference_source"] == {"noul": 1}
+    assert rej["public_split_unproven"] == {"choice": 1}  # legacy split == train is V2's own assignment, not proof
     assert m["output_tier"] == "train_only_exploratory" and m["retained_toward_target"] == {"choice": 0, "noul": 0, "score": 0}
     meta = [json.loads(x) for x in (out / "train_only_exploratory" / "meta.jsonl").read_text().splitlines()]
     assert meta and all(x["benchmark_derived"] and x["source_kind"] == "benchmark_derivative" and x["usage"] == "train_only_exploratory" for x in meta)
@@ -86,10 +88,10 @@ def test_label_repair_is_the_corpus_contract_coercion_and_recorded(tmp_path):
     d = out / "train_only_exploratory"
     rows = {json.loads(x)["id"]: json.loads(x) for x in (d / "rows.jsonl").read_text().splitlines()}
     meta = {json.loads(x)["migration"]["v2_id"]: json.loads(x) for x in (d / "meta.jsonl").read_text().splitlines()}
-    n = rows[meta["mmlu-noul-3"]["id"]]
-    s = rows[meta["mmlu-score-4"]["id"]]
+    n = rows[meta["mmlu-train-noul-3"]["id"]]
+    s = rows[meta["mmlu-train-score-4"]["id"]]
     assert n["label"] is True and isinstance(s["label"], int) and s["label"] == 3
-    assert meta["mmlu-noul-3"]["migration"]["label_repair"] == {"from": "true", "to": True}
+    assert meta["mmlu-train-noul-3"]["migration"]["label_repair"] == {"from": "true", "to": True}
     assert meta["mmlu-train-1"]["migration"]["label_repair"] is None
 
 
@@ -155,3 +157,18 @@ def test_forensics_reports_every_cause_sole_causes_and_per_reference_attribution
     lines = [json.loads(x) for x in (tmp_path / "fx" / "forensic_causes.jsonl").read_text().splitlines()]
     assert len(lines) == rep["rows"] and all("strict_causes" in x and "train_only_causes" in x for x in lines)
     assert rep["train_only"]["eligible_by_task"]["choice"] >= 1
+
+
+def test_reconcile_names_lineage_rows_and_group_verdicts(tmp_path):
+    from data.intake import forensics
+
+    p, _ = write(tmp_path)
+    derived = ref_file(tmp_path, "abs.jsonl", PHRASE)
+    forensics.run(p, tmp_path / "fx", reference_files=[(derived, "v2_derived")], heldout_ids=set(), verdicts_path=tmp_path / "none.json")
+    cand = tmp_path / "cand.jsonl"
+    cand.write_text("".join(json.dumps({"old_id": i}) + "\n" for i in ("mmlu-train-1", "arc-arc-easy-train-5", "synthetic-arc-0007-base", "nope")))
+    rep = forensics.reconcile(tmp_path / "fx" / "forensic_causes.jsonl", {"c": [cand]}, tmp_path / "rc", verdicts_path=tmp_path / "none.json")["sets"]["c"]
+    assert rep["rows"] == 4 and rep["missing_in_cause_table"] == 1 and rep["rows_with_benchmark_lineage"] == 3
+    assert rep["by_licence_group"]["arc"]["verdict"] == "conditional"  # share-alike is not permissive
+    ex = [json.loads(x) for x in (tmp_path / "rc" / "lineage_exclusions.c.jsonl").read_text().splitlines()]
+    assert {e["old_id"] for e in ex} == {"mmlu-train-1", "arc-arc-easy-train-5", "synthetic-arc-0007-base"}

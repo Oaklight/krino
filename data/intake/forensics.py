@@ -19,23 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from .leakage import BLOCKING_RULES, GRAM_FAIL, ReferenceIndex, attribute, decide
-from .migrate_v2 import _licence_group, load_licence_manifest, policy_causes, repaired_label
+from .migrate_v2 import _licence_group, load_licence_manifest, policy_causes, repaired_label, split_token
 from .normalize import norm_sha256, normalise_text
 from .quality import screen, sentinel_screen
 
 PROFILES = ("strict", "train_only")
-SPLIT_TOKENS = ("auxiliary_train", "train", "validation", "val", "dev", "test")
-
-
-def split_token(row_id: str) -> str | None:
-    """The public-split token an id carries, if any. Recorded so the benchmark-family cause does not hide it."""
-    toks = set(row_id.lower().replace("_", "-").split("-"))
-    if "auxiliary-train" in row_id.lower().replace("_", "-"):
-        return "auxiliary_train"
-    for t in SPLIT_TOKENS[1:]:
-        if t in toks:
-            return t
-    return None
 
 
 def _head(cause: str) -> str:
@@ -249,4 +237,72 @@ def run(
             fh.write(json.dumps({"old_id": iid, "source": rec["source"], "licence_group": rec["group"], "task": rec["task"], "legacy_split": rec["legacy_split"], "id_split_token": rec["id_split_token"],
                                  "strict_causes": all_causes(rec, "strict"), "train_only_causes": all_causes(rec, "train_only"), "leak": rec["leak"]}, sort_keys=True) + "\n")
     (out_dir / "forensic_report.json").write_text(json.dumps(report, indent=1, sort_keys=True, default=str))
+    return report
+
+
+LINEAGE_CAUSES = ("benchmark_family", "eval_family_protected", "eval_reference_source")
+
+
+def reconcile(causes_jsonl: Path, sets: dict[str, list[Path]], out_dir: Path, verdicts_path: Path | None = None) -> dict[str, Any]:
+    """Join another run's candidate sets (rows with ``old_id``) to the per-row cause table.
+
+    For every set: rows per licence group with the group's verdict and evidence, the first/any/sole
+    cause matrix under both profiles, and the rows whose benchmark lineage (a seed benchmark, a family
+    token or an eval-reference source) puts them outside a lineage-clean tier. The exclusion list is
+    written per set; nothing in any set file is modified.
+    """
+    licences = load_licence_manifest(None, verdicts_path)
+    causes: dict[str, dict[str, Any]] = {}
+    for line in Path(causes_jsonl).read_text().splitlines():
+        r = json.loads(line)
+        causes[r["old_id"]] = r
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report: dict[str, Any] = {"schema": "krino-v3-reconcile/v1", "causes_rows": len(causes), "sets": {}}
+    for name, files in sets.items():
+        ids: list[str] = []
+        for f in files:
+            for line in Path(f).read_text().splitlines():
+                if line.strip():
+                    ids.append(json.loads(line)["old_id"])
+        missing = [i for i in ids if i not in causes]
+        first: dict[str, Counter] = {p: Counter() for p in PROFILES}
+        anyc: dict[str, Counter] = {p: Counter() for p in PROFILES}
+        sole: dict[str, Counter] = {p: Counter() for p in PROFILES}
+        groups: Counter = Counter()
+        syn_groups: Counter = Counter()
+        excl: list[dict[str, Any]] = []
+        for i in ids:
+            c = causes.get(i)
+            if not c:
+                continue
+            groups[c["licence_group"]] += 1
+            if c["source"] == "synthetic":
+                syn_groups[c["licence_group"]] += 1
+            for p in PROFILES:
+                cs = c[f"{p}_causes"]
+                first[p][_head(cs[0]) if cs else "ELIGIBLE"] += 1
+                for h in {_head(x) for x in cs}:
+                    anyc[p][h] += 1
+                if cs and len({_head(x) for x in cs}) == 1:
+                    sole[p][_head(cs[0])] += 1
+            lin = [x for x in c["strict_causes"] + c["train_only_causes"] if _head(x) in LINEAGE_CAUSES]
+            if lin:
+                excl.append({"old_id": i, "licence_group": c["licence_group"], "source": c["source"], "lineage_causes": sorted(set(lin))})
+        table = {}
+        for g, n in groups.most_common():
+            e = licences["groups"].get(g) or {}
+            table[g] = {"rows": n, "synthetic_rows": syn_groups.get(g, 0), "verdict": e.get("verdict"), "stage_for_owner": bool(e.get("stage_for_owner")), "evidence": e.get("note")}
+        with open(out_dir / f"lineage_exclusions.{name}.jsonl", "w") as fh:
+            for x in excl:
+                fh.write(json.dumps(x, sort_keys=True) + "\n")
+        report["sets"][name] = {
+            "rows": len(ids), "duplicate_ids": len(ids) - len(set(ids)), "missing_in_cause_table": len(missing),
+            "by_licence_group": table,
+            "first_cause": {p: dict(first[p].most_common()) for p in PROFILES},
+            "any_cause": {p: dict(anyc[p].most_common()) for p in PROFILES},
+            "sole_cause": {p: dict(sole[p].most_common()) for p in PROFILES},
+            "rows_with_benchmark_lineage": len(excl),
+            "rows_without_benchmark_lineage": len(ids) - len(excl) - len(missing),
+        }
+    (out_dir / "reconciliation.json").write_text(json.dumps(report, indent=1, sort_keys=True))
     return report

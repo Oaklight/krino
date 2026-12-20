@@ -46,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     fo.add_argument("--reference-v2-derived", type=Path, action="append", default=[])
     fo.add_argument("--heldout-ids", type=Path)
     fo.add_argument("--other-ledger", type=Path, help="another run's ledger.jsonl (old_id, reason) for a first-match cross-tab")
+    rc = sub.add_parser("reconcile", help="join candidate sets (rows with old_id) to a forensic cause table; writes lineage exclusions")
+    rc.add_argument("--causes", type=Path, required=True, help="forensic_causes.jsonl from the forensics command")
+    rc.add_argument("--set", action="append", default=[], metavar="NAME=FILE[,FILE]", help="candidate set, repeatable")
+    rc.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
 
     if args.cmd == "audit":
@@ -63,6 +67,16 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(report.render(m))
         return 0 if m["gates_passed"] else 1
+    if args.cmd == "reconcile":
+        from .forensics import reconcile
+
+        sets = {}
+        for spec in args.set:
+            name, _, files = spec.partition("=")
+            sets[name] = [Path(f) for f in files.split(",") if f]
+        rep = reconcile(args.causes, sets, args.out)
+        print(json.dumps({n: {k: v[k] for k in ("rows", "rows_with_benchmark_lineage", "rows_without_benchmark_lineage", "missing_in_cause_table")} for n, v in rep["sets"].items()}, indent=1))
+        return 0
     if args.cmd == "forensics":
         from .forensics import run as run_forensics
 
