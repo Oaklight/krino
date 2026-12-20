@@ -62,7 +62,7 @@ for pool, split, rs in (("train", "train", train), ("eval", "eval", wh)):
                 split=split,
                 cluster_id=r["cluster_id"],
                 source_id=str(r["source"]),
-                source_family=str(r["source"]),
+                source_family=str(r.get("source_family") or r["source"]),
                 origin_split=str(r.get("legacy_split") or ""),
                 label=r["label"],
                 text=r["state"],
