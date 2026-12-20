@@ -248,3 +248,32 @@ Enumerate all orders for K<=4; K=2 via nested subsets; rerun K=64/128/255/256 at
 5. The chain and marker primacy gaps are negative: gold is less often ranked first when it is displayed first. Reading that as a position effect is `未确认`; with 4 base options and easy distractors it may also reflect the training mix.
 
 **Not established.** Nothing here supports a K=256 GO or STOP verdict for any trained arm: the data are four-option items with easy distractors, 200 steps, one seed, and the manifest is unverified. A real run needs a larger batch that passes the independent leakage gate, 2+ seeds, an fp32 cand_tree rerun, and the content-null prior decomposition.
+
+## 10. Trained arms on the leakage-gated V3 choice rows, two seeds (small-n)
+
+**Status:** `已完成` for 4 arms x 2 seeds x K=8/32/64/256. Data: the 435 four-option choice rows of production's `train.independently_gated.jsonl` plus 13 dev choice rows (flat rows digest `d1244b21de4ce93e…`). Eval's V3-only leakage report (`report_sha256 b67f9e6a…`, file sha `8661408b…`) verifies against these files with eval's `verify_report` (`已验证` locally, bound on `train_file_sha256` and `dev_file_sha256`; a tampered copy is refused). The runs themselves started under a `--smoke` manifest, so the run JSONs say `smoke: true`; the rows digest is the same one later verified. **Scope of the pass: leakage only.** Generator terms and licences are unconfirmed, and the test split shares the producer's generators and templates (so "leakage-gated, producer-shared-source"). Code `d309efd` for training; loader fixes in `c4127d8`. Artifacts: `results/position_bias/trained_gated_v3/s{42,43}/<arm>/`.
+
+**Setup.** As section 9 (LoRA rank 16 on the last 8 blocks, 200 steps, symmetric CE + 0.5 JS, same plan per seed). Gate: n=100 items per cell drawn from a cluster-disjoint 139-row holdout plus the 13 dev rows, bf16, native control on the same items. Seeds 42 and 43 differ in plan and LoRA init.
+
+| arm | K | acc s42 / s43 | native acc | top-1 flip s42 / s43 | slot TV s42 / s43 | hard gates failed |
+|---|---|---|---|---|---|---|
+| cand_tree | 8 | .204 / .209 | .40 | .14 / .16 | .035 / .038 | 2 / 3 |
+| cand_tree | 32 | .211 / .201 | .37 | .22 / .16 | .054 / .059 | 3 / 2 |
+| cand_tree | 64 | .223 / .228 | .38 | .18 / .18 | .051 / .059 | 2 / 2 |
+| cand_tree | 256 | .223 / .274 | .33 | .27 / .26 | .071 / .071 | 2 / 1 |
+| panel2 | 8 | .343 / .348 | .39 | .55 / .54 | .12 / .11 | 4 / 5 |
+| panel2 | 32 | .284 / .281 | .37 | .66 / .68 | .09 / .08 | 4 / 4 |
+| panel2 | 64 | .191 / .199 | .36 | .84 / .84 | .19 / .18 | 6 / 7 |
+| panel2 | 256 | .093 / .086 | .34 | .96 / .97 | .73 / .72 | 8 / 8 |
+| chain | 8 / 32 / 64 / 256 | .236 / .242 / .239 / .190 (s42) | .41 / .39 / .37 / .35 | .73 / .69 / .75 / .82 | .17 / .15 / .14 / .18 | 7 each |
+| marker_causal | 8 / 32 / 64 / 256 | .329 / .296 / .267 / .281 (s42) | .40 / .39 / .37 / .34 | .63 / .60 / .60 / .60 | .09 / .10 / .08 / .14 | 2 to 6 |
+
+(Seed 43 for chain and marker_causal agrees with seed 42 to within about .03 accuracy and .06 flip; see the artifact files.)
+
+**Readings.**
+1. The two seeds agree closely, so the section 9 picture is not a one-seed accident: causal arms (panel2, chain, marker) stay at flip 0.55-0.97 at every K, far above the 0.10 gate; panel2 collapses at K=256 (acc about .09, slot TV .72).
+2. cand_tree has the flattest slots (TV below .08) and the lowest flip (0.14-0.27), but it fails G1 at every K and its flip grows with K. Its fp32 equivariance was shown for the frozen model (note 317 section 8), not for these adapters (`未验证`); a bf16 near-tie origin for the remaining flip is a hypothesis.
+3. No trained arm reaches native accuracy at any K (native .33-.41 on the same items). cand_tree at K=256 (.22-.27 vs native .33) is closest in relative terms.
+4. These are n=100 cells on four-option items with easy distractors; they support no K=256 GO or STOP verdict and no ranking between arms beyond "causal arms flip heavily, cand_tree much less".
+
+**Still open.** Independent dev pool (none exists), fp32 rerun of the cand_tree adapters, seed 44, longer training, harder and longer distractors, the content-null prior decomposition, and a non-synthetic K>=8 training batch from the intake pipeline.
