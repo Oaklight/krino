@@ -1,6 +1,6 @@
 # 334 — RQ3 learning-strategy full study: Marker vs Panel-2 × frozen_head / joint / LoRA (900 steps, seeds 42 and 43)
 
-Status: `进行中` (launched 2026-12-21 20:55 UTC). Exploratory only: V2-derived training/evaluation rows, not an independent benchmark, not V3 input, not calibrated and not confirmatory. The V2 leakage gate FAIL remains recorded.
+Status: `已完成` (exploratory run finished 2026-12-21 21:35 UTC; both seeds pass the run-completeness gate). Exploratory only: V2-derived training/evaluation rows, not an independent benchmark, not V3 input, not calibrated and not confirmatory. The V2 leakage gate FAIL remains recorded.
 
 ## Design (from research/323, pre-registered at `842e419`)
 
@@ -32,6 +32,51 @@ Hypotheses H-LS1 to H-LS5, metrics (choice accuracy and flip, noul accuracy, sco
 - Code caveats carried from the calibration-gate review of `981ccdd`: residuals R3, R5, R9 and R10 (see research/332–333) remain open on the calibration gate; they concern calibration/eval-gate semantics, not the learning-strategy trainer, and this run does not claim calibration readiness.
 - Peak memory and training wall time differ between strategies by design (frozen_head does not back-propagate through the backbone); reported, not hidden.
 
-## Results
+## Results (all 12 runs, 900 steps, seeds 42 and 43, 3,000 eval items)
 
-`未开始` — to be appended when the 12 runs finish. Per-item predictions stay on the GPU host; a sanitized summary will be committed with the paired contrasts and pilot-gate-style checks.
+All 12 processes exited with code 0. Each run wrote `train_log.jsonl` (900 steps), `checkpoint.pt` (plus `adapter.pt` for the three LoRA strategies), `eval/predictions.jsonl` (3,000 items) and `eval/summary.json` (`contract_version: krino.output_semantics/1.0`, `n_primary_items` 2,999). Gate per seed: 6/6 arms complete, 900 steps, eval stride 1, no NaN, first-quarter → last-quarter train loss falls in every arm, peak memory 1.71 GiB (< 30). Per-item predictions, checkpoints and logs stay on the GPU host; the sanitized summary is `results/rq3_learning_full_s42_s43.json` (sha256 `8aec43b4b634445138f5af44905d7073419765624aa2e4adb5cca9884e25f4c9`).
+
+| seed | readout | strategy | train loss Q1 → Q4 | acc (pooled top-1) | choice acc | noul acc | score RPS | score level MAE | choice flip | choice ECE | noul ECE | score ECE (levels pooled) |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 42 | Marker | frozen_head | 1.268 → 1.259 | 0.323 | 0.245 | 0.513 | 0.1747 | 1.012 | 0.736 | 0.126 | 0.082 | 0.034 |
+| 42 | Marker | joint | 1.256 → 1.215 | 0.367 | 0.329 | 0.513 | 0.1683 | 0.982 | 0.662 | 0.047 | 0.052 | 0.008 |
+| 42 | Marker | lora | 1.313 → 1.228 | 0.357 | 0.299 | 0.517 | 0.1693 | 0.979 | 0.612 | 0.067 | 0.160 | 0.007 |
+| 42 | Panel-2 | frozen_head | 1.663 → 1.647 | 0.318 | 0.241 | 0.532 | 0.2388 | 1.170 | 0.562 | 0.340 | 0.255 | 0.178 |
+| 42 | Panel-2 | joint | 1.541 → 1.247 | 0.335 | 0.277 | 0.517 | 0.1801 | 1.032 | 0.869 | 0.086 | 0.330 | 0.054 |
+| 42 | Panel-2 | lora | 1.309 → 1.216 | 0.371 | 0.347 | 0.512 | 0.1725 | 0.995 | 0.569 | 0.038 | 0.098 | 0.014 |
+| 43 | Marker | frozen_head | 1.269 → 1.256 | 0.323 | 0.258 | 0.503 | 0.1746 | 1.001 | 0.807 | 0.122 | 0.093 | 0.042 |
+| 43 | Marker | joint | 1.259 → 1.208 | 0.379 | 0.360 | 0.494 | 0.1672 | 0.963 | 0.644 | 0.015 | 0.081 | 0.023 |
+| 43 | Marker | lora | 1.325 → 1.228 | 0.354 | 0.298 | 0.513 | 0.1694 | 0.978 | 0.614 | 0.051 | 0.149 | 0.008 |
+| 43 | Panel-2 | frozen_head | 1.631 → 1.625 | 0.329 | 0.274 | 0.507 | 0.2025 | 1.077 | 0.697 | 0.273 | 0.223 | 0.114 |
+| 43 | Panel-2 | joint | 1.517 → 1.242 | 0.346 | 0.302 | 0.517 | 0.1750 | 1.005 | 0.792 | 0.040 | 0.185 | 0.027 |
+| 43 | Panel-2 | lora | 1.304 → 1.213 | 0.379 | 0.351 | 0.520 | 0.1726 | 0.993 | 0.588 | 0.022 | 0.089 | 0.018 |
+
+Pooled top-1 includes score top-1, which is secondary; score is measured by RPS and expected-level MAE. `train loss Q1 → Q4` differences are small for the two frozen-head control arms (1.268 → 1.259 and 1.663 → 1.647): the linear probe on frozen states has little left to optimise at this learning rate.
+
+Paired item contrasts on pooled canonical correctness (same 3,000 items within a seed; item-bootstrap 95% CI; exact McNemar p):
+
+| seed | readout | contrast | Δ acc (pp) | 95% CI | p |
+|---:|---|---|---:|---|---:|
+| 42 | Marker | joint − frozen_head | +4.4 | [+2.7, +6.1] | 5.1e-7 |
+| 42 | Marker | lora − frozen_head | +3.3 | [+1.1, +5.5] | 0.0030 |
+| 42 | Marker | joint − lora | +1.1 | [−0.9, +3.1] | 0.31 |
+| 42 | Panel-2 | joint − frozen_head | +1.7 | [−0.2, +3.6] | 0.086 |
+| 42 | Panel-2 | lora − frozen_head | +5.3 | [+3.3, +7.0] | 9.1e-8 |
+| 42 | Panel-2 | lora − joint | +3.6 | [+1.9, +5.3] | 8.2e-5 |
+| 43 | Marker | joint − frozen_head | +5.6 | [+3.8, +7.3] | 6.6e-10 |
+| 43 | Marker | lora − frozen_head | +3.1 | [+1.0, +5.3] | 0.0052 |
+| 43 | Marker | joint − lora | +2.5 | [+0.1, +4.7] | 0.039 |
+| 43 | Panel-2 | joint − frozen_head | +1.7 | [−0.4, +3.6] | 0.10 |
+| 43 | Panel-2 | lora − frozen_head | +5.0 | [+3.0, +6.9] | 8.5e-7 |
+| 43 | Panel-2 | lora − joint | +3.3 | [+1.7, +5.0] | 8.8e-5 |
+
+Score RPS direction (lower is better): joint and lora beat frozen_head in both readouts and both seeds (largest: Panel-2 frozen_head 0.2388 → 0.1725 with lora, seed 42). Choice ECE is lower for joint and lora than frozen_head in all four readout-seed cells; noul ECE is not (Marker lora 0.160/0.149 and Panel-2 joint 0.330/0.185 exceed their frozen_head 0.082/0.093 and 0.255/0.223).
+
+Pre-registered hypotheses (rules from research/323; both seeds):
+- **H-LS1 (joint ≥ lora ≥ frozen_head in both readouts):** NOT supported. The ordering fails in both seeds for Marker (joint > lora > frozen_head, adjacent joint−lora CIs include 0 at seed 42) and for Panel-2 (lora > joint > frozen_head). 1 and 2 adjacent CIs exclude 0 at seeds 42 and 43 respectively, short of the rule.
+- **H-LS2 (Panel-2 gains more than Marker):** NOT resolved. Difference-of-differences (best − frozen_head, Panel-2 minus Marker) is +0.87 pp [−1.67, +3.37] at seed 42 and −0.57 pp [−3.20, +2.00] at seed 43; for lora vs frozen_head it is +1.93 pp [−0.97, +4.77] and +1.90 pp [−0.97, +4.73]. All CIs include 0.
+- **H-LS3 (joint has the lowest flip per readout; Panel-2 flip > Marker flip per strategy):** NOT supported. lora has the lowest Marker flip in both seeds (0.612/0.614); Panel-2 flip is not uniformly above Marker (e.g. seed 42 frozen_head 0.562 vs 0.736, lora 0.569 vs 0.612).
+- **H-LS4 (ECE and score RPS lower for joint/lora than frozen_head in both readouts):** part supported: score RPS ordering holds in all four cells and choice ECE ordering in all four; noul ECE ordering fails in Marker (lora) and Panel-2 (joint). Decision rule requires both, so NOT supported as stated.
+- **H-LS5 (score top-1 and RPS rank strategies differently):** observed in only 1 of 4 readout-seed cells (Marker seed 42: top-1 ranks lora > joint > frozen_head while RPS ranks joint < lora < frozen_head); same ranking in the other 3 cells.
+
+Reading (exploratory, V2-derived rows, 2 seeds, 900 steps): adapting beyond a frozen linear head improves pooled top-1 by about +3 to +6 pp over frozen_head in both readouts, and for Panel-2 LoRA-only is the best arm in both seeds (about +5 pp; joint adds less). Marker's best strategy is not consistent (joint seed 43, lora seed 42 within ~1 pp). The pilot's "Panel-2 is helped more by adaptation" pattern does not hold at 900 steps: both readouts gain, and the difference-of-differences CIs include 0. No claim of calibration readiness: these are exploratory numbers on V2-derived data and the calibration gate remains FAIL/REFUSED. No full-study hypothesis is claimed confirmed from one run of each seed.
