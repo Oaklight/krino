@@ -1,0 +1,155 @@
+{
+  "schema": "krino.experiment_index/1",
+  "updated": "2026-12-21",
+  "policy": "No code, artifact or report paths move in this pass. This directory is the modular index layer over code (model/, data/, probing/, scripts/), experiment artifacts (results/, model/experiments/), reports (research/, paper/) and the archive branch (archive/experiments-2026-12-20). Paths in the arrays are repo-relative and verified by tests/test_experiment_index.py.",
+  "families": [
+    {
+      "id": "v2_salvage_forensics",
+      "status": "verified forensic audit; V2 gate FAIL",
+      "reports": [
+        "research/48-near-duplicate-remediation.md",
+        "research/79-v2-license-verdicts.md",
+        "research/81-consolidation-and-experiment-index-2026-12-20.md",
+        "research/v3-research-only-leakage-audit-v1.md",
+        "research/v3-research-only-leakage-audit-v2.md"
+      ],
+      "artifacts": [
+        "data/v3/evidence/v2_utilization_forensics_2026-12-19.md",
+        "data/v3/evidence/s2r4_s4r5_milestone_2026-12-20.md"
+      ],
+      "archive_refs": [
+        "feat/v3-ingestion-audit@4e50fe9",
+        "experiment/v3-lambda10-production@6d748c0"
+      ]
+    },
+    {
+      "id": "zero_shot_baselines",
+      "status": "verified zero-shot reference; not training evidence",
+      "reports": [
+        "research/33-zero-shot-logit-baselines.md",
+        "research/34-jevbench-zero-shot-logit.md",
+        "research/35-jevbench-readout-matrix.md",
+        "research/315-qwen3-0p6b-base-zeroshot.md",
+        "research/324-zero-shot-closeout-2026-12-21.md"
+      ],
+      "artifacts": [
+        "model/experiments/jevbench_judgement_qwen3_0p6b_base.json",
+        "model/experiments/jevbench_continuation_qwen3_0p6b_base.json",
+        "results/jevbench"
+      ],
+      "archive_refs": [
+        "experiment/qwen3-0p6b-base-zeroshot@96d3bf1"
+      ]
+    },
+    {
+      "id": "rq2_architecture_scaling",
+      "status": "exploratory, V2-derived; 321 merged report verified",
+      "reports": [
+        "research/321-rq2-architecture-scaling.md",
+        "research/322-rq2-k-sweep-8-64-128.md"
+      ],
+      "artifacts": [
+        "results/rq2_arch_scaling.json",
+        "results/v2_exploratory",
+        "model/scripts/rq2_merge_scaling.py",
+        "model/scripts/rq2_verify_scaling.py"
+      ],
+      "archive_refs": [
+        "experiment/position-bias-hard-gates@36efeef",
+        "experiment/paired-per-item-probe@cef03af"
+      ]
+    },
+    {
+      "id": "position_bias",
+      "status": "harness verified; trained arms and hard gates exploratory smoke",
+      "reports": [
+        "research/317-position-bias-hard-gate.md",
+        "research/317a-trained-arm-evidence-reconciliation.md",
+        "research/317b-hard-distractor-long-candidate-gates.md"
+      ],
+      "artifacts": [
+        "results/position_bias",
+        "model/evaluation/position_bias_data.py"
+      ],
+      "archive_refs": [
+        "experiment/position-bias-hard-gates@36efeef"
+      ]
+    },
+    {
+      "id": "latency_and_lmhead",
+      "status": "318/319 archived branch evidence; 316 frozen pilot verified; 322 exploratory",
+      "reports": [
+        "research/316-0p6b-lm-head-readout-pilot.md",
+        "research/322-rq2-k-sweep-8-64-128.md",
+        "research/13-throughput-levers.md",
+        "research/14-efficiency.md"
+      ],
+      "artifacts": [
+        "results/lmhead",
+        "results/latency",
+        "results/v2_exploratory/latency_raw.json"
+      ],
+      "archive_refs": [
+        "experiment/latency-length-matrix@8e373fa",
+        "experiment/paired-per-item-probe@cef03af"
+      ]
+    },
+    {
+      "id": "teacher_and_gold",
+      "status": "teacher pilot verified small-n; 2-seed teacher/gold arms exploratory",
+      "reports": [
+        "research/76-jev-vs-drex-teacher-pilot.md",
+        "research/77-drex-deployments-correction-and-pairwise.md"
+      ],
+      "artifacts": [
+        "results/teacher_pilot",
+        "results/teacher_pairwise"
+      ],
+      "archive_refs": [
+        "experiment/teacher-jev-drex-pilot@869b0d7"
+      ]
+    },
+    {
+      "id": "p2_formal_0p6b_lora",
+      "status": "registered, not launched; preflight and non-preregistered smoke verified",
+      "reports": [
+        "research/325-p2-evidence-closeout-2026-12-21.md",
+        "research/68-0p6b-matched-controlled-rerun.md",
+        "research/70-0p6b-stage1-preflight-and-smoke.md",
+        "research/69-fsdp2-full-ft-prototype.md",
+        "research/61-lora-retrospective-audit.md",
+        "research/58-wandb-backend.md"
+      ],
+      "artifacts": [
+        "model/configs/exp_0p6b_matched_lora.json",
+        "research/61-lora-run-matrix.json",
+        "model/scripts/matched_rerun.py"
+      ],
+      "archive_refs": [
+        "experiment/0p6b-stage1-results@2f95f18",
+        "experiment/0p6b-lm-head-readout@914d56c"
+      ]
+    },
+    {
+      "id": "v3_production_and_intake",
+      "status": "stage-100 verified; V3-only manifest not admitted; V2 gate FAIL",
+      "reports": [
+        "research/71-generator-bakeoff.md",
+        "research/71-v3-intake-audit.md",
+        "research/78-v3-production-stage100.md",
+        "research/79-v2-license-verdicts.md",
+        "research/81-consolidation-and-experiment-index-2026-12-20.md"
+      ],
+      "artifacts": [
+        "results/v3_production",
+        "results/v3_scale",
+        "results/generator_bakeoff",
+        "results/option_shuffle"
+      ],
+      "archive_refs": [
+        "experiment/v3-lambda10-production@6d748c0",
+        "feat/v3-batch-registry@fcb7c63"
+      ]
+    }
+  ]
+}

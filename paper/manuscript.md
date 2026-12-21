@@ -1,7 +1,7 @@
 # Krino: Reverse-Engineering a Typed Decision Model (Jev System One)
 
 **Status:** Draft v0.2 — expanded for P1 milestone. Provisional sections marked [PROVISIONAL] / [MISSING]. No fabricated references.
-**Base commit:** cb3650a (paper draft) on 5673004. Evidence in `paper/evidence-ledger.md`.
+**Base commit:** cb3650a (paper draft) on 5673004. Evidence in `paper/evidence-ledger.md` and the 2026-12-21 claim-to-evidence matrix `paper/evidence-index.md`; that index supersedes the provisional/missing markers below without changing the draft's claims.
 
 ## Abstract
 We replicate TypeSafe AI's Jev, a non-generative decision model that returns typed probabilities (noul/choice/score) in one forward pass. We build an open evaluation suite (JevBench), a 243K canonical corpus with leakage-controlled v2, and encoder+head replicas. This draft reports verified dataset forensics, position-bias probes, and latency levers; teacher-distillation and multi-arm ablations are tracked as open gaps.

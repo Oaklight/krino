@@ -63,7 +63,9 @@ def test_failed_check_or_missing_verifier_refused(tmp_path, monkeypatch):
     rp, mp = _write(tmp_path, _rows(), leakage_report=bad)
     with pytest.raises(pbd.RowsRefused, match="near_duplicate"):
         pbd.load_rows(rp, mp)
+    import sys
     rp, mp = _write(tmp_path, _rows(), leakage_report=_report(), train_sha256="T", dev_sha256="D")
+    monkeypatch.setitem(sys.modules, "model.evaluation.v3_batch.leakage_gate", None)
     with pytest.raises(pbd.RowsRefused, match="verifier"):
         pbd.load_rows(rp, mp)  # verifier module not importable here: fail closed
 

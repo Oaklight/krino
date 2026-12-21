@@ -156,6 +156,15 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `71-generator-bakeoff.md` | 2026-12-19 | free-generator bake-off for V3 data: five models on 96 shared prompts with program-computed gold; allowlist and confounder default; `inkling` unavailable (HTTP 521) | current |
 | `316-0p6b-lm-head-readout-pilot.md` | 2026-12-18 | 0.6B reranker through an LM head: prior-art distinctions, base-head swap, matched frozen pilot (A-F arms, templates, orders), K up to 512 limits, gated LoRA proposal | current |
 | `317-position-bias-hard-gate.md` | 2026-12-19 | Position bias as a hard STOP/GO gate: permutation battery, metrics, pre-registered thresholds, train-time controls; offline order-sensitivity of the 0.6B pilot arms | current |
+| `315-qwen3-0p6b-base-zeroshot.md` | 2026-12-18 | Qwen3-0.6B-Base zero-shot JevBench baseline, continuation and judgement readouts paired; not separable | current |
+| `317a-trained-arm-evidence-reconciliation.md` | 2026-12-20 | Trained 4-arm x 2-seed position-bias gates: all 32/32 cells FAIL; row/split counts reconciled | current |
+| `317b-hard-distractor-long-candidate-gates.md` | 2026-12-20 | Hard-distractor and long-candidate gates: 24/24 cells STOP/FAIL | current |
+| `320-v2-exploratory-per-row-readout.md` | 2026-12-20 | V2-derived exploratory per-row readout for Tree/Chain/Panel2/Marker at K=32/256 | exploratory |
+| `321-rq2-architecture-scaling.md` | 2026-12-20 | RQ2 architecture scaling: 48 cells, 72 paired contrasts on V2-derived exploratory rows; three latency/memory paths | exploratory (V2 gate FAIL recorded) |
+| `322-rq2-k-sweep-8-64-128.md` | 2026-12-20 | RQ2 K=8/64/128 sweep: 72 new probe cells, 12 latency/VRAM jobs; panel-2 degrades fastest, tree most stable | exploratory |
+| `325-p2-evidence-closeout-2026-12-21.md` | 2026-12-21 | P2 preregistered 0.6B LoRA: preflight/smoke evidence, 82 GPU-h budget, unresolved launch gates; no formal arm run | closeout |
+| `324-zero-shot-closeout-2026-12-21.md` | 2026-12-21 | Zero-shot closeout: notes 33/34/35/315 audited; revisions, readouts, denominators, contamination, provenance, limits and redacted hashes | closeout |
+| `81-consolidation-and-experiment-index-2026-12-20.md` | 2026-12-20 | V3 integration, project-wide experiment index and branch disposition | current |
 
 ## Numbering collisions
 
