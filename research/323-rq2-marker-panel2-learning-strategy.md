@@ -1,6 +1,6 @@
 # 323 — RQ2 × RQ3 × RQ1: Marker vs Panel-2 learning strategies (frozen head / joint / LoRA)
 
-Status: pre-registered, pilot `未开始`. This file records the hypotheses and the matched design **before** any pilot run; results are appended in section 6 after execution. Scope: V2-derived exploratory rows (canonical V2); the V2 leakage gate FAIL remains recorded. Not an independent benchmark and not V3 input. RQ2 primary; RQ1 Choice/Noul/Score per-task and calibration secondary; RQ4 removed (latency/memory are scaling evidence, not thresholds).
+Status: pre-registered (commit `842e419`), pilot `已完成` and `已验证` (gate passed; 6 arms, 60 steps, seed 42, 600-item slice). Full study (900 steps, seeds 42/43, 3000 items) `未开始`. This file records the hypotheses and the matched design **before** any pilot run; results are appended in section 6 after execution. Scope: V2-derived exploratory rows (canonical V2); the V2 leakage gate FAIL remains recorded. Not an independent benchmark and not V3 input. RQ2 primary; RQ1 Choice/Noul/Score per-task and calibration secondary; RQ4 removed (latency/memory are scaling evidence, not thresholds).
 
 ## 1. Question
 
@@ -54,6 +54,36 @@ The pilot is a pipeline check and directional screen (n=600 items, 60 steps, one
   `CUDA_VISIBLE_DEVICES=<g> HF_HUB_OFFLINE=1 python -m model.scripts.rq2_learning_study --readout <marker_causal|panel2> --strategy <frozen_head|joint|lora> --steps 60 --seed 42 --eval-stride 5 --outdir <root>/<readout>_<strategy>_s42`
 - Not repeated: the 72 K=8/64/128 probe cells and the 48-cell natural/K table are untouched; this study trains new checkpoints on the same 2400 rows with the permutation loss.
 
-## 6. Pilot results
+## 6. Pilot results (60 steps, seed 42, 600-item indep slice; V2-derived exploratory)
 
-(appended after execution)
+Run: commit `7851a60`; code `model/scripts/rq2_learning_study.py`; 6 arms, one process each, natural K (2/3/4/5/6/80 options present in train), 60 steps × batch 8 × 2 orders = 960 item-order forwards per arm; evaluation slice `plan_indep` val `sel[::5]` (600 items: 289 choice, 178 noul, 133 score); canonical + reversed order; per-item predictions written. Evidence: `results/rq2_learning_pilot_s42.json` (sanitized pilot summary: arm metrics, 60 paired item contrasts, gate, hypothesis checks, diff-of-differences); raw checkpoints/logs stay on the training host.
+
+**Pilot gate: PASS.** All 6 arms finished and wrote 600 per-item predictions; no NaN; peak memory 1.65 GiB (limit 30); train loss (first-quarter → last-quarter mean) dropped in all six arms (below).
+
+| readout | strategy | train loss Q1 → Q4 | acc | choice | noul | score RPS (lower better) | score level MAE | score top-1 (secondary) | flip canon-vs-rev | NLL | ECE |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Marker | frozen_head | 1.306 → 1.188 | 0.342 | 0.270 | 0.590 | 0.2192 | 1.287 | 0.165 | 0.610 | 1.360 | 0.107 |
+| Marker | joint | 1.304 → 1.180 | 0.340 | 0.270 | 0.584 | 0.2177 | 1.282 | 0.165 | 0.585 | 1.359 | 0.112 |
+| Marker | lora | 1.506 → 1.309 | 0.350 | 0.287 | 0.567 | 0.2285 | 1.311 | 0.195 | 0.510 | 1.459 | 0.181 |
+| Panel-2 | frozen_head | 1.852 → 1.397 | 0.305 | 0.215 | 0.562 | 0.2341 | 1.331 | 0.158 | 0.915 | 1.634 | 0.210 |
+| Panel-2 | joint | 1.854 → 1.368 | 0.333 | 0.263 | 0.567 | 0.2408 | 1.354 | 0.173 | 0.867 | 1.641 | 0.183 |
+| Panel-2 | lora | 1.461 → 1.224 | 0.383 | 0.318 | 0.579 | 0.2200 | 1.297 | 0.263 | 0.677 | 1.419 | 0.126 |
+
+Paired contrasts (same 600 items, canonical correctness; item bootstrap 95% CI; exact McNemar p):
+- Marker: joint − frozen_head +0.2 pp [−1.2, +1.5] p=1.0; lora − frozen_head +0.8 pp [−3.0, +4.8] p=0.74; lora − joint +1.0 pp [−2.8, +4.8]. No strategy contrast resolves.
+- Panel-2: joint − frozen_head +2.8 pp [+1.0, +4.8] p=0.0076; lora − frozen_head +7.8 pp [+2.7, +13.0] p=0.0023; lora − joint +5.0 pp [0.0, +10.0] p=0.055.
+- Score RPS (frozen − strategy > 0 means strategy improves): Marker joint +0.0015 [+0.0000, +0.0029]; Marker lora −0.0093 [−0.0317, +0.0102] (worse, not resolved); Panel-2 lora +0.0141 [−0.0017, +0.0295] (not resolved); Panel-2 joint −0.0067 [−0.0127, −0.0010] (worse).
+- Diff-of-differences (Panel-2 gain minus Marker gain over frozen_head): accuracy lora +7.0 pp [+1.0, +13.0], joint +3.0 pp [+0.67, +5.33]; score RPS lora +0.027 [+0.009, +0.046], joint 0.0 [−0.003, +0.003].
+
+Pre-registered hypothesis outcomes (pilot):
+- **H-LS1 (joint ≥ lora ≥ frozen_head both readouts):** NOT supported. The ordering holds for Panel-2 (0.383 > 0.333 > 0.305) but not for Marker (frozen 0.342 > joint 0.340; lora 0.350, lora−frozen CI includes 0). Only one adjacent CI excludes 0 (Panel-2 joint − frozen_head). 1 seed, 60 steps.
+- **H-LS2 (readout × strategy):** supported directionally at pilot size: Panel-2 gains +7.8 pp over its frozen head, Marker +0.8 pp; diff-of-differences CIs exclude 0 for lora (+7.0 pp) and joint (+3.0 pp).
+- **H-LS3 (joint has lowest flip in each readout; Panel-2 flip > Marker flip per strategy):** partly supported. `lora` has the lowest flip in both readouts (0.510 Marker, 0.677 Panel-2), not `joint` (0.585, 0.867); Panel-2 flip exceeds Marker flip within every strategy.
+- **H-LS4 (ECE and score RPS lower for joint/lora than frozen_head in both readouts):** NOT supported. ECE is lowest for frozen_head in Marker (0.107 vs 0.112/0.181) and for lora in Panel-2 (0.126 vs 0.183/0.210); score RPS point estimates are lowest for joint (Marker) and lora (Panel-2), but the Marker joint difference is marginal and Panel-2 lora CI includes 0.
+- **H-LS5 (score top-1 accuracy and RPS rank strategies differently):** observed in Panel-2: by RPS lora < frozen < joint (0.220 < 0.234 < 0.241), by score top-1 accuracy lora > joint > frozen (0.263 > 0.173 > 0.158). This is the recorded reason score accuracy is reported only as a secondary number.
+
+Reading (pilot, one seed, 60 steps, 600 items): at this budget, adaptation strategy moves Panel-2 (LoRA-only +7.8 pp over a linear frozen-backbone probe, CI excluding 0) and moves Marker much less (all Marker contrasts include 0). It does not support a universal "joint is best" ordering, nor a calibration gain from joint training. The frozen-head Panel-2 has the largest flip (0.915) and ECE (0.210), consistent with its fixed code geometry being the weak learner. This is a directional screen only; no full-study claim is made.
+
+## 7. Next step (not started)
+
+The pilot gate passed, so the full study (900 steps, seeds 42 and 43, all 3000 plan_indep val items, same six arms and hypotheses) is eligible. It has not been launched. Artifacts for any full run follow the same layout under a separate root; the K=8..256 probe cells and the 48-cell natural table are not rerun here.
