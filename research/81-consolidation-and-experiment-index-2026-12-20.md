@@ -1,6 +1,6 @@
 # Consolidation and experiment index, 2026-12-20
 
-Scope: integration of the V3 branches into `main`, a project-wide branch disposition, and the experiment archive. Written by the integration coordinator. Local work only; nothing pushed.
+Scope: integration of the V3 branches into `main`, a project-wide branch disposition, and the experiment archive. Written by the integration coordinator. Main was fast-forwarded to the integration head and pushed to `origin/main`; the archive branch is local.
 
 ## V3 integration
 
@@ -360,3 +360,11 @@ Historical snapshots not merged into main are preserved on `archive/experiments-
 - tmux sessions: `krino-v3-registry` (feat/v3-batch-registry), `krino-v3-ingest` (feat/v3-ingestion-audit, has uncommitted files preserved), `krino-train-architecture` (experiment/position-bias-hard-gates), `krino-train-latency` (experiment/latency-length-matrix).
 - Dirty worktrees preserved as found: `krino-wt-71` (perf/panel2-frozen-reference), `krino-wt-evidence-audit` (docs/krino-handoff-evidence-audit), `krino-wt-v3-ingest`, and the two `.claude/worktrees/agent-*` entries with local changes.
 - No branch with an attached worktree or dirty tree is deleted. No repository data, manifest or result file is modified.
+
+## Actions executed after verification
+
+- `main` fast-forwarded from `5ae11a5` to the integration head (this report's commit) and pushed to `origin/main` (remote was unchanged at `5673004` before the push).
+- Worktrees removed only when clean, merged into main, and with no active session: generator-bakeoff, paper-writing, v3-eval, v3-feasibility, v3-production, v3-integration. One missing scratchpad worktree record was pruned.
+- Local branches: 185 before cleanup, 35 after. Every deleted branch tip was verified reachable from `main` or from `archive/experiments-2026-12-20` first. The 35 kept branches are `main`, the archive branch, and branches attached to the 33 preserved worktrees (active sessions, unmerged, or dirty).
+- Remote branches: 30 merged tips deleted from `origin`; 92 remote heads remain (unmerged unique tips, preserved worktrees/active sessions, `gh-pages`, `main`). Remote unique tips were not deleted because the archive branch is kept local and was not pushed.
+- Archive branch `archive/experiments-2026-12-20` (head at the manifest commit) holds every unmerged local and remote tip reachable; no branch data was discarded.
