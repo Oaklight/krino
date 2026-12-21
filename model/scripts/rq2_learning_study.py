@@ -37,7 +37,9 @@ from model.src import lora
 
 READOUTS = ("marker_causal", "panel2")
 STRATEGIES = ("frozen_head", "joint", "lora")
-MAX_CODES = 84
+#: Panel-2 learned-head code capacity.  The pilot used 84 (the shipped code
+#: alphabet); the full cross-K invariance battery needs K up to 256.
+MAX_CODES = 256
 SCOPE = "V2-derived exploratory; not an independent benchmark"
 
 
@@ -63,8 +65,51 @@ class Heads(torch.nn.Module):
     def marker(self, h: torch.Tensor) -> torch.Tensor:
         return (h.float() @ self.weight.float()) + self.bias.float()
 
+    def check_capacity(self, k: int) -> None:
+        cap = int(self.codes.shape[0])
+        if k > cap:
+            raise ValueError(f"panel2 head capacity {cap} is smaller than k={k}")
+
     def panel2(self, h: torch.Tensor, k: int) -> torch.Tensor:
+        self.check_capacity(k)
         return (self.codes[:k].float() @ h.float()) + self.bias[:k].float()
+
+
+def load_head_state(head: Heads, head_state: dict[str, torch.Tensor]) -> None:
+    """Load a head state, widening legacy 84-code Panel-2 heads to ``MAX_CODES``.
+
+    Rows present in the checkpoint (0..83 for a pilot checkpoint) are copied
+    exactly, so legacy predictions for K <= 84 are unchanged.  Rows above the
+    checkpoint's capacity keep the seeded initialization and are untrained.
+    A checkpoint wider than the current head is refused.
+    """
+    current = head.state_dict()
+    unknown = set(head_state) - set(current)
+    missing = set(current) - set(head_state)
+    if unknown or missing:
+        raise ValueError(
+            f"head state keys mismatch: unknown={sorted(unknown)} missing={sorted(missing)}"
+        )
+    out: dict[str, torch.Tensor] = {}
+    for name, value in head_state.items():
+        target = current[name]
+        value = value.to(device=target.device, dtype=target.dtype)
+        if value.shape == target.shape:
+            out[name] = value
+        elif (
+            value.ndim == target.ndim
+            and value.shape[0] <= target.shape[0]
+            and value.shape[1:] == target.shape[1:]
+        ):
+            widened = target.clone()
+            widened[: value.shape[0]] = value
+            out[name] = widened
+        else:
+            raise ValueError(
+                f"head state {name} shape {tuple(value.shape)} is not compatible "
+                f"with capacity {tuple(target.shape)}"
+            )
+    head.load_state_dict(out, strict=True)
 
 
 class StudyModel:
@@ -122,6 +167,8 @@ class StudyModel:
         reader = self.reader
         st, ins, tx = item["state"], item["instr"], item["texts"]
         k = len(tx)
+        if self.readout == "panel2" and self.head is not None:
+            self.head.check_capacity(k)
         ids_ = lh.stable_ids(k)
         ctx = torch.enable_grad() if grad else torch.no_grad()
         with ctx:
@@ -175,7 +222,7 @@ class StudyModel:
                 for k, v in state.items()
                 if k.startswith("head.")
             }
-            self.head.load_state_dict(head_state, strict=True)
+            load_head_state(self.head, head_state)
 
 
 def parse_plan(path: Path, sha_prefix: str, noul_gold: str = "role") -> list[dict]:
