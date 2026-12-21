@@ -42,14 +42,14 @@ def rps(scores: list[float], gold: int) -> float:
 
 def load_arm(path: Path) -> dict:
     log = [
-        json.loads(l)
-        for l in (path / "train_log.jsonl").read_text().splitlines()
-        if l.strip()
+        json.loads(line)
+        for line in (path / "train_log.jsonl").read_text().splitlines()
+        if line.strip()
     ]
     preds = [
-        json.loads(l)
-        for l in (path / "eval/predictions.jsonl").read_text().splitlines()
-        if l.strip()
+        json.loads(line)
+        for line in (path / "eval/predictions.jsonl").read_text().splitlines()
+        if line.strip()
     ]
     for r in preds:
         r["pred"] = max(range(r["k"]), key=lambda i: r["scores"][i])
