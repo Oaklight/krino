@@ -1,0 +1,303 @@
+{
+ "checks": {
+  "eval_vs_dev800": {
+   "a": {
+    "n_items": 2999,
+    "n_options": 12951,
+    "name": "eval_rows"
+   },
+   "b": {
+    "n_items": 828,
+    "n_options": 0,
+    "name": "dev_800"
+   },
+   "id_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "option_text_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_key_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_sha256_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "token_5gram_jaccard": {
+    "examples": [],
+    "examples_char5": [],
+    "max_jaccard": 0.1527,
+    "n_pairs_ge_thresh": 0
+   }
+  },
+  "eval_vs_goldonly_val_plan": {
+   "a": {
+    "n_items": 2999,
+    "n_options": 12951,
+    "name": "eval_rows"
+   },
+   "b": {
+    "n_items": 1500,
+    "n_options": 7031,
+    "name": "gold_plan_val"
+   },
+   "id_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "option_text_overlap": {
+    "examples": [
+     "act alone on a subtask that contributes to the objective",
+     "actions fall within contract terms",
+     "add, subtract, multiply, or divide values",
+     "allocate to the demand with highest expected return",
+     "allocate to the most time-critical demand first",
+     "answer choices are irrelevant to the question",
+     "answer does not address the question asked",
+     "answer is fully correct with sound reasoning",
+     "apparel, shoes, or fashion accessories",
+     "arguing for a position or course of action"
+    ],
+    "n": 233
+   },
+   "state_key_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_sha256_overlap": {
+    "examples": [
+     [
+      "synthetic-commonsense_decision-0060-choice-0",
+      "commonsenseqa-train-02191"
+     ]
+    ],
+    "n": 1
+   },
+   "token_5gram_jaccard": {
+    "examples": [
+     [
+      "synthetic-commonsense_decision-0060-choice-0",
+      "commonsenseqa-train-02191",
+      1.0
+     ]
+    ],
+    "examples_char5": [
+     {
+      "a": "synthetic-commonsense_decision-0060-choice-0",
+      "b": "commonsenseqa-train-02191",
+      "char5": 1.0,
+      "token5": 1.0
+     }
+    ],
+    "max_jaccard": 1.0,
+    "n_pairs_ge_thresh": 1
+   }
+  },
+  "eval_vs_jevbench": {
+   "a": {
+    "n_items": 2999,
+    "n_options": 12951,
+    "name": "eval_rows"
+   },
+   "b": {
+    "n_items": 231,
+    "n_options": 0,
+    "name": "jevbench_231"
+   },
+   "id_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "option_text_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_key_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_sha256_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "token_5gram_jaccard": {
+    "examples": [],
+    "examples_char5": [],
+    "max_jaccard": 0.0,
+    "n_pairs_ge_thresh": 0
+   }
+  },
+  "eval_vs_train_plan": {
+   "a": {
+    "n_items": 2999,
+    "n_options": 12951,
+    "name": "eval_rows"
+   },
+   "b": {
+    "n_items": 2400,
+    "n_options": 11430,
+    "name": "gold_plan_train_2400"
+   },
+   "id_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "option_text_overlap": {
+    "examples": [
+     "act alone on a subtask that contributes to the objective",
+     "actions fall within contract terms",
+     "add, subtract, multiply, or divide values",
+     "allocate to the demand with highest expected return",
+     "allocate to the most time-critical demand first",
+     "answer choices are irrelevant to the question",
+     "answer does not address the question asked",
+     "answer is fully correct with sound reasoning",
+     "arguing for a position or course of action",
+     "arithmetic or computational mistake"
+    ],
+    "n": 198
+   },
+   "state_key_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_sha256_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "token_5gram_jaccard": {
+    "examples": [
+     [
+      "synthetic-financial_analysis-0054-cf-noul-consistency",
+      "tabfact-train-28433",
+      0.8696
+     ],
+     [
+      "synthetic-financial_analysis-0054-cf-choice-0",
+      "tabfact-train-28433",
+      0.8696
+     ]
+    ],
+    "examples_char5": [
+     {
+      "a": "synthetic-financial_analysis-0054-cf-noul-consistency",
+      "b": "tabfact-train-28433",
+      "char5": 0.9564,
+      "token5": 0.8696
+     },
+     {
+      "a": "synthetic-financial_analysis-0054-cf-choice-0",
+      "b": "tabfact-train-28433",
+      "char5": 0.9564,
+      "token5": 0.8696
+     }
+    ],
+    "max_jaccard": 0.8696,
+    "n_pairs_ge_thresh": 2
+   }
+  },
+  "eval_vs_v3_ig_rows": {
+   "a": {
+    "n_items": 2999,
+    "n_options": 12951,
+    "name": "eval_rows"
+   },
+   "b": {
+    "n_items": 448,
+    "n_options": 0,
+    "name": "v3_ig_rows"
+   },
+   "id_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "option_text_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_key_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_sha256_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "token_5gram_jaccard": {
+    "examples": [],
+    "examples_char5": [],
+    "max_jaccard": 0.0,
+    "n_pairs_ge_thresh": 0
+   }
+  },
+  "probe100_vs_train_plan": {
+   "a": {
+    "n_items": 100,
+    "n_options": 414,
+    "name": "probe_100"
+   },
+   "b": {
+    "n_items": 2400,
+    "n_options": 11430,
+    "name": "gold_plan_train_2400"
+   },
+   "id_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "option_text_overlap": {
+    "examples": [
+     "act alone on a subtask that contributes to the objective",
+     "actions fall within contract terms",
+     "add, subtract, multiply, or divide values",
+     "allocate to the demand with highest expected return",
+     "allocate to the most time-critical demand first",
+     "answer choices are irrelevant to the question",
+     "answer does not address the question asked",
+     "answer is fully correct with sound reasoning",
+     "arguing for a position or course of action",
+     "arithmetic or computational mistake"
+    ],
+    "n": 164
+   },
+   "state_key_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "state_sha256_overlap": {
+    "examples": [],
+    "n": 0
+   },
+   "token_5gram_jaccard": {
+    "examples": [],
+    "examples_char5": [],
+    "max_jaccard": 0.0,
+    "n_pairs_ge_thresh": 0
+   }
+  }
+ },
+ "eval": {
+  "n_items_plan_val": 3000,
+  "n_probe_sample": 100,
+  "n_rows": 2999,
+  "probe_ids_first5": [
+   "agnews-train-115100",
+   "synthetic-academic_reasoning-0052-para-state-score-1",
+   "synthetic-academic_reasoning-0094-neg-noul-entailment",
+   "apigen-action-01799",
+   "synthetic-adversarial_inference-0013-cf-score-0"
+  ]
+ },
+ "exploratory": true,
+ "hashes": {
+  "eval_rows_sha256": "a88428125cf40d86e97cfd7b387f85e6bd08ce711038131988e385de359c80b7",
+  "plan_indep_sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+  "plan_train_sha256": "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7"
+ },
+ "leakage_gate": "UNVERIFIED_EXPLORATORY (V2 quarantined; this audit measures overlap only)",
+ "schema": "krino.rq2.leakage_audit/1"
+}
