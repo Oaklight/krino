@@ -116,7 +116,19 @@ def main() -> int:
     if missing:
         raise SystemExit(f"{len(missing)} plan ids missing from canonical, e.g. {missing[:5]}")
     rows = [row_from_canonical(cid, canon[cid]) for cid in sorted(ids)]
-    rows.sort(key=lambda r: (r["q_type"], r["id"]))
+    # Round-robin across question types so an even slice (probe --n-items)
+    # samples every type in proportion to its count.
+    by_q: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        by_q.setdefault(r["q_type"], []).append(r)
+    for q in by_q:
+        by_q[q].sort(key=lambda r: r["id"])
+    order = sorted(by_q)
+    rows = []
+    while any(by_q[q] for q in order):
+        for q in order:
+            if by_q[q]:
+                rows.append(by_q[q].pop(0))
     if args.limit_per_type:
         kept, counts = [], {}
         for r in rows:
