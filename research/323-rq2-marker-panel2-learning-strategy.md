@@ -87,3 +87,36 @@ Reading (pilot, one seed, 60 steps, 600 items): at this budget, adaptation strat
 ## 7. Next step (not started)
 
 The pilot gate passed, so the full study (900 steps, seeds 42 and 43, all 3000 plan_indep val items, same six arms and hypotheses) is eligible. It has not been launched. Artifacts for any full run follow the same layout under a separate root; the K=8..256 probe cells and the 48-cell natural table are not rerun here.
+
+## 8. Contract v1.0 semantics correction (audit; pilot preserved as exploratory)
+
+Audit date 2026-12-21 against output-semantics contract v1.0 (`model/evaluation/output_semantics.py`, `CONTRACT_VERSION = "krino.output_semantics/1.0"`). The section 6 numbers are left unchanged as the historical pilot record; they are **exploratory and not contract-compliant**. What the audit found, with code pointers:
+
+- **Score metrics used option index, not parsed Level.** `build_rows` keeps the plan's option order, which permutes score levels (`model/scripts/train_panel2_lora.py`: score row construction; `texts = [option_of(r["suffix"]) ...]`). In the 600-item pilot eval slice, 133/133 score items have option order different from ascending Level (`results/rq2_learning_pilot_s42_contract_audit.json`, `data_checks.score_items_option_order_permuted_vs_level`). The pilot `rps()` and expected-level MAE in `model/scripts/rq2_learning_study.py` at commit `7851a60` treated option index as the ordinal level, so section 6 score RPS/MAE are wrong. Corrected values parse `Option: Level N:` text and map probabilities by level (`parse_score_levels`, `level_distribution`, `rps_level`, `level_mae`):
+
+| arm | pilot index RPS | contract RPS | pilot index MAE | contract MAE | score NLL_level | score Brier_levels | score ECE pooled (L=3/4/5) | score order TV | expected-level shift |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| Marker frozen_head | 0.2192 | 0.1872 | 1.2869 | 1.0682 | 1.6436 | 0.8248 | 0.056 (0.340/0.066/0.057) | 0.2010 | 0.2927 |
+| Marker joint | 0.2177 | 0.1858 | 1.2822 | 1.0641 | 1.6337 | 0.8211 | 0.062 (0.335/0.060/0.064) | 0.1881 | 0.2700 |
+| Marker lora | 0.2285 | 0.1912 | 1.3106 | 1.0633 | 1.7568 | 0.8718 | 0.087 (0.322/0.209/0.083) | 0.3029 | 0.4407 |
+| Panel-2 frozen_head | 0.2341 | 0.1990 | 1.3305 | 1.1058 | 1.8464 | 0.8832 | 0.104 (0.444/0.267/0.094) | 0.2871 | 0.4043 |
+| Panel-2 joint | 0.2408 | 0.2033 | 1.3543 | 1.1320 | 1.8885 | 0.8913 | 0.121 (0.447/0.193/0.117) | 0.3391 | 0.4830 |
+| Panel-2 lora | 0.2200 | 0.1889 | 1.2967 | 1.0660 | 1.6972 | 0.8339 | 0.080 (0.453/0.178/0.094) | 0.2377 | 0.3539 |
+
+- **Pooled `all` metrics mixed non-comparable semantics.** Section 6 "acc / NLL / ECE" pooled Bernoulli noul, categorical choice and ordinal score rows. Contract v1.0 reports task-specific metrics only: noul NLL/Brier/ECE over binary `P(true)`; choice NLL/Brier/top-1 ECE; score NLL_level/Brier_levels/RPS/MAE/level ECE. The patched evaluator emits `per_task` only plus a non-metric `mixed_diagnostic` note.
+
+| arm | noul n | noul NLL/Brier/ECE | choice n | choice NLL/Brier/ECE | score n |
+|---|---:|---|---:|---|---:|
+| Marker frozen_head | 178 | 0.7075 / 0.2658 / 0.1439 | 289 | 1.6318 / 0.7983 / 0.0798 | 133 |
+| Marker joint | 178 | 0.7238 / 0.2758 / 0.1826 | 289 | 1.6244 / 0.7952 / 0.0670 | 133 |
+| Marker lora | 178 | 0.7929 / 0.2712 / 0.1850 | 289 | 1.7314 / 0.8280 / 0.1777 | 133 |
+| Panel-2 frozen_head | 178 | 0.8558 / 0.2779 / 0.1970 | 289 | 2.0150 / 0.8937 / 0.2249 | 133 |
+| Panel-2 joint | 178 | 0.8326 / 0.2770 / 0.2021 | 289 | 2.0251 / 0.8861 / 0.1786 | 133 |
+| Panel-2 lora | 178 | 0.7223 / 0.2518 / 0.1063 | 289 | 1.7203 / 0.8279 / 0.2049 | 133 |
+
+- **Score ECE pools rubric scales.** `ece_level` mixes level probabilities across level counts 3, 4 and 5 (distinct rubric sets). It is reported for completeness only; `ece_level_by_level_count` is the comparable breakdown and the module marks `ece_level_scope` accordingly.
+- **Data checks in the pilot slice.** Plan val has 3000 items: 701 score (698 permuted vs level order), 872 noul (0 polarity-label disagreements), 0 `answerable=false` (so abstention risk-coverage is not applicable here). Sample: 600 items (289 choice, 178 noul, 133 score). One choice item has duplicate option texts (`corpus:apigen-next-00183`); one choice item is a near-duplicate of train (`corpus:synthetic-financial_analysis-0054-cf-choice-0`, state token-5-gram Jaccard 0.8696 vs `tabfact-train-28433`, cross-session audit). Sensitivity excluding both: n=598 (287 choice, 178 noul, 133 score); Marker frozen_head choice NLL 1.6279 vs 1.6318, other tasks unchanged. Evidence: `results/rq2_learning_pilot_s42_contract_audit_excl_flagged.json`.
+- **No post-hoc calibration was run.** The pilot has no separate leakage-free calibration split, so no temperature/vector/ordinal calibration numbers are claimed. `model/scripts/rq2_post_calibration.py` implements the required machinery (temperature; binary affine for noul; temperature and proportional-odds ordinal cumulative-link for score; choice temperature only because per-option-index vector scaling is not permutation-equivariant across permuted option identities; refuses overlapping calibration/test IDs) and is tested in `tests/test_output_semantics.py`; it is not applied to pilot results.
+- **Invariance/coverage gaps.** Order invariance under canonical vs reversed display is now reported per task (choice order TV, score order TV and expected-level shift, top-1 flip). Cross-K / candidate-set invariance is not measurable on this fixed-K evaluation slice and remains unmeasured; abstention risk-coverage is N/A because the plans contain 0 unanswerable rows. Full-study prereg must add a candidate-subset invariance probe and a separate clean calibration split without changing the exploratory pilot status.
+
+Status: `已验证` by recomputation from the six per-item `predictions.jsonl` files with `model/scripts/rq2_semantics_audit.py` (independent peer audit concurs on score RPS/MAE and noul NLL for all six arms). Pilot stays `V2-derived exploratory`; corrected tables do not make it a calibrated or contract-complete study.

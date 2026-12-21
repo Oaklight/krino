@@ -23,14 +23,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import time
-from collections import defaultdict
 from pathlib import Path
 
 import torch
 
 from model.evaluation import lmhead_readout as lh
+from model.evaluation import output_semantics as osem
 from model.evaluation import position_bias as pb
 from model.scripts import lmhead_pilot as lp
 from model.scripts.train_panel2_lora import build_rows
@@ -331,49 +330,6 @@ def train(args, items: list[dict], train_rows: list[dict]) -> dict:
     return {"model": studym, "meta": meta}
 
 
-def rps(scores: list[float], gold: int) -> float:
-    k = len(scores)
-    if k < 2:
-        return 0.0
-    m = max(scores)
-    ex = [math.exp(s - m) for s in scores]
-    tot = sum(ex)
-    probs = [e / tot for e in ex]
-    total = 0.0
-    cum = 0.0
-    for i in range(k - 1):
-        cum += probs[i]
-        cdf_gold = 1.0 if i >= gold else 0.0
-        total += (cum - cdf_gold) ** 2
-    return total / (k - 1)
-
-
-def softmax_logit(scores: list[float]) -> list[float]:
-    m = max(scores)
-    ex = [math.exp(s - m) for s in scores]
-    tot = sum(ex)
-    return [e / tot for e in ex]
-
-
-def ece_cells(pairs: list[tuple[float, int]], bins: int = 10) -> float:
-    if not pairs:
-        return float("nan")
-    total = 0.0
-    n = len(pairs)
-    for b in range(bins):
-        cell = [(c, o) for c, o in pairs if min(bins - 1, int(c * bins)) == b]
-        if cell:
-            total += (
-                len(cell)
-                / n
-                * abs(
-                    sum(c for c, _ in cell) / len(cell)
-                    - sum(o for _, o in cell) / len(cell)
-                )
-            )
-    return total
-
-
 def evaluate_items(studym: StudyModel, items: list[dict], out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     pred_path = out_dir / "predictions.jsonl"
@@ -403,13 +359,16 @@ def evaluate_items(studym: StudyModel, items: list[dict], out_dir: Path) -> dict
             "k": k,
             "scores": sc,
             "scores_rev": sr,
+            "levels": osem.parse_score_levels(it["texts"])
+            if it["q_type"] == "score"
+            else None,
             "ms": round(dt * 1000, 2),
         }
         fh.write(json.dumps(rec) + "\n")
         recs.append(rec)
     fh.close()
     peak_gb = round(torch.cuda.max_memory_allocated() / 2**30, 2)
-    summary = summarize(recs)
+    summary = summarize(recs, {it["id"]: it for it in items})
     summary.update(
         {
             "peak_gb": peak_gb,
@@ -421,71 +380,19 @@ def evaluate_items(studym: StudyModel, items: list[dict], out_dir: Path) -> dict
     return summary
 
 
-def _task_metrics(recs: list[dict]) -> dict:
-    if not recs:
-        return {}
-    n = len(recs)
-    pred = [max(range(r["k"]), key=lambda i: r["scores"][i]) for r in recs]
-    pred_rev = [max(range(r["k"]), key=lambda i: r["scores_rev"][i]) for r in recs]
-    correct = [int(p == r["gold"]) for p, r in zip(pred, recs)]
-    correct_rev = [int(p == r["gold"]) for p, r in zip(pred_rev, recs)]
-    out = {
-        "n": n,
-        "acc": sum(correct) / n,
-        "acc_reverse": sum(correct_rev) / n,
-        "flip_canon_vs_rev": sum(int(a != b) for a, b in zip(pred, pred_rev)) / n,
-        "nll_order_avg": 0.0,
-        "ece": 0.0,
-        "rps": None,
-        "level_mae": None,
-    }
-    nll = 0.0
-    pairs = []
-    for r, p, c in zip(recs, pred, correct):
-        probs = softmax_logit(r["scores"])
-        p_gold = max(probs[r["gold"]], 1e-12)
-        rev_probs = softmax_logit(r["scores_rev"])
-        p_gold_rev = max(rev_probs[r["gold"]], 1e-12)
-        nll += -0.5 * (math.log(p_gold) + math.log(p_gold_rev))
-        pairs.append((max(probs), c))
-    out["nll_order_avg"] = nll / n
-    out["ece"] = ece_cells(pairs)
-    if all(r["q_type"] == "score" for r in recs):
-        rps_v = [rps(r["scores"], r["gold"]) for r in recs]
-        mae = []
-        for r in recs:
-            probs = softmax_logit(r["scores"])
-            exp_level = sum(i * p for i, p in enumerate(probs))
-            mae.append(abs(exp_level - r["gold"]))
-        out["rps"] = sum(rps_v) / n
-        out["level_mae"] = sum(mae) / n
-    if all(r["q_type"] == "choice" for r in recs):
-        k = max(r["k"] for r in recs)
-        gp = [0.0] * k
-        pp = [0.0] * k
-        slot0 = [c for r, p, c in zip(recs, pred, correct) if r["gold"] == 0]
-        other = [c for r, p, c in zip(recs, pred, correct) if r["gold"] != 0]
-        for r, p in zip(recs, pred):
-            gp[r["gold"]] += 1 / n
-            pp[p] += 1 / n
-        out["primacy_gap"] = (sum(slot0) / len(slot0) if slot0 else float("nan")) - (
-            sum(other) / len(other) if other else float("nan")
-        )
-        out["slot_tv"] = 0.5 * sum(abs(a - b) for a, b in zip(gp, pp))
-    return out
-
-
-def summarize(recs: list[dict]) -> dict:
-    by = defaultdict(list)
-    for r in recs:
-        by[r["q_type"]].append(r)
-    out = {
+def summarize(recs: list[dict], plan_items: dict) -> dict:
+    """Contract v1.0 metrics per task; no pooled ``all`` score across tasks."""
+    metrics = osem.evaluate_predictions(recs, plan_items)
+    return {
         "scope": SCOPE,
+        "contract_version": osem.CONTRACT_VERSION,
         "n_items": len(recs),
-        "all": _task_metrics(recs),
-        "per_task": {t: _task_metrics(rs) for t, rs in sorted(by.items())},
+        "per_task": metrics["per_task"],
+        "mixed_diagnostic": {
+            "n_items": len(recs),
+            "note": "NOT a proper score: pools Bernoulli, categorical and ordinal tasks; report per_task only",
+        },
     }
-    return out
 
 
 def main() -> int:
@@ -567,7 +474,10 @@ def main() -> int:
                 {
                     "readout": args.readout,
                     "strategy": args.strategy,
-                    "eval": {"all": summary["all"], "per_task": summary["per_task"]},
+                    "eval": {
+                        "contract_version": osem.CONTRACT_VERSION,
+                        "per_task": summary["per_task"],
+                    },
                 }
             ),
             flush=True,
