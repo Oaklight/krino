@@ -1,0 +1,435 @@
+"""Independent adversarial tests for contract-eval-wiring 4bfb131.
+
+Passing tests verify R4b canonical content/relabeling, cross-role overlap,
+R7 duplicate-option exclusion and forged calibration content SHA. Strict
+xfails record remaining fail-open paths: forged forbidden eval binding in a
+rehashed gate report, unkeyed artifact rebind, tiny-scale fit, and normalized
+duplicate-option texts.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+
+import pytest
+
+from model.evaluation import output_semantics as osem
+from model.scripts import rq2_calibration_gate as gate
+from model.scripts import rq2_post_calibration as pc
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _state(rid: str) -> str:
+    return f"{rid} state " + " ".join(
+        f"{tag}{rid.replace('-', '')}{i}"
+        for i, tag in enumerate(("aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh"))
+    )
+
+
+def _item(rid: str, q_type: str, split: str, *, texts=None, gold=0, state=None):
+    if texts is None:
+        texts = ["opt a", "opt b", "opt c"]
+    return {
+        "id": rid,
+        "state": state or _state(rid),
+        "instr": f"question for {rid}?",
+        "texts": list(texts),
+        "gold": gold,
+        "q_type": q_type,
+        "source": "review",
+        "split": split,
+        "state_key": None,
+    }
+
+
+def _pred(item: dict) -> dict:
+    k = len(item["texts"])
+    scores = [0.2 * (i + 1) + 0.05 * len(item["id"]) for i in range(k)]
+    if item["q_type"] == "noul":
+        scores = [0.1, 0.7 if item["gold"] else -0.7]
+    return {
+        "id": item["id"],
+        "q_type": item["q_type"],
+        "source": item["source"],
+        "gold": item["gold"],
+        "k": k,
+        "scores": scores,
+        "scores_rev": list(reversed(scores)),
+        "levels": osem.parse_score_levels(item["texts"])
+        if item["q_type"] == "score"
+        else None,
+    }
+
+
+def _rubric() -> list[str]:
+    return [
+        "Level 1: shared rubric level 1",
+        "Level 2: shared rubric level 2",
+        "Level 0: shared rubric level 0",
+    ]
+
+
+def _bundle(name: str, items: list[dict], sha: str, manifest=None) -> dict:
+    out = {"name": name, "items": items, "source": {"sha256": sha, "kind": "review"}}
+    if manifest is not None:
+        out["manifest"] = manifest
+    return out
+
+
+def _clean_case(score_n: int = 4):
+    cal, ev, tr = [], [], []
+    for lst, prefix, split in (
+        (cal, "cal", "calibration"),
+        (ev, "ev", "eval"),
+        (tr, "tr", "train"),
+    ):
+        for i in range(score_n):
+            lst.append(
+                _item(f"{prefix}-s{i}", "score", split, texts=_rubric(), gold=i % 3)
+            )
+    for i in range(4):
+        cal.append(
+            _item(f"cal-n{i}", "noul", "calibration", texts=["no", "yes"], gold=i % 2)
+        )
+        cal.append(
+            _item(
+                f"cal-c{i}",
+                "choice",
+                "calibration",
+                texts=[f"cal x{i}-{j}" for j in range(3)],
+                gold=i % 3,
+            )
+        )
+        ev.append(_item(f"ev-n{i}", "noul", "eval", texts=["no", "yes"], gold=i % 2))
+        ev.append(
+            _item(
+                f"ev-c{i}",
+                "choice",
+                "eval",
+                texts=[f"ev x{i}-{j}" for j in range(3)],
+                gold=i % 3,
+            )
+        )
+    tr.append(_item("tr-n", "noul", "train", texts=["no", "yes"], gold=0))
+    tr.append(
+        _item("tr-c", "choice", "train", texts=["tr x-1", "tr x-2", "tr x-3"], gold=0)
+    )
+    cal_sha = _sha("clean-cal-source")
+    cal_b = _bundle(
+        "cal", cal, cal_sha, {"leakage_gate": "PASS", "plan_sha256": cal_sha}
+    )
+    tr_b = _bundle("train", tr, _sha("clean-train-source"))
+    ev_b = _bundle("eval", ev, _sha("clean-eval-source"))
+    forbidden = {"train": tr_b, "eval": ev_b}
+    report = gate.audit_calibration_split(cal_b, forbidden)
+    assert report["passed"] is True, report["reasons"]
+    return {
+        "cal_bundle": cal_b,
+        "train_bundle": tr_b,
+        "eval_bundle": ev_b,
+        "forbidden": forbidden,
+        "report": report,
+        "cal_preds": [_pred(i) for i in cal],
+        "eval_preds": [_pred(i) for i in ev],
+    }
+
+
+def _fit(case, **kw):
+    art = pc.fit_calibrators(
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=case["report"],
+        forbidden=case["forbidden"],
+        **kw,
+    )
+    pc.verify_artifact(art)
+    return art
+
+
+def _rehash_report(report: dict) -> dict:
+    out = {k: v for k, v in report.items() if k != "report_sha256"}
+    out["report_sha256"] = gate.sha256_bytes(gate.canonical_json(out).encode())
+    return out
+
+
+def test_clean_control_roundtrip():
+    case = _clean_case()
+    art = _fit(case)
+    ap = pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
+    out = pc.evaluate_calibrated(art, ap, case["eval_preds"], case["eval_bundle"])
+    assert out["calibration_stage"] == "performed_after_passed_gate"
+    assert gate.verify_report_digest(out)
+
+
+def test_r4b_relabelled_train_and_subset_cross_role_refused():
+    case = _clean_case()
+    relabelled = [
+        dict(i, split="eval") for i in copy.deepcopy(case["train_bundle"]["items"])
+    ]
+    relabelled_b = dict(
+        case["train_bundle"],
+        name="eval-relabelled",
+        items=relabelled,
+        source={"sha256": _sha("eval-relabelled-source")},
+    )
+    rep = gate.audit_calibration_split(
+        case["cal_bundle"], {"train": case["train_bundle"], "eval": relabelled_b}
+    )
+    assert rep["passed"] is False
+    assert any("canonical content digest" in r for r in rep["reasons"])
+    assert rep["forbidden_cross_role"]["eval|train"]["passed"] is False
+    # forged report clearing reasons still fails consistency
+    forged = copy.deepcopy(rep)
+    forged["passed"] = True
+    forged["status"] = "PASS"
+    forged["reasons"] = []
+    forged = _rehash_report(forged)
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
+        )
+    # clean artifact refuses relabelled train content as eval
+    art = _fit(case)
+    relabelled_preds = [_pred(i) for i in relabelled]
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.apply_calibrators(art, relabelled_preds, relabelled_b)
+    assert gate.canonical_content_digest(
+        case["eval_bundle"]["items"]
+    ) == gate.canonical_content_digest(
+        [
+            dict(i, split="holdout-other", source="other")
+            for i in case["eval_bundle"]["items"]
+        ]
+    )
+    # subset with renamed id but same state is caught by cross-role leakage
+    leaked = dict(
+        copy.deepcopy(case["train_bundle"]["items"][0]),
+        split="eval",
+        id="renamed-subset-row",
+    )
+    ev_b = dict(
+        case["eval_bundle"],
+        items=list(case["eval_bundle"]["items"]) + [leaked],
+        source={"sha256": _sha("eval-with-train-subset")},
+    )
+    rep2 = gate.audit_calibration_split(
+        case["cal_bundle"], {"train": case["train_bundle"], "eval": ev_b}
+    )
+    assert rep2["passed"] is False
+    assert rep2["forbidden_cross_role"]["eval|train"]["passed"] is False
+
+
+def test_r7_duplicate_option_exclusion_cannot_be_disabled():
+    case = _clean_case()
+    dup = _item("ev-dup", "choice", "eval", texts=["same", "same", "other"], gold=0)
+    ev_items = list(case["eval_bundle"]["items"]) + [dup]
+    ev_b = dict(
+        case["eval_bundle"],
+        items=ev_items,
+        source={"sha256": _sha("eval-with-dup-row")},
+    )
+    forbidden = {"train": case["train_bundle"], "eval": ev_b}
+    rep = gate.audit_calibration_split(case["cal_bundle"], forbidden)
+    assert rep["passed"] is True
+    art = pc.fit_calibrators(
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=rep,
+        forbidden=forbidden,
+    )
+    ev_preds = list(case["eval_preds"]) + [_pred(dup)]
+    ap = pc.apply_calibrators(art, ev_preds, ev_b, exclude_duplicate_option_texts=False)
+    assert ap["exclude_duplicate_option_texts"] is True
+    assert ap["exclude_duplicate_option_texts_requested"] is False
+    assert ap["duplicate_option_policy"] == "excluded_from_primary"
+    assert "ev-dup" in ap["excluded_duplicate_option_ids"]
+    out = pc.evaluate_calibrated(art, ap, ev_preds, ev_b)
+    assert out["n_eval_items"] == len(case["eval_bundle"]["items"])
+    assert out["exclude_duplicate_option_texts"] is True
+    assert "ev-dup" in out["excluded_duplicate_option_ids"]
+    # tamper effective policy even after rehash -> rejected
+    tampered = copy.deepcopy(ap)
+    tampered["exclude_duplicate_option_texts"] = False
+    tampered["applied_sha256"] = pc._applied_digest(tampered)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(art, tampered, ev_preds, ev_b)
+
+
+def test_forged_calibration_content_sha_rejected_by_fit():
+    case = _clean_case()
+    forged = copy.deepcopy(case["report"])
+    forbidden_hashes = {
+        forged["forbidden"]["train"]["content_sha256"],
+        forged["forbidden"]["eval"]["content_sha256"],
+    }
+    candidate = "f" * 64
+    while candidate in forbidden_hashes:
+        candidate = "e" * 64
+    forged["calibration"]["content_sha256"] = candidate
+    forged = _rehash_report(forged)
+    # format/relation consistency alone cannot recompute cal content; fit must
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.fit_calibrators(case["cal_preds"], case["cal_bundle"], gate_report=forged)
+
+
+def test_evaluate_rejects_rehashed_payload_metadata_and_scores():
+    case = _clean_case()
+    art = _fit(case)
+    ap = pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
+    mutations = [
+        lambda a: a.__setitem__("duplicate_option_policy", "included"),
+        lambda a: a.__setitem__("eval_content_sha256", "0" * 64),
+        lambda a: a.__setitem__("n_eval_primary", a["n_eval_primary"] + 1),
+        lambda a: a["tasks"]["noul"]["methods"]["temperature"][0].__setitem__(
+            "scores", [9.0, 0.0]
+        ),
+    ]
+    for mutate in mutations:
+        tampered = copy.deepcopy(ap)
+        mutate(tampered)
+        tampered["applied_sha256"] = pc._applied_digest(tampered)
+        with pytest.raises(pc.CalibrationIsolationError):
+            pc.evaluate_calibrated(
+                art, tampered, case["eval_preds"], case["eval_bundle"]
+            )
+
+
+def test_r8_forged_forbidden_eval_binding_refused_by_bundle_reaudit():
+    case = _clean_case()
+    # target eval = subset of train rows relabelled split=eval (content digest != full train)
+    target_items = [
+        dict(i, split="eval") for i in copy.deepcopy(case["train_bundle"]["items"][1:])
+    ]
+    target_b = dict(
+        case["train_bundle"],
+        name="target-eval",
+        items=target_items,
+        source={"sha256": _sha("target-eval-source")},
+    )
+    forged = copy.deepcopy(case["report"])
+    forged["forbidden"]["eval"]["source_sha256"] = target_b["source"]["sha256"]
+    forged["forbidden"]["eval"]["split_sha256"] = gate.split_digest(target_items)
+    forged["forbidden"]["eval"]["content_sha256"] = gate.canonical_content_digest(
+        target_items
+    )
+    forged = _rehash_report(forged)
+    # missing bundles fail closed
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(forged)
+    # supplied actual bundles fail re-audit equality/refusal
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
+        )
+    with pytest.raises(gate.CalibrationGateError):
+        pc.fit_calibrators(
+            case["cal_preds"],
+            case["cal_bundle"],
+            gate_report=forged,
+            forbidden=case["forbidden"],
+        )
+    # supplying the forged target bundles as forbidden is itself refused by
+    # cross-role overlap/content audit (train subset relabelled eval)
+    target_forbidden = {"train": case["train_bundle"], "eval": target_b}
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            forged, cal_bundle=case["cal_bundle"], forbidden=target_forbidden
+        )
+
+
+def test_assert_gate_passed_requires_bundles_and_accepts_clean():
+    case = _clean_case()
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(case["report"])
+    gate.assert_gate_passed(
+        case["report"],
+        cal_bundle=case["cal_bundle"],
+        forbidden=case["forbidden"],
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="R9 residual: duplicate option texts differing only by case/whitespace are not excluded from primary metrics",
+)
+def test_residual_normalized_duplicate_option_texts_excluded():
+    case = _clean_case()
+    dup = _item("ev-dupn", "choice", "eval", texts=["Same", "same", "other"], gold=0)
+    ev_items = list(case["eval_bundle"]["items"]) + [dup]
+    ev_b = dict(
+        case["eval_bundle"],
+        items=ev_items,
+        source={"sha256": _sha("eval-dup-normalized")},
+    )
+    forbidden = {"train": case["train_bundle"], "eval": ev_b}
+    rep = gate.audit_calibration_split(case["cal_bundle"], forbidden)
+    assert rep["passed"] is True
+    art = pc.fit_calibrators(
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=rep,
+        forbidden=forbidden,
+    )
+    ev_preds = list(case["eval_preds"]) + [_pred(dup)]
+    ap = pc.apply_calibrators(art, ev_preds, ev_b, exclude_duplicate_option_texts=False)
+    out = pc.evaluate_calibrated(art, ap, ev_preds, ev_b)
+    assert "ev-dupn" in out["excluded_duplicate_option_ids"]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="R10 residual: raising near_dup_threshold to 1.0 disables detection of a 0.963 token-5gram near-duplicate pair",
+)
+def test_residual_near_dup_threshold_upper_bound_cannot_disable():
+    case = _clean_case()
+    long_state = " ".join(f"token{i}" for i in range(30))
+    cal = copy.deepcopy(case["cal_bundle"]["items"])
+    cal[0]["state"] = long_state
+    sha = _sha("cal-near-threshold-bypass")
+    cal_b = _bundle("cal", cal, sha, {"leakage_gate": "PASS", "plan_sha256": sha})
+    train = list(case["train_bundle"]["items"]) + [
+        _item(
+            "tr-near",
+            "choice",
+            "train",
+            texts=["near a", "near b"],
+            state=long_state + " extra",
+        )
+    ]
+    forbidden = {
+        "train": dict(case["train_bundle"], items=train),
+        "eval": case["eval_bundle"],
+    }
+    rep = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=1.0)
+    assert rep["passed"] is False
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="R3 residual: unkeyed artifact seal accepts rehashed gate_report_sha256/eval_binding rebind",
+)
+def test_residual_r3_artifact_rebind_refused():
+    case = _clean_case()
+    art = _fit(case)
+    rebound = copy.deepcopy(art)
+    rebound["sealed_against"]["gate_report_sha256"] = "0" * 64
+    rebound["sealed_against"]["eval_binding"]["source_sha256"] = "3" * 64
+    rebound["sealed_against"]["eval_binding"]["split_sha256"] = "4" * 64
+    rebound["sealed_against"]["eval_binding"]["content_sha256"] = "5" * 64
+    pc.seal_artifact(rebound)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(rebound)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="R5 residual: direct fit accepts a 2-item score rubric scale (min_score_scale_items default 2)",
+)
+def test_residual_r5_two_item_score_scale_refused():
+    case = _clean_case(score_n=2)
+    art = _fit(case)
+    assert not art["tasks"]["score"]["by_level_count"]
