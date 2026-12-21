@@ -26,11 +26,25 @@ Item sources: ``natural`` (the benchmark item's own K), or K grown with
 ``random`` or ``hard`` (lexically similar) distractors, optionally with
 ``long_factor`` > 1.  Content-null items (K unrelated candidates) measure the
 pure prior.
+
+Per-item log: ``--per-item-output PATH`` writes one JSONL meta record (schema,
+code/adapter/data hashes, args digest) followed by one row per (item, order)
+with sample id, display order, gold index, top1 index, top1 slot and scores.
+The records contain no wall-clock time, so an identical run writes identical
+bytes; rows can be joined across arms on ``(sample_id, order_family,
+run_index, display_to_natural)``.
+
+Exploratory rows: ``--exploratory-rows PATH`` loads a flat rows JSONL (``id``,
+``state``, ``instr``, ``texts``, ``gold``) with no manifest gate and tags the
+result exploratory (for example V2-derived internal probes).  It is never a
+held-out claim and never a substitute for ``--items-file`` with a PASS
+manifest.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import time
@@ -58,6 +72,161 @@ NATIVE_RUNS = 4  # the control is K forwards per run, so it gets a short battery
 
 def seed_for(item_id: str) -> int:
     return zlib.crc32(item_id.encode())
+
+
+# --------------------------------------------------------------------------
+# Per-item log (deterministic rows for paired comparison)
+# --------------------------------------------------------------------------
+
+PER_ITEM_SCHEMA = "krino.position_bias.per_item/1"
+#: Source files whose sha256 binds every per-item row to the scoring code.
+_CODE_FILES = (
+    "model/scripts/position_bias_probe.py",
+    "model/evaluation/position_bias.py",
+    "model/evaluation/lmhead_readout.py",
+)
+#: Args that name host-local paths; their content is hashed instead.
+_PATH_ARGS = ("output", "per_item_output", "adapter", "items_file", "manifest",
+              "exploratory_rows", "dev_path")
+
+
+def file_sha256(path: str | Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def code_hashes() -> dict[str, str]:
+    out = {}
+    for rel in _CODE_FILES:
+        p = repo_root() / rel
+        out[rel] = file_sha256(p) if p.exists() else "missing"
+    return out
+
+
+def canonical_sha256(payload: dict[str, Any]) -> str:
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def build_per_item_meta(
+    args: Any,
+    *,
+    model_revision: str | None,
+    data: dict[str, Any] | None,
+    adapter_sha256: str | None,
+) -> dict[str, Any]:
+    """Meta record binding every per-item row to code, model, adapter and data.
+
+    No wall-clock time is included: the same inputs and code give the same
+    ``config_sha256``.
+    """
+    digest_args = {
+        k: v for k, v in vars(args).items() if k not in _PATH_ARGS
+    }
+    body: dict[str, Any] = {
+        "record": "meta",
+        "schema": PER_ITEM_SCHEMA,
+        "code_sha256": code_hashes(),
+        "args_digest": canonical_sha256(digest_args),
+        "model": getattr(args, "model", None),
+        "model_revision": model_revision,
+        "adapter_sha256": adapter_sha256,
+        "data": data,
+        "probe_seed": getattr(args, "seed", None),
+        "battery": {
+            "n_random": getattr(args, "n_random", None),
+            "n_balanced": 8,
+            "n_rotations": 4,
+        },
+    }
+    body["config_sha256"] = canonical_sha256(body)
+    return body
+
+
+def per_item_records(
+    recs: list[pb.ItemRecord],
+    *,
+    config_sha256: str,
+    head: str,
+    arm: str,
+    k_cell: int | str,
+    distractors: str,
+    long_factor: int,
+) -> list[dict[str, Any]]:
+    """One deterministic row per (item, order) scored in a cell.
+
+    ``top1`` and ``gold`` are natural (canonical) indices; ``top1_slot`` and
+    ``gold_slot`` are display positions under ``display_to_natural``.
+    """
+    rows: list[dict[str, Any]] = []
+    for rec in recs:
+        for run_index, run in enumerate(rec.runs):
+            top1 = lh.argmax_first(run.scores)
+            rows.append(
+                {
+                    "record": "item",
+                    "config_sha256": config_sha256,
+                    "sample_id": rec.item_id,
+                    "head": head,
+                    "arm": arm,
+                    "k": k_cell,
+                    "item_k": rec.k,
+                    "distractors": distractors,
+                    "long_factor": long_factor,
+                    "group": dict(rec.group),
+                    "run_index": run_index,
+                    "order_family": run.family,
+                    "display_to_natural": list(run.d2n),
+                    "gold": rec.gold,
+                    "gold_slot": run.d2n.index(rec.gold),
+                    "top1": top1,
+                    "top1_slot": run.d2n.index(top1),
+                    "correct": top1 == rec.gold,
+                    "scores": [round(float(x), 6) for x in run.scores],
+                    "code_of_slot": (
+                        list(run.code_of_slot) if run.code_of_slot is not None else None
+                    ),
+                }
+            )
+    return rows
+
+
+def write_per_item_lines(fh, records: list[dict[str, Any]]) -> None:
+    for r in records:
+        fh.write(json.dumps(r, sort_keys=True, default=float) + "\n")
+
+
+def load_exploratory_rows(path: str | Path) -> dict[str, Any]:
+    """Flat rows JSONL with no manifest gate, for exploratory probes only.
+
+    Validates the row schema strictly (keys, distinct candidates, gold range,
+    unique ids) and returns the digest of the same bytes that were parsed.
+    """
+    raw = Path(path).read_bytes()
+    rows = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+    if not rows:
+        raise ValueError("exploratory rows file is empty")
+    seen: set[str] = set()
+    for r in rows:
+        for key in ("id", "state", "instr", "texts", "gold"):
+            if key not in r:
+                raise ValueError(f"row {r.get('id')!r} lacks {key!r}")
+        if r["id"] in seen:
+            raise ValueError(f"duplicate row id {r['id']!r}")
+        seen.add(r["id"])
+        texts = r["texts"]
+        if not isinstance(texts, list) or not texts or len(set(texts)) != len(texts):
+            raise ValueError(f"row {r['id']!r} needs distinct candidate texts")
+        if not 0 <= int(r["gold"]) < len(texts):
+            raise ValueError(f"row {r['id']!r} gold out of range")
+    return {"rows": rows, "rows_sha256": hashlib.sha256(raw).hexdigest(), "exploratory": True}
 
 
 def plan(ks: list[int], arms: list[str], n_items: int, n_random: int) -> list[dict[str, Any]]:
@@ -367,9 +536,16 @@ def main() -> int:
     p.add_argument("--items-file", help="clean flat rows JSONL; gates on its protected test split")
     p.add_argument("--manifest", help="manifest sidecar for --items-file")
     p.add_argument("--smoke", action="store_true", help="allow a non-PASS manifest; tags the result smoke-only")
+    p.add_argument("--exploratory-rows",
+                   help="flat rows JSONL with no manifest gate; exploratory only (never held-out)")
     p.add_argument("--adapter", help="LoRA adapter directory merged into the backbone before gating")
+    p.add_argument("--per-item-output",
+                   help="write deterministic per-(item, order) top1/gold/order rows with config hashes")
     p.add_argument("--output")
     args = p.parse_args()
+
+    if args.items_file and args.exploratory_rows:
+        p.error("--items-file and --exploratory-rows are mutually exclusive")
 
     ks_raw = [x for x in args.ks.split(",") if x]
     arms = [a for a in args.arms.split(",") if a]
@@ -395,12 +571,19 @@ def main() -> int:
     lp = scorer.lp
     deadline = time.time() + 60 * args.budget_min
     result: dict[str, Any] = {"cells": [], "null": []}
+    adapter_sha = None
     if args.adapter:
         from model.scripts.position_bias_train import load_and_merge_adapter
 
         result["adapter_layers_merged"] = load_and_merge_adapter(scorer.reader.model, args.adapter)
         scorer.reader.model.eval()
         result["adapter"] = Path(args.adapter).name
+        ap = Path(args.adapter)
+        adapter_file = ap if ap.is_file() else ap / "adapter.pt"
+        if adapter_file.is_file():
+            adapter_sha = file_sha256(adapter_file)
+            result["adapter_sha256"] = adapter_sha
+    data_meta: dict[str, Any] | None = None
     if args.items_file:
         from model.evaluation import position_bias_data as pbd
 
@@ -412,11 +595,43 @@ def main() -> int:
             for r in parts["test"]
         ]
         pool = pbd.option_pool(loaded["rows"])  # distractors only; never a gold in a test item
-        result["data"] = {"rows_sha256": loaded["rows_sha256"], "smoke": loaded["smoke"],
-                          "n_test": len(parts["test"]), "n_pool": len(pool)}
+        data_meta = {"kind": "items_file", "rows_sha256": loaded["rows_sha256"],
+                     "manifest_sha256": file_sha256(args.manifest) if args.manifest else None,
+                     "smoke": loaded["smoke"], "n_test": len(parts["test"]), "n_pool": len(pool),
+                     "exploratory": False}
+        result["data"] = data_meta
+    elif args.exploratory_rows:
+        loaded = load_exploratory_rows(args.exploratory_rows)
+        base_items = [
+            {"id": r["id"], "state": r["state"], "instr": r["instr"], "texts": list(r["texts"]),
+             "gold": int(r["gold"]),
+             "group": {"tier": str(r.get("q_type", "exploratory")),
+                       **({k: str(v) for k, v in r["group"].items()}
+                          if isinstance(r.get("group"), dict) else {})}}
+            for r in loaded["rows"]
+        ]
+        pool = sorted({t for r in loaded["rows"] for t in r["texts"] if str(t).strip()})
+        data_meta = {"kind": "exploratory_rows", "rows_sha256": loaded["rows_sha256"],
+                     "manifest_sha256": None, "smoke": True, "n_items": len(base_items),
+                     "n_pool": len(pool), "exploratory": True}
+        result["data"] = data_meta
+        result["exploratory"] = True
     else:
         base_items = make_items(args, lp)
         pool = lp.distractor_pool(set()) + lp.dev_pool(args.dev_path)
+    snap = Path(lp.snapshot_download(args.model, local_files_only=True))
+    per_item_fh = None
+    per_item_meta: dict[str, Any] | None = None
+    if args.per_item_output:
+        Path(args.per_item_output).parent.mkdir(parents=True, exist_ok=True)
+        per_item_fh = open(args.per_item_output, "w", encoding="utf-8")
+        per_item_meta = build_per_item_meta(
+            args, model_revision=snap.name, data=data_meta, adapter_sha256=adapter_sha
+        )
+        write_per_item_lines(per_item_fh, [per_item_meta])
+        per_item_fh.flush()
+        result["per_item"] = {"schema": PER_ITEM_SCHEMA,
+                              "config_sha256": per_item_meta["config_sha256"]}
     for head in args.heads.split(","):
         scorer.set_head(head)
         native_acc: dict[str, float] = {}
@@ -433,6 +648,10 @@ def main() -> int:
                     cell["status"] = status
                     result["cells"].append(cell)
                     continue
+                cuda = scorer.torch.cuda.is_available()
+                if cuda:
+                    scorer.torch.cuda.reset_peak_memory_stats()
+                t_cell = time.time()
                 try:
                     recs, st = run_cell(scorer.score, arm, items, args.seed, args.n_random, deadline)
                 except (lh.PromptTooLong, ValueError) as exc:
@@ -445,6 +664,19 @@ def main() -> int:
                     result["cells"].append(cell)
                     continue
                 cell["status"] = st
+                cell["wall_s"] = round(time.time() - t_cell, 3)
+                if cuda:
+                    cell["peak_vram_gib"] = round(
+                        scorer.torch.cuda.max_memory_allocated() / 2**30, 3
+                    )
+                if per_item_fh is not None and recs:
+                    lines = per_item_records(
+                        recs, config_sha256=per_item_meta["config_sha256"], head=head, arm=arm,
+                        k_cell=k_raw, distractors=args.distractors, long_factor=args.long_factor,
+                    )
+                    write_per_item_lines(per_item_fh, lines)
+                    per_item_fh.flush()
+                    cell["per_item_rows"] = len(lines)
                 if len(recs) >= 2:
                     gated = arm != "native" and st == "ok"
                     summ = summarize(recs, args.n_boot, native_acc.get(k_raw), gated)
@@ -488,7 +720,8 @@ def main() -> int:
             if cells:
                 verdicts[f"{head}/{arm}"] = pb.verdict(cells, args.k_target)
     result["verdicts"] = verdicts
-    snap = Path(lp.snapshot_download(args.model, local_files_only=True))
+    if per_item_fh is not None:
+        per_item_fh.close()
     result["_provenance"] = {
         "model_id": args.model, "revision": snap.name, "code_commit": args.code_commit,
         "args": vars(args), "wall_min": round((time.time() - (deadline - 60 * args.budget_min)) / 60, 2),
