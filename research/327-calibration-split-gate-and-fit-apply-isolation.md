@@ -1,6 +1,6 @@
 # 327 — Calibration split provenance/leakage gate and fit/apply isolation (contract v1.0)
 
-Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 37 tests exit 0; contract-eval 9 tests exit 0; full local suite 2103 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
+Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 42 tests exit 0; contract-eval 9 tests exit 0; full local suite 2108 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
 
 ## 1. Question
 
@@ -19,13 +19,14 @@ The following plan sources were inspected on the data host. Paths are dataset-re
 
 Additional checks over the data directories found no file carrying `"split"/"internal_split": "calibration"|"calib"|"cal"` and no manifest with literal `"leakage_gate": "PASS"`. The V3 `ig` manifest itself states that `leakage_gate` stays `UNVERIFIED` until the gate report is embedded. V2 plans also remain quarantined by the prior leakage audit (V2 parent plan; near-duplicate and option-text findings below).
 
-The updated gate was run read-only against the closest existing candidate: calibration `plan_gold_only_teacher_rows` val (1500 items) versus train (same file, disjoint split) and eval `plan_indep` val (3000 items). Result: `REFUSED`, exit code 2, report digest `279474ada0f779bc8ddd0ebdc713c1ec24c2f8465e5cd165a5cd2e609b959328`, stored sanitized in `results/calibration/gate_v2_refused.json` (file sha256 `737735e6304e2d25f28b8c16e9b9522c33eaa87829fe61075b8dffe519ed913f`). Refusal reasons:
+The updated gate was run read-only against the closest existing candidate: calibration `plan_gold_only_teacher_rows` val (1500 items) versus train (same file, disjoint split) and eval `plan_indep` val (3000 items). Result: `REFUSED`, exit code 2, report digest `40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0`, stored sanitized in `results/calibration/gate_v2_refused.json` (file sha256 `838f6fbbe0f1c2c42ee15037045f9d005277be463cf45bcb1cb806434b7086d9`). Refusal reasons:
 
 - calibration source is a quarantined V2-derived plan (`cbc3dbda…`, leakage gate FAIL);
 - calibration manifest has no `leakage_gate` (got `None`, required `PASS`);
 - calibration items carry split `val`, while calibration split labels are `calibration` / `calib` / `cal`;
 - calibration vs eval (`plan_indep` val): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`commonsenseqa-train-02191` ↔ `synthetic-commonsense_decision-0060-choice-0`), 1 token-5-gram pair at Jaccard 1.0 (char-5 Jaccard 1.0), 111 non-role choice option-text overlaps (score rubric texts are exempt shared scale vocabulary);
-- calibration vs train (same plan file, disjoint split digest): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`piqa-train-13542` ↔ `piqa-train-01230`), 1 near-duplicate pair detected by the short/non-ASCII fallback (token-set Jaccard 1.0), 243 non-role choice option-text overlaps.
+- calibration vs train (same plan file, disjoint split digest): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`piqa-train-13542` ↔ `piqa-train-01230`), 1 near-duplicate pair detected by the short/non-ASCII fallback (token-set Jaccard 1.0), 243 non-role choice option-text overlaps;
+- cross-role `eval` vs `train`: 2 token-5-gram near-duplicate pairs (`synthetic-financial_analysis-0054-cf-choice-0` and `...-cf-noul-consistency` vs `tabfact-train-28433`, token-5 Jaccard 0.8696 / char-5 0.9564) and 101 non-role choice option-text overlaps. The gate report also records role/source/split-independent canonical content digests for calibration, each forbidden role and the cross-role checks.
 
 Same-source-file splits are allowed only when their split content digests differ (`split_digest`, recorded as `same_source_file_as_calibration`); identical split content is refused. Here the train/eval checks fail on overlap independently of the source-file relationship.
 
@@ -64,14 +65,15 @@ The previous ungated `calibrate_and_evaluate` entry point was removed.
 | `tests/test_output_semantics.py` | adapted calibration tests (10 tests; part of the 32-test targeted run) asserting gated refusal and task-method table |
 | `results/calibration/gate_v2_refused.json` | sanitized refusal report from the read-only audit above |
 | `tests/test_rq2_contract_eval.py` | cross-K vacuous-subset warning/flags regression (9 tests) |
+| `tests/test_review_b135471_regressions.py` | Review 330 fixture regressions: canonical content digest ignores role/source/split; R4b relabelled train refused end-to-end (gate, forged report, fit, apply, evaluate); cross-role partial overlap refused; R7 duplicate eval row excluded even with legacy flag false |
 
 ## 6. Verification
 
-- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py -q` → 32 passed, exit code 0 (`已验证`, CPU, torch-free).
+- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py tests/test_review_0deba7b_regressions.py tests/test_review_b135471_regressions.py -q` → 42 passed, exit code 0 (`已验证`, CPU, torch-free).
 - `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit code 0 (`已验证`, CPU, torch-free).
-- `python3 -m pytest tests/ -q` → 2098 passed, 65 skipped, exit code 0 (`已验证`, local CPU; skips are environment/torch-gated existing tests).
+- `python3 -m pytest tests/ -q` → 2108 passed, 65 skipped, exit code 0 (`已验证`, local CPU; skips are environment/torch-gated existing tests).
 - Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit code 0 (`已验证`, CPU only; includes split-scoped masked counts).
-- Read-only gate CLI against `plan_gold_only_teacher_rows` val vs train/eval → `REFUSED`, exit code 2, report sealed `279474ad…` (`已验证`, CPU ~34 s; output stored at `results/calibration/gate_v2_refused.json`).
+- Read-only gate CLI against `plan_gold_only_teacher_rows` val vs train/eval → `REFUSED`, exit code 2, report sealed `40e731f6…` (`已验证`, CPU ~34 s; output stored at `results/calibration/gate_v2_refused.json`).
 - Fit/apply on clean synthetic splits → covered by the 14 isolation tests (`已验证`); no fit was run on any real split because none passes the gate (`阻塞`).
 
 ## 7. Prerequisites to unblock calibration
@@ -124,4 +126,26 @@ Verification for this follow-up:
 - `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit 0.
 - `python3 -m pytest tests/ -q` → 2103 passed, 65 skipped, exit 0.
 - Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit 0.
-- Read-only gate CLI on the V2 candidate still `REFUSED`, exit 2, report sealed `279474ad…` (~25 s); stored `results/calibration/gate_v2_refused.json` unchanged.
+- Read-only gate CLI on the V2 candidate still `REFUSED`, exit 2, report sealed `279474ad…` (~25 s); stored `results/calibration/gate_v2_refused.json` unchanged at that commit (superseded by §10).
+
+
+## 10. Independent review 330 follow-up (review commit `5fbdf54`, reviewed `b135471`)
+
+Review 330 verified R4 exact role, R2 symmetric near-duplicates, R6 after params rehash and R1, and reported residual R4b (relabelled train as eval), R3, R5, R7. This revision:
+
+| residual | status | fix |
+|---|---|---|
+| R4b relabelled train content as eval | `已完成` / `已验证` | `canonical_content_digest` (id, canonical id, state, instr, texts, gold, q_type, state_key; excludes split, source and role metadata); load/audit/report record `content_sha256`; calibration vs forbidden equality and duplicate forbidden content digests fail; cross-role overlap checks (id, canonical id, state_key, normalised state sha, token-5/char-5 near duplicates, non-role option text) run for every forbidden role pair (`forbidden_cross_role` in report and consistency check); artifact eval binding seals eval content digest, fit rechecks calibration content digest, apply rechecks eval content digest. Relabelled train as eval is refused at gate, forged PASS rehash fails consistency, fit refuses, and apply/evaluate reject it end-to-end. |
+| R7 duplicate-option exclusion flag | `已完成` / `已验证` (bounded) | duplicate-option rows are always excluded from primary metrics regardless of `exclude_duplicate_option_texts=False`; the legacy flag is retained for API compatibility and recorded as `exclude_duplicate_option_texts_requested`, with effective `exclude_duplicate_option_texts: true` and `duplicate_option_policy: "excluded_from_primary"` echoed in applied and evaluation payloads; evaluate rejects an applied payload whose effective flag is not true even after rehash. |
+| R3 unkeyed attestations | `未修复` (documented blocker) | no cryptographic provenance is claimed; seals remain unkeyed SHA-256 and manifest `PASS` remains operator-asserted. Signed or independently published attestation remains required. |
+| R5 prereg volume minimum | `未修复` (documented blocker) | direct fit default remains 2 (singleton refused); CLI default 200, not hard-enforced against lowering. |
+| R7 other configuration knobs | `未修复` (documented residual) | `min_items_per_task` and optional `model_selection` CLI role remain configurable; pin in launch record. |
+
+Verification:
+- `python3 -m pytest tests/test_review_b135471_regressions.py -q` → 5 passed, exit 0.
+- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py tests/test_review_0deba7b_regressions.py tests/test_review_b135471_regressions.py -q` → 42 passed, exit 0.
+- `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit 0.
+- `python3 -m pytest tests/ -q` → 2108 passed, 65 skipped, exit 0.
+- Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit 0.
+- Peer fixtures `test_review_0deba7b.py` + `test_review_b135471.py` run read-only with non-strict xfail reporting: R4, R2, R1, R4b and R7 residual strict xfails now XPASS; R3 and R5 remain XFAIL; all other 16 tests pass.
+- Read-only gate CLI on V2 candidate → `REFUSED`, exit 2, report sealed `40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0`, ~34 s; stored `results/calibration/gate_v2_refused.json` (file sha256 `838f6fbbe0f1c2c42ee15037045f9d005277be463cf45bcb1cb806434b7086d9`). New report includes canonical content digests and cross-role `eval|train` checks (2 near-duplicate pairs, 101 option-text overlaps).

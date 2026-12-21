@@ -4,6 +4,7 @@
    "train": 2400,
    "val": 1500
   },
+  "content_sha256": "0f6dff999db43e6194987a35103ef3d2c3c9c04dd6821ee95c04a826b5d9c194",
   "duplicate_option_text_ids": [],
   "eligible_ids": [
    "corpus:agnews-train-01891",
@@ -1649,6 +1650,7 @@
      "threshold": 0.8
     }
    },
+   "content_sha256": "b156cf4fa24d4586855bdb68ce89f004bbe2c9e0c7373c12bd77b2a77ae1aa0d",
    "manifest_leakage_gate": null,
    "n_items": 3000,
    "name": "plan_indep/plan.jsonl",
@@ -1777,6 +1779,7 @@
      "threshold": 0.8
     }
    },
+   "content_sha256": "7e69fc8691f69702aeb09efc31354b89ec51daffad3fe66bc241ac46e31d6213",
    "manifest_leakage_gate": null,
    "n_items": 2400,
    "name": "plan_gold_only_teacher_rows/plan.jsonl",
@@ -1792,6 +1795,134 @@
    "split_sha256": "ab07681655cec1585d974fb5c79729107bce507a08300dc60c54c9910ee634da"
   }
  },
+ "forbidden_cross_role": {
+  "eval|train": {
+   "checks": {
+    "canonical_id_overlap": {
+     "examples": [],
+     "n": 0
+    },
+    "id_overlap": {
+     "examples": [],
+     "n": 0
+    },
+    "option_text_overlap": {
+     "examples": [
+      "act alone on a subtask that contributes to the objective",
+      "actions fall within contract terms",
+      "add, subtract, multiply, or divide values",
+      "allocate to the demand with highest expected return",
+      "allocate to the most time-critical demand first",
+      "answer choices are irrelevant to the question",
+      "answer does not address the question asked",
+      "answer is fully correct with sound reasoning",
+      "arguing for a position or course of action",
+      "arithmetic or computational mistake",
+      "assist another agent's ongoing action",
+      "avoid known hazards even if longer",
+      "best explanation for observed facts",
+      "borderline, needs human review",
+      "business and financial news",
+      "check or test the current state before proceeding further",
+      "clear violation, remove content",
+      "combining information from multiple sections",
+      "combining multiple facts to derive a new fact",
+      "compare two or more numerical values"
+     ],
+     "n": 103,
+     "non_role_examples": [
+      "act alone on a subtask that contributes to the objective",
+      "actions fall within contract terms",
+      "add, subtract, multiply, or divide values",
+      "allocate to the demand with highest expected return",
+      "allocate to the most time-critical demand first",
+      "answer choices are irrelevant to the question",
+      "answer does not address the question asked",
+      "answer is fully correct with sound reasoning",
+      "arguing for a position or course of action",
+      "arithmetic or computational mistake",
+      "assist another agent's ongoing action",
+      "avoid known hazards even if longer",
+      "best explanation for observed facts",
+      "borderline, needs human review",
+      "business and financial news",
+      "check or test the current state before proceeding further",
+      "clear violation, remove content",
+      "combining information from multiple sections",
+      "combining multiple facts to derive a new fact",
+      "compare two or more numerical values"
+     ],
+     "non_role_n": 101,
+     "role_only_n": 2,
+     "score_rubric_examples": [
+      "level 0: 1 star \u2014 terrible",
+      "level 0: blocked: cannot proceed without resolving a problem",
+      "level 0: elementary: basic recall or simple application",
+      "level 0: inadequate: no understanding demonstrated",
+      "level 0: invalid: conclusion does not follow from premises",
+      "level 0: losing: opponent has decisive advantage",
+      "level 0: minimal: no actionable claim likely",
+      "level 0: no evidence: premise and hypothesis are unrelated",
+      "level 0: none: code is correct and well-written",
+      "level 0: poor: likely low quality, vague specs, no brand recognition",
+      "level 0: single hop: answer is in one paragraph",
+      "level 0: trivial: direct extraction of a single number",
+      "level 0: very close: within arm's reach or a few steps",
+      "level 0: very far: many steps and obstacles remain",
+      "level 0: very low: dry, niche, or poorly written",
+      "level 0: very low: fundamental flaws in methodology",
+      "level 0: very low: multiple answers are equally plausible",
+      "level 0: very low: strong balance sheet, stable cash flows",
+      "level 0: very uncertain: passage is ambiguous about the answer",
+      "level 1: 2 stars \u2014 poor"
+     ],
+     "score_rubric_text_n": 95
+    },
+    "state_key_overlap": {
+     "examples": [],
+     "n": 0
+    },
+    "state_sha256_overlap": {
+     "examples": [],
+     "n": 0
+    },
+    "token_5gram_jaccard": {
+     "max_jaccard": 0.9564,
+     "n_pairs_ge_thresh": 2,
+     "pairs": [
+      {
+       "a": "corpus:synthetic-financial_analysis-0054-cf-choice-0",
+       "b": "corpus:tabfact-train-28433",
+       "char5_jaccard": 0.9564,
+       "sequence_ratio": 0.0,
+       "similarity": 0.9564,
+       "token5_jaccard": 0.8696,
+       "token_set_jaccard": 0.0
+      },
+      {
+       "a": "corpus:synthetic-financial_analysis-0054-cf-noul-consistency",
+       "b": "corpus:tabfact-train-28433",
+       "char5_jaccard": 0.9564,
+       "sequence_ratio": 0.0,
+       "similarity": 0.9564,
+       "token5_jaccard": 0.8696,
+       "token_set_jaccard": 0.0
+      }
+     ],
+     "threshold": 0.8
+    }
+   },
+   "passed": false,
+   "reasons": [
+    "eval vs train: 2 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:synthetic-financial_analysis-0054-cf-choice-0', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}, {'a': 'corpus:synthetic-financial_analysis-0054-cf-noul-consistency', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}]",
+    "eval vs train: 101 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']"
+   ],
+   "roles": [
+    "eval",
+    "train"
+   ]
+  }
+ },
  "passed": false,
  "policy": {
   "calibration_split_labels": [
@@ -1800,6 +1931,7 @@
    "calibration"
   ],
   "duplicate_option_texts": "flagged, excluded from fit-eligible ids, listed",
+  "forbidden_cross_role_checks_required": true,
   "manifest_requires_leakage_gate": "PASS",
   "min_items_per_task": 1,
   "near_dup_threshold": 0.8,
@@ -1827,6 +1959,7 @@
    "true",
    "yes"
   ],
+  "role_source_split_independent_content_digest": true,
   "score_rubric_texts_exempt_from_option_overlap_failure": true
  },
  "reasons": [
@@ -1840,9 +1973,11 @@
   "calibration vs train: 1 state_key overlap(s), examples ['df51d0c210fcad40a75135c35207ff50']",
   "calibration vs train: 1 normalised state sha256 overlap(s), examples [['corpus:piqa-train-13542', 'corpus:piqa-train-01230']]",
   "calibration vs train: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:piqa-train-13542', 'b': 'corpus:piqa-train-01230', 'similarity': 1.0, 'token5_jaccard': 0.0, 'char5_jaccard': 0.0, 'token_set_jaccard': 1.0, 'sequence_ratio': 0.0}]",
-  "calibration vs train: 243 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'activate my card', 'add, subtract, multiply, or divide values', 'age limit']"
+  "calibration vs train: 243 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'activate my card', 'add, subtract, multiply, or divide values', 'age limit']",
+  "eval vs train: 2 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:synthetic-financial_analysis-0054-cf-choice-0', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}, {'a': 'corpus:synthetic-financial_analysis-0054-cf-noul-consistency', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}]",
+  "eval vs train: 101 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']"
  ],
- "report_sha256": "279474ada0f779bc8ddd0ebdc713c1ec24c2f8465e5cd165a5cd2e609b959328",
+ "report_sha256": "40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0",
  "schema": "krino.calibration_split_gate/1",
  "status": "REFUSED"
 }

@@ -30,9 +30,13 @@ This stage is split into isolated fit and apply/evaluate functions:
 ``apply_calibrators(artifact, eval_predictions, eval_bundle)``
     Applies only stored parameters.  Refuses a tampered or internally
     inconsistent artifact/applied seal, an eval split whose source sha or split
-    digest is not the gate-audited eval binding, overlap with any calibration
-    id (including excluded duplicate rows), or an eval score rubric scale
-    without fitted parameters.  It never calls a fitting function.
+    digest or canonical content digest is not the gate-audited eval binding,
+    overlap with any calibration id (including excluded duplicate rows), or an
+    eval score rubric scale without fitted parameters.  Duplicate-option eval
+    rows are always excluded from primary metrics; the legacy
+    ``exclude_duplicate_option_texts`` flag is accepted but recorded as a
+    request while effective policy stays excluded.  It never calls a fitting
+    function.
 
 ``evaluate_calibrated(artifact, applied, eval_predictions, eval_bundle)``
     Verifies the applied payload seal and recomputes it from the artifact
@@ -223,6 +227,8 @@ def _artifact_consistency_reasons(artifact: Mapping[str, Any]) -> list[str]:
             reasons.append("artifact eval_binding source_sha256 malformed")
         if not _is_hex64(eval_binding.get("split_sha256")):
             reasons.append("artifact eval_binding split_sha256 malformed")
+        if not _is_hex64(eval_binding.get("content_sha256")):
+            reasons.append("artifact eval_binding content_sha256 malformed")
         if eval_binding.get("split_sha256") == cal_split:
             reasons.append("artifact eval_binding split equals calibration split")
     min_items = artifact.get("min_score_scale_items")
@@ -421,6 +427,7 @@ def _eval_binding_from_gate_report(gate_report: Mapping[str, Any]) -> dict[str, 
                 "name": entry.get("name"),
                 "source_sha256": entry.get("source_sha256"),
                 "split_sha256": entry.get("split_sha256"),
+                "content_sha256": entry.get("content_sha256"),
             }
     raise CalibrationIsolationError(
         "passed gate report has no forbidden eval/test role binding"
@@ -473,6 +480,11 @@ def fit_calibrators(
     if actual_split_sha != report_cal.get("split_sha256"):
         raise CalibrationIsolationError(
             "calibration split content digest does not match the passed gate report"
+        )
+    actual_content_sha = gate.canonical_content_digest(list(items.values()))
+    if actual_content_sha != report_cal.get("content_sha256"):
+        raise CalibrationIsolationError(
+            "calibration canonical content digest does not match the passed gate report"
         )
     recheck: list[str] = []
     gate._split_fields(list(items.values()), "calibration", recheck)
@@ -721,6 +733,7 @@ def apply_calibrators(
             "eval bundle failed gate field recheck: " + "; ".join(field_reasons)
         )
     eval_split_sha = gate.split_digest(list(items.values()))
+    eval_content_sha = gate.canonical_content_digest(list(items.values()))
     if eval_split_sha == sealed.get("calibration_split_sha256"):
         raise CalibrationIsolationError(
             "eval split content is identical to the calibration split; refusing to apply"
@@ -728,6 +741,10 @@ def apply_calibrators(
     if eval_split_sha != eval_binding.get("split_sha256"):
         raise CalibrationIsolationError(
             "eval split content digest does not match the gate-audited eval split binding"
+        )
+    if eval_content_sha != eval_binding.get("content_sha256"):
+        raise CalibrationIsolationError(
+            "eval canonical content digest does not match the gate-audited eval split binding"
         )
     cal_ids = set(artifact["fit_ids"]) | set(
         artifact.get("ignored_excluded_duplicate_ids", [])
@@ -760,10 +777,18 @@ def apply_calibrators(
         )
     for rid in sorted(items):
         _check_prediction_record(preds_by_id[rid], items[rid], "eval")
+    if not isinstance(exclude_duplicate_option_texts, bool):
+        raise CalibrationIsolationError(
+            "exclude_duplicate_option_texts must be a bool"
+        )
+    duplicate_option_texts_requested = bool(exclude_duplicate_option_texts)
     dup_ids = sorted(
         rid for rid, item in items.items() if len(set(item["texts"])) != len(item["texts"])
     )
-    excluded = set(dup_ids) if exclude_duplicate_option_texts else set()
+    # Contract: duplicate-option rows are never primary metrics.  The legacy
+    # flag is accepted for API compatibility and recorded, but cannot include
+    # duplicate rows in primary evaluation.
+    excluded = set(dup_ids)
     primary_ids = [rid for rid in sorted(items) if rid not in excluded]
 
     applied_tasks: dict[str, Any] = {}
@@ -829,6 +854,7 @@ def apply_calibrators(
         "calibration_source_sha256": sealed.get("calibration_source_sha256"),
         "eval_source_sha256": eval_source,
         "eval_split_sha256": eval_split_sha,
+        "eval_content_sha256": eval_content_sha,
         "calibration_split_sha256": sealed.get("calibration_split_sha256"),
         "eval_binding": dict(eval_binding),
         "fit_ids_sha256": artifact["fit_ids_sha256"],
@@ -837,7 +863,9 @@ def apply_calibrators(
         ),
         "n_eval_predictions": len(eval_predictions),
         "n_eval_primary": len(primary_ids),
-        "exclude_duplicate_option_texts": bool(exclude_duplicate_option_texts),
+        "exclude_duplicate_option_texts": True,
+        "exclude_duplicate_option_texts_requested": duplicate_option_texts_requested,
+        "duplicate_option_policy": "excluded_from_primary",
         "excluded_duplicate_option_ids": sorted(excluded),
         "tasks": applied_tasks,
     }
@@ -858,16 +886,21 @@ def evaluate_calibrated(
     if applied.get("applied_sha256") != _applied_digest(applied):
         raise CalibrationIsolationError("applied calibration payload digest mismatch (tampered)")
     exclude_dup = applied.get("exclude_duplicate_option_texts")
-    if not isinstance(exclude_dup, bool):
+    if exclude_dup is not True:
         raise CalibrationIsolationError(
-            "applied calibration payload lacks exclude_duplicate_option_texts flag"
+            "applied calibration payload does not enforce duplicate-option exclusion"
+        )
+    exclude_dup_requested = applied.get("exclude_duplicate_option_texts_requested", True)
+    if not isinstance(exclude_dup_requested, bool):
+        raise CalibrationIsolationError(
+            "applied calibration payload has invalid exclude_duplicate_option_texts_requested"
         )
     # Recompute from stored artifact parameters; rejects unsealed/rehashed edits.
     expected = apply_calibrators(
         artifact,
         eval_predictions,
         eval_bundle,
-        exclude_duplicate_option_texts=exclude_dup,
+        exclude_duplicate_option_texts=exclude_dup_requested,
     )
     if gate.canonical_json(applied) != gate.canonical_json(expected):
         raise CalibrationIsolationError(
@@ -930,10 +963,14 @@ def evaluate_calibrated(
         ),
         "eval_source_sha256": eval_source,
         "eval_split_sha256": applied.get("eval_split_sha256"),
+        "eval_content_sha256": applied.get("eval_content_sha256"),
         "fit_ids_sha256": artifact["fit_ids_sha256"],
         "eval_ids_sha256": applied.get("eval_ids_sha256"),
         "n_eval_items": len(primary_preds),
         "excluded_duplicate_option_ids": sorted(excluded),
+        "exclude_duplicate_option_texts": True,
+        "exclude_duplicate_option_texts_requested": exclude_dup_requested,
+        "duplicate_option_policy": "excluded_from_primary",
         "calibration_stage": "performed_after_passed_gate",
         "per_task": per_task,
     }

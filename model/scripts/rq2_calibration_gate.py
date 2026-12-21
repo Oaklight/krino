@@ -21,10 +21,12 @@ gate against every forbidden split (training, model-selection, evaluation/test):
   eligible items fail closed.  The near-duplicate threshold is bounded to
   [0.8, 1.0]; provenance always requires manifest ``leakage_gate == "PASS"``
   (``require_gate_pass=False`` is refused), ``required_tasks`` must cover all
-  three contract tasks, forbidden roles must have distinct split content
-  digests (train cannot serve as eval), eval/test roles reject train or
-  model-selection split labels, and re-hashes/consistency checks reject forged
-  or internally contradictory PASS reports.
+  three contract tasks, forbidden roles must have distinct split and
+  role/source/split-independent canonical content digests (train cannot serve
+  as eval even when relabelled/resent), forbidden roles are also audited
+  against each other for id/state/near-duplicate/option overlap, eval/test
+  roles reject train or model-selection split labels, and re-hashes/consistency
+  checks reject forged or internally contradictory PASS reports.
 
 The gate never fits and never reads forbidden labels beyond audit fields; it
 does not mutate inputs.  ``passed`` is true only if every required check is
@@ -107,6 +109,31 @@ def split_digest(items: Sequence[Mapping[str, Any]]) -> str:
                 "q_type": str(it.get("q_type")),
                 "source": str(it.get("source", "")),
                 "split": str(it.get("split", "")),
+                "state_key": it.get("state_key"),
+            }
+        )
+    return sha256_bytes(canonical_json(body).encode("utf-8"))
+
+
+def canonical_content_digest(items: Sequence[Mapping[str, Any]]) -> str:
+    """Role/source/split-independent canonical content digest of a split.
+
+    Excludes split labels, source names/digests and role metadata so identical
+    rows relabelled from train to eval (or with a new source sha) keep the same
+    digest.  Used for calibration-vs-forbidden and forbidden cross-role checks.
+    """
+    body = []
+    for it in sorted(items, key=lambda x: str(x.get("id"))):
+        rid = str(it.get("id"))
+        body.append(
+            {
+                "id": rid,
+                "canonical_id": canonical_id(rid),
+                "state": str(it.get("state")),
+                "instr": str(it.get("instr", "")),
+                "texts": [str(t) for t in it.get("texts", [])],
+                "gold": int(it.get("gold", -1)),
+                "q_type": str(it.get("q_type")),
                 "state_key": it.get("state_key"),
             }
         )
@@ -459,6 +486,7 @@ def load_plan_bundle(
         "source": {"sha256": actual, "kind": "plan", "name": p.name},
         "manifest": dict(manifest) if manifest is not None else None,
         "split_sha256": split_digest(parsed["items"]),
+        "content_sha256": canonical_content_digest(parsed["items"]),
         "split_field": parsed["split_field"],
         "available_splits": parsed["available_splits"],
         "masked_total": parsed["masked_total"],
@@ -610,7 +638,9 @@ def _compare_cal_to_other(
     }
 
 
-def _forbidden_failures(role: str, info: dict[str, Any]) -> list[str]:
+def _forbidden_failures(
+    role: str, info: dict[str, Any], subject: str = "calibration"
+) -> list[str]:
     reasons: list[str] = []
     for key, label in (
         ("id_overlap", "exact id"),
@@ -620,18 +650,18 @@ def _forbidden_failures(role: str, info: dict[str, Any]) -> list[str]:
     ):
         if info[key]["n"]:
             reasons.append(
-                f"calibration vs {role}: {info[key]['n']} {label} overlap(s), examples {info[key]['examples'][:5]}"
+                f"{subject} vs {role}: {info[key]['n']} {label} overlap(s), examples {info[key]['examples'][:5]}"
             )
     near = info["token_5gram_jaccard"]
     if near["n_pairs_ge_thresh"]:
         reasons.append(
-            f"calibration vs {role}: {near['n_pairs_ge_thresh']} token-5gram near-duplicate pair(s) "
+            f"{subject} vs {role}: {near['n_pairs_ge_thresh']} token-5gram near-duplicate pair(s) "
             f">= {near['threshold']}, examples {near['pairs'][:5]}"
         )
     opts = info["option_text_overlap"]
     if opts["non_role_n"]:
         reasons.append(
-            f"calibration vs {role}: {opts['non_role_n']} non-role option-text overlap(s), "
+            f"{subject} vs {role}: {opts['non_role_n']} non-role option-text overlap(s), "
             f"examples {opts['non_role_examples'][:5]}"
         )
     return reasons
@@ -811,6 +841,7 @@ def audit_calibration_split(
     duplicate_option_ids = sorted(set(duplicate_option_ids))
     excluded = set(duplicate_option_ids)
     cal_split_sha = split_digest(cal_items) if cal_items else None
+    cal_content_sha = canonical_content_digest(cal_items) if cal_items else None
     eligible = [i for i in cal_items if str(i.get("id")) not in excluded]
     per_task_eligible = dict(Counter(str(i.get("q_type")) for i in eligible))
     per_task_excluded = dict(
@@ -841,9 +872,14 @@ def audit_calibration_split(
         if not other_items:
             local_reasons.append(f"forbidden {role}: split has zero items")
         other_split_sha = split_digest(other_items) if other_items else None
+        other_content_sha = canonical_content_digest(other_items) if other_items else None
         if cal_split_sha is not None and other_split_sha == cal_split_sha:
             local_reasons.append(
                 f"forbidden {role}: split content digest equals calibration split digest"
+            )
+        if cal_content_sha is not None and other_content_sha == cal_content_sha:
+            local_reasons.append(
+                f"forbidden {role}: canonical content digest equals calibration content digest"
             )
         for item in other_items:
             _validate_item(item, f"forbidden:{role}", local_reasons)
@@ -857,6 +893,7 @@ def audit_calibration_split(
                 osha and osha == prov_info.get("source_sha256")
             ),
             "split_sha256": other_split_sha,
+            "content_sha256": other_content_sha,
             "n_items": len(other_items),
             "manifest_leakage_gate": (bundle.get("manifest") or {}).get("leakage_gate")
             if isinstance(bundle.get("manifest"), Mapping)
@@ -887,6 +924,47 @@ def audit_calibration_split(
                     entry["reasons"].append(msg)
                 entry["passed"] = False
 
+    # The same rows relabelled (split/source changed) have a different split
+    # digest but identical canonical content; reject that as duplicate roles.
+    by_content: dict[str, list[str]] = defaultdict(list)
+    for role, entry in sorted(forbidden_report.items()):
+        csha = entry.get("content_sha256")
+        if isinstance(csha, str) and csha:
+            by_content[csha].append(role)
+    for csha, roles in sorted(by_content.items()):
+        if len(roles) > 1:
+            msg = (
+                f"forbidden roles {sorted(roles)} share identical canonical content "
+                f"digest {csha}; forbidden splits must be distinct held-out content"
+            )
+            reasons.append(msg)
+            for role in roles:
+                entry = forbidden_report[role]
+                if msg not in entry["reasons"]:
+                    entry["reasons"].append(msg)
+                entry["passed"] = False
+
+    # Cross-role leakage: forbidden roles (e.g. train and eval) must also be
+    # disjoint from each other, not only from calibration.
+    forbidden_cross_role: dict[str, Any] = {}
+    role_names = sorted(forbidden_report)
+    for i, r1 in enumerate(role_names):
+        b1 = forbidden.get(r1)
+        items1 = list(b1.get("items") or []) if isinstance(b1, Mapping) else []
+        for r2 in role_names[i + 1 :]:
+            b2 = forbidden.get(r2)
+            items2 = list(b2.get("items") or []) if isinstance(b2, Mapping) else []
+            checks = _compare_cal_to_other(items1, items2, effective_threshold)
+            local = _forbidden_failures(r2, checks, subject=r1)
+            key = f"{r1}|{r2}"
+            forbidden_cross_role[key] = {
+                "roles": [r1, r2],
+                "checks": checks,
+                "passed": not local,
+                "reasons": local,
+            }
+            reasons.extend(local)
+
     masked_by_split = cal.get("masked_by_split") or {}
     masked_cal = sum(
         int(masked_by_split.get(label, 0)) for label in CALIBRATION_SPLIT_LABELS
@@ -911,11 +989,14 @@ def audit_calibration_split(
             "min_items_per_task": min_items_per_task,
             "duplicate_option_texts": "flagged, excluded from fit-eligible ids, listed",
             "manifest_requires_leakage_gate": "PASS",
+            "role_source_split_independent_content_digest": True,
+            "forbidden_cross_role_checks_required": True,
             "quarantined_source_shas": sorted(QUARANTINED_SOURCE_SHAS),
         },
         "calibration": {
             **prov_info,
             "split_sha256": cal_split_sha,
+            "content_sha256": cal_content_sha,
             "split_field": cal.get("split_field"),
             "available_splits": cal.get("available_splits"),
             "n_items": len(cal_items),
@@ -930,6 +1011,7 @@ def audit_calibration_split(
             "n_eligible": len(eligible),
         },
         "forbidden": forbidden_report,
+        "forbidden_cross_role": forbidden_cross_role,
     }
     report["report_sha256"] = sha256_bytes(canonical_json(report).encode("utf-8"))
     return report
@@ -986,7 +1068,7 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
         cal = {}
     if cal.get("manifest_leakage_gate") != "PASS":
         reasons.append("PASS gate report calibration manifest_leakage_gate is not PASS")
-    for key in ("source_sha256", "manifest_sha256", "split_sha256"):
+    for key in ("source_sha256", "manifest_sha256", "split_sha256", "content_sha256"):
         if not _is_hex64(cal.get(key)):
             reasons.append(f"PASS gate report calibration {key} missing or malformed")
     if cal.get("source_sha256") in QUARANTINED_SOURCE_SHAS:
@@ -1026,14 +1108,23 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
     if "eval" not in forbidden and "test" not in forbidden:
         reasons.append("PASS gate report lacks forbidden eval/test role")
     cal_split_sha = cal.get("split_sha256")
+    cal_content_sha = cal.get("content_sha256")
     forbidden_split_roles: dict[str, list[str]] = defaultdict(list)
+    forbidden_content_roles: dict[str, list[str]] = defaultdict(list)
     for role, entry in sorted(forbidden.items()):
         if isinstance(entry, Mapping) and isinstance(entry.get("split_sha256"), str):
             forbidden_split_roles[entry["split_sha256"]].append(str(role))
+        if isinstance(entry, Mapping) and isinstance(entry.get("content_sha256"), str):
+            forbidden_content_roles[entry["content_sha256"]].append(str(role))
     for sha, roles in sorted(forbidden_split_roles.items()):
         if len(roles) > 1:
             reasons.append(
                 f"PASS gate report forbidden roles {sorted(roles)} share split digest {sha}"
+            )
+    for csha, roles in sorted(forbidden_content_roles.items()):
+        if len(roles) > 1:
+            reasons.append(
+                f"PASS gate report forbidden roles {sorted(roles)} share canonical content digest {csha}"
             )
     for role, entry in sorted(forbidden.items()):
         if not isinstance(entry, Mapping):
@@ -1045,9 +1136,15 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
             reasons.append(f"PASS gate report forbidden {role} source sha malformed")
         if not _is_hex64(entry.get("split_sha256")):
             reasons.append(f"PASS gate report forbidden {role} split sha malformed")
+        if not _is_hex64(entry.get("content_sha256")):
+            reasons.append(f"PASS gate report forbidden {role} content sha malformed")
         if entry.get("split_sha256") == cal_split_sha:
             reasons.append(
                 f"PASS gate report forbidden {role} split digest equals calibration"
+            )
+        if entry.get("content_sha256") == cal_content_sha:
+            reasons.append(
+                f"PASS gate report forbidden {role} canonical content digest equals calibration"
             )
         checks = entry.get("checks")
         if not isinstance(checks, Mapping):
@@ -1068,6 +1165,47 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
         opt = checks.get("option_text_overlap")
         if not isinstance(opt, Mapping) or opt.get("non_role_n") != 0:
             reasons.append(f"PASS gate report forbidden {role} has option-text overlap")
+    cross = report.get("forbidden_cross_role")
+    if not isinstance(cross, Mapping):
+        reasons.append("PASS gate report forbidden_cross_role missing")
+        cross = {}
+    roles_sorted = sorted(map(str, forbidden))
+    expected_cross = {
+        f"{r1}|{r2}"
+        for i, r1 in enumerate(roles_sorted)
+        for r2 in roles_sorted[i + 1 :]
+    }
+    if set(map(str, cross)) != expected_cross:
+        reasons.append("PASS gate report forbidden_cross_role pair set mismatch")
+    for key, entry in sorted(cross.items()):
+        if not isinstance(entry, Mapping):
+            reasons.append(f"PASS gate report cross-role {key} malformed")
+            continue
+        if entry.get("passed") is not True or entry.get("reasons") != []:
+            reasons.append(f"PASS gate report cross-role {key} did not pass")
+        checks = entry.get("checks")
+        if not isinstance(checks, Mapping):
+            reasons.append(f"PASS gate report cross-role {key} checks missing")
+            continue
+        for ckey in (
+            "id_overlap",
+            "canonical_id_overlap",
+            "state_key_overlap",
+            "state_sha256_overlap",
+        ):
+            sub = checks.get(ckey)
+            if not isinstance(sub, Mapping) or sub.get("n") != 0:
+                reasons.append(f"PASS gate report cross-role {key} has {ckey}")
+        near = checks.get("token_5gram_jaccard")
+        if not isinstance(near, Mapping) or near.get("n_pairs_ge_thresh") != 0:
+            reasons.append(
+                f"PASS gate report cross-role {key} has near-duplicate pairs"
+            )
+        opt = checks.get("option_text_overlap")
+        if not isinstance(opt, Mapping) or opt.get("non_role_n") != 0:
+            reasons.append(
+                f"PASS gate report cross-role {key} has option-text overlap"
+            )
     return reasons
 
 
