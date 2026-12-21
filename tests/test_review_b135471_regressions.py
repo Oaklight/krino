@@ -139,7 +139,11 @@ def _clean_case(score_n: int = 4):
 
 def _fit(case, **kw):
     art = pc.fit_calibrators(
-        case["cal_preds"], case["cal_bundle"], gate_report=case["report"], **kw
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=case["report"],
+        forbidden=case["forbidden"],
+        **kw,
     )
     pc.verify_artifact(art)
     return art
@@ -238,7 +242,12 @@ def test_r7_duplicate_option_eval_row_never_primary_with_false_flag():
         case["cal_bundle"], {"train": case["train_bundle"], "eval": ev_b}
     )
     assert rep["passed"] is True
-    art = pc.fit_calibrators(case["cal_preds"], case["cal_bundle"], gate_report=rep)
+    art = pc.fit_calibrators(
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=rep,
+        forbidden={"train": case["train_bundle"], "eval": ev_b},
+    )
     ev_preds = list(case["eval_preds"]) + [_pred(dup)]
     ap = pc.apply_calibrators(
         art, ev_preds, ev_b, exclude_duplicate_option_texts=False

@@ -30,7 +30,9 @@ gate against every forbidden split (training, model-selection, evaluation/test):
 
 The gate never fits and never reads forbidden labels beyond audit fields; it
 does not mutate inputs.  ``passed`` is true only if every required check is
-clean.  Callers must call :func:`assert_gate_passed` (or check ``passed``);
+clean.  Callers must call :func:`assert_gate_passed` with the calibration and
+forbidden bundles (it re-audits them and requires the supplied report to match
+the re-audit exactly; unkeyed report hashes alone cannot bind eval provenance);
 post-calibration refuses any ungated or refused stage.
 """
 
@@ -1209,7 +1211,7 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
     return reasons
 
 
-def assert_gate_passed(report: Mapping[str, Any]) -> None:
+def _assert_report_basic(report: Mapping[str, Any]) -> None:
     if not isinstance(report, Mapping):
         raise CalibrationGateError("calibration gate report missing")
     if not verify_report_digest(report):
@@ -1224,6 +1226,48 @@ def assert_gate_passed(report: Mapping[str, Any]) -> None:
         reasons = report.get("reasons") or ["gate did not pass"]
         raise CalibrationGateError(
             "calibration split refused (fail-closed): " + "; ".join(map(str, reasons))
+        )
+
+
+def assert_gate_passed(
+    report: Mapping[str, Any],
+    *,
+    cal_bundle: Mapping[str, Any] | None = None,
+    forbidden: Mapping[str, Mapping[str, Any]] | None = None,
+) -> None:
+    """Verify internal report consistency and, mandatorily, re-audit bundles.
+
+    A report hash alone is unkeyed; forbidden eval hashes in a rehashed report
+    cannot be trusted (review R8).  Callers must supply the calibration and
+    forbidden bundles so the full audit is recomputed and must equal the
+    supplied report byte-for-byte (canonical JSON), including report_sha256.
+    """
+    _assert_report_basic(report)
+    if cal_bundle is None or forbidden is None:
+        raise CalibrationGateError(
+            "calibration gate report cannot be verified without cal_bundle and "
+            "forbidden bundles (forged eval binding protection)"
+        )
+    policy = report.get("policy") or {}
+    threshold = policy.get("near_dup_threshold", 0.8)
+    min_items = policy.get("min_items_per_task", 1)
+    required_tasks = policy.get("required_tasks") or list(VALID_Q_TYPES)
+    recomputed = audit_calibration_split(
+        cal_bundle,
+        forbidden,
+        near_dup_threshold=threshold,
+        min_items_per_task=min_items,
+        required_tasks=tuple(required_tasks),
+    )
+    if recomputed.get("passed") is not True:
+        raise CalibrationGateError(
+            "calibration split re-audit refused (fail-closed): "
+            + "; ".join(map(str, recomputed.get("reasons", [])))
+        )
+    if canonical_json(recomputed) != canonical_json(dict(report)):
+        raise CalibrationGateError(
+            "calibration gate report does not match re-audit of supplied "
+            "calibration/forbidden bundles (forged or stale report)"
         )
 
 

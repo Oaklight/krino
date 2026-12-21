@@ -2,11 +2,11 @@
 
 This stage is split into isolated fit and apply/evaluate functions:
 
-``fit_calibrators(cal_predictions, cal_bundle, gate_report=...)``
-    Refuses unless the fail-closed calibration-split gate passed and its report
-    is internally consistent (manifest ``leakage_gate == "PASS"``, bound
-    manifest/split digests, calibration split labels rechecked, no overlap with
-    train/model-selection/eval/test).  Fits only on the gate-eligible
+``fit_calibrators(cal_predictions, cal_bundle, gate_report=..., forbidden=...)``
+    Refuses unless the fail-closed calibration-split gate passed, its report is
+    internally consistent, and re-auditing ``cal_bundle`` + ``forbidden``
+    bundles reproduces the report exactly (forged forbidden eval bindings are
+    refused; missing bundles fail closed).  Fits only on the gate-eligible
     calibration ids; duplicate-option rows are excluded and listed.  Parameters
     are fit per task, and for score per rubric scale (level count plus
     normalised level-ordered rubric wording; distinct wordings with the same L
@@ -439,16 +439,21 @@ def fit_calibrators(
     cal_bundle: Mapping[str, Any],
     *,
     gate_report: Mapping[str, Any],
+    forbidden: Mapping[str, Mapping[str, Any]] | None = None,
     min_score_scale_items: int = 2,
 ) -> dict[str, Any]:
     """Fit task-specific calibrators on gate-approved calibration rows only.
 
-    Score calibrators are fitted per rubric scale (level count plus normalised
-    level-ordered rubric wording), never pooled across distinct rubric wordings.
-    ``min_score_scale_items`` must be >= 2 (direct caller default); the CLI uses
-    the prereg threshold of 200.  Smaller scales are recorded in ``not_fitted``.
+    ``forbidden`` (the train/eval/test/model-selection bundles) is required so
+    the gate report is re-audited against actual bundles before any eval
+    binding is sealed; a rehashed report with forged forbidden eval hashes is
+    refused (review R8).  Score calibrators are fitted per rubric scale (level
+    count plus normalised level-ordered rubric wording), never pooled across
+    distinct rubric wordings.  ``min_score_scale_items`` must be >= 2 (direct
+    caller default); the CLI uses the prereg threshold of 200.  Smaller scales
+    are recorded in ``not_fitted``.
     """
-    gate.assert_gate_passed(gate_report)
+    gate._assert_report_basic(gate_report)
     if (
         not isinstance(min_score_scale_items, int)
         or isinstance(min_score_scale_items, bool)
@@ -494,6 +499,11 @@ def fit_calibrators(
         raise CalibrationIsolationError(
             "calibration bundle failed gate field recheck: " + "; ".join(recheck)
         )
+    # Re-audit calibration + forbidden bundles against the full report before
+    # trusting any forbidden eval hashes; missing bundles fail closed.
+    gate.assert_gate_passed(
+        gate_report, cal_bundle=cal_bundle, forbidden=forbidden
+    )
     eligible_ids = set(map(str, report_cal["eligible_ids"]))
     if eligible_ids != set(map(str, report_cal.get("eligible_ids", []))):
         raise CalibrationIsolationError("gate reported duplicate eligible ids")
@@ -1062,6 +1072,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cal_preds,
         cal_bundle,
         gate_report=gate_report,
+        forbidden=forbidden,
         min_score_scale_items=a.min_score_scale_items,
     )
     a.artifact_out.parent.mkdir(parents=True, exist_ok=True)

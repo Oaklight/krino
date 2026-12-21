@@ -169,7 +169,11 @@ def _make_case(*, n_noul=16, n_choice=12, n_score3=15, n_score2=6):
 
 def _fit(case, **kw):
     return pc.fit_calibrators(
-        case["cal_preds"], case["cal_bundle"], gate_report=case["report"], **kw
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=case["report"],
+        forbidden=case["forbidden"],
+        **kw,
     )
 
 
@@ -294,18 +298,30 @@ def test_fit_does_not_see_forbidden_splits_and_refuses_ungated_or_mismatch():
     # bundle source sha mismatch vs passed gate report
     other = dict(case["cal_bundle"], source={"sha256": _sha("different"), "kind": "test"})
     with pytest.raises(pc.CalibrationIsolationError):
-        pc.fit_calibrators(case["cal_preds"], other, gate_report=case["report"])
+        pc.fit_calibrators(
+            case["cal_preds"], other, gate_report=case["report"],
+            forbidden=case["forbidden"],
+        )
     # predictions from outside the calibration bundle / missing eligible ids
     extra = list(case["cal_preds"]) + [dict(case["cal_preds"][0], id="ev-n0")]
     with pytest.raises(pc.CalibrationIsolationError):
-        pc.fit_calibrators(extra, case["cal_bundle"], gate_report=case["report"])
+        pc.fit_calibrators(
+            extra, case["cal_bundle"], gate_report=case["report"],
+            forbidden=case["forbidden"],
+        )
     with pytest.raises(pc.CalibrationIsolationError):
-        pc.fit_calibrators(case["cal_preds"][:-1], case["cal_bundle"], gate_report=case["report"])
+        pc.fit_calibrators(
+            case["cal_preds"][:-1], case["cal_bundle"], gate_report=case["report"],
+            forbidden=case["forbidden"],
+        )
     # prediction gold must match the plan gold
     wrong_gold = [dict(p) for p in case["cal_preds"]]
     wrong_gold[0]["gold"] = 1 - wrong_gold[0]["gold"]
     with pytest.raises(pc.CalibrationIsolationError):
-        pc.fit_calibrators(wrong_gold, case["cal_bundle"], gate_report=case["report"])
+        pc.fit_calibrators(
+            wrong_gold, case["cal_bundle"], gate_report=case["report"],
+            forbidden=case["forbidden"],
+        )
 
 
 def test_duplicate_option_text_excluded_from_fit_and_artifact_is_deterministic():
@@ -324,12 +340,16 @@ def test_duplicate_option_text_excluded_from_fit_and_artifact_is_deterministic()
     assert report["passed"] is True
     assert report["calibration"]["excluded_duplicate_option_ids"] == ["cal-dup"]
     preds = list(case["cal_preds"]) + [_pred(dup)]
-    art = pc.fit_calibrators(preds, bundle, gate_report=report)
+    art = pc.fit_calibrators(
+        preds, bundle, gate_report=report, forbidden=case["forbidden"]
+    )
     assert "cal-dup" not in art["fit_ids"]
     assert art["ignored_excluded_duplicate_ids"] == ["cal-dup"]
     assert art["n_fit_items"] == len(items) - 1
     # deterministic: same inputs -> same artifact sha
-    art2 = pc.fit_calibrators(preds, bundle, gate_report=report)
+    art2 = pc.fit_calibrators(
+        preds, bundle, gate_report=report, forbidden=case["forbidden"]
+    )
     assert art2 == art
     assert art2["artifact_sha256"] == art["artifact_sha256"]
 
@@ -352,7 +372,10 @@ def test_artifact_tamper_source_and_overlap_fail_closed():
     )
     assert same_report["passed"] is True, same_report["reasons"]
     same_art = pc.fit_calibrators(
-        case["cal_preds"], case["cal_bundle"], gate_report=same_report
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=same_report,
+        forbidden={"train": case["train_bundle"], "eval": same_file_disjoint},
     )
     applied_same_file = pc.apply_calibrators(
         same_art, case["eval_preds"], same_file_disjoint
@@ -443,7 +466,10 @@ def test_fitted_calibrators_are_invariant_to_display_permutation():
     )
     assert perm_report["passed"] is True, perm_report["reasons"]
     perm_art = pc.fit_calibrators(
-        case["cal_preds"], case["cal_bundle"], gate_report=perm_report
+        case["cal_preds"],
+        case["cal_bundle"],
+        gate_report=perm_report,
+        forbidden={"train": case["train_bundle"], "eval": perm_bundle},
     )
     applied = pc.apply_calibrators(perm_art, new_preds, perm_bundle)
     # compare probability vectors by item id and option text (choice) or level (score)
@@ -587,7 +613,10 @@ def test_fit_rejects_relabelled_or_rewritten_calibration_bundle_after_gate():
         mutated = json.loads(json.dumps(case["cal_bundle"]))
         mutate(mutated)
         with pytest.raises(pc.CalibrationIsolationError):
-            pc.fit_calibrators(case["cal_preds"], mutated, gate_report=case["report"])
+            pc.fit_calibrators(
+                case["cal_preds"], mutated, gate_report=case["report"],
+                forbidden=case["forbidden"],
+            )
 
 
 def test_score_calibration_scale_separates_rubric_wordings_with_same_level_count():
@@ -611,7 +640,9 @@ def test_score_calibration_scale_separates_rubric_wordings_with_same_level_count
     report = gate.audit_calibration_split(bundle, case["forbidden"])
     assert report["passed"] is True, report["reasons"]
     preds = list(case["cal_preds"]) + [_pred(i) for i in extra]
-    art = pc.fit_calibrators(preds, bundle, gate_report=report)
+    art = pc.fit_calibrators(
+        preds, bundle, gate_report=report, forbidden=case["forbidden"]
+    )
     scales = art["tasks"]["score"]["by_level_count"]
     expected = {pc.score_rubric_id(it["texts"]) for it in extra}
     assert len(expected) == 2

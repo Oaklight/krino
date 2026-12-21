@@ -1,6 +1,6 @@
 # 327 — Calibration split provenance/leakage gate and fit/apply isolation (contract v1.0)
 
-Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 42 tests exit 0; contract-eval 9 tests exit 0; full local suite 2108 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
+Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 45 tests exit 0; contract-eval 9 tests exit 0; full local suite 2111 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
 
 ## 1. Question
 
@@ -149,3 +149,22 @@ Verification:
 - Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit 0.
 - Peer fixtures `test_review_0deba7b.py` + `test_review_b135471.py` run read-only with non-strict xfail reporting: R4, R2, R1, R4b and R7 residual strict xfails now XPASS; R3 and R5 remain XFAIL; all other 16 tests pass.
 - Read-only gate CLI on V2 candidate → `REFUSED`, exit 2, report sealed `40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0`, ~34 s; stored `results/calibration/gate_v2_refused.json` (file sha256 `838f6fbbe0f1c2c42ee15037045f9d005277be463cf45bcb1cb806434b7086d9`). New report includes canonical content digests and cross-role `eval|train` checks (2 near-duplicate pairs, 101 option-text overlaps).
+
+
+## 11. Independent review 331 follow-up (review commit `4d7cfb4` on `4bfb131`)
+
+Review 331 reported R8 (HIGH): a rehashed gate report with forged forbidden eval `source_sha256`/`split_sha256`/`content_sha256` bound to a train subset relabelled `split=eval` passed internal consistency, was copied into `eval_binding` by `fit_calibrators`, and was accepted by apply/evaluate. Fix:
+
+- `assert_gate_passed(report, *, cal_bundle=None, forbidden=None)` now performs the internal digest/consistency check and then **requires** `cal_bundle` and `forbidden` bundles. It recomputes `audit_calibration_split(cal_bundle, forbidden, ...)` using the report policy (threshold/min/tasks), refuses a non-PASS re-audit, and requires canonical JSON of the recomputed report to equal the supplied report exactly (including `report_sha256`). Missing bundles raise `CalibrationGateError` (fail-closed); unkeyed report fields alone are never trusted to bind eval provenance.
+- `fit_calibrators` accepts `forbidden: Mapping[str, Mapping[str, Any]] | None = None`; after existing calibration-bundle checks it calls `gate.assert_gate_passed(gate_report, cal_bundle=cal_bundle, forbidden=forbidden)` before `_eval_binding_from_gate_report` and before any fit. The CLI passes the forbidden bundles it already loaded. API callers must now supply `forbidden`; old no-bundle calls fail closed by design.
+- R8 attack regression (`tests/test_review_4bfb131_regressions.py`, 3 tests): forged report with train-subset target eval is refused by `assert_gate_passed` with actual bundles and even when a forged forbidden mapping contains the target; `fit_calibrators` refuses with and without bundles; a genuine artifact's binding rejects the target eval on apply; forged calibration/forbidden hashes and mismatched bundle sets are refused. The clean control verifies bundle context is required and roundtrips when supplied.
+- R3/R5 remain unresolved blockers: re-audit verifies the supplied bundles, but those forbidden bundles and manifest `PASS` remain operator-asserted and artifact seals remain unkeyed SHA-256 (no cryptographic provenance claim); direct fit still defaults to `min_score_scale_items=2` and CLI default 200 is not hard-enforced. R9 normalized duplicate-option texts remain a documented residual not addressed here.
+- V2 leakage audit result is unchanged: `REFUSED`, exit 2, report sealed `40e731f6…`, `results/calibration/gate_v2_refused.json` sha256 `838f6fbb…`. No training/P2 launch, no push/merge, peer worktrees untouched.
+
+Verification:
+- `python3 -m pytest tests/test_review_4bfb131_regressions.py -q` → 3 passed, exit 0.
+- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py tests/test_review_0deba7b_regressions.py tests/test_review_b135471_regressions.py tests/test_review_4bfb131_regressions.py -q` → 45 passed, exit 0.
+- `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit 0.
+- `python3 -m pytest tests/ -q` → 2111 passed, 65 skipped, exit 0.
+- Remote CPU torch-gated evaluator tests → 13 passed, exit 0.
+- Reviewer fixtures require updating to pass `forbidden` into `fit_calibrators` / `assert_gate_passed`; this API change is reported to the architecture/review session after commit.

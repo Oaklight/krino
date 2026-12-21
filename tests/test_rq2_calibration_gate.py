@@ -88,7 +88,7 @@ def test_clean_split_passes_and_records_provenance_and_roles():
     assert ov["role_only_n"] >= 1
     assert ov["non_role_n"] == 0
     assert rep["forbidden"]["train"]["passed"] is True
-    g.assert_gate_passed(rep)
+    g.assert_gate_passed(rep, cal_bundle=cal, forbidden=forbidden)
 
 
 def test_manifest_and_split_label_fail_closed():

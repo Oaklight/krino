@@ -142,7 +142,8 @@ def _clean_case():
 def test_clean_control_roundtrip():
     case = _clean_case()
     art = pc.fit_calibrators(
-        case["cal_preds"], case["cal_bundle"], gate_report=case["report"]
+        case["cal_preds"], case["cal_bundle"], gate_report=case["report"],
+        forbidden=case["forbidden"],
     )
     pc.verify_artifact(art)
     applied = pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
@@ -238,7 +239,8 @@ def test_r2_long_ascii_and_nonascii_near_duplicate_both_directions():
 def test_r6_ordinal_params_must_be_monotone_and_positive_beta():
     case = _clean_case()
     art = pc.fit_calibrators(
-        case["cal_preds"], case["cal_bundle"], gate_report=case["report"]
+        case["cal_preds"], case["cal_bundle"], gate_report=case["report"],
+        forbidden=case["forbidden"],
     )
     scale = next(
         v
