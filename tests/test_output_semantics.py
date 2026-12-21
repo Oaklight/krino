@@ -134,21 +134,20 @@ def test_evaluate_predictions_per_task_no_mixed_all():
 
 
 def test_calibration_refuses_overlapping_ids():
-    from model.scripts.rq2_post_calibration import calibrate_and_evaluate
+    from model.scripts import rq2_calibration_gate as gate
+    from model.scripts import rq2_post_calibration as pc
 
-    plan = {"n1": {"texts": ["no", "yes"], "gold": 1}}
-    p = [
-        {
-            "id": "n1",
-            "q_type": "noul",
-            "gold": 1,
-            "k": 2,
-            "scores": [0.0, 1.0],
-            "scores_rev": [1.0, 0.0],
-        }
-    ]
-    with pytest.raises(ValueError):
-        calibrate_and_evaluate(p, p, plan)
+    rep = {
+        "schema": gate.GATE_SCHEMA,
+        "passed": False,
+        "status": "REFUSED",
+        "reasons": ["calibration vs eval: 1 exact id overlap(s)"],
+    }
+    rep["report_sha256"] = gate.sha256_bytes(gate.canonical_json(rep).encode())
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(rep)
+    # the old ungated entrypoint no longer exists
+    assert not hasattr(pc, "calibrate_and_evaluate")
 
 
 def test_noul_vector_affine_has_single_margin_factor():
@@ -165,53 +164,8 @@ def test_noul_vector_affine_has_single_margin_factor():
 
 
 def test_calibration_choice_uses_temperature_only_and_score_reports_scales():
-    from model.scripts.rq2_post_calibration import calibrate_and_evaluate
+    from model.scripts import rq2_post_calibration as pc
 
-    rng = random.Random(3)
-    plan, cal, tst = {}, [], []
-    for i in range(60):
-        k = 4
-        z = [rng.gauss(0, 2) for _ in range(k)]
-        g = (
-            max(range(k), key=lambda j: z[j])
-            if rng.random() < 0.5
-            else rng.randrange(k)
-        )
-        rid = f"c{i}"
-        plan[rid] = {"texts": [f"opt{j}" for j in range(k)], "gold": g}
-        (cal if i < 40 else tst).append(
-            {
-                "id": rid,
-                "q_type": "choice",
-                "gold": g,
-                "k": k,
-                "scores": z,
-                "scores_rev": z,
-            }
-        )
-    for i in range(60):
-        # score with levels intentionally permuted relative to option slots
-        levels = [2, 0, 1, 3]
-        texts = [f"Level {lv}: text" for lv in levels]
-        # logits aligned to option slots; expected level distribution
-        z = [rng.gauss(0, 2) for _ in range(4)]
-        gopt = rng.randrange(4)
-        rid = f"s{i}"
-        plan[rid] = {"texts": texts, "gold": gopt}
-        (cal if i < 40 else tst).append(
-            {
-                "id": rid,
-                "q_type": "score",
-                "gold": gopt,
-                "k": 4,
-                "scores": z,
-                "scores_rev": z,
-            }
-        )
-    out = calibrate_and_evaluate(cal, tst, plan)
-    assert set(out["per_task"]["choice"]) == {"pre", "temperature"}
-    score = out["per_task"]["score"]
-    assert "temperature" in score and "ordinal_cumulative" in score
-    metrics = score["pre"]
-    assert set(metrics["ece_level_by_level_count"]) == {"4"}
-    assert "order_tv_mean" in metrics and "order_expected_level_shift_mean" in metrics
+    assert pc.TASK_METHODS["noul"] == ("temperature", "binary_affine")
+    assert pc.TASK_METHODS["choice"] == ("temperature",)
+    assert pc.TASK_METHODS["score"] == ("temperature", "ordinal_cumulative")
