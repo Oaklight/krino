@@ -1,0 +1,648 @@
+{
+ "note": "Owner correction 2026-12-18: every benchmark family is evaluation_only, including train splits and derivatives. Licence entries on candidates are unverified claims from memory; no entry is ingestable until an operator sets licence_status=verified with evidence checked against the source. No rows have been collected.",
+ "sources": {
+  "ag_news": {
+   "benchmark_family": "agnews",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/fancyzhx/ag_news",
+   "family": "agnews",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "apis_guru_openapi": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "https://github.com/APIs-guru/openapi-directory",
+   "family": "apis_guru_openapi",
+   "label_basis": "spec_programmatic",
+   "licence": "claimed CC0-1.0 (repo-level; per-spec terms vary)",
+   "licence_status": "unverified_claim",
+   "note": "per-spec licence must be checked; labels derived from spec structure keep lineage to spec path and revision",
+   "source_kind": "api_tool_spec",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul"
+   ],
+   "tool_api": true,
+   "verdict": "unresolved"
+  },
+  "arc": {
+   "benchmark_family": "arc",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/allenai/ai2_arc",
+   "family": "arc",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "banking77": {
+   "benchmark_family": "banking77",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/PolyAI/banking77",
+   "family": "banking77",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "beir": {
+   "benchmark_family": "beir",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/BeIR/beir",
+   "family": "beir",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "bfcl": {
+   "benchmark_family": "bfcl",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+   "family": "bfcl",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "boolq": {
+   "benchmark_family": "boolq",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/google/boolq",
+   "family": "boolq",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "noul"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "canonical_v2": {
+   "benchmark_screen": {
+    "evidence": "evaluation reference, protected",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "data/canonical.freeze.json",
+   "family": "canonical_v2",
+   "label_basis": "none",
+   "licence": "see source",
+   "licence_status": "unknown",
+   "note": "OWNER HARD GATE: canonical V2 leakage gate is FAIL and stays FAIL. Quarantined: never a V3 train, eval, export, reference or lineage input. Read-only, hashes pinned in data/canonical.freeze.json.",
+   "source_kind": "eval_reference",
+   "split_policy": "quarantined",
+   "task_types": [
+    "choice",
+    "noul",
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "cfpb_consumer_complaints": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "https://www.consumerfinance.gov/data-research/consumer-complaints/",
+   "family": "cfpb_consumer_complaints",
+   "label_basis": "human_annotation_in_source",
+   "licence": "claimed US-government public domain",
+   "licence_status": "unverified_claim",
+   "note": "narratives are scrubbed by the publisher but still PII-screened here",
+   "source_kind": "operational_record",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "clinc_oos": {
+   "benchmark_family": "clinc",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/clinc/clinc_oos",
+   "family": "clinc",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "commonsenseqa": {
+   "benchmark_family": "commonsenseqa",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/tau/commonsense_qa",
+   "family": "commonsenseqa",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "fever": {
+   "benchmark_family": "fever",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/fever/fever",
+   "family": "fever",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "noul"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "github_docs": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "https://github.com/github/docs",
+   "family": "github_docs",
+   "label_basis": "needs_independent_verification",
+   "licence": "claimed CC BY 4.0 for content, MIT for code",
+   "licence_status": "unverified_claim",
+   "note": "",
+   "source_kind": "documentation",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul"
+   ],
+   "tool_api": true,
+   "verdict": "unresolved"
+  },
+  "github_rest_api_description": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "https://github.com/github/rest-api-description",
+   "family": "github_rest_api_description",
+   "label_basis": "spec_programmatic",
+   "licence": "claimed MIT",
+   "licence_status": "unverified_claim",
+   "note": "",
+   "source_kind": "api_tool_spec",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul"
+   ],
+   "tool_api": true,
+   "verdict": "unresolved"
+  },
+  "glue": {
+   "benchmark_family": "glue",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/nyu-mll/glue",
+   "family": "glue",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "noul",
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "hellaswag": {
+   "benchmark_family": "hellaswag",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/Rowan/hellaswag",
+   "family": "hellaswag",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "jevbench": {
+   "benchmark_screen": {
+    "evidence": "evaluation reference, protected",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "data/benchmarks/jevbench/README.md",
+   "family": "jevbench",
+   "label_basis": "none",
+   "licence": "see source",
+   "licence_status": "unknown",
+   "note": "acceptance eval; protected hashes only",
+   "source_kind": "eval_reference",
+   "split_policy": "heldout_excluded",
+   "task_types": [
+    "choice",
+    "noul",
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "kubernetes_docs": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "https://github.com/kubernetes/website",
+   "family": "kubernetes_docs",
+   "label_basis": "needs_independent_verification",
+   "licence": "claimed CC BY 4.0",
+   "licence_status": "unverified_claim",
+   "note": "docs prose; labels must be independently verified, none exist in source",
+   "source_kind": "documentation",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul"
+   ],
+   "tool_api": true,
+   "verdict": "unresolved"
+  },
+  "mmlu": {
+   "benchmark_family": "mmlu",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/cais/mmlu",
+   "family": "mmlu",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "openbookqa": {
+   "benchmark_family": "openbookqa",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/allenai/openbookqa",
+   "family": "openbookqa",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "openjev_authored": {
+   "benchmark_screen": {
+    "evidence": "evaluation reference, protected",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "data/benchmarks/openjev",
+   "family": "openjev",
+   "label_basis": "none",
+   "licence": "see source",
+   "licence_status": "unknown",
+   "note": "authored holdout; protected hashes only",
+   "source_kind": "eval_reference",
+   "split_policy": "heldout_excluded",
+   "task_types": [
+    "choice",
+    "noul",
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "permissive_repo_issue_triage": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "operator-supplied repo list",
+   "family": "permissive_repo_issue_triage",
+   "label_basis": "human_annotation_in_source",
+   "licence": "per repository; admit only repos with a verified permissive licence",
+   "licence_status": "unverified_claim",
+   "note": "labels are maintainer labels already on issues; PII screen required",
+   "source_kind": "workflow_record",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul",
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "piqa": {
+   "benchmark_family": "piqa",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/ybisk/piqa",
+   "family": "piqa",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "race": {
+   "benchmark_family": "race",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/ehovy/race",
+   "family": "race",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "social_iqa": {
+   "benchmark_family": "socialiqa",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/allenai/social_i_qa",
+   "family": "socialiqa",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "squad": {
+   "benchmark_family": "squad",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/rajpurkar/squad",
+   "family": "squad",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "stripe_openapi": {
+   "benchmark_family": null,
+   "benchmark_screen": {
+    "evidence": "",
+    "verdict": "unknown"
+   },
+   "derived_from": [],
+   "evidence": "https://github.com/stripe/openapi",
+   "family": "stripe_openapi",
+   "label_basis": "spec_programmatic",
+   "licence": "claimed MIT",
+   "licence_status": "unverified_claim",
+   "note": "",
+   "source_kind": "api_tool_spec",
+   "split_policy": "train_ok",
+   "task_types": [
+    "choice",
+    "noul"
+   ],
+   "tool_api": true,
+   "verdict": "unresolved"
+  },
+  "stsb": {
+   "benchmark_family": "glue",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/nyu-mll/glue",
+   "family": "glue",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "winogrande": {
+   "benchmark_family": "winogrande",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/allenai/winogrande",
+   "family": "winogrande",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "choice"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  },
+  "yelp_review_full": {
+   "benchmark_family": "yelp",
+   "benchmark_screen": {
+    "evidence": "owner policy 2026-12-18; named in benchmark_families.json",
+    "verdict": "benchmark_family"
+   },
+   "derived_from": [],
+   "evidence": "https://huggingface.co/datasets/Yelp/yelp_review_full",
+   "family": "yelp",
+   "label_basis": "none",
+   "licence": "n/a: benchmark, not ingested",
+   "licence_status": "unknown",
+   "note": "owner policy: benchmark family is evaluation_only, train split included",
+   "source_kind": "benchmark",
+   "split_policy": "evaluation_only",
+   "task_types": [
+    "score"
+   ],
+   "tool_api": false,
+   "verdict": "unresolved"
+  }
+ },
+ "version": 2
+}
