@@ -1,0 +1,297 @@
+{
+ "checkpoint_sha256": "b82d9d00b20c46b49444c9cffd0a17a21083eccebc9fd5095b34291e2377198a",
+ "study_predictions_sha256": "cfdeaa515bfbd5b53848bc46d1963b249b8d51fa991d5fb4615c40ae9d8d9fa2",
+ "rows_sha256": "80c1a256a0ac1e01e7f4538c79219598111d1a1f0cc664cf6ab2695efe264e4f",
+ "readout": "marker_causal",
+ "n_compared": 599,
+ "canonical": {
+  "top1_agree": 582,
+  "top1_agree_rate": 0.9716,
+  "max_abs_score_diff": 0.09151887893676758,
+  "acc_ours": 0.3339,
+  "acc_study": 0.3406,
+  "disagreements": [
+   {
+    "id": "swag-train-29010",
+    "tier": "choice",
+    "ours": 0,
+    "study": 3,
+    "gold": 3,
+    "max_abs_score_diff": 0.0222
+   },
+   {
+    "id": "synthetic-commonsense_decision-0029-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 2,
+    "gold": 3,
+    "max_abs_score_diff": 0.0218
+   },
+   {
+    "id": "synthetic-commonsense_decision-0156-cf-choice-0",
+    "tier": "choice",
+    "ours": 4,
+    "study": 3,
+    "gold": 3,
+    "max_abs_score_diff": 0.0482
+   },
+   {
+    "id": "synthetic-commonsense_decision-0190-cf-score-0",
+    "tier": "score",
+    "ours": 2,
+    "study": 1,
+    "gold": 0,
+    "max_abs_score_diff": 0.0294
+   },
+   {
+    "id": "synthetic-financial_analysis-0190-cf-choice-0",
+    "tier": "choice",
+    "ours": 2,
+    "study": 4,
+    "gold": 0,
+    "max_abs_score_diff": 0.0223
+   },
+   {
+    "id": "synthetic-game_strategy-0160-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 3,
+    "gold": 0,
+    "max_abs_score_diff": 0.0415
+   },
+   {
+    "id": "synthetic-legal_judgment-0147-para-state-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.0379
+   },
+   {
+    "id": "synthetic-medical_triage-0113-para-state-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 4,
+    "gold": 3,
+    "max_abs_score_diff": 0.0274
+   },
+   {
+    "id": "synthetic-multi_hop_reasoning-0187-para-state-choice-1",
+    "tier": "choice",
+    "ours": 2,
+    "study": 1,
+    "gold": 2,
+    "max_abs_score_diff": 0.0564
+   },
+   {
+    "id": "synthetic-numerical_reasoning-0054-para-state-choice-1",
+    "tier": "choice",
+    "ours": 3,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.0476
+   },
+   {
+    "id": "synthetic-passage_decision-0115-para-state-choice-1",
+    "tier": "choice",
+    "ours": 3,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.0249
+   },
+   {
+    "id": "synthetic-sequential_action-0024-para-state-choice-1",
+    "tier": "choice",
+    "ours": 3,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.0512
+   },
+   {
+    "id": "synthetic-spatial_reasoning-0101-cf-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 4,
+    "gold": 2,
+    "max_abs_score_diff": 0.031
+   },
+   {
+    "id": "apigen-arg-02333-first_name",
+    "tier": "choice",
+    "ours": 2,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.0827
+   },
+   {
+    "id": "apigen-next-01790",
+    "tier": "choice",
+    "ours": 3,
+    "study": 1,
+    "gold": 11,
+    "max_abs_score_diff": 0.06
+   },
+   {
+    "id": "apigen-next-02639",
+    "tier": "choice",
+    "ours": 2,
+    "study": 3,
+    "gold": 1,
+    "max_abs_score_diff": 0.0614
+   },
+   {
+    "id": "apigen-next-03852",
+    "tier": "choice",
+    "ours": 0,
+    "study": 3,
+    "gold": 1,
+    "max_abs_score_diff": 0.0635
+   }
+  ]
+ },
+ "reverse": {
+  "top1_agree": 582,
+  "top1_agree_rate": 0.9716,
+  "max_abs_score_diff": 0.10645008087158203,
+  "acc_ours": 0.3539,
+  "acc_study": 0.3489,
+  "disagreements": [
+   {
+    "id": "synthetic-academic_reasoning-0092-para-state-score-0",
+    "tier": "score",
+    "ours": 4,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.0203
+   },
+   {
+    "id": "synthetic-adversarial_inference-0102-cf-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 1,
+    "gold": 2,
+    "max_abs_score_diff": 0.0488
+   },
+   {
+    "id": "synthetic-code_review-0061-para-state-score-0",
+    "tier": "score",
+    "ours": 2,
+    "study": 1,
+    "gold": 3,
+    "max_abs_score_diff": 0.0275
+   },
+   {
+    "id": "synthetic-commonsense_decision-0050-choice-0",
+    "tier": "choice",
+    "ours": 0,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.0522
+   },
+   {
+    "id": "synthetic-education_assessment-0076-cf-choice-0",
+    "tier": "choice",
+    "ours": 2,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.0178
+   },
+   {
+    "id": "synthetic-logical_inference-0103-cf-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 1,
+    "gold": 2,
+    "max_abs_score_diff": 0.0249
+   },
+   {
+    "id": "synthetic-long_document-0048-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 4,
+    "gold": 1,
+    "max_abs_score_diff": 0.0335
+   },
+   {
+    "id": "synthetic-multi_agent_coordination-0180-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.036
+   },
+   {
+    "id": "synthetic-product_categorization-0108-cf-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 3,
+    "gold": 0,
+    "max_abs_score_diff": 0.02
+   },
+   {
+    "id": "synthetic-resource_management-0106-para-state-choice-0",
+    "tier": "choice",
+    "ours": 3,
+    "study": 0,
+    "gold": 4,
+    "max_abs_score_diff": 0.0836
+   },
+   {
+    "id": "synthetic-safety_moderation-0196-score-1",
+    "tier": "score",
+    "ours": 0,
+    "study": 2,
+    "gold": 3,
+    "max_abs_score_diff": 0.0173
+   },
+   {
+    "id": "apigen-action-01730",
+    "tier": "choice",
+    "ours": 3,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.0348
+   },
+   {
+    "id": "apigen-arg-01644-first_name",
+    "tier": "choice",
+    "ours": 1,
+    "study": 3,
+    "gold": 2,
+    "max_abs_score_diff": 0.0618
+   },
+   {
+    "id": "apigen-arg-02263-first_name",
+    "tier": "choice",
+    "ours": 2,
+    "study": 3,
+    "gold": 2,
+    "max_abs_score_diff": 0.0793
+   },
+   {
+    "id": "apigen-arg-02564-first_name",
+    "tier": "choice",
+    "ours": 2,
+    "study": 3,
+    "gold": 2,
+    "max_abs_score_diff": 0.017
+   },
+   {
+    "id": "apigen-arg-03190-first_name",
+    "tier": "choice",
+    "ours": 2,
+    "study": 0,
+    "gold": 1,
+    "max_abs_score_diff": 0.0418
+   },
+   {
+    "id": "apigen-next-02696",
+    "tier": "choice",
+    "ours": 13,
+    "study": 10,
+    "gold": 1,
+    "max_abs_score_diff": 0.0457
+   }
+  ]
+ }
+}

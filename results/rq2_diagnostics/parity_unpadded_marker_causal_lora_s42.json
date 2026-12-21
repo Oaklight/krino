@@ -1,0 +1,345 @@
+{
+ "checkpoint_sha256": "1b497ebbbad78554a7540a116c7e1d0ded011b890a7f8035f7972a401529107d",
+ "study_predictions_sha256": "c51cf17b55018c3b9e2bef326eccf58b86b332cfd12f50c377afda95503e8b01",
+ "rows_sha256": "80c1a256a0ac1e01e7f4538c79219598111d1a1f0cc664cf6ab2695efe264e4f",
+ "readout": "marker_causal",
+ "n_compared": 599,
+ "canonical": {
+  "top1_agree": 572,
+  "top1_agree_rate": 0.9549,
+  "max_abs_score_diff": 1.0,
+  "acc_ours": 0.3589,
+  "acc_study": 0.3489,
+  "disagreements": [
+   {
+    "id": "synthetic-academic_reasoning-0178-para-state-choice-0",
+    "tier": "choice",
+    "ours": 4,
+    "study": 3,
+    "gold": 2,
+    "max_abs_score_diff": 0.25
+   },
+   {
+    "id": "synthetic-code_review-0185-choice-1",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-commonsense_decision-0060-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 1.0
+   },
+   {
+    "id": "synthetic-commonsense_decision-0156-cf-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 4,
+    "gold": 3,
+    "max_abs_score_diff": 0.375
+   },
+   {
+    "id": "synthetic-content_analysis-0060-cf-noul-possibility",
+    "tier": "noul",
+    "ours": 1,
+    "study": 0,
+    "gold": 0,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-education_assessment-0012-cf-choice-0",
+    "tier": "choice",
+    "ours": 4,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.25
+   },
+   {
+    "id": "synthetic-legal_judgment-0099-cf-score-0",
+    "tier": "score",
+    "ours": 4,
+    "study": 3,
+    "gold": 2,
+    "max_abs_score_diff": 0.0625
+   },
+   {
+    "id": "synthetic-legal_judgment-0140-para-state-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-multi_agent_coordination-0110-para-state-score-0",
+    "tier": "score",
+    "ours": 2,
+    "study": 1,
+    "gold": 0,
+    "max_abs_score_diff": 0.25
+   },
+   {
+    "id": "synthetic-multi_agent_coordination-0188-cf-choice-0",
+    "tier": "choice",
+    "ours": 3,
+    "study": 1,
+    "gold": 2,
+    "max_abs_score_diff": 0.25
+   },
+   {
+    "id": "synthetic-navigation_planning-0031-cf-score-0",
+    "tier": "score",
+    "ours": 4,
+    "study": 3,
+    "gold": 1,
+    "max_abs_score_diff": 0.25
+   },
+   {
+    "id": "synthetic-navigation_planning-0096-cf-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-numerical_reasoning-0003-choice-0",
+    "tier": "choice",
+    "ours": 2,
+    "study": 4,
+    "gold": 2,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-numerical_reasoning-0098-para-state-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 3,
+    "gold": 1,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-passage_decision-0012-para-state-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 4,
+    "gold": 4,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-passage_decision-0140-para-state-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 3,
+    "gold": 0,
+    "max_abs_score_diff": 0.0625
+   },
+   {
+    "id": "synthetic-product_categorization-0108-cf-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 1,
+    "gold": 0,
+    "max_abs_score_diff": 0.0625
+   },
+   {
+    "id": "synthetic-product_categorization-0144-para-state-score-0",
+    "tier": "score",
+    "ours": 4,
+    "study": 3,
+    "gold": 4,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-resource_management-0062-cf-noul-counterfactual",
+    "tier": "noul",
+    "ours": 1,
+    "study": 0,
+    "gold": 1,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-resource_management-0077-choice-0",
+    "tier": "choice",
+    "ours": 3,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.125
+   }
+  ]
+ },
+ "reverse": {
+  "top1_agree": 563,
+  "top1_agree_rate": 0.9399,
+  "max_abs_score_diff": 1.5,
+  "acc_ours": 0.3639,
+  "acc_study": 0.3656,
+  "disagreements": [
+   {
+    "id": "yelp-train-00218",
+    "tier": "score",
+    "ours": 3,
+    "study": 0,
+    "gold": 1,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "swag-train-68692",
+    "tier": "choice",
+    "ours": 1,
+    "study": 0,
+    "gold": 3,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "swag-train-03180",
+    "tier": "choice",
+    "ours": 3,
+    "study": 2,
+    "gold": 3,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "swag-train-02049",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.0625
+   },
+   {
+    "id": "synthetic-academic_reasoning-0087-choice-0",
+    "tier": "choice",
+    "ours": 4,
+    "study": 2,
+    "gold": 3,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-academic_reasoning-0196-cf-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 4,
+    "gold": 2,
+    "max_abs_score_diff": 0.25
+   },
+   {
+    "id": "synthetic-adversarial_inference-0102-cf-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 4,
+    "gold": 2,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-commonsense_decision-0139-choice-0",
+    "tier": "choice",
+    "ours": 0,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.5
+   },
+   {
+    "id": "synthetic-commonsense_decision-0144-choice-0",
+    "tier": "choice",
+    "ours": 3,
+    "study": 4,
+    "gold": 2,
+    "max_abs_score_diff": 0.0938
+   },
+   {
+    "id": "synthetic-content_analysis-0080-choice-0",
+    "tier": "choice",
+    "ours": 0,
+    "study": 2,
+    "gold": 0,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-content_analysis-0168-para-state-score-0",
+    "tier": "score",
+    "ours": 2,
+    "study": 0,
+    "gold": 3,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-content_analysis-0174-cf-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 3,
+    "gold": 2,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-education_assessment-0072-cf-noul-possibility",
+    "tier": "noul",
+    "ours": 1,
+    "study": 0,
+    "gold": 0,
+    "max_abs_score_diff": 0.125
+   },
+   {
+    "id": "synthetic-education_assessment-0115-para-state-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 0,
+    "gold": 2,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-financial_analysis-0039-para-state-choice-1",
+    "tier": "choice",
+    "ours": 0,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-legal_judgment-0026-para-state-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-legal_judgment-0132-para-state-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.1875
+   },
+   {
+    "id": "synthetic-legal_judgment-0147-para-state-score-0",
+    "tier": "score",
+    "ours": 2,
+    "study": 0,
+    "gold": 1,
+    "max_abs_score_diff": 0.0625
+   },
+   {
+    "id": "synthetic-legal_judgment-0197-para-state-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.5
+   },
+   {
+    "id": "synthetic-long_document-0039-choice-1",
+    "tier": "choice",
+    "ours": 2,
+    "study": 1,
+    "gold": 1,
+    "max_abs_score_diff": 0.1875
+   }
+  ]
+ }
+}

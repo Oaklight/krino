@@ -1,0 +1,177 @@
+{
+ "checkpoint_sha256": "d9dda47f3ca6e12be3c8170b8f11f13b796087f20a71008d2ff648e9be995ab3",
+ "study_predictions_sha256": "036d7e7d57191f1b7ae2541fd9e1a7bb0417d218a950c2ac0fcd1a8144c60fdf",
+ "rows_sha256": "80c1a256a0ac1e01e7f4538c79219598111d1a1f0cc664cf6ab2695efe264e4f",
+ "readout": "panel2",
+ "n_compared": 599,
+ "canonical": {
+  "top1_agree": 592,
+  "top1_agree_rate": 0.9883,
+  "max_abs_score_diff": 0.08780765533447266,
+  "acc_ours": 0.3306,
+  "acc_study": 0.3322,
+  "disagreements": [
+   {
+    "id": "hellaswag-train-08512",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 0,
+    "max_abs_score_diff": 0.0524
+   },
+   {
+    "id": "synthetic-academic_reasoning-0196-cf-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.0798
+   },
+   {
+    "id": "synthetic-code_review-0034-cf-choice-0",
+    "tier": "choice",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.0197
+   },
+   {
+    "id": "synthetic-legal_judgment-0182-para-state-score-0",
+    "tier": "score",
+    "ours": 0,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.0547
+   },
+   {
+    "id": "synthetic-product_categorization-0079-choice-0",
+    "tier": "choice",
+    "ours": 0,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.0361
+   },
+   {
+    "id": "synthetic-scientific_reasoning-0043-cf-choice-0",
+    "tier": "choice",
+    "ours": 3,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.074
+   },
+   {
+    "id": "apigen-arg-04926-first_name",
+    "tier": "choice",
+    "ours": 0,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.0369
+   }
+  ]
+ },
+ "reverse": {
+  "top1_agree": 587,
+  "top1_agree_rate": 0.98,
+  "max_abs_score_diff": 0.09862208366394043,
+  "acc_ours": 0.2938,
+  "acc_study": 0.2955,
+  "disagreements": [
+   {
+    "id": "synthetic-academic_reasoning-0130-para-state-choice-1",
+    "tier": "choice",
+    "ours": 2,
+    "study": 3,
+    "gold": 3,
+    "max_abs_score_diff": 0.0659
+   },
+   {
+    "id": "synthetic-adversarial_inference-0127-para-state-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 4,
+    "gold": 1,
+    "max_abs_score_diff": 0.035
+   },
+   {
+    "id": "synthetic-commonsense_decision-0156-cf-choice-0",
+    "tier": "choice",
+    "ours": 3,
+    "study": 4,
+    "gold": 3,
+    "max_abs_score_diff": 0.0335
+   },
+   {
+    "id": "synthetic-legal_judgment-0099-cf-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.0386
+   },
+   {
+    "id": "synthetic-logical_inference-0186-cf-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 2,
+    "gold": 1,
+    "max_abs_score_diff": 0.0261
+   },
+   {
+    "id": "synthetic-multi_agent_coordination-0006-para-state-choice-1",
+    "tier": "choice",
+    "ours": 1,
+    "study": 3,
+    "gold": 0,
+    "max_abs_score_diff": 0.0177
+   },
+   {
+    "id": "synthetic-multi_agent_coordination-0180-choice-0",
+    "tier": "choice",
+    "ours": 4,
+    "study": 2,
+    "gold": 4,
+    "max_abs_score_diff": 0.0485
+   },
+   {
+    "id": "synthetic-multi_hop_reasoning-0026-para-state-choice-0",
+    "tier": "choice",
+    "ours": 2,
+    "study": 1,
+    "gold": 0,
+    "max_abs_score_diff": 0.0536
+   },
+   {
+    "id": "synthetic-scientific_reasoning-0126-cf-score-0",
+    "tier": "score",
+    "ours": 3,
+    "study": 4,
+    "gold": 4,
+    "max_abs_score_diff": 0.0424
+   },
+   {
+    "id": "synthetic-spatial_reasoning-0076-para-state-score-0",
+    "tier": "score",
+    "ours": 1,
+    "study": 2,
+    "gold": 0,
+    "max_abs_score_diff": 0.0784
+   },
+   {
+    "id": "apigen-arg-01792-first_name",
+    "tier": "choice",
+    "ours": 4,
+    "study": 2,
+    "gold": 0,
+    "max_abs_score_diff": 0.0477
+   },
+   {
+    "id": "apigen-arg-02995-first_name",
+    "tier": "choice",
+    "ours": 4,
+    "study": 2,
+    "gold": 2,
+    "max_abs_score_diff": 0.0454
+   }
+  ]
+ }
+}
