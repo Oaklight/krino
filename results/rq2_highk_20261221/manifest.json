@@ -1,0 +1,50 @@
+{
+ "code_commit": "cb2267a",
+ "exploratory_reason": "matched rows manifest leakage_gate=UNVERIFIED; all probe runs --smoke; not formal evidence",
+ "full_per_item_logs": "host-only; sha256 recorded per cell in cells.json",
+ "manifest_leakage_gate": "UNVERIFIED",
+ "missing": [
+  "highk:s43/list_score_cand_tree/k512",
+  "repeat:s44/list_score_cand_tree/k512",
+  "repeat:s45/list_score_cand_tree/k512"
+ ],
+ "model": "Qwen/Qwen3-Reranker-0.6B",
+ "n_budget_cells": 1,
+ "n_collected": 21,
+ "n_compact_rows": 1681,
+ "n_expected": 24,
+ "n_missing_from_expected": 3,
+ "n_ok_cells": 16,
+ "n_pending": 1,
+ "n_planned_run_cells": 24,
+ "n_refused_cells": 4,
+ "n_running": 1,
+ "n_skipped": 2,
+ "pending": [
+  {
+   "budget_min": 60,
+   "cell": "highk:s43/list_score_cand_tree/k512",
+   "gpu": "gpu3",
+   "note": "not included in collected cells; budget-capped like s42 tree",
+   "pid": 1893912,
+   "start_utc": "2026-12-21T22:00:52Z",
+   "status": "running at 2026-12-21T22:24Z"
+  }
+ ],
+ "rows_manifest_sha256": "64f7815c95c753b681694ab7cf149c39e34912f75b14e9da80cb4ba6f2770070",
+ "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+ "schema": "krino.rq2.highk_study/1",
+ "skipped": [
+  {
+   "cell": "repeat:s44/list_score_cand_tree/k512",
+   "reason": "not launched; tree K512 exceeds 60-minute budget for 100 items"
+  },
+  {
+   "cell": "repeat:s45/list_score_cand_tree/k512",
+   "reason": "not launched; tree K512 exceeds 60-minute budget for 100 items"
+  }
+ ],
+ "source_legacy_flag_caveat": "The probe sets data.exploratory=false for --items-file even when smoke=true; all cells here are overridden to exploratory=true. Existing 322 choice cells also carry exploratory=false while their manifest is UNVERIFIED; treat them as exploratory too.",
+ "study_id": "rq2_highk_repeat_2026-12-21",
+ "study_status": "EXPLORATORY"
+}

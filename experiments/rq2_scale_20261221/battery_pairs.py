@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Paired item-level battery contrasts for the RQ2 high-K study.
+
+Reads the compact canonical per-item JSONL (item_mean_acc/top1_flip over the
+24-order battery) and computes paired differences with an item bootstrap,
+plus canonical-order exact McNemar.  All cells are EXPLORATORY.
+"""
+import argparse
+import json
+import math
+import random
+from collections import defaultdict
+from itertools import combinations
+from pathlib import Path
+
+EXPLORATORY = "EXPLORATORY"
+
+
+def exact_mcnemar(b, c):
+    n = b + c
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(0, min(b, c) + 1)) / (2 ** n)
+    return min(1.0, 2.0 * tail)
+
+
+def ci(xs):
+    xs = sorted(xs)
+    return [xs[int(0.025 * (len(xs) - 1))], xs[int(0.975 * (len(xs) - 1))]]
+
+
+def parse_cell(cell):
+    seed_s, arm, k_s = cell.split("/")
+    return int(seed_s.lstrip("s")), arm, k_s.lstrip("k")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--compact", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--n-boot", type=int, default=2000)
+    args = ap.parse_args()
+    by_cell = defaultdict(dict)
+    for line in Path(args.compact).read_text().splitlines():
+        r = json.loads(line)
+        by_cell[r["cell"]][r["sample_id"]] = r
+    groups = defaultdict(dict)
+    for cell, rows in by_cell.items():
+        seed, arm, k = parse_cell(cell)
+        groups[(seed, k)][arm] = rows
+    out = []
+    rng = random.Random(0)
+    for (seed, k), arms in sorted(groups.items()):
+        for a_name, b_name in combinations(sorted(arms), 2):
+            a, b = arms[a_name], arms[b_name]
+            ids = sorted(set(a) & set(b))
+            if not ids:
+                continue
+            diffs_acc = [a[i]["item_mean_acc"] - b[i]["item_mean_acc"] for i in ids]
+            diffs_flip = [a[i]["item_top1_flip"] - b[i]["item_top1_flip"] for i in ids]
+            boot_acc, boot_flip = [], []
+            n = len(ids)
+            for _ in range(args.n_boot):
+                idx = [rng.randrange(n) for _ in range(n)]
+                boot_acc.append(sum(diffs_acc[j] for j in idx) / n)
+                boot_flip.append(sum(diffs_flip[j] for j in idx) / n)
+            both = sum(a[i]["correct"] and b[i]["correct"] for i in ids)
+            a_only = sum(a[i]["correct"] and not b[i]["correct"] for i in ids)
+            b_only = sum((not a[i]["correct"]) and b[i]["correct"] for i in ids)
+            neither = n - both - a_only - b_only
+            out.append({
+                "seed": seed, "k": k, "a": a_name, "b": b_name, "n_items": n,
+                "battery_acc_a": sum(a[i]["item_mean_acc"] for i in ids) / n,
+                "battery_acc_b": sum(b[i]["item_mean_acc"] for i in ids) / n,
+                "battery_delta_acc": sum(diffs_acc) / n,
+                "battery_delta_acc_ci95": ci(boot_acc),
+                "battery_flip_a": sum(a[i]["item_top1_flip"] for i in ids) / n,
+                "battery_flip_b": sum(b[i]["item_top1_flip"] for i in ids) / n,
+                "battery_delta_flip": sum(diffs_flip) / n,
+                "battery_delta_flip_ci95": ci(boot_flip),
+                "canonical_both_correct": both, "canonical_a_only": a_only,
+                "canonical_b_only": b_only, "canonical_neither": neither,
+                "canonical_delta_acc": (a_only - b_only) / n,
+                "canonical_mcnemar_p": exact_mcnemar(a_only, b_only),
+            })
+    payload = {
+        "schema": "krino.rq2_battery_pairs/1",
+        "study_status": EXPLORATORY,
+        "method": "paired item mean over 24 display orders; 2000-resample item bootstrap CI; canonical exact McNemar",
+        "pairs": out,
+    }
+    Path(args.out).write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n")
+    print(f"wrote {len(out)} pairs")
+
+
+if __name__ == "__main__":
+    main()
