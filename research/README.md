@@ -154,6 +154,8 @@ Clef analysis, later written up as `08-clef-analysis.md`.
 | `68-0p6b-matched-controlled-rerun.md` | 2026-12-18 | first-stage matched 0.6B LoRA vs frozen vs full-FT design, gate and tests; training blocked on budget approval and pre-launch gates | current |
 | `70-0p6b-stage1-preflight-and-smoke.md` | 2026-12-18 | 0.6B LoRA host validation, full-FT memory preflight and bounded 4-GPU smoke; measured budget amendment before the registered full arm | current |
 | `71-generator-bakeoff.md` | 2026-12-19 | free-generator bake-off for V3 data: five models on 96 shared prompts with program-computed gold; allowlist and confounder default; `inkling` unavailable (HTTP 521) | current |
+| `316-0p6b-lm-head-readout-pilot.md` | 2026-12-18 | 0.6B reranker through an LM head: prior-art distinctions, base-head swap, matched frozen pilot (A-F arms, templates, orders), K up to 512 limits, gated LoRA proposal | current |
+| `317-position-bias-hard-gate.md` | 2026-12-19 | Position bias as a hard STOP/GO gate: permutation battery, metrics, pre-registered thresholds, train-time controls; offline order-sensitivity of the 0.6B pilot arms | current |
 
 ## Numbering collisions
 

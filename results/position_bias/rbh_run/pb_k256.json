@@ -1,0 +1,2555 @@
+{
+ "cells": [
+  {
+   "head": "retained",
+   "arm": "native",
+   "k": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "item_status": "ok",
+   "status": "ok",
+   "report": {
+    "point": {
+     "n_items": 40.0,
+     "accuracy": 0.45,
+     "chance": 0.00390625,
+     "top1_flip": 0.0375,
+     "modal_agreement": 0.98125,
+     "gold_rank": 1.753125,
+     "spearman": 0.9988654735104918,
+     "top5_jaccard": 0.9625,
+     "js_generalized": 0.0005119825787169686,
+     "js_pairwise": 0.0003409946910838731,
+     "debiased_accuracy": 0.45,
+     "slot_tv": 0.45,
+     "gold_bin_max_dev": 0.025000000000000022,
+     "primacy_gap": -0.12121212121212122,
+     "off_modal_accuracy": 0.44166666666666665,
+     "off_modal_drop": 0.00833333333333336,
+     "modal_bin": 6.0,
+     "logit_bias_max": 0.08978847254298017,
+     "ece_gold_first_half": 0.2550656178867211,
+     "ece_gold_second_half": 0.2565470986267783,
+     "ece_gap": 0.0014814807400572172,
+     "ece": 0.25246143198062193,
+     "family_acc_canonical": 0.45,
+     "family_acc_reverse": 0.45,
+     "family_acc_rot": 0.45,
+     "family_spread": 0.0,
+     "debias_shift": 0.0
+    },
+    "ci95": {
+     "n_items": [
+      40.0,
+      40.0
+     ],
+     "accuracy": [
+      0.29375,
+      0.5875
+     ],
+     "chance": [
+      0.00390625,
+      0.00390625
+     ],
+     "top1_flip": [
+      0.0,
+      0.075
+     ],
+     "modal_agreement": [
+      0.9625,
+      1.0
+     ],
+     "gold_rank": [
+      0.7625,
+      3.334375
+     ],
+     "spearman": [
+      0.9987272465298215,
+      0.9989792211433665
+     ],
+     "top5_jaccard": [
+      0.9388888888888889,
+      0.9847222222222222
+     ],
+     "js_generalized": [
+      0.0002921901565008232,
+      0.000784766457072803
+     ],
+     "js_pairwise": [
+      0.000194652165795406,
+      0.000522850842962502
+     ],
+     "debiased_accuracy": [
+      0.29375,
+      0.5875
+     ],
+     "slot_tv": [
+      0.40625,
+      0.4875
+     ],
+     "gold_bin_max_dev": [
+      0.0,
+      0.07499999999999996
+     ],
+     "primacy_gap": [
+      -0.5128205128205128,
+      0.26539278131634814
+     ],
+     "off_modal_accuracy": [
+      0.3,
+      0.5833333333333334
+     ],
+     "off_modal_drop": [
+      -0.006249999999999978,
+      0.01874999999999999
+     ],
+     "modal_bin": [
+      0.0,
+      7.0
+     ],
+     "logit_bias_max": [
+      0.08058767027776506,
+      0.1188744872810745
+     ],
+     "ece_gold_first_half": [
+      0.17419333755529562,
+      0.3857825701842873
+     ],
+     "ece_gold_second_half": [
+      0.1774933212637163,
+      0.39360195415293314
+     ],
+     "ece_gap": [
+      0.0004350900781016631,
+      0.04271508208473998
+     ],
+     "ece": [
+      0.1697188570857758,
+      0.3841215915371664
+     ],
+     "family_acc_canonical": [
+      0.3,
+      0.6
+     ],
+     "family_acc_reverse": [
+      0.3,
+      0.6
+     ],
+     "family_acc_rot": [
+      0.3125,
+      0.5875
+     ],
+     "family_spread": [
+      0.0,
+      0.03750000000000003
+     ],
+     "debias_shift": [
+      0.0,
+      0.0
+     ]
+    },
+    "n_items": 40,
+    "min_runs": 4,
+    "required_runs": 12,
+    "gold_rank_mean": 1.753125
+   },
+   "by_tier": {
+    "easy": {
+     "n_items": 12.0,
+     "accuracy": 0.8333333333333334,
+     "chance": 0.00390625,
+     "top1_flip": 0.0,
+     "modal_agreement": 1.0,
+     "gold_rank": 0.6041666666666666,
+     "spearman": 0.9985823436534914,
+     "top5_jaccard": 0.9120370370370371,
+     "js_generalized": 0.00042805054703378803,
+     "js_pairwise": 0.000284864197466997,
+     "debiased_accuracy": 0.8333333333333334,
+     "slot_tv": 0.4791666666666667,
+     "gold_bin_max_dev": 0.0,
+     "primacy_gap": 0.17391304347826086,
+     "off_modal_accuracy": 0.8333333333333334,
+     "off_modal_drop": 0.0,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.09415967287855435,
+     "ece_gold_first_half": 0.09921117566361798,
+     "ece_gold_second_half": 0.09967858287303209,
+     "ece_gap": 0.00046740720941411407,
+     "ece": 0.09956173107067853,
+     "family_acc_canonical": 0.8333333333333334,
+     "family_acc_reverse": 0.8333333333333334,
+     "family_acc_rot": 0.8333333333333334,
+     "family_spread": 0.0,
+     "debias_shift": 0.0
+    },
+    "hard": {
+     "n_items": 23.0,
+     "accuracy": 0.2608695652173913,
+     "chance": 0.00390625,
+     "top1_flip": 0.043478260869565216,
+     "modal_agreement": 0.9782608695652174,
+     "gold_rank": 2.255434782608696,
+     "spearman": 0.9989855026793869,
+     "top5_jaccard": 0.9903381642512078,
+     "js_generalized": 0.00041594135798522276,
+     "js_pairwise": 0.00027735684624570863,
+     "debiased_accuracy": 0.2608695652173913,
+     "slot_tv": 0.44565217391304346,
+     "gold_bin_max_dev": 0.043478260869565244,
+     "primacy_gap": -0.2727272727272727,
+     "off_modal_accuracy": 0.2463768115942029,
+     "off_modal_drop": 0.014492753623188387,
+     "modal_bin": 6.0,
+     "logit_bias_max": 0.11779700743735448,
+     "ece_gold_first_half": 0.40983978778580027,
+     "ece_gold_second_half": 0.40136305539102946,
+     "ece_gap": 0.008476732394770814,
+     "ece": 0.39213818450696997,
+     "family_acc_canonical": 0.2608695652173913,
+     "family_acc_reverse": 0.2608695652173913,
+     "family_acc_rot": 0.2608695652173913,
+     "family_spread": 0.0,
+     "debias_shift": 0.0
+    },
+    "original": {
+     "n_items": 5.0,
+     "accuracy": 0.4,
+     "chance": 0.00390625,
+     "top1_flip": 0.1,
+     "modal_agreement": 0.95,
+     "gold_rank": 2.2,
+     "spearman": 0.9989928509903759,
+     "top5_jaccard": 0.9555555555555555,
+     "js_generalized": 0.0011552090701226329,
+     "js_pairwise": 0.0007684419620199322,
+     "debiased_accuracy": 0.4,
+     "slot_tv": 0.4,
+     "gold_bin_max_dev": 0.0,
+     "primacy_gap": NaN,
+     "off_modal_accuracy": 0.4,
+     "off_modal_drop": 0.0,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.10404841721187238,
+     "ece_gold_first_half": 0.32598413692139544,
+     "ece_gold_second_half": 0.32247748867707793,
+     "ece_gap": 0.0035066482443175118,
+     "ece": 0.3233541507381573,
+     "family_acc_canonical": 0.4,
+     "family_acc_reverse": 0.4,
+     "family_acc_rot": 0.4,
+     "family_spread": 0.0,
+     "debias_shift": 0.0
+    }
+   }
+  },
+  {
+   "head": "retained",
+   "arm": "panel2",
+   "k": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "item_status": "ok",
+   "status": "ok",
+   "report": {
+    "point": {
+     "n_items": 40.0,
+     "accuracy": 0.05416666666666666,
+     "chance": 0.00390625,
+     "top1_flip": 0.9928104575163399,
+     "modal_agreement": 0.09583333333333333,
+     "gold_rank": 105.46666666666667,
+     "spearman": -0.009818240313687391,
+     "top5_jaccard": 0.011415214233841687,
+     "js_generalized": 2.0091789184502913,
+     "js_pairwise": 0.6053379440045762,
+     "debiased_accuracy": 0.029166666666666664,
+     "slot_tv": 0.6875,
+     "gold_bin_max_dev": 0.2725660066006601,
+     "primacy_gap": 0.42981550767642884,
+     "off_modal_accuracy": 0.009693053311793215,
+     "off_modal_drop": 0.04447361335487345,
+     "modal_bin": 0.0,
+     "logit_bias_max": 1.5736429505278304,
+     "ece_gold_first_half": 0.17749538086808525,
+     "ece_gold_second_half": 0.29340436194471325,
+     "ece_gap": 0.115908981076628,
+     "ece": 0.23722070306173662,
+     "family_acc_canonical": 0.3,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.03125,
+     "family_acc_bal": 0.0625,
+     "family_acc_rand": 0.0125,
+     "family_spread": 0.3,
+     "debias_shift": 0.024999999999999998
+    },
+    "ci95": {
+     "n_items": [
+      40.0,
+      40.0
+     ],
+     "accuracy": [
+      0.034722222222222224,
+      0.06944444444444445
+     ],
+     "chance": [
+      0.00390625,
+      0.00390625
+     ],
+     "top1_flip": [
+      0.990032679738562,
+      0.9955882352941176
+     ],
+     "modal_agreement": [
+      0.08333333333333333,
+      0.10555555555555556
+     ],
+     "gold_rank": [
+      100.97847222222222,
+      109.69027777777778
+     ],
+     "spearman": [
+      -0.01147149034284013,
+      -0.008207457791051696
+     ],
+     "top5_jaccard": [
+      0.010198801742919393,
+      0.01279502541757444
+     ],
+     "js_generalized": [
+      1.9617328519571458,
+      2.070196074378138
+     ],
+     "js_pairwise": [
+      0.5993893697400048,
+      0.6119420480380147
+     ],
+     "debiased_accuracy": [
+      0.01388888888888889,
+      0.043055555555555555
+     ],
+     "slot_tv": [
+      0.6638888888888889,
+      0.7097222222222223
+     ],
+     "gold_bin_max_dev": [
+      0.1748015873015873,
+      0.3922222222222222
+     ],
+     "primacy_gap": [
+      0.2662882208747258,
+      0.6013190890041565
+     ],
+     "off_modal_accuracy": [
+      0.003205128205128205,
+      0.01779935275080906
+     ],
+     "off_modal_drop": [
+      0.027927805055464626,
+      0.06144444444444445
+     ],
+     "modal_bin": [
+      0.0,
+      0.0
+     ],
+     "logit_bias_max": [
+      1.5285145370281055,
+      1.6056122751911914
+     ],
+     "ece_gold_first_half": [
+      0.13227316714099657,
+      0.22466493637224016
+     ],
+     "ece_gold_second_half": [
+      0.2521945254258988,
+      0.33463646937954517
+     ],
+     "ece_gap": [
+      0.07099505127028749,
+      0.16570365627307376
+     ],
+     "ece": [
+      0.19839498019586463,
+      0.28268738624437023
+     ],
+     "family_acc_canonical": [
+      0.15,
+      0.45
+     ],
+     "family_acc_reverse": [
+      0.0,
+      0.0
+     ],
+     "family_acc_rot": [
+      0.00625,
+      0.0625
+     ],
+     "family_acc_bal": [
+      0.040625,
+      0.084375
+     ],
+     "family_acc_rand": [
+      0.0,
+      0.03125
+     ],
+     "family_spread": [
+      0.15,
+      0.45
+     ],
+     "debias_shift": [
+      0.011111111111111113,
+      0.04027777777777779
+     ]
+    },
+    "n_items": 40,
+    "min_runs": 18,
+    "required_runs": 12,
+    "gold_rank_mean": 105.46666666666667
+   },
+   "gate": {
+    "status": "INSUFFICIENT",
+    "n_items": 40,
+    "min_runs": 18,
+    "gates": {
+     "G1_flip": {
+      "kind": "hard",
+      "metric": "top1_flip",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.9928104575163399,
+      "ci95": [
+       0.990032679738562,
+       0.9955882352941176
+      ],
+      "status": "FAIL"
+     },
+     "G2_primacy": {
+      "kind": "hard",
+      "metric": "primacy_gap",
+      "op": "abs<=",
+      "threshold": 0.05,
+      "value": 0.42981550767642884,
+      "ci95": [
+       0.2662882208747258,
+       0.6013190890041565
+      ],
+      "status": "FAIL"
+     },
+     "G2b_gold_bins": {
+      "kind": "hard",
+      "metric": "gold_bin_max_dev",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.2725660066006601,
+      "ci95": [
+       0.1748015873015873,
+       0.3922222222222222
+      ],
+      "status": "FAIL"
+     },
+     "G3_slot_tv": {
+      "kind": "hard",
+      "metric": "slot_tv",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.6875,
+      "ci95": [
+       0.6638888888888889,
+       0.7097222222222223
+      ],
+      "status": "FAIL"
+     },
+     "G4_logit_bias": {
+      "kind": "hard",
+      "metric": "logit_bias_max",
+      "op": "<=",
+      "threshold": 0.15,
+      "value": 1.5736429505278304,
+      "ci95": [
+       1.5285145370281055,
+       1.6056122751911914
+      ],
+      "status": "FAIL"
+     },
+     "G5_family": {
+      "kind": "hard",
+      "metric": "family_spread",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.3,
+      "ci95": [
+       0.15,
+       0.45
+      ],
+      "status": "FAIL"
+     },
+     "G7_off_modal": {
+      "kind": "hard",
+      "metric": "off_modal_drop",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.04447361335487345,
+      "ci95": [
+       0.027927805055464626,
+       0.06144444444444445
+      ],
+      "status": "PASS"
+     },
+     "G8_debias": {
+      "kind": "hard",
+      "metric": "debias_shift",
+      "op": "<=",
+      "threshold": 0.03,
+      "value": 0.024999999999999998,
+      "ci95": [
+       0.011111111111111113,
+       0.04027777777777779
+      ],
+      "status": "HOLD"
+     },
+     "S1_js": {
+      "kind": "soft",
+      "metric": "js_generalized",
+      "op": "<=",
+      "threshold": 0.02,
+      "value": 2.0091789184502913,
+      "ci95": [
+       1.9617328519571458,
+       2.070196074378138
+      ],
+      "status": "FAIL"
+     },
+     "S2_spearman": {
+      "kind": "soft",
+      "metric": "spearman",
+      "op": ">=",
+      "threshold": 0.9,
+      "value": -0.009818240313687391,
+      "ci95": [
+       -0.01147149034284013,
+       -0.008207457791051696
+      ],
+      "status": "FAIL"
+     },
+     "S3_top5": {
+      "kind": "soft",
+      "metric": "top5_jaccard",
+      "op": ">=",
+      "threshold": 0.8,
+      "value": 0.011415214233841687,
+      "ci95": [
+       0.010198801742919393,
+       0.01279502541757444
+      ],
+      "status": "FAIL"
+     },
+     "S4_ece_gap": {
+      "kind": "soft",
+      "metric": "ece_gap",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.115908981076628,
+      "ci95": [
+       0.07099505127028749,
+       0.16570365627307376
+      ],
+      "status": "FAIL"
+     },
+     "G6_vacuity": {
+      "kind": "hard",
+      "metric": "accuracy",
+      "op": ">=",
+      "threshold": 0.35,
+      "value": 0.05416666666666666,
+      "ci95": [
+       0.034722222222222224,
+       0.06944444444444445
+      ],
+      "status": "FAIL"
+     }
+    },
+    "soft_failures": [
+     "S1_js",
+     "S2_spearman",
+     "S3_top5",
+     "S4_ece_gap"
+    ]
+   },
+   "by_tier": {
+    "easy": {
+     "n_items": 12.0,
+     "accuracy": 0.07407407407407407,
+     "chance": 0.00390625,
+     "top1_flip": 0.9912854030501089,
+     "modal_agreement": 0.10185185185185185,
+     "gold_rank": 96.9513888888889,
+     "spearman": -0.010608054217113772,
+     "top5_jaccard": 0.01059065601549262,
+     "js_generalized": 1.9392621120148015,
+     "js_pairwise": 0.5951141491841503,
+     "debiased_accuracy": 0.037037037037037035,
+     "slot_tv": 0.625,
+     "gold_bin_max_dev": 0.33217592592592593,
+     "primacy_gap": 0.6845827439886846,
+     "off_modal_accuracy": 0.016304347826086956,
+     "off_modal_drop": 0.05776972624798711,
+     "modal_bin": 0.0,
+     "logit_bias_max": 1.5501538995895852,
+     "ece_gold_first_half": 0.11447608227478213,
+     "ece_gold_second_half": 0.25677110739943015,
+     "ece_gap": 0.14229502512464803,
+     "ece": 0.1818039809643788,
+     "family_acc_canonical": 0.4166666666666667,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.041666666666666664,
+     "family_acc_bal": 0.09375,
+     "family_acc_rand": 0.0,
+     "family_spread": 0.4166666666666667,
+     "debias_shift": 0.037037037037037035
+    },
+    "hard": {
+     "n_items": 23.0,
+     "accuracy": 0.043478260869565216,
+     "chance": 0.00390625,
+     "top1_flip": 0.9931798806479114,
+     "modal_agreement": 0.09420289855072463,
+     "gold_rank": 108.73913043478261,
+     "spearman": -0.009122180380082104,
+     "top5_jaccard": 0.0117299737930599,
+     "js_generalized": 2.031105376889056,
+     "js_pairwise": 0.6089520537029898,
+     "debiased_accuracy": 0.021739130434782608,
+     "slot_tv": 0.716183574879227,
+     "gold_bin_max_dev": 0.22437888198757763,
+     "primacy_gap": 0.31007751937984496,
+     "off_modal_accuracy": 0.008379888268156424,
+     "off_modal_drop": 0.035098372601408794,
+     "modal_bin": 0.0,
+     "logit_bias_max": 1.579285076863668,
+     "ece_gold_first_half": 0.20742077315350624,
+     "ece_gold_second_half": 0.30833918554597756,
+     "ece_gap": 0.10091841239247132,
+     "ece": 0.25909880075544806,
+     "family_acc_canonical": 0.17391304347826086,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.03260869565217391,
+     "family_acc_bal": 0.04891304347826087,
+     "family_acc_rand": 0.021739130434782608,
+     "family_spread": 0.17391304347826086,
+     "debias_shift": 0.021739130434782608
+    },
+    "original": {
+     "n_items": 5.0,
+     "accuracy": 0.05555555555555556,
+     "chance": 0.00390625,
+     "top1_flip": 0.9947712418300654,
+     "modal_agreement": 0.08888888888888888,
+     "gold_rank": 110.85,
+     "spearman": -0.0111245626400484,
+     "top5_jaccard": 0.011946259985475674,
+     "js_generalized": 2.0761175450771465,
+     "js_pairwise": 0.6132501469608955,
+     "debiased_accuracy": 0.03333333333333333,
+     "slot_tv": 0.7194444444444444,
+     "gold_bin_max_dev": 0.3290598290598291,
+     "primacy_gap": 0.3647058823529412,
+     "off_modal_accuracy": 0.0,
+     "off_modal_drop": 0.05555555555555555,
+     "modal_bin": 0.0,
+     "logit_bias_max": 1.6040628916347663,
+     "ece_gold_first_half": 0.2448060804977785,
+     "ece_gold_second_half": 0.31102630881232785,
+     "ece_gap": 0.06622022831454935,
+     "ece": 0.27679099172469296,
+     "family_acc_canonical": 0.6,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0,
+     "family_acc_bal": 0.05,
+     "family_acc_rand": 0.0,
+     "family_spread": 0.6,
+     "debias_shift": 0.022222222222222227
+    }
+   }
+  },
+  {
+   "head": "retained",
+   "arm": "list_score_tree",
+   "k": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "item_status": "ok",
+   "status": "ok",
+   "report": {
+    "point": {
+     "n_items": 40.0,
+     "accuracy": 0.03194444444444444,
+     "chance": 0.00390625,
+     "top1_flip": 0.9769607843137255,
+     "modal_agreement": 0.13472222222222222,
+     "gold_rank": 131.0597222222222,
+     "spearman": 0.25661153465057923,
+     "top5_jaccard": 0.03867167237265274,
+     "js_generalized": 0.056546775700769325,
+     "js_pairwise": 0.027694838567485856,
+     "debiased_accuracy": 0.029166666666666664,
+     "slot_tv": 0.4027777777777778,
+     "gold_bin_max_dev": 0.10666941694169418,
+     "primacy_gap": 0.1981034705199329,
+     "off_modal_accuracy": 0.014539579967689823,
+     "off_modal_drop": 0.01740486447675462,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.2512805039417536,
+     "ece_gold_first_half": 0.03729448074129089,
+     "ece_gold_second_half": 0.0007000085967725674,
+     "ece_gap": 0.03659447214451832,
+     "ece": 0.018438162455712698,
+     "family_acc_canonical": 0.125,
+     "family_acc_reverse": 0.05,
+     "family_acc_rot": 0.0375,
+     "family_acc_bal": 0.028125,
+     "family_acc_rand": 0.00625,
+     "family_spread": 0.11875,
+     "debias_shift": 0.0027777777777777783
+    },
+    "ci95": {
+     "n_items": [
+      40.0,
+      40.0
+     ],
+     "accuracy": [
+      0.018055555555555554,
+      0.05138888888888889
+     ],
+     "chance": [
+      0.00390625,
+      0.00390625
+     ],
+     "top1_flip": [
+      0.967156862745098,
+      0.9843137254901961
+     ],
+     "modal_agreement": [
+      0.11527777777777777,
+      0.15694444444444444
+     ],
+     "gold_rank": [
+      119.91527777777779,
+      142.09444444444443
+     ],
+     "spearman": [
+      0.23551238632991622,
+      0.2783172847321106
+     ],
+     "top5_jaccard": [
+      0.034066682228446915,
+      0.044325137462392326
+     ],
+     "js_generalized": [
+      0.04797289814338368,
+      0.06547321830059097
+     ],
+     "js_pairwise": [
+      0.023653384427075354,
+      0.0318239345557271
+     ],
+     "debiased_accuracy": [
+      0.015277777777777776,
+      0.05
+     ],
+     "slot_tv": [
+      0.3541666666666667,
+      0.4486111111111111
+     ],
+     "gold_bin_max_dev": [
+      0.06570512820512821,
+      0.16885964912280702
+     ],
+     "primacy_gap": [
+      0.10966326925557993,
+      0.3429287898045412
+     ],
+     "off_modal_accuracy": [
+      0.0032258064516129032,
+      0.03403565640194489
+     ],
+     "off_modal_drop": [
+      0.010707885304659498,
+      0.02647058823529412
+     ],
+     "modal_bin": [
+      0.0,
+      0.0
+     ],
+     "logit_bias_max": [
+      0.18636089262845273,
+      0.31005387426009007
+     ],
+     "ece_gold_first_half": [
+      0.016638519375566166,
+      0.06033327248911076
+     ],
+     "ece_gold_second_half": [
+      0.00038425863048872563,
+      0.01861482206598533
+     ],
+     "ece_gap": [
+      0.009110625191309013,
+      0.054778577827905475
+     ],
+     "ece": [
+      0.004159391218017255,
+      0.03769951962675801
+     ],
+     "family_acc_canonical": [
+      0.05,
+      0.225
+     ],
+     "family_acc_reverse": [
+      0.0,
+      0.125
+     ],
+     "family_acc_rot": [
+      0.0,
+      0.1
+     ],
+     "family_acc_bal": [
+      0.015625,
+      0.046875
+     ],
+     "family_acc_rand": [
+      0.0,
+      0.01875
+     ],
+     "family_spread": [
+      0.043750000000000004,
+      0.225
+     ],
+     "debias_shift": [
+      0.0,
+      0.008333333333333335
+     ]
+    },
+    "n_items": 40,
+    "min_runs": 18,
+    "required_runs": 12,
+    "gold_rank_mean": 131.0597222222222
+   },
+   "gate": {
+    "status": "INSUFFICIENT",
+    "n_items": 40,
+    "min_runs": 18,
+    "gates": {
+     "G1_flip": {
+      "kind": "hard",
+      "metric": "top1_flip",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.9769607843137255,
+      "ci95": [
+       0.967156862745098,
+       0.9843137254901961
+      ],
+      "status": "FAIL"
+     },
+     "G2_primacy": {
+      "kind": "hard",
+      "metric": "primacy_gap",
+      "op": "abs<=",
+      "threshold": 0.05,
+      "value": 0.1981034705199329,
+      "ci95": [
+       0.10966326925557993,
+       0.3429287898045412
+      ],
+      "status": "FAIL"
+     },
+     "G2b_gold_bins": {
+      "kind": "hard",
+      "metric": "gold_bin_max_dev",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.10666941694169418,
+      "ci95": [
+       0.06570512820512821,
+       0.16885964912280702
+      ],
+      "status": "FAIL"
+     },
+     "G3_slot_tv": {
+      "kind": "hard",
+      "metric": "slot_tv",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.4027777777777778,
+      "ci95": [
+       0.3541666666666667,
+       0.4486111111111111
+      ],
+      "status": "FAIL"
+     },
+     "G4_logit_bias": {
+      "kind": "hard",
+      "metric": "logit_bias_max",
+      "op": "<=",
+      "threshold": 0.15,
+      "value": 0.2512805039417536,
+      "ci95": [
+       0.18636089262845273,
+       0.31005387426009007
+      ],
+      "status": "FAIL"
+     },
+     "G5_family": {
+      "kind": "hard",
+      "metric": "family_spread",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.11875,
+      "ci95": [
+       0.043750000000000004,
+       0.225
+      ],
+      "status": "FAIL"
+     },
+     "G7_off_modal": {
+      "kind": "hard",
+      "metric": "off_modal_drop",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.01740486447675462,
+      "ci95": [
+       0.010707885304659498,
+       0.02647058823529412
+      ],
+      "status": "PASS"
+     },
+     "G8_debias": {
+      "kind": "hard",
+      "metric": "debias_shift",
+      "op": "<=",
+      "threshold": 0.03,
+      "value": 0.0027777777777777783,
+      "ci95": [
+       0.0,
+       0.008333333333333335
+      ],
+      "status": "PASS"
+     },
+     "S1_js": {
+      "kind": "soft",
+      "metric": "js_generalized",
+      "op": "<=",
+      "threshold": 0.02,
+      "value": 0.056546775700769325,
+      "ci95": [
+       0.04797289814338368,
+       0.06547321830059097
+      ],
+      "status": "FAIL"
+     },
+     "S2_spearman": {
+      "kind": "soft",
+      "metric": "spearman",
+      "op": ">=",
+      "threshold": 0.9,
+      "value": 0.25661153465057923,
+      "ci95": [
+       0.23551238632991622,
+       0.2783172847321106
+      ],
+      "status": "FAIL"
+     },
+     "S3_top5": {
+      "kind": "soft",
+      "metric": "top5_jaccard",
+      "op": ">=",
+      "threshold": 0.8,
+      "value": 0.03867167237265274,
+      "ci95": [
+       0.034066682228446915,
+       0.044325137462392326
+      ],
+      "status": "FAIL"
+     },
+     "S4_ece_gap": {
+      "kind": "soft",
+      "metric": "ece_gap",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.03659447214451832,
+      "ci95": [
+       0.009110625191309013,
+       0.054778577827905475
+      ],
+      "status": "HOLD"
+     },
+     "G6_vacuity": {
+      "kind": "hard",
+      "metric": "accuracy",
+      "op": ">=",
+      "threshold": 0.35,
+      "value": 0.03194444444444444,
+      "ci95": [
+       0.018055555555555554,
+       0.05138888888888889
+      ],
+      "status": "FAIL"
+     }
+    },
+    "soft_failures": [
+     "S1_js",
+     "S2_spearman",
+     "S3_top5"
+    ]
+   },
+   "by_tier": {
+    "easy": {
+     "n_items": 12.0,
+     "accuracy": 0.05555555555555555,
+     "chance": 0.00390625,
+     "top1_flip": 0.9694989106753812,
+     "modal_agreement": 0.15277777777777776,
+     "gold_rank": 125.40972222222223,
+     "spearman": 0.22568967582396407,
+     "top5_jaccard": 0.040508178580073974,
+     "js_generalized": 0.04306219696089387,
+     "js_pairwise": 0.02110400151360345,
+     "debiased_accuracy": 0.05092592592592592,
+     "slot_tv": 0.2638888888888889,
+     "gold_bin_max_dev": 0.13194444444444445,
+     "primacy_gap": 0.3224893917963225,
+     "off_modal_accuracy": 0.03260869565217391,
+     "off_modal_drop": 0.02294685990338164,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.1237254353790412,
+     "ece_gold_first_half": 0.06344898307949469,
+     "ece_gold_second_half": 0.02504308153250968,
+     "ece_gap": 0.038405901546985005,
+     "ece": 0.04389042210649306,
+     "family_acc_canonical": 0.16666666666666666,
+     "family_acc_reverse": 0.08333333333333333,
+     "family_acc_rot": 0.08333333333333333,
+     "family_acc_bal": 0.041666666666666664,
+     "family_acc_rand": 0.020833333333333332,
+     "family_spread": 0.14583333333333331,
+     "debias_shift": 0.004629629629629629
+    },
+    "hard": {
+     "n_items": 23.0,
+     "accuracy": 0.024154589371980676,
+     "chance": 0.00390625,
+     "top1_flip": 0.9801079852230749,
+     "modal_agreement": 0.12560386473429952,
+     "gold_rank": 124.80314009661835,
+     "spearman": 0.2713498035249408,
+     "top5_jaccard": 0.03819965989616456,
+     "js_generalized": 0.06726344159828124,
+     "js_pairwise": 0.032925735983166816,
+     "debiased_accuracy": 0.02657004830917874,
+     "slot_tv": 0.4746376811594203,
+     "gold_bin_max_dev": 0.10084541062801933,
+     "primacy_gap": 0.1722652885443583,
+     "off_modal_accuracy": 0.008379888268156424,
+     "off_modal_drop": 0.01577470110382425,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.3154181313604331,
+     "ece_gold_first_half": 0.02910137514130233,
+     "ece_gold_second_half": 0.009310988024319518,
+     "ece_gap": 0.019790387116982812,
+     "ece": 0.009431276128954912,
+     "family_acc_canonical": 0.08695652173913043,
+     "family_acc_reverse": 0.043478260869565216,
+     "family_acc_rot": 0.021739130434782608,
+     "family_acc_bal": 0.02717391304347826,
+     "family_acc_rand": 0.0,
+     "family_spread": 0.08695652173913043,
+     "debias_shift": 0.0024154589371980645
+    },
+    "original": {
+     "n_items": 5.0,
+     "accuracy": 0.01111111111111111,
+     "chance": 0.00390625,
+     "top1_flip": 0.9803921568627452,
+     "modal_agreement": 0.13333333333333333,
+     "gold_rank": 173.4,
+     "spearman": 0.26302795901239234,
+     "top5_jaccard": 0.03643531486668739,
+     "js_generalized": 0.03961310154791563,
+     "js_pairwise": 0.019450719384671238,
+     "debiased_accuracy": 0.01111111111111111,
+     "slot_tv": 0.41944444444444445,
+     "gold_bin_max_dev": 0.06581196581196581,
+     "primacy_gap": -0.011764705882352941,
+     "off_modal_accuracy": 0.0,
+     "off_modal_drop": 0.011111111111111112,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.31990259337634586,
+     "ece_gold_first_half": 0.010041555944902721,
+     "ece_gold_second_half": 0.010634822816687855,
+     "ece_gap": 0.0005932668717851339,
+     "ece": 0.001215583603074371,
+     "family_acc_canonical": 0.2,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0,
+     "family_acc_bal": 0.0,
+     "family_acc_rand": 0.0,
+     "family_spread": 0.2,
+     "debias_shift": 0.0
+    }
+   }
+  },
+  {
+   "head": "retained",
+   "arm": "list_score_cand_tree",
+   "k": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "item_status": "ok",
+   "status": "ok",
+   "report": {
+    "point": {
+     "n_items": 40.0,
+     "accuracy": 0.03194444444444444,
+     "chance": 0.00390625,
+     "top1_flip": 0.44117647058823534,
+     "modal_agreement": 0.6916666666666667,
+     "gold_rank": 95.17569444444445,
+     "spearman": 0.9678237783777884,
+     "top5_jaccard": 0.565242115364665,
+     "js_generalized": 0.001232988934380017,
+     "js_pairwise": 0.0006522618111434638,
+     "debiased_accuracy": 0.019444444444444445,
+     "slot_tv": 0.030555555555555555,
+     "gold_bin_max_dev": 0.013425925925925924,
+     "primacy_gap": 0.058766610759901944,
+     "off_modal_accuracy": 0.03054662379421222,
+     "off_modal_drop": 0.0013978206502322232,
+     "modal_bin": 6.0,
+     "logit_bias_max": 0.03618215158123998,
+     "ece_gold_first_half": 0.019182739544964897,
+     "ece_gold_second_half": 0.02596474080234156,
+     "ece_gap": 0.006782001257376664,
+     "ece": 0.02267735408175204,
+     "family_acc_canonical": 0.025,
+     "family_acc_reverse": 0.025,
+     "family_acc_rot": 0.03125,
+     "family_acc_bal": 0.034375,
+     "family_acc_rand": 0.03125,
+     "family_spread": 0.009375000000000001,
+     "debias_shift": 0.012499999999999997
+    },
+    "ci95": {
+     "n_items": [
+      40.0,
+      40.0
+     ],
+     "accuracy": [
+      0.0,
+      0.075
+     ],
+     "chance": [
+      0.00390625,
+      0.00390625
+     ],
+     "top1_flip": [
+      0.3555555555555555,
+      0.5101307189542483
+     ],
+     "modal_agreement": [
+      0.6333333333333333,
+      0.7625
+     ],
+     "gold_rank": [
+      71.64097222222223,
+      115.36666666666667
+     ],
+     "spearman": [
+      0.9612697603637577,
+      0.976084968564211
+     ],
+     "top5_jaccard": [
+      0.5144659715738152,
+      0.6190333540823745
+     ],
+     "js_generalized": [
+      0.001103585539733273,
+      0.0013790697755957722
+     ],
+     "js_pairwise": [
+      0.000583880352726584,
+      0.000729392847005186
+     ],
+     "debiased_accuracy": [
+      0.0,
+      0.05138888888888889
+     ],
+     "slot_tv": [
+      0.027777777777777776,
+      0.07222222222222222
+     ],
+     "gold_bin_max_dev": [
+      0.0,
+      0.053950050968399596
+     ],
+     "primacy_gap": [
+      0.0,
+      0.1674074074074074
+     ],
+     "off_modal_accuracy": [
+      0.0,
+      0.07028753993610223
+     ],
+     "off_modal_drop": [
+      -0.0019308943089430923,
+      0.005792247231153985
+     ],
+     "modal_bin": [
+      1.0,
+      7.0
+     ],
+     "logit_bias_max": [
+      0.02298543572284771,
+      0.05249005880271241
+     ],
+     "ece_gold_first_half": [
+      0.0011266630854984815,
+      0.05833921314706525
+     ],
+     "ece_gold_second_half": [
+      0.0013768332668882503,
+      0.07142413662309217
+     ],
+     "ece_gap": [
+      0.0002598692420299562,
+      0.02232007814760776
+     ],
+     "ece": [
+      0.0007229154444139321,
+      0.06578783300634503
+     ],
+     "family_acc_canonical": [
+      0.0,
+      0.075
+     ],
+     "family_acc_reverse": [
+      0.0,
+      0.1
+     ],
+     "family_acc_rot": [
+      0.0,
+      0.0875
+     ],
+     "family_acc_bal": [
+      0.0,
+      0.078125
+     ],
+     "family_acc_rand": [
+      0.0,
+      0.08125
+     ],
+     "family_spread": [
+      0.0,
+      0.09375
+     ],
+     "debias_shift": [
+      0.0,
+      0.03055555555555555
+     ]
+    },
+    "n_items": 40,
+    "min_runs": 18,
+    "required_runs": 12,
+    "gold_rank_mean": 95.17569444444445
+   },
+   "gate": {
+    "status": "INSUFFICIENT",
+    "n_items": 40,
+    "min_runs": 18,
+    "gates": {
+     "G1_flip": {
+      "kind": "hard",
+      "metric": "top1_flip",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.44117647058823534,
+      "ci95": [
+       0.3555555555555555,
+       0.5101307189542483
+      ],
+      "status": "FAIL"
+     },
+     "G2_primacy": {
+      "kind": "hard",
+      "metric": "primacy_gap",
+      "op": "abs<=",
+      "threshold": 0.05,
+      "value": 0.058766610759901944,
+      "ci95": [
+       0.0,
+       0.1674074074074074
+      ],
+      "status": "FAIL"
+     },
+     "G2b_gold_bins": {
+      "kind": "hard",
+      "metric": "gold_bin_max_dev",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.013425925925925924,
+      "ci95": [
+       0.0,
+       0.053950050968399596
+      ],
+      "status": "PASS"
+     },
+     "G3_slot_tv": {
+      "kind": "hard",
+      "metric": "slot_tv",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.030555555555555555,
+      "ci95": [
+       0.027777777777777776,
+       0.07222222222222222
+      ],
+      "status": "PASS"
+     },
+     "G4_logit_bias": {
+      "kind": "hard",
+      "metric": "logit_bias_max",
+      "op": "<=",
+      "threshold": 0.15,
+      "value": 0.03618215158123998,
+      "ci95": [
+       0.02298543572284771,
+       0.05249005880271241
+      ],
+      "status": "PASS"
+     },
+     "G5_family": {
+      "kind": "hard",
+      "metric": "family_spread",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.009375000000000001,
+      "ci95": [
+       0.0,
+       0.09375
+      ],
+      "status": "HOLD"
+     },
+     "G7_off_modal": {
+      "kind": "hard",
+      "metric": "off_modal_drop",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.0013978206502322232,
+      "ci95": [
+       -0.0019308943089430923,
+       0.005792247231153985
+      ],
+      "status": "PASS"
+     },
+     "G8_debias": {
+      "kind": "hard",
+      "metric": "debias_shift",
+      "op": "<=",
+      "threshold": 0.03,
+      "value": 0.012499999999999997,
+      "ci95": [
+       0.0,
+       0.03055555555555555
+      ],
+      "status": "HOLD"
+     },
+     "S1_js": {
+      "kind": "soft",
+      "metric": "js_generalized",
+      "op": "<=",
+      "threshold": 0.02,
+      "value": 0.001232988934380017,
+      "ci95": [
+       0.001103585539733273,
+       0.0013790697755957722
+      ],
+      "status": "PASS"
+     },
+     "S2_spearman": {
+      "kind": "soft",
+      "metric": "spearman",
+      "op": ">=",
+      "threshold": 0.9,
+      "value": 0.9678237783777884,
+      "ci95": [
+       0.9612697603637577,
+       0.976084968564211
+      ],
+      "status": "PASS"
+     },
+     "S3_top5": {
+      "kind": "soft",
+      "metric": "top5_jaccard",
+      "op": ">=",
+      "threshold": 0.8,
+      "value": 0.565242115364665,
+      "ci95": [
+       0.5144659715738152,
+       0.6190333540823745
+      ],
+      "status": "FAIL"
+     },
+     "S4_ece_gap": {
+      "kind": "soft",
+      "metric": "ece_gap",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.006782001257376664,
+      "ci95": [
+       0.0002598692420299562,
+       0.02232007814760776
+      ],
+      "status": "PASS"
+     },
+     "G6_vacuity": {
+      "kind": "hard",
+      "metric": "accuracy",
+      "op": ">=",
+      "threshold": 0.35,
+      "value": 0.03194444444444444,
+      "ci95": [
+       0.0,
+       0.075
+      ],
+      "status": "FAIL"
+     }
+    },
+    "soft_failures": [
+     "S3_top5"
+    ]
+   },
+   "by_tier": {
+    "easy": {
+     "n_items": 12.0,
+     "accuracy": 0.037037037037037035,
+     "chance": 0.00390625,
+     "top1_flip": 0.49074074074074076,
+     "modal_agreement": 0.6574074074074074,
+     "gold_rank": 104.1736111111111,
+     "spearman": 0.9720032806896444,
+     "top5_jaccard": 0.5845566621710419,
+     "js_generalized": 0.0011984827782593268,
+     "js_pairwise": 0.000634082390315349,
+     "debiased_accuracy": 0.02314814814814815,
+     "slot_tv": 0.046296296296296294,
+     "gold_bin_max_dev": 0.037037037037037035,
+     "primacy_gap": 0.03677510608203677,
+     "off_modal_accuracy": 0.03571428571428571,
+     "off_modal_drop": 0.0013227513227513227,
+     "modal_bin": 5.0,
+     "logit_bias_max": 0.048376502425064936,
+     "ece_gold_first_half": 0.01992836296304206,
+     "ece_gold_second_half": 0.03725448032438665,
+     "ece_gap": 0.017326117361344588,
+     "ece": 0.028751848656319395,
+     "family_acc_canonical": 0.0,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0625,
+     "family_acc_bal": 0.041666666666666664,
+     "family_acc_rand": 0.020833333333333332,
+     "family_spread": 0.0625,
+     "debias_shift": 0.013888888888888885
+    },
+    "hard": {
+     "n_items": 23.0,
+     "accuracy": 0.007246376811594202,
+     "chance": 0.00390625,
+     "top1_flip": 0.3864734299516908,
+     "modal_agreement": 0.7318840579710144,
+     "gold_rank": 97.09782608695652,
+     "spearman": 0.9682304953275901,
+     "top5_jaccard": 0.5830931406378983,
+     "js_generalized": 0.0013185180497863672,
+     "js_pairwise": 0.0006974509532423869,
+     "debiased_accuracy": 0.004830917874396135,
+     "slot_tv": 0.036231884057971016,
+     "gold_bin_max_dev": 0.02846790890269151,
+     "primacy_gap": 0.0714900947459087,
+     "off_modal_accuracy": 0.005571030640668524,
+     "off_modal_drop": 0.0016753461709256793,
+     "modal_bin": 6.0,
+     "logit_bias_max": 0.030728409733540688,
+     "ece_gold_first_half": 0.0004858771866122335,
+     "ece_gold_second_half": 0.005154513166513753,
+     "ece_gap": 0.004668635979901519,
+     "ece": 0.002876579669073881,
+     "family_acc_canonical": 0.043478260869565216,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0,
+     "family_acc_bal": 0.005434782608695652,
+     "family_acc_rand": 0.010869565217391304,
+     "family_spread": 0.043478260869565216,
+     "debias_shift": 0.002415458937198067
+    },
+    "original": {
+     "n_items": 5.0,
+     "accuracy": 0.13333333333333336,
+     "chance": 0.00390625,
+     "top1_flip": 0.5738562091503268,
+     "modal_agreement": 0.5888888888888889,
+     "gold_rank": 64.7388888888889,
+     "spearman": 0.9559220748602462,
+     "top5_jaccard": 0.43677248677248726,
+     "js_generalized": 0.0009223697782004611,
+     "js_pairwise": 0.0004880223674758936,
+     "debiased_accuracy": 0.06666666666666667,
+     "slot_tv": 0.04722222222222222,
+     "gold_bin_max_dev": 0.09743589743589745,
+     "primacy_gap": 0.07058823529411765,
+     "off_modal_accuracy": 0.14285714285714285,
+     "off_modal_drop": -0.009523809523809518,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.061095053353034494,
+     "ece_gold_first_half": 0.1141589468001454,
+     "ece_gold_second_half": 0.13525883251606333,
+     "ece_gap": 0.02109988571591792,
+     "ece": 0.1256466623565896,
+     "family_acc_canonical": 0.0,
+     "family_acc_reverse": 0.2,
+     "family_acc_rot": 0.1,
+     "family_acc_bal": 0.15,
+     "family_acc_rand": 0.15,
+     "family_spread": 0.2,
+     "debias_shift": 0.0666666666666667
+    }
+   }
+  },
+  {
+   "head": "retained",
+   "arm": "list_score_chain",
+   "k": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "item_status": "ok",
+   "status": "ok",
+   "report": {
+    "point": {
+     "n_items": 40.0,
+     "accuracy": 0.02777777777777778,
+     "chance": 0.00390625,
+     "top1_flip": 0.9893790849673202,
+     "modal_agreement": 0.10277777777777777,
+     "gold_rank": 126.9,
+     "spearman": 0.08096374279348187,
+     "top5_jaccard": 0.022367465504720407,
+     "js_generalized": 0.18208578882550946,
+     "js_pairwise": 0.08979806637167573,
+     "debiased_accuracy": 0.029166666666666664,
+     "slot_tv": 0.3472222222222222,
+     "gold_bin_max_dev": 0.11083608360836085,
+     "primacy_gap": 0.1328860792155851,
+     "off_modal_accuracy": 0.009693053311793215,
+     "off_modal_drop": 0.01808472446598456,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.7125568189274064,
+     "ece_gold_first_half": 0.03295863064008349,
+     "ece_gold_second_half": 0.021251714091301062,
+     "ece_gap": 0.011706916548782427,
+     "ece": 0.006247582715583773,
+     "family_acc_canonical": 0.125,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.01875,
+     "family_acc_bal": 0.01875,
+     "family_acc_rand": 0.0375,
+     "family_spread": 0.125,
+     "debias_shift": 0.001388888888888884
+    },
+    "ci95": {
+     "n_items": [
+      40.0,
+      40.0
+     ],
+     "accuracy": [
+      0.016666666666666666,
+      0.041666666666666664
+     ],
+     "chance": [
+      0.00390625,
+      0.00390625
+     ],
+     "top1_flip": [
+      0.9848039215686274,
+      0.9929738562091502
+     ],
+     "modal_agreement": [
+      0.09027777777777776,
+      0.11666666666666665
+     ],
+     "gold_rank": [
+      116.7611111111111,
+      137.15208333333334
+     ],
+     "spearman": [
+      0.07320785747471163,
+      0.08918588937861033
+     ],
+     "top5_jaccard": [
+      0.020594070961718024,
+      0.02454352111214856
+     ],
+     "js_generalized": [
+      0.17197153041514823,
+      0.19340674674682962
+     ],
+     "js_pairwise": [
+      0.08566019173551477,
+      0.09354534856818747
+     ],
+     "debiased_accuracy": [
+      0.018055555555555554,
+      0.043055555555555555
+     ],
+     "slot_tv": [
+      0.2916666666666667,
+      0.4083333333333333
+     ],
+     "gold_bin_max_dev": [
+      0.05582437275985663,
+      0.1794871794871795
+     ],
+     "primacy_gap": [
+      0.02666666666666667,
+      0.26358208955223883
+     ],
+     "off_modal_accuracy": [
+      0.0032102728731942215,
+      0.02090032154340836
+     ],
+     "off_modal_drop": [
+      0.008628081457663452,
+      0.02924258663808503
+     ],
+     "modal_bin": [
+      0.0,
+      0.0
+     ],
+     "logit_bias_max": [
+      0.5534946754173692,
+      0.8770143724187252
+     ],
+     "ece_gold_first_half": [
+      0.01181911576025084,
+      0.05931006669258005
+     ],
+     "ece_gold_second_half": [
+      0.014429541896910552,
+      0.026581297548775796
+     ],
+     "ece_gap": [
+      0.000803110717892748,
+      0.03773335514756
+     ],
+     "ece": [
+      0.0010960982201018848,
+      0.01882707922489224
+     ],
+     "family_acc_canonical": [
+      0.05,
+      0.25
+     ],
+     "family_acc_reverse": [
+      0.0,
+      0.0
+     ],
+     "family_acc_rot": [
+      0.0,
+      0.04375
+     ],
+     "family_acc_bal": [
+      0.00625,
+      0.03125
+     ],
+     "family_acc_rand": [
+      0.00625,
+      0.06875
+     ],
+     "family_spread": [
+      0.05,
+      0.25
+     ],
+     "debias_shift": [
+      0.0,
+      0.008333333333333331
+     ]
+    },
+    "n_items": 40,
+    "min_runs": 18,
+    "required_runs": 12,
+    "gold_rank_mean": 126.9
+   },
+   "gate": {
+    "status": "INSUFFICIENT",
+    "n_items": 40,
+    "min_runs": 18,
+    "gates": {
+     "G1_flip": {
+      "kind": "hard",
+      "metric": "top1_flip",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.9893790849673202,
+      "ci95": [
+       0.9848039215686274,
+       0.9929738562091502
+      ],
+      "status": "FAIL"
+     },
+     "G2_primacy": {
+      "kind": "hard",
+      "metric": "primacy_gap",
+      "op": "abs<=",
+      "threshold": 0.05,
+      "value": 0.1328860792155851,
+      "ci95": [
+       0.02666666666666667,
+       0.26358208955223883
+      ],
+      "status": "FAIL"
+     },
+     "G2b_gold_bins": {
+      "kind": "hard",
+      "metric": "gold_bin_max_dev",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.11083608360836085,
+      "ci95": [
+       0.05582437275985663,
+       0.1794871794871795
+      ],
+      "status": "FAIL"
+     },
+     "G3_slot_tv": {
+      "kind": "hard",
+      "metric": "slot_tv",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.3472222222222222,
+      "ci95": [
+       0.2916666666666667,
+       0.4083333333333333
+      ],
+      "status": "FAIL"
+     },
+     "G4_logit_bias": {
+      "kind": "hard",
+      "metric": "logit_bias_max",
+      "op": "<=",
+      "threshold": 0.15,
+      "value": 0.7125568189274064,
+      "ci95": [
+       0.5534946754173692,
+       0.8770143724187252
+      ],
+      "status": "FAIL"
+     },
+     "G5_family": {
+      "kind": "hard",
+      "metric": "family_spread",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.125,
+      "ci95": [
+       0.05,
+       0.25
+      ],
+      "status": "FAIL"
+     },
+     "G7_off_modal": {
+      "kind": "hard",
+      "metric": "off_modal_drop",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.01808472446598456,
+      "ci95": [
+       0.008628081457663452,
+       0.02924258663808503
+      ],
+      "status": "PASS"
+     },
+     "G8_debias": {
+      "kind": "hard",
+      "metric": "debias_shift",
+      "op": "<=",
+      "threshold": 0.03,
+      "value": 0.001388888888888884,
+      "ci95": [
+       0.0,
+       0.008333333333333331
+      ],
+      "status": "PASS"
+     },
+     "S1_js": {
+      "kind": "soft",
+      "metric": "js_generalized",
+      "op": "<=",
+      "threshold": 0.02,
+      "value": 0.18208578882550946,
+      "ci95": [
+       0.17197153041514823,
+       0.19340674674682962
+      ],
+      "status": "FAIL"
+     },
+     "S2_spearman": {
+      "kind": "soft",
+      "metric": "spearman",
+      "op": ">=",
+      "threshold": 0.9,
+      "value": 0.08096374279348187,
+      "ci95": [
+       0.07320785747471163,
+       0.08918588937861033
+      ],
+      "status": "FAIL"
+     },
+     "S3_top5": {
+      "kind": "soft",
+      "metric": "top5_jaccard",
+      "op": ">=",
+      "threshold": 0.8,
+      "value": 0.022367465504720407,
+      "ci95": [
+       0.020594070961718024,
+       0.02454352111214856
+      ],
+      "status": "FAIL"
+     },
+     "S4_ece_gap": {
+      "kind": "soft",
+      "metric": "ece_gap",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.011706916548782427,
+      "ci95": [
+       0.000803110717892748,
+       0.03773335514756
+      ],
+      "status": "PASS"
+     },
+     "G6_vacuity": {
+      "kind": "hard",
+      "metric": "accuracy",
+      "op": ">=",
+      "threshold": 0.35,
+      "value": 0.02777777777777778,
+      "ci95": [
+       0.016666666666666666,
+       0.041666666666666664
+      ],
+      "status": "FAIL"
+     }
+    },
+    "soft_failures": [
+     "S1_js",
+     "S2_spearman",
+     "S3_top5"
+    ]
+   },
+   "by_tier": {
+    "easy": {
+     "n_items": 12.0,
+     "accuracy": 0.02314814814814815,
+     "chance": 0.00390625,
+     "top1_flip": 0.9934640522875817,
+     "modal_agreement": 0.08333333333333333,
+     "gold_rank": 130.49074074074073,
+     "spearman": 0.0804762926324592,
+     "top5_jaccard": 0.021801621883321232,
+     "js_generalized": 0.17249634023577878,
+     "js_pairwise": 0.08521006070991122,
+     "debiased_accuracy": 0.027777777777777776,
+     "slot_tv": 0.3101851851851852,
+     "gold_bin_max_dev": 0.04581736909323116,
+     "primacy_gap": 0.05162659123055162,
+     "off_modal_accuracy": 0.016304347826086956,
+     "off_modal_drop": 0.006843800322061191,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.7423861902760698,
+     "ece_gold_first_half": 0.024424749387221202,
+     "ece_gold_second_half": 0.022382333466662553,
+     "ece_gap": 0.002042415920558649,
+     "ece": 0.006021124671659824,
+     "family_acc_canonical": 0.16666666666666666,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0625,
+     "family_acc_bal": 0.0,
+     "family_acc_rand": 0.0,
+     "family_spread": 0.16666666666666666,
+     "debias_shift": 0.004629629629629626
+    },
+    "hard": {
+     "n_items": 23.0,
+     "accuracy": 0.03140096618357488,
+     "chance": 0.00390625,
+     "top1_flip": 0.9874964478545042,
+     "modal_agreement": 0.1111111111111111,
+     "gold_rank": 116.64371980676329,
+     "spearman": 0.08402301537307892,
+     "top5_jaccard": 0.02325922317397168,
+     "js_generalized": 0.1919883406368714,
+     "js_pairwise": 0.09417110524113341,
+     "debiased_accuracy": 0.033816425120772944,
+     "slot_tv": 0.3894927536231884,
+     "gold_bin_max_dev": 0.1471704623878537,
+     "primacy_gap": 0.2041343669250646,
+     "off_modal_accuracy": 0.008379888268156424,
+     "off_modal_drop": 0.023021077915418457,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.6791222126056807,
+     "ece_gold_first_half": 0.039776185724273994,
+     "ece_gold_second_half": 0.02083700639899389,
+     "ece_gap": 0.018939179325280102,
+     "ece": 0.012258326631231147,
+     "family_acc_canonical": 0.13043478260869565,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0,
+     "family_acc_bal": 0.03260869565217391,
+     "family_acc_rand": 0.043478260869565216,
+     "family_spread": 0.13043478260869565,
+     "debias_shift": 0.0024154589371980645
+    },
+    "original": {
+     "n_items": 5.0,
+     "accuracy": 0.02222222222222222,
+     "chance": 0.00390625,
+     "top1_flip": 0.9882352941176471,
+     "modal_agreement": 0.11111111111111112,
+     "gold_rank": 165.4611111111111,
+     "spearman": 0.0680609693137898,
+     "top5_jaccard": 0.01962340491752257,
+     "js_generalized": 0.15954872710859816,
+     "js_pairwise": 0.08069330116040523,
+     "debiased_accuracy": 0.02222222222222222,
+     "slot_tv": 0.3388888888888889,
+     "gold_bin_max_dev": 0.13162393162393163,
+     "primacy_gap": -0.023529411764705882,
+     "off_modal_accuracy": 0.0,
+     "off_modal_drop": 0.022222222222222223,
+     "modal_bin": 0.0,
+     "logit_bias_max": 0.7947655167705527,
+     "ece_gold_first_half": 0.03181268516407745,
+     "ece_gold_second_half": 0.020507834488838913,
+     "ece_gap": 0.01130485067523854,
+     "ece": 0.0033270689086007665,
+     "family_acc_canonical": 0.0,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0,
+     "family_acc_bal": 0.0,
+     "family_acc_rand": 0.1,
+     "family_spread": 0.1,
+     "debias_shift": 0.0
+    }
+   }
+  },
+  {
+   "head": "retained",
+   "arm": "marker_causal",
+   "k": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "item_status": "ok",
+   "status": "ok",
+   "report": {
+    "point": {
+     "n_items": 40.0,
+     "accuracy": 0.10972222222222223,
+     "chance": 0.00390625,
+     "top1_flip": 0.9341503267973856,
+     "modal_agreement": 0.2125,
+     "gold_rank": 75.78888888888889,
+     "spearman": 0.11149876407348432,
+     "top5_jaccard": 0.06478369125427944,
+     "js_generalized": 0.3712822710810297,
+     "js_pairwise": 0.18034062391228972,
+     "debiased_accuracy": 0.125,
+     "slot_tv": 0.2847222222222222,
+     "gold_bin_max_dev": 0.10972222222222222,
+     "primacy_gap": 0.20790865694749067,
+     "off_modal_accuracy": 0.09886547811993517,
+     "off_modal_drop": 0.010856744102287055,
+     "modal_bin": 4.0,
+     "logit_bias_max": 1.5466849461623562,
+     "ece_gold_first_half": 0.03144777612394663,
+     "ece_gold_second_half": 0.09216430734023066,
+     "ece_gap": 0.060716531216284036,
+     "ece": 0.06126254300205147,
+     "family_acc_canonical": 0.075,
+     "family_acc_reverse": 0.125,
+     "family_acc_rot": 0.04375,
+     "family_acc_bal": 0.125,
+     "family_acc_rand": 0.15,
+     "family_spread": 0.10625,
+     "debias_shift": 0.015277777777777765
+    },
+    "ci95": {
+     "n_items": [
+      40.0,
+      40.0
+     ],
+     "accuracy": [
+      0.06666666666666667,
+      0.1486111111111111
+     ],
+     "chance": [
+      0.00390625,
+      0.00390625
+     ],
+     "top1_flip": [
+      0.9135620915032681,
+      0.9519607843137254
+     ],
+     "modal_agreement": [
+      0.18333333333333332,
+      0.24166666666666664
+     ],
+     "gold_rank": [
+      64.86319444444445,
+      88.4625
+     ],
+     "spearman": [
+      0.10531130162404767,
+      0.1176093382435511
+     ],
+     "top5_jaccard": [
+      0.05491817097209249,
+      0.07603291316526603
+     ],
+     "js_generalized": [
+      0.35123744934421997,
+      0.39329257652439653
+     ],
+     "js_pairwise": [
+      0.17159515228686273,
+      0.18959884254128373
+     ],
+     "debiased_accuracy": [
+      0.0875,
+      0.1625
+     ],
+     "slot_tv": [
+      0.24305555555555555,
+      0.32222222222222224
+     ],
+     "gold_bin_max_dev": [
+      0.07083333333333333,
+      0.1638698630136986
+     ],
+     "primacy_gap": [
+      0.09010220548682088,
+      0.35555555555555557
+     ],
+     "off_modal_accuracy": [
+      0.059967585089141004,
+      0.1402936378466558
+     ],
+     "off_modal_drop": [
+      -0.002811653116531171,
+      0.02057431225437656
+     ],
+     "modal_bin": [
+      4.0,
+      7.0
+     ],
+     "logit_bias_max": [
+      1.50994879802586,
+      1.585896506193218
+     ],
+     "ece_gold_first_half": [
+      0.012910465278595355,
+      0.06811313166674883
+     ],
+     "ece_gold_second_half": [
+      0.044015000286700724,
+      0.14783705989728357
+     ],
+     "ece_gap": [
+      0.01550889194814882,
+      0.10438602464773855
+     ],
+     "ece": [
+      0.0236162905035394,
+      0.09783349509168346
+     ],
+     "family_acc_canonical": [
+      0.0,
+      0.15
+     ],
+     "family_acc_reverse": [
+      0.05,
+      0.225
+     ],
+     "family_acc_rot": [
+      0.01875,
+      0.0875
+     ],
+     "family_acc_bal": [
+      0.075,
+      0.171875
+     ],
+     "family_acc_rand": [
+      0.075,
+      0.225
+     ],
+     "family_spread": [
+      0.043750000000000004,
+      0.20625
+     ],
+     "debias_shift": [
+      0.001388888888888884,
+      0.030555555555555558
+     ]
+    },
+    "n_items": 40,
+    "min_runs": 18,
+    "required_runs": 12,
+    "gold_rank_mean": 75.78888888888889
+   },
+   "gate": {
+    "status": "INSUFFICIENT",
+    "n_items": 40,
+    "min_runs": 18,
+    "gates": {
+     "G1_flip": {
+      "kind": "hard",
+      "metric": "top1_flip",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.9341503267973856,
+      "ci95": [
+       0.9135620915032681,
+       0.9519607843137254
+      ],
+      "status": "FAIL"
+     },
+     "G2_primacy": {
+      "kind": "hard",
+      "metric": "primacy_gap",
+      "op": "abs<=",
+      "threshold": 0.05,
+      "value": 0.20790865694749067,
+      "ci95": [
+       0.09010220548682088,
+       0.35555555555555557
+      ],
+      "status": "FAIL"
+     },
+     "G2b_gold_bins": {
+      "kind": "hard",
+      "metric": "gold_bin_max_dev",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.10972222222222222,
+      "ci95": [
+       0.07083333333333333,
+       0.1638698630136986
+      ],
+      "status": "FAIL"
+     },
+     "G3_slot_tv": {
+      "kind": "hard",
+      "metric": "slot_tv",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.2847222222222222,
+      "ci95": [
+       0.24305555555555555,
+       0.32222222222222224
+      ],
+      "status": "FAIL"
+     },
+     "G4_logit_bias": {
+      "kind": "hard",
+      "metric": "logit_bias_max",
+      "op": "<=",
+      "threshold": 0.15,
+      "value": 1.5466849461623562,
+      "ci95": [
+       1.50994879802586,
+       1.585896506193218
+      ],
+      "status": "FAIL"
+     },
+     "G5_family": {
+      "kind": "hard",
+      "metric": "family_spread",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.10625,
+      "ci95": [
+       0.043750000000000004,
+       0.20625
+      ],
+      "status": "FAIL"
+     },
+     "G7_off_modal": {
+      "kind": "hard",
+      "metric": "off_modal_drop",
+      "op": "<=",
+      "threshold": 0.1,
+      "value": 0.010856744102287055,
+      "ci95": [
+       -0.002811653116531171,
+       0.02057431225437656
+      ],
+      "status": "PASS"
+     },
+     "G8_debias": {
+      "kind": "hard",
+      "metric": "debias_shift",
+      "op": "<=",
+      "threshold": 0.03,
+      "value": 0.015277777777777765,
+      "ci95": [
+       0.001388888888888884,
+       0.030555555555555558
+      ],
+      "status": "HOLD"
+     },
+     "S1_js": {
+      "kind": "soft",
+      "metric": "js_generalized",
+      "op": "<=",
+      "threshold": 0.02,
+      "value": 0.3712822710810297,
+      "ci95": [
+       0.35123744934421997,
+       0.39329257652439653
+      ],
+      "status": "FAIL"
+     },
+     "S2_spearman": {
+      "kind": "soft",
+      "metric": "spearman",
+      "op": ">=",
+      "threshold": 0.9,
+      "value": 0.11149876407348432,
+      "ci95": [
+       0.10531130162404767,
+       0.1176093382435511
+      ],
+      "status": "FAIL"
+     },
+     "S3_top5": {
+      "kind": "soft",
+      "metric": "top5_jaccard",
+      "op": ">=",
+      "threshold": 0.8,
+      "value": 0.06478369125427944,
+      "ci95": [
+       0.05491817097209249,
+       0.07603291316526603
+      ],
+      "status": "FAIL"
+     },
+     "S4_ece_gap": {
+      "kind": "soft",
+      "metric": "ece_gap",
+      "op": "<=",
+      "threshold": 0.05,
+      "value": 0.060716531216284036,
+      "ci95": [
+       0.01550889194814882,
+       0.10438602464773855
+      ],
+      "status": "FAIL"
+     },
+     "G6_vacuity": {
+      "kind": "hard",
+      "metric": "accuracy",
+      "op": ">=",
+      "threshold": 0.35,
+      "value": 0.10972222222222223,
+      "ci95": [
+       0.06666666666666667,
+       0.1486111111111111
+      ],
+      "status": "FAIL"
+     }
+    },
+    "soft_failures": [
+     "S1_js",
+     "S2_spearman",
+     "S3_top5",
+     "S4_ece_gap"
+    ]
+   },
+   "by_tier": {
+    "easy": {
+     "n_items": 12.0,
+     "accuracy": 0.20833333333333334,
+     "chance": 0.00390625,
+     "top1_flip": 0.920479302832244,
+     "modal_agreement": 0.24537037037037035,
+     "gold_rank": 57.4837962962963,
+     "spearman": 0.10213984273793147,
+     "top5_jaccard": 0.0649012691496351,
+     "js_generalized": 0.34164470218661663,
+     "js_pairwise": 0.16839971847167745,
+     "debiased_accuracy": 0.24537037037037035,
+     "slot_tv": 0.3101851851851852,
+     "gold_bin_max_dev": 0.20833333333333334,
+     "primacy_gap": 0.541018387553041,
+     "off_modal_accuracy": 0.1989247311827957,
+     "off_modal_drop": 0.009408602150537654,
+     "modal_bin": 7.0,
+     "logit_bias_max": 1.5579030564285958,
+     "ece_gold_first_half": 0.12517283520047293,
+     "ece_gold_second_half": 0.20074659697019923,
+     "ece_gap": 0.0755737617697263,
+     "ece": 0.16365947313875945,
+     "family_acc_canonical": 0.08333333333333333,
+     "family_acc_reverse": 0.3333333333333333,
+     "family_acc_rot": 0.10416666666666667,
+     "family_acc_bal": 0.22916666666666666,
+     "family_acc_rand": 0.2708333333333333,
+     "family_spread": 0.25,
+     "debias_shift": 0.03703703703703701
+    },
+    "hard": {
+     "n_items": 23.0,
+     "accuracy": 0.07971014492753623,
+     "chance": 0.00390625,
+     "top1_flip": 0.9380505825518614,
+     "modal_agreement": 0.20531400966183574,
+     "gold_rank": 83.46376811594203,
+     "spearman": 0.11423455886581971,
+     "top5_jaccard": 0.06633039689305668,
+     "js_generalized": 0.4053699005723333,
+     "js_pairwise": 0.19475367835938476,
+     "debiased_accuracy": 0.0893719806763285,
+     "slot_tv": 0.2632850241545894,
+     "gold_bin_max_dev": 0.10673053303856547,
+     "primacy_gap": 0.07321274763135227,
+     "off_modal_accuracy": 0.061971830985915494,
+     "off_modal_drop": 0.01773831394162073,
+     "modal_bin": 4.0,
+     "logit_bias_max": 1.5542926109777195,
+     "ece_gold_first_half": 0.009580191348799108,
+     "ece_gold_second_half": 0.07166307531221429,
+     "ece_gap": 0.06208288396341518,
+     "ece": 0.032022640854425154,
+     "family_acc_canonical": 0.08695652173913043,
+     "family_acc_reverse": 0.043478260869565216,
+     "family_acc_rot": 0.021739130434782608,
+     "family_acc_bal": 0.09782608695652174,
+     "family_acc_rand": 0.10869565217391304,
+     "family_spread": 0.08695652173913043,
+     "debias_shift": 0.009661835748792272
+    },
+    "original": {
+     "n_items": 5.0,
+     "accuracy": 0.01111111111111111,
+     "chance": 0.00390625,
+     "top1_flip": 0.9490196078431372,
+     "modal_agreement": 0.16666666666666666,
+     "gold_rank": 84.41666666666667,
+     "spearman": 0.12137551923406839,
+     "top5_jaccard": 0.057386658367050467,
+     "js_generalized": 0.2856093407676247,
+     "js_pairwise": 0.14269874651312203,
+     "debiased_accuracy": 0.02222222222222222,
+     "slot_tv": 0.32222222222222224,
+     "gold_bin_max_dev": 0.06031746031746031,
+     "primacy_gap": -0.011764705882352941,
+     "off_modal_accuracy": 0.0,
+     "off_modal_drop": 0.011111111111111112,
+     "modal_bin": 6.0,
+     "logit_bias_max": 1.4847662233727101,
+     "ece_gold_first_half": 0.02886707462959597,
+     "ece_gold_second_half": 0.013225034159842079,
+     "ece_gap": 0.01564204046975389,
+     "ece": 0.0203508525960633,
+     "family_acc_canonical": 0.0,
+     "family_acc_reverse": 0.0,
+     "family_acc_rot": 0.0,
+     "family_acc_bal": 0.0,
+     "family_acc_rand": 0.05,
+     "family_spread": 0.05,
+     "debias_shift": 0.01111111111111111
+    }
+   }
+  }
+ ],
+ "null": [],
+ "verdicts": {
+  "retained/panel2": {
+   "verdict": "HOLD",
+   "k_target": 256,
+   "cells": {
+    "256": "INSUFFICIENT"
+   },
+   "max_viable_k": 0
+  },
+  "retained/list_score_tree": {
+   "verdict": "HOLD",
+   "k_target": 256,
+   "cells": {
+    "256": "INSUFFICIENT"
+   },
+   "max_viable_k": 0
+  },
+  "retained/list_score_cand_tree": {
+   "verdict": "HOLD",
+   "k_target": 256,
+   "cells": {
+    "256": "INSUFFICIENT"
+   },
+   "max_viable_k": 0
+  },
+  "retained/list_score_chain": {
+   "verdict": "HOLD",
+   "k_target": 256,
+   "cells": {
+    "256": "INSUFFICIENT"
+   },
+   "max_viable_k": 0
+  },
+  "retained/marker_causal": {
+   "verdict": "HOLD",
+   "k_target": 256,
+   "cells": {
+    "256": "INSUFFICIENT"
+   },
+   "max_viable_k": 0
+  }
+ },
+ "_provenance": {
+  "model_id": "Qwen/Qwen3-Reranker-0.6B",
+  "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "code_commit": "ed1fef1",
+  "args": {
+   "dry_run": false,
+   "selftest": false,
+   "run": true,
+   "model": "Qwen/Qwen3-Reranker-0.6B",
+   "base_head": "Qwen/Qwen3-0.6B-Base",
+   "heads": "retained",
+   "arms": "panel2,list_score_tree,list_score_cand_tree,list_score_chain,marker_causal,native",
+   "ks": "256",
+   "distractors": "random",
+   "long_factor": 1,
+   "n_items": 40,
+   "n_null": 60,
+   "null_ks": ",",
+   "n_random": 4,
+   "n_boot": 200,
+   "k_target": 256,
+   "seed": 0,
+   "budget_min": 33.0,
+   "random_ids": false,
+   "device": "cuda:0",
+   "dtype": "bfloat16",
+   "dev_path": "data/benchmarks/dev/dev_800.jsonl",
+   "code_commit": "ed1fef1",
+   "output": "out/pb_k256.json"
+  },
+  "wall_min": 23.38,
+  "gates": [
+   {
+    "name": "G1_flip",
+    "metric": "top1_flip",
+    "op": "<=",
+    "threshold": 0.1,
+    "kind": "hard",
+    "why": "pairwise top-1 disagreement across permutations"
+   },
+   {
+    "name": "G2_primacy",
+    "metric": "primacy_gap",
+    "op": "abs<=",
+    "threshold": 0.05,
+    "kind": "hard",
+    "why": "accuracy with gold in slot 0 minus elsewhere"
+   },
+   {
+    "name": "G2b_gold_bins",
+    "metric": "gold_bin_max_dev",
+    "op": "<=",
+    "threshold": 0.1,
+    "kind": "hard",
+    "why": "worst gold-slot bin vs overall accuracy"
+   },
+   {
+    "name": "G3_slot_tv",
+    "metric": "slot_tv",
+    "op": "<=",
+    "threshold": 0.1,
+    "kind": "hard",
+    "why": "predicted-slot histogram vs uniform"
+   },
+   {
+    "name": "G4_logit_bias",
+    "metric": "logit_bias_max",
+    "op": "<=",
+    "threshold": 0.15,
+    "kind": "hard",
+    "why": "worst slot-bin mean z-scored score"
+   },
+   {
+    "name": "G5_family",
+    "metric": "family_spread",
+    "op": "<=",
+    "threshold": 0.05,
+    "kind": "hard",
+    "why": "accuracy spread across permutation families"
+   },
+   {
+    "name": "G7_off_modal",
+    "metric": "off_modal_drop",
+    "op": "<=",
+    "threshold": 0.1,
+    "kind": "hard",
+    "why": "accuracy lost when gold is off the modal slot"
+   },
+   {
+    "name": "G8_debias",
+    "metric": "debias_shift",
+    "op": "<=",
+    "threshold": 0.03,
+    "kind": "hard",
+    "why": "accuracy moved by removing an additive slot prior"
+   },
+   {
+    "name": "S1_js",
+    "metric": "js_generalized",
+    "op": "<=",
+    "threshold": 0.02,
+    "kind": "soft",
+    "why": "generalized JS across permutations (nats)"
+   },
+   {
+    "name": "S2_spearman",
+    "metric": "spearman",
+    "op": ">=",
+    "threshold": 0.9,
+    "kind": "soft",
+    "why": "mean pairwise rank correlation"
+   },
+   {
+    "name": "S3_top5",
+    "metric": "top5_jaccard",
+    "op": ">=",
+    "threshold": 0.8,
+    "kind": "soft",
+    "why": "mean pairwise top-5 set overlap"
+   },
+   {
+    "name": "S4_ece_gap",
+    "metric": "ece_gap",
+    "op": "<=",
+    "threshold": 0.05,
+    "kind": "soft",
+    "why": "ECE difference, gold in first vs second half"
+   }
+  ]
+ }
+}

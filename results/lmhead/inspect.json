@@ -1,0 +1,129 @@
+{
+  "checkpoints": {
+    "reranker": {
+      "id": "Qwen/Qwen3-Reranker-0.6B",
+      "snapshot": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+      "files": {
+        "model.embed_tokens.weight": [
+          [
+            151669,
+            1024
+          ],
+          "BF16"
+        ],
+        "model.norm.weight": [
+          [
+            1024
+          ],
+          "BF16"
+        ]
+      },
+      "n_tensors": 310,
+      "has_lm_head_weight": false,
+      "config": {
+        "vocab_size": 151669,
+        "hidden_size": 1024,
+        "num_hidden_layers": 28,
+        "tie_word_embeddings": true,
+        "max_position_embeddings": 40960,
+        "rope_theta": 1000000,
+        "torch_dtype": "bfloat16"
+      }
+    },
+    "base": {
+      "id": "Qwen/Qwen3-0.6B-Base",
+      "snapshot": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+      "files": {
+        "model.embed_tokens.weight": [
+          [
+            151936,
+            1024
+          ],
+          "BF16"
+        ],
+        "model.norm.weight": [
+          [
+            1024
+          ],
+          "BF16"
+        ]
+      },
+      "n_tensors": 310,
+      "has_lm_head_weight": false,
+      "config": {
+        "vocab_size": 151936,
+        "hidden_size": 1024,
+        "num_hidden_layers": 28,
+        "tie_word_embeddings": true,
+        "max_position_embeddings": 32768,
+        "rope_theta": 1000000,
+        "torch_dtype": "bfloat16"
+      }
+    },
+    "post": {
+      "id": "Qwen/Qwen3-0.6B",
+      "error": "FileNotFoundError('No such file or directory: <host>/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca/model.safetensors')"
+    }
+  },
+  "tie": {
+    "reranker_head_is_input_embedding": true,
+    "reranker_head_shape": [
+      151669,
+      1024
+    ],
+    "base_head_shape": [
+      151936,
+      1024
+    ],
+    "base_head_is_input_embedding": true
+  },
+  "head_drift": {
+    "rows_compared": 151669,
+    "base_rows_dropped": 267,
+    "row_cosine_mean": 0.9914275407791138,
+    "row_cosine_min": 0.7878240346908569,
+    "row_cosine_p05": 0.9823572039604187,
+    "row_relative_l2_mean": 0.12789897620677948,
+    "yes_no_row_cosine": [
+      0.9874707460403442,
+      0.9919677376747131
+    ],
+    "code_row_cosine_mean": 0.9936193823814392,
+    "code_row_cosine_min": 0.9698214530944824,
+    "final_norm_cosine": 0.9999978542327881,
+    "hidden_size_equal": true
+  },
+  "tokenizer": {
+    "reranker_vocab": 151669,
+    "base_vocab": 151669,
+    "shared_token_id_pairs": 151669,
+    "reranker_tokens_not_identical_in_base": 0
+  },
+  "code_capacity": {
+    "panel2_alphabet_size": 84,
+    "space": {
+      "extended_pool_capacity": 304,
+      "k256_ok": true,
+      "k512_ok": false,
+      "first_84_are_panel2": true,
+      "glued_with_period_in_256": 26
+    },
+    "bare": {
+      "extended_pool_capacity": 9901,
+      "k256_ok": true,
+      "k512_ok": true,
+      "first_84_are_panel2": true,
+      "glued_with_period_in_256": 26
+    },
+    "glued_panel2_codes": 26
+  },
+  "swap_probe": {
+    "n_prompts": 12,
+    "full_vocab_top1_agree_ret_vs_basehead": 0.4166666666666667,
+    "code_choice_agree_ret_vs_basehead": 0.8333333333333334,
+    "code_logit_spearman_mean": 0.9166666815678278,
+    "yes_no_margin_shift_mean_abs": 0.22772033015886942,
+    "code_choice_agree_reranker_vs_base_model": 0.5,
+    "note": "swap = reranker backbone hidden state times the base model's output matrix"
+  }
+}

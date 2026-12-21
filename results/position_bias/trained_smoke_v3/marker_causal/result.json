@@ -1,0 +1,70 @@
+{
+ "arm": "marker_causal",
+ "plan_sha256": "c7d91d5e4fad06349d2ba823e7fccb6523010da69cb4a38ffab0ed57902d650f",
+ "rows_sha256": "91e8dfd5becb2229402eca9d1c65c608d8c01861ee9f553ce8a64dcaa184ee4b",
+ "smoke": true,
+ "n_train": 292,
+ "n_val": 49,
+ "n_test_protected": 152,
+ "args": {
+  "arm": "marker_causal",
+  "rows": "~/scratch/pbtrain/v3/rows.jsonl",
+  "manifest": "~/scratch/pbtrain/v3/manifest.json",
+  "smoke": true,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "steps": 200,
+  "accum": 4,
+  "ks": "8,16,32,64",
+  "lr": 0.0001,
+  "lam": 0.5,
+  "rank": 16,
+  "alpha": 32,
+  "lora_blocks": 8,
+  "seed": 42,
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "outdir": "~/scratch/pbtrain/v3run_11c81c2/marker_causal",
+  "code_commit": "unresolved",
+  "plan_only": false
+ },
+ "val_sanity": {
+  "8": {
+   "n": 20,
+   "acc": 0.35,
+   "top1_agree_canon_vs_reverse": 0.6
+  },
+  "16": {
+   "n": 20,
+   "acc": 0.35,
+   "top1_agree_canon_vs_reverse": 0.55
+  },
+  "32": {
+   "n": 20,
+   "acc": 0.35,
+   "top1_agree_canon_vs_reverse": 0.6
+  },
+  "64": {
+   "n": 20,
+   "acc": 0.35,
+   "top1_agree_canon_vs_reverse": 0.3
+  }
+ },
+ "wall_s": 1004.4,
+ "code_commit": "unresolved",
+ "final": {
+  "step": 199,
+  "loss": 2.17305451631546,
+  "ce": 2.104446053504944,
+  "js": 0.1372169554233551,
+  "acc": 0.0,
+  "grad_norm": 16.22144317626953,
+  "k": [
+   8,
+   16,
+   32,
+   64
+  ],
+  "elapsed_s": 963.5,
+  "peak_gb": 1.63
+ }
+}

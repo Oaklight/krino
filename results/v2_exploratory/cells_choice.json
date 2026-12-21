@@ -1,0 +1,2802 @@
+[
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "ce4a893150b683216ce48f83bc8cc886e43517d86206fc602e6b712aa22e52f7",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.34375,
+    "debiased_accuracy": 0.33958333333333335,
+    "ece": 0.14265934840415398,
+    "family_acc_bal": 0.34,
+    "family_acc_canonical": 0.36,
+    "family_acc_rand": 0.344,
+    "family_acc_reverse": 0.33,
+    "family_acc_rot": 0.35,
+    "gold_rank": 1.463125,
+    "modal_agreement": 0.5925,
+    "n_items": 100.0,
+    "primacy_gap": -0.0059221555431376305,
+    "slot_tv": 0.11916666666666667,
+    "top1_flip": 0.5458695652173913
+   }
+  },
+  "cell": "s42/panel2/k8",
+  "ci95": {
+   "accuracy": [
+    0.29375,
+    0.3983333333333334
+   ],
+   "top1_flip": [
+    0.5076449275362319,
+    0.5809057971014493
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "2e8091383a2324bce632b73542124a246238150276d344ca7508de22edb2f1d6",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.544,
+  "per_item_rows": 2400,
+  "per_item_sha256": "eea40ee1decbbd16c0e4f8ac2a2aff29e374b86d420aa7da32fda22222fd20e5",
+  "point": {
+   "accuracy": 0.34375,
+   "debiased_accuracy": 0.33958333333333335,
+   "ece": 0.14265934840415398,
+   "family_acc_bal": 0.34,
+   "family_acc_canonical": 0.36,
+   "family_acc_rand": 0.344,
+   "family_acc_reverse": 0.33,
+   "family_acc_rot": 0.35,
+   "gold_rank": 1.463125,
+   "modal_agreement": 0.5925,
+   "n_items": 100.0,
+   "primacy_gap": -0.0059221555431376305,
+   "slot_tv": 0.11916666666666667,
+   "top1_flip": 0.5458695652173913
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 88.683
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "ce4a893150b683216ce48f83bc8cc886e43517d86206fc602e6b712aa22e52f7",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.28375,
+    "debiased_accuracy": 0.2833333333333333,
+    "ece": 0.03726506792086148,
+    "family_acc_bal": 0.29125,
+    "family_acc_canonical": 0.27,
+    "family_acc_rand": 0.27999999999999997,
+    "family_acc_reverse": 0.3,
+    "family_acc_rot": 0.2775,
+    "gold_rank": 5.35125,
+    "modal_agreement": 0.49125,
+    "n_items": 100.0,
+    "primacy_gap": -0.07723159193747428,
+    "slot_tv": 0.0925,
+    "top1_flip": 0.6574275362318841
+   }
+  },
+  "cell": "s42/panel2/k32",
+  "ci95": {
+   "accuracy": [
+    0.22875,
+    0.3358333333333334
+   ],
+   "top1_flip": [
+    0.6192391304347826,
+    0.7010144927536232
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "f79049744bc82b05f993bd45060d8cff8b352a1a1ad87372c6dff81c94f02197",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.565,
+  "per_item_rows": 2400,
+  "per_item_sha256": "c64b8a16784ad0d4e642636a508100b9b8fc6cb52bf0d2af299b76e5520ef4c6",
+  "point": {
+   "accuracy": 0.28375,
+   "debiased_accuracy": 0.2833333333333333,
+   "ece": 0.03726506792086148,
+   "family_acc_bal": 0.29125,
+   "family_acc_canonical": 0.27,
+   "family_acc_rand": 0.27999999999999997,
+   "family_acc_reverse": 0.3,
+   "family_acc_rot": 0.2775,
+   "gold_rank": 5.35125,
+   "modal_agreement": 0.49125,
+   "n_items": 100.0,
+   "primacy_gap": -0.07723159193747428,
+   "slot_tv": 0.0925,
+   "top1_flip": 0.6574275362318841
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 127.424
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "ce4a893150b683216ce48f83bc8cc886e43517d86206fc602e6b712aa22e52f7",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.19,
+    "debiased_accuracy": 0.19125,
+    "ece": 0.028183638048463976,
+    "family_acc_bal": 0.19125,
+    "family_acc_canonical": 0.25,
+    "family_acc_rand": 0.1960000000000001,
+    "family_acc_reverse": 0.01,
+    "family_acc_rot": 0.2025,
+    "gold_rank": 16.503333333333334,
+    "modal_agreement": 0.33416666666666667,
+    "n_items": 100.0,
+    "primacy_gap": 0.018444935001226376,
+    "slot_tv": 0.19291666666666665,
+    "top1_flip": 0.8364855072463768
+   }
+  },
+  "cell": "s42/panel2/k64",
+  "ci95": {
+   "accuracy": [
+    0.14583333333333334,
+    0.23
+   ],
+   "top1_flip": [
+    0.807463768115942,
+    0.862463768115942
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "71b37bf6de6fb5f9afce7040a252b18b48a759e51029dae0e18aeb9b9f71801b",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.599,
+  "per_item_rows": 2400,
+  "per_item_sha256": "4ac5680739aab8d040b39a78fbce4b258f9e755a4da1bd4181c5ad2fa96e6902",
+  "point": {
+   "accuracy": 0.19,
+   "debiased_accuracy": 0.19125,
+   "ece": 0.028183638048463976,
+   "family_acc_bal": 0.19125,
+   "family_acc_canonical": 0.25,
+   "family_acc_rand": 0.1960000000000001,
+   "family_acc_reverse": 0.01,
+   "family_acc_rot": 0.2025,
+   "gold_rank": 16.503333333333334,
+   "modal_agreement": 0.33416666666666667,
+   "n_items": 100.0,
+   "primacy_gap": 0.018444935001226376,
+   "slot_tv": 0.19291666666666665,
+   "top1_flip": 0.8364855072463768
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 92.883
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "ce4a893150b683216ce48f83bc8cc886e43517d86206fc602e6b712aa22e52f7",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.11666666666666665,
+    "debiased_accuracy": 0.01625,
+    "ece": 0.030059417203295455,
+    "family_acc_bal": 0.1375,
+    "family_acc_canonical": 0.32,
+    "family_acc_rand": 0.11099999999999995,
+    "family_acc_reverse": 0.0,
+    "family_acc_rot": 0.0675,
+    "gold_rank": 58.43479166666667,
+    "modal_agreement": 0.2016666666666667,
+    "n_items": 100.0,
+    "primacy_gap": 0.37944465385098625,
+    "slot_tv": 0.48791666666666667,
+    "top1_flip": 0.9360144927536231
+   }
+  },
+  "cell": "s42/panel2/k128",
+  "ci95": {
+   "accuracy": [
+    0.09541666666666666,
+    0.14125
+   ],
+   "top1_flip": [
+    0.9264855072463769,
+    0.9457971014492753
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "96b49747947ffb4f204473e8af733bdf2318786030c736fb3318b90d54c5f002",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.664,
+  "per_item_rows": 2400,
+  "per_item_sha256": "cd77c8b25865508c45b3ac06fa065d186be077838220b22ed1108bfe544a2f7c",
+  "point": {
+   "accuracy": 0.11666666666666665,
+   "debiased_accuracy": 0.01625,
+   "ece": 0.030059417203295455,
+   "family_acc_bal": 0.1375,
+   "family_acc_canonical": 0.32,
+   "family_acc_rand": 0.11099999999999995,
+   "family_acc_reverse": 0.0,
+   "family_acc_rot": 0.0675,
+   "gold_rank": 58.43479166666667,
+   "modal_agreement": 0.2016666666666667,
+   "n_items": 100.0,
+   "primacy_gap": 0.37944465385098625,
+   "slot_tv": 0.48791666666666667,
+   "top1_flip": 0.9360144927536231
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 86.3
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "ce4a893150b683216ce48f83bc8cc886e43517d86206fc602e6b712aa22e52f7",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.09083333333333334,
+    "debiased_accuracy": 0.034166666666666665,
+    "ece": 0.11517241568283877,
+    "family_acc_bal": 0.1025,
+    "family_acc_canonical": 0.41,
+    "family_acc_rand": 0.08799999999999997,
+    "family_acc_reverse": 0.0,
+    "family_acc_rot": 0.0175,
+    "gold_rank": 112.71020833333334,
+    "modal_agreement": 0.15541666666666665,
+    "n_items": 100.0,
+    "primacy_gap": 0.5826108807639151,
+    "slot_tv": 0.7333333333333333,
+    "top1_flip": 0.9642391304347826
+   }
+  },
+  "cell": "s42/panel2/k256",
+  "ci95": {
+   "accuracy": [
+    0.07708333333333334,
+    0.10625
+   ],
+   "top1_flip": [
+    0.9590579710144929,
+    0.9692391304347826
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "51a0aa99f59413d7ecd218ead5f2161cb833df645135c566ce944e324594e8a6",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.783,
+  "per_item_rows": 2400,
+  "per_item_sha256": "75b201792e156f17b397507110632e84637ac36de1b0c9e9c4ae20d466c56d49",
+  "point": {
+   "accuracy": 0.09083333333333334,
+   "debiased_accuracy": 0.034166666666666665,
+   "ece": 0.11517241568283877,
+   "family_acc_bal": 0.1025,
+   "family_acc_canonical": 0.41,
+   "family_acc_rand": 0.08799999999999997,
+   "family_acc_reverse": 0.0,
+   "family_acc_rot": 0.0175,
+   "gold_rank": 112.71020833333334,
+   "modal_agreement": 0.15541666666666665,
+   "n_items": 100.0,
+   "primacy_gap": 0.5826108807639151,
+   "slot_tv": 0.7333333333333333,
+   "top1_flip": 0.9642391304347826
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 279.106
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "fec00325f97fe2588c229a70c1ef6d8c8c363f2aad2e0c287b97a627b42699c2",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.32916666666666666,
+    "debiased_accuracy": 0.33291666666666664,
+    "ece": 0.11955439691781729,
+    "family_acc_bal": 0.32625,
+    "family_acc_canonical": 0.35,
+    "family_acc_rand": 0.33699999999999997,
+    "family_acc_reverse": 0.3,
+    "family_acc_rot": 0.3175,
+    "gold_rank": 1.3883333333333334,
+    "modal_agreement": 0.50875,
+    "n_items": 100.0,
+    "primacy_gap": 0.007228066765470498,
+    "slot_tv": 0.0875,
+    "top1_flip": 0.6316304347826087
+   }
+  },
+  "cell": "s42/marker_causal/k8",
+  "ci95": {
+   "accuracy": [
+    0.2916666666666667,
+    0.3725
+   ],
+   "top1_flip": [
+    0.6014855072463768,
+    0.6609420289855072
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "d212ea5daebc2bccde437050741dab5c064c855a9c47185b6e5cfd07788d7a33",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.556,
+  "per_item_rows": 2400,
+  "per_item_sha256": "d76e3d9a231fa42f5a0195722c4b77d5412c29188f8c4c3d6df021acb2a2f42d",
+  "point": {
+   "accuracy": 0.32916666666666666,
+   "debiased_accuracy": 0.33291666666666664,
+   "ece": 0.11955439691781729,
+   "family_acc_bal": 0.32625,
+   "family_acc_canonical": 0.35,
+   "family_acc_rand": 0.33699999999999997,
+   "family_acc_reverse": 0.3,
+   "family_acc_rot": 0.3175,
+   "gold_rank": 1.3883333333333334,
+   "modal_agreement": 0.50875,
+   "n_items": 100.0,
+   "primacy_gap": 0.007228066765470498,
+   "slot_tv": 0.0875,
+   "top1_flip": 0.6316304347826087
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 90.779
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "fec00325f97fe2588c229a70c1ef6d8c8c363f2aad2e0c287b97a627b42699c2",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.3020833333333333,
+    "debiased_accuracy": 0.28833333333333333,
+    "ece": 0.12606871865383254,
+    "family_acc_bal": 0.3075,
+    "family_acc_canonical": 0.34,
+    "family_acc_rand": 0.309,
+    "family_acc_reverse": 0.22,
+    "family_acc_rot": 0.285,
+    "gold_rank": 1.54375,
+    "modal_agreement": 0.5404166666666667,
+    "n_items": 100.0,
+    "primacy_gap": -0.09683943507472917,
+    "slot_tv": 0.11208333333333333,
+    "top1_flip": 0.6007246376811595
+   }
+  },
+  "cell": "s42/marker_causal/k32",
+  "ci95": {
+   "accuracy": [
+    0.26,
+    0.34041666666666665
+   ],
+   "top1_flip": [
+    0.5709782608695653,
+    0.6281159420289855
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "f9c3b1c433a059c2d91fe1cad1d8ec33a44cf648885ad34c68ab0d81112ee2b2",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.632,
+  "per_item_rows": 2400,
+  "per_item_sha256": "d3efde5a3a3d4df8f6932161176287a8db28458ef6c29f3d2d66d101ee617f4a",
+  "point": {
+   "accuracy": 0.3020833333333333,
+   "debiased_accuracy": 0.28833333333333333,
+   "ece": 0.12606871865383254,
+   "family_acc_bal": 0.3075,
+   "family_acc_canonical": 0.34,
+   "family_acc_rand": 0.309,
+   "family_acc_reverse": 0.22,
+   "family_acc_rot": 0.285,
+   "gold_rank": 1.54375,
+   "modal_agreement": 0.5404166666666667,
+   "n_items": 100.0,
+   "primacy_gap": -0.09683943507472917,
+   "slot_tv": 0.11208333333333333,
+   "top1_flip": 0.6007246376811595
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 138.112
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "fec00325f97fe2588c229a70c1ef6d8c8c363f2aad2e0c287b97a627b42699c2",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.27166666666666667,
+    "debiased_accuracy": 0.2683333333333333,
+    "ece": 0.13293102499636983,
+    "family_acc_bal": 0.27875,
+    "family_acc_canonical": 0.33,
+    "family_acc_rand": 0.267,
+    "family_acc_reverse": 0.2,
+    "family_acc_rot": 0.2725,
+    "gold_rank": 1.66,
+    "modal_agreement": 0.5358333333333334,
+    "n_items": 100.0,
+    "primacy_gap": -0.09948491537895512,
+    "slot_tv": 0.08,
+    "top1_flip": 0.6009420289855073
+   }
+  },
+  "cell": "s42/marker_causal/k64",
+  "ci95": {
+   "accuracy": [
+    0.23375,
+    0.31
+   ],
+   "top1_flip": [
+    0.5739130434782609,
+    0.6316666666666666
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "5e8d0afb98b771081d9b7027bab94d77a40974074c75e034b18ebd28702fe0b1",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.731,
+  "per_item_rows": 2400,
+  "per_item_sha256": "9e8d4f143c960eac1ac43ac1c5c66653a4e5368e37daeb5eeb717e554f75df7a",
+  "point": {
+   "accuracy": 0.27166666666666667,
+   "debiased_accuracy": 0.2683333333333333,
+   "ece": 0.13293102499636983,
+   "family_acc_bal": 0.27875,
+   "family_acc_canonical": 0.33,
+   "family_acc_rand": 0.267,
+   "family_acc_reverse": 0.2,
+   "family_acc_rot": 0.2725,
+   "gold_rank": 1.66,
+   "modal_agreement": 0.5358333333333334,
+   "n_items": 100.0,
+   "primacy_gap": -0.09948491537895512,
+   "slot_tv": 0.08,
+   "top1_flip": 0.6009420289855073
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 116.014
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "fec00325f97fe2588c229a70c1ef6d8c8c363f2aad2e0c287b97a627b42699c2",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.27375,
+    "debiased_accuracy": 0.2675,
+    "ece": 0.1302657710524091,
+    "family_acc_bal": 0.25875,
+    "family_acc_canonical": 0.33,
+    "family_acc_rand": 0.29200000000000004,
+    "family_acc_reverse": 0.26,
+    "family_acc_rot": 0.2475,
+    "gold_rank": 1.7245833333333334,
+    "modal_agreement": 0.5470833333333334,
+    "n_items": 100.0,
+    "primacy_gap": -0.1632742806885287,
+    "slot_tv": 0.10708333333333334,
+    "top1_flip": 0.5963405797101449
+   }
+  },
+  "cell": "s42/marker_causal/k128",
+  "ci95": {
+   "accuracy": [
+    0.2320833333333333,
+    0.3179166666666667
+   ],
+   "top1_flip": [
+    0.5657246376811594,
+    0.6296014492753623
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "d83a69a1fbe1a1cf6037ae79abc2cd64fa3ebce7d975a8898da886b4a428889f",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.917,
+  "per_item_rows": 2400,
+  "per_item_sha256": "25b35790bf9b33f21c7460dc34cba576aa48b4dfc16b2a8dd492e654baebb6f2",
+  "point": {
+   "accuracy": 0.27375,
+   "debiased_accuracy": 0.2675,
+   "ece": 0.1302657710524091,
+   "family_acc_bal": 0.25875,
+   "family_acc_canonical": 0.33,
+   "family_acc_rand": 0.29200000000000004,
+   "family_acc_reverse": 0.26,
+   "family_acc_rot": 0.2475,
+   "gold_rank": 1.7245833333333334,
+   "modal_agreement": 0.5470833333333334,
+   "n_items": 100.0,
+   "primacy_gap": -0.1632742806885287,
+   "slot_tv": 0.10708333333333334,
+   "top1_flip": 0.5963405797101449
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 154.61
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "fec00325f97fe2588c229a70c1ef6d8c8c363f2aad2e0c287b97a627b42699c2",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2795833333333333,
+    "debiased_accuracy": 0.27708333333333335,
+    "ece": 0.12723670395892486,
+    "family_acc_bal": 0.2925,
+    "family_acc_canonical": 0.34,
+    "family_acc_rand": 0.2710000000000001,
+    "family_acc_reverse": 0.27,
+    "family_acc_rot": 0.2625,
+    "gold_rank": 1.9539583333333335,
+    "modal_agreement": 0.5541666666666667,
+    "n_items": 100.0,
+    "primacy_gap": -0.13592578632156468,
+    "slot_tv": 0.13708333333333333,
+    "top1_flip": 0.5954347826086956
+   }
+  },
+  "cell": "s42/marker_causal/k256",
+  "ci95": {
+   "accuracy": [
+    0.2333333333333333,
+    0.32375
+   ],
+   "top1_flip": [
+    0.5682246376811595,
+    0.6241304347826087
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "6a86625df0170571501b02093b3c5abcd743e5c06510c9a03bb47c07d0714292",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 2.306,
+  "per_item_rows": 2400,
+  "per_item_sha256": "86d4c571571ef0f5af25668d563293225c7c4be9e109da495b68f69364011095",
+  "point": {
+   "accuracy": 0.2795833333333333,
+   "debiased_accuracy": 0.27708333333333335,
+   "ece": 0.12723670395892486,
+   "family_acc_bal": 0.2925,
+   "family_acc_canonical": 0.34,
+   "family_acc_rand": 0.2710000000000001,
+   "family_acc_reverse": 0.27,
+   "family_acc_rot": 0.2625,
+   "gold_rank": 1.9539583333333335,
+   "modal_agreement": 0.5541666666666667,
+   "n_items": 100.0,
+   "primacy_gap": -0.13592578632156468,
+   "slot_tv": 0.13708333333333333,
+   "top1_flip": 0.5954347826086956
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 590.979
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "41f4bbf245b15dfbdf65402823afc348b904643da6679347931d925609920896",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2383333333333333,
+    "debiased_accuracy": 0.2329166666666667,
+    "ece": 0.11739513668850864,
+    "family_acc_bal": 0.2425,
+    "family_acc_canonical": 0.3,
+    "family_acc_rand": 0.24300000000000005,
+    "family_acc_reverse": 0.18,
+    "family_acc_rot": 0.2175,
+    "gold_rank": 1.8925,
+    "modal_agreement": 0.40541666666666665,
+    "n_items": 100.0,
+    "primacy_gap": -0.1797176802157487,
+    "slot_tv": 0.17041666666666666,
+    "top1_flip": 0.7267391304347827
+   }
+  },
+  "cell": "s42/list_score_chain/k8",
+  "ci95": {
+   "accuracy": [
+    0.21875,
+    0.2558333333333333
+   ],
+   "top1_flip": [
+    0.7151086956521739,
+    0.7376449275362319
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "ad80dc3aced532963b590da558d73608077f16acd8d3f5c02e103c7935d71c2e",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.554,
+  "per_item_rows": 2400,
+  "per_item_sha256": "87172481c3a00c5292de7f25218e7db27dfa7060264fb6248f39795bb35d6b28",
+  "point": {
+   "accuracy": 0.2383333333333333,
+   "debiased_accuracy": 0.2329166666666667,
+   "ece": 0.11739513668850864,
+   "family_acc_bal": 0.2425,
+   "family_acc_canonical": 0.3,
+   "family_acc_rand": 0.24300000000000005,
+   "family_acc_reverse": 0.18,
+   "family_acc_rot": 0.2175,
+   "gold_rank": 1.8925,
+   "modal_agreement": 0.40541666666666665,
+   "n_items": 100.0,
+   "primacy_gap": -0.1797176802157487,
+   "slot_tv": 0.17041666666666666,
+   "top1_flip": 0.7267391304347827
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 91.085
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "41f4bbf245b15dfbdf65402823afc348b904643da6679347931d925609920896",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.24458333333333332,
+    "debiased_accuracy": 0.23791666666666667,
+    "ece": 0.14135998893123905,
+    "family_acc_bal": 0.2625,
+    "family_acc_canonical": 0.19,
+    "family_acc_rand": 0.24699999999999986,
+    "family_acc_reverse": 0.21,
+    "family_acc_rot": 0.225,
+    "gold_rank": 2.1639583333333334,
+    "modal_agreement": 0.4666666666666666,
+    "n_items": 100.0,
+    "primacy_gap": -0.26158645276292336,
+    "slot_tv": 0.15375,
+    "top1_flip": 0.6856159420289855
+   }
+  },
+  "cell": "s42/list_score_chain/k32",
+  "ci95": {
+   "accuracy": [
+    0.21541666666666667,
+    0.2758333333333333
+   ],
+   "top1_flip": [
+    0.6693115942028985,
+    0.6984782608695652
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "df9be5aa3e67b94a7571c3785f70ab7a3037f96955651f9b0b9dd0d7c06716a9",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.616,
+  "per_item_rows": 2400,
+  "per_item_sha256": "6ea97e0594ca4438180b80e391f5184b35e6079e895c341d42e84242c524e0ce",
+  "point": {
+   "accuracy": 0.24458333333333332,
+   "debiased_accuracy": 0.23791666666666667,
+   "ece": 0.14135998893123905,
+   "family_acc_bal": 0.2625,
+   "family_acc_canonical": 0.19,
+   "family_acc_rand": 0.24699999999999986,
+   "family_acc_reverse": 0.21,
+   "family_acc_rot": 0.225,
+   "gold_rank": 2.1639583333333334,
+   "modal_agreement": 0.4666666666666666,
+   "n_items": 100.0,
+   "primacy_gap": -0.26158645276292336,
+   "slot_tv": 0.15375,
+   "top1_flip": 0.6856159420289855
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 137.287
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "41f4bbf245b15dfbdf65402823afc348b904643da6679347931d925609920896",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.24291666666666667,
+    "debiased_accuracy": 0.24291666666666667,
+    "ece": 0.13627651094871626,
+    "family_acc_bal": 0.25375,
+    "family_acc_canonical": 0.18,
+    "family_acc_rand": 0.2470000000000001,
+    "family_acc_reverse": 0.26,
+    "family_acc_rot": 0.2225,
+    "gold_rank": 2.496875,
+    "modal_agreement": 0.3754166666666666,
+    "n_items": 100.0,
+    "primacy_gap": -0.25739514348785875,
+    "slot_tv": 0.15125,
+    "top1_flip": 0.7501811594202898
+   }
+  },
+  "cell": "s42/list_score_chain/k64",
+  "ci95": {
+   "accuracy": [
+    0.22708333333333333,
+    0.25875
+   ],
+   "top1_flip": [
+    0.7410869565217391,
+    0.7583333333333333
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "a763881bccf9ec5f7a07fbaacacb069b9a495b905c6bc280de532b9c2b544100",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.7,
+  "per_item_rows": 2400,
+  "per_item_sha256": "44685836ebd7b6b0efc7e67acd68744a31f7073bdbdae3d9071db4c1afadcfe9",
+  "point": {
+   "accuracy": 0.24291666666666667,
+   "debiased_accuracy": 0.24291666666666667,
+   "ece": 0.13627651094871626,
+   "family_acc_bal": 0.25375,
+   "family_acc_canonical": 0.18,
+   "family_acc_rand": 0.2470000000000001,
+   "family_acc_reverse": 0.26,
+   "family_acc_rot": 0.2225,
+   "gold_rank": 2.496875,
+   "modal_agreement": 0.3754166666666666,
+   "n_items": 100.0,
+   "primacy_gap": -0.25739514348785875,
+   "slot_tv": 0.15125,
+   "top1_flip": 0.7501811594202898
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 111.691
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "41f4bbf245b15dfbdf65402823afc348b904643da6679347931d925609920896",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.21333333333333332,
+    "debiased_accuracy": 0.20916666666666667,
+    "ece": 0.13355114988951503,
+    "family_acc_bal": 0.2125,
+    "family_acc_canonical": 0.13,
+    "family_acc_rand": 0.21299999999999994,
+    "family_acc_reverse": 0.22,
+    "family_acc_rot": 0.235,
+    "gold_rank": 4.097083333333333,
+    "modal_agreement": 0.40125,
+    "n_items": 100.0,
+    "primacy_gap": -0.22515391380826738,
+    "slot_tv": 0.13875,
+    "top1_flip": 0.7466666666666667
+   }
+  },
+  "cell": "s42/list_score_chain/k128",
+  "ci95": {
+   "accuracy": [
+    0.19166666666666668,
+    0.2345833333333333
+   ],
+   "top1_flip": [
+    0.735108695652174,
+    0.756231884057971
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "c941d3fdd65b69581833fcb4da9140413309afc6fd324d378ab215328cca23c1",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.872,
+  "per_item_rows": 2400,
+  "per_item_sha256": "1153cc7b3f515c99004e828687ffa76187e5db30cda8d6132029044e13e7846c",
+  "point": {
+   "accuracy": 0.21333333333333332,
+   "debiased_accuracy": 0.20916666666666667,
+   "ece": 0.13355114988951503,
+   "family_acc_bal": 0.2125,
+   "family_acc_canonical": 0.13,
+   "family_acc_rand": 0.21299999999999994,
+   "family_acc_reverse": 0.22,
+   "family_acc_rot": 0.235,
+   "gold_rank": 4.097083333333333,
+   "modal_agreement": 0.40125,
+   "n_items": 100.0,
+   "primacy_gap": -0.22515391380826738,
+   "slot_tv": 0.13875,
+   "top1_flip": 0.7466666666666667
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 139.677
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "41f4bbf245b15dfbdf65402823afc348b904643da6679347931d925609920896",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.19541666666666668,
+    "debiased_accuracy": 0.18458333333333332,
+    "ece": 0.06741090786503322,
+    "family_acc_bal": 0.19,
+    "family_acc_canonical": 0.01,
+    "family_acc_rand": 0.22299999999999998,
+    "family_acc_reverse": 0.15,
+    "family_acc_rot": 0.195,
+    "gold_rank": 10.537083333333333,
+    "modal_agreement": 0.33708333333333335,
+    "n_items": 100.0,
+    "primacy_gap": -0.20624450307827616,
+    "slot_tv": 0.19583333333333333,
+    "top1_flip": 0.812427536231884
+   }
+  },
+  "cell": "s42/list_score_chain/k256",
+  "ci95": {
+   "accuracy": [
+    0.1745833333333333,
+    0.21875
+   ],
+   "top1_flip": [
+    0.802427536231884,
+    0.822572463768116
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "ad1ecf19d49f5cd6a8cda9204079afd0c692f1cf36b0b4e3129b32092dcb297a",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 2.203,
+  "per_item_rows": 2400,
+  "per_item_sha256": "f12482f413d7dfdebcac2f211253d8425f844ea1bc68e9594b45ffde1d583041",
+  "point": {
+   "accuracy": 0.19541666666666668,
+   "debiased_accuracy": 0.18458333333333332,
+   "ece": 0.06741090786503322,
+   "family_acc_bal": 0.19,
+   "family_acc_canonical": 0.01,
+   "family_acc_rand": 0.22299999999999998,
+   "family_acc_reverse": 0.15,
+   "family_acc_rot": 0.195,
+   "gold_rank": 10.537083333333333,
+   "modal_agreement": 0.33708333333333335,
+   "n_items": 100.0,
+   "primacy_gap": -0.20624450307827616,
+   "slot_tv": 0.19583333333333333,
+   "top1_flip": 0.812427536231884
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 514.308
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0445788b1fa4e483d71a06e16305173596b87c6eb7cd117fef70b4bd8d19ea54",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2070833333333333,
+    "debiased_accuracy": 0.21,
+    "ece": 0.16660931608335536,
+    "family_acc_bal": 0.205,
+    "family_acc_canonical": 0.2,
+    "family_acc_rand": 0.217,
+    "family_acc_reverse": 0.2,
+    "family_acc_rot": 0.19,
+    "gold_rank": 1.674375,
+    "modal_agreement": 0.91125,
+    "n_items": 100.0,
+    "primacy_gap": 0.0020469399159357693,
+    "slot_tv": 0.0275,
+    "top1_flip": 0.13597826086956522
+   }
+  },
+  "cell": "s42/list_score_cand_tree/k8",
+  "ci95": {
+   "accuracy": [
+    0.12333333333333334,
+    0.2825
+   ],
+   "top1_flip": [
+    0.10282608695652173,
+    0.17431159420289855
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "85e2c56eea15d0e11ae4fe973c42faed2463253c8815a30e6e2fad2241c7908d",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.556,
+  "per_item_rows": 2400,
+  "per_item_sha256": "9718baa969474b6e399fe1711808689573b1f094614c0db0ca6422899c478b98",
+  "point": {
+   "accuracy": 0.2070833333333333,
+   "debiased_accuracy": 0.21,
+   "ece": 0.16660931608335536,
+   "family_acc_bal": 0.205,
+   "family_acc_canonical": 0.2,
+   "family_acc_rand": 0.217,
+   "family_acc_reverse": 0.2,
+   "family_acc_rot": 0.19,
+   "gold_rank": 1.674375,
+   "modal_agreement": 0.91125,
+   "n_items": 100.0,
+   "primacy_gap": 0.0020469399159357693,
+   "slot_tv": 0.0275,
+   "top1_flip": 0.13597826086956522
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 114.515
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0445788b1fa4e483d71a06e16305173596b87c6eb7cd117fef70b4bd8d19ea54",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.20833333333333331,
+    "debiased_accuracy": 0.21541666666666667,
+    "ece": 0.16270073099481142,
+    "family_acc_bal": 0.21,
+    "family_acc_canonical": 0.19,
+    "family_acc_rand": 0.2,
+    "family_acc_reverse": 0.17,
+    "family_acc_rot": 0.24,
+    "gold_rank": 1.61625,
+    "modal_agreement": 0.8491666666666667,
+    "n_items": 100.0,
+    "primacy_gap": -0.030851501439736723,
+    "slot_tv": 0.04833333333333333,
+    "top1_flip": 0.21746376811594204
+   }
+  },
+  "cell": "s42/list_score_cand_tree/k32",
+  "ci95": {
+   "accuracy": [
+    0.14916666666666667,
+    0.2725
+   ],
+   "top1_flip": [
+    0.17568840579710143,
+    0.25666666666666665
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "fb18908323aed8b8b27ae63d205aae84316d4f056fbe2e70d4e52f69ea0e7230",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.616,
+  "per_item_rows": 2400,
+  "per_item_sha256": "70ca5ee797744d8aa55f2deaf4687f8ff50ad77e587974e0e358435995c7b74e",
+  "point": {
+   "accuracy": 0.20833333333333331,
+   "debiased_accuracy": 0.21541666666666667,
+   "ece": 0.16270073099481142,
+   "family_acc_bal": 0.21,
+   "family_acc_canonical": 0.19,
+   "family_acc_rand": 0.2,
+   "family_acc_reverse": 0.17,
+   "family_acc_rot": 0.24,
+   "gold_rank": 1.61625,
+   "modal_agreement": 0.8491666666666667,
+   "n_items": 100.0,
+   "primacy_gap": -0.030851501439736723,
+   "slot_tv": 0.04833333333333333,
+   "top1_flip": 0.21746376811594204
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 187.075
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0445788b1fa4e483d71a06e16305173596b87c6eb7cd117fef70b4bd8d19ea54",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.22166666666666668,
+    "debiased_accuracy": 0.22291666666666668,
+    "ece": 0.1445214463048994,
+    "family_acc_bal": 0.22375,
+    "family_acc_canonical": 0.23,
+    "family_acc_rand": 0.22,
+    "family_acc_reverse": 0.22,
+    "family_acc_rot": 0.22,
+    "gold_rank": 1.650625,
+    "modal_agreement": 0.8683333333333333,
+    "n_items": 100.0,
+    "primacy_gap": -0.030806965906303663,
+    "slot_tv": 0.04416666666666667,
+    "top1_flip": 0.18594202898550727
+   }
+  },
+  "cell": "s42/list_score_cand_tree/k64",
+  "ci95": {
+   "accuracy": [
+    0.16083333333333333,
+    0.2891666666666667
+   ],
+   "top1_flip": [
+    0.1353623188405797,
+    0.22554347826086957
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "7037286adf910ec6dfbc7e80c47db46049de8cd5989bc36eda28d7910e495c2b",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.711,
+  "per_item_rows": 2400,
+  "per_item_sha256": "5e0b8266ef2f8c38fe82e332284ff174272a8286d0e98f05a837235346c074d1",
+  "point": {
+   "accuracy": 0.22166666666666668,
+   "debiased_accuracy": 0.22291666666666668,
+   "ece": 0.1445214463048994,
+   "family_acc_bal": 0.22375,
+   "family_acc_canonical": 0.23,
+   "family_acc_rand": 0.22,
+   "family_acc_reverse": 0.22,
+   "family_acc_rot": 0.22,
+   "gold_rank": 1.650625,
+   "modal_agreement": 0.8683333333333333,
+   "n_items": 100.0,
+   "primacy_gap": -0.030806965906303663,
+   "slot_tv": 0.04416666666666667,
+   "top1_flip": 0.18594202898550727
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 209.052
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0445788b1fa4e483d71a06e16305173596b87c6eb7cd117fef70b4bd8d19ea54",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.21708333333333332,
+    "debiased_accuracy": 0.21833333333333332,
+    "ece": 0.11107663429633456,
+    "family_acc_bal": 0.21375,
+    "family_acc_canonical": 0.21,
+    "family_acc_rand": 0.22200000000000003,
+    "family_acc_reverse": 0.23,
+    "family_acc_rot": 0.21,
+    "gold_rank": 1.471875,
+    "modal_agreement": 0.8770833333333333,
+    "n_items": 100.0,
+    "primacy_gap": 0.005423629434183508,
+    "slot_tv": 0.05583333333333333,
+    "top1_flip": 0.17547101449275362
+   }
+  },
+  "cell": "s42/list_score_cand_tree/k128",
+  "ci95": {
+   "accuracy": [
+    0.15208333333333335,
+    0.2825
+   ],
+   "top1_flip": [
+    0.12945652173913044,
+    0.2242391304347826
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "d83890d1259063dab588f20127712d42b92309a9531699e9b3438a4f3c510c85",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.878,
+  "per_item_rows": 2400,
+  "per_item_sha256": "6dfff1959ac2e0e3dca9872024bf066075c8e761a1cf61b8f36f8117924a5fa8",
+  "point": {
+   "accuracy": 0.21708333333333332,
+   "debiased_accuracy": 0.21833333333333332,
+   "ece": 0.11107663429633456,
+   "family_acc_bal": 0.21375,
+   "family_acc_canonical": 0.21,
+   "family_acc_rand": 0.22200000000000003,
+   "family_acc_reverse": 0.23,
+   "family_acc_rot": 0.21,
+   "gold_rank": 1.471875,
+   "modal_agreement": 0.8770833333333333,
+   "n_items": 100.0,
+   "primacy_gap": 0.005423629434183508,
+   "slot_tv": 0.05583333333333333,
+   "top1_flip": 0.17547101449275362
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 458.471
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0445788b1fa4e483d71a06e16305173596b87c6eb7cd117fef70b4bd8d19ea54",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.22125,
+    "debiased_accuracy": 0.22375,
+    "ece": 0.05700079023745173,
+    "family_acc_bal": 0.215,
+    "family_acc_canonical": 0.22,
+    "family_acc_rand": 0.22099999999999995,
+    "family_acc_reverse": 0.22,
+    "family_acc_rot": 0.235,
+    "gold_rank": 1.621875,
+    "modal_agreement": 0.7979166666666667,
+    "n_items": 100.0,
+    "primacy_gap": 0.026154877078359923,
+    "slot_tv": 0.06458333333333334,
+    "top1_flip": 0.2758333333333333
+   }
+  },
+  "cell": "s42/list_score_cand_tree/k256",
+  "ci95": {
+   "accuracy": [
+    0.1625,
+    0.29
+   ],
+   "top1_flip": [
+    0.22847826086956524,
+    0.3290942028985507
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "4cd9a593800104499c38ff48f7d29a3c347d1d4a36dbc81fc20a2f49878cf39d",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 2.256,
+  "per_item_rows": 2400,
+  "per_item_sha256": "5355712d928299b20d893391f52438e9ab5535091f16512bfeff4253b9b3c328",
+  "point": {
+   "accuracy": 0.22125,
+   "debiased_accuracy": 0.22375,
+   "ece": 0.05700079023745173,
+   "family_acc_bal": 0.215,
+   "family_acc_canonical": 0.22,
+   "family_acc_rand": 0.22099999999999995,
+   "family_acc_reverse": 0.22,
+   "family_acc_rot": 0.235,
+   "gold_rank": 1.621875,
+   "modal_agreement": 0.7979166666666667,
+   "n_items": 100.0,
+   "primacy_gap": 0.026154877078359923,
+   "slot_tv": 0.06458333333333334,
+   "top1_flip": 0.2758333333333333
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 1533.009
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "4c3a1ce8e95b9a2504f9c56c978b63df8823a56c3224eb9244881f9d4c05bd8a",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.35291666666666666,
+    "debiased_accuracy": 0.3516666666666666,
+    "ece": 0.15808677917754693,
+    "family_acc_bal": 0.33625,
+    "family_acc_canonical": 0.42,
+    "family_acc_rand": 0.35900000000000004,
+    "family_acc_reverse": 0.32,
+    "family_acc_rot": 0.3625,
+    "gold_rank": 1.4197916666666666,
+    "modal_agreement": 0.59625,
+    "n_items": 100.0,
+    "primacy_gap": -0.12216647634782182,
+    "slot_tv": 0.10333333333333333,
+    "top1_flip": 0.5392028985507246
+   }
+  },
+  "cell": "s43/panel2/k8",
+  "ci95": {
+   "accuracy": [
+    0.2975,
+    0.4041666666666666
+   ],
+   "top1_flip": [
+    0.5047826086956522,
+    0.5743840579710144
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "d78ba17de26ea9d8f4250376e6de666fd6610f7f35155c9d5b88f0232156f7c0",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.544,
+  "per_item_rows": 2400,
+  "per_item_sha256": "08e550529129beb74181dd2c9f918a31f2f68b795f089a6d98ac23856b135924",
+  "point": {
+   "accuracy": 0.35291666666666666,
+   "debiased_accuracy": 0.3516666666666666,
+   "ece": 0.15808677917754693,
+   "family_acc_bal": 0.33625,
+   "family_acc_canonical": 0.42,
+   "family_acc_rand": 0.35900000000000004,
+   "family_acc_reverse": 0.32,
+   "family_acc_rot": 0.3625,
+   "gold_rank": 1.4197916666666666,
+   "modal_agreement": 0.59625,
+   "n_items": 100.0,
+   "primacy_gap": -0.12216647634782182,
+   "slot_tv": 0.10333333333333333,
+   "top1_flip": 0.5392028985507246
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 91.722
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "4c3a1ce8e95b9a2504f9c56c978b63df8823a56c3224eb9244881f9d4c05bd8a",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.27875,
+    "debiased_accuracy": 0.2829166666666667,
+    "ece": 0.05038501084655341,
+    "family_acc_bal": 0.28875,
+    "family_acc_canonical": 0.36,
+    "family_acc_rand": 0.262,
+    "family_acc_reverse": 0.33,
+    "family_acc_rot": 0.2675,
+    "gold_rank": 5.205625,
+    "modal_agreement": 0.48041666666666666,
+    "n_items": 100.0,
+    "primacy_gap": -0.11301933360756888,
+    "slot_tv": 0.08,
+    "top1_flip": 0.6729347826086957
+   }
+  },
+  "cell": "s43/panel2/k32",
+  "ci95": {
+   "accuracy": [
+    0.2325,
+    0.32875
+   ],
+   "top1_flip": [
+    0.6356159420289855,
+    0.7117753623188406
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "e80ba656cea9c0999ea5d2d20c4f80ddb3a31dbe3b2db3a348b0b4d72d9c896a",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.565,
+  "per_item_rows": 2400,
+  "per_item_sha256": "04ca6a26a0e3841264c4d1595d77c95077ab3fb0f9ceeb54e2a034addb147d38",
+  "point": {
+   "accuracy": 0.27875,
+   "debiased_accuracy": 0.2829166666666667,
+   "ece": 0.05038501084655341,
+   "family_acc_bal": 0.28875,
+   "family_acc_canonical": 0.36,
+   "family_acc_rand": 0.262,
+   "family_acc_reverse": 0.33,
+   "family_acc_rot": 0.2675,
+   "gold_rank": 5.205625,
+   "modal_agreement": 0.48041666666666666,
+   "n_items": 100.0,
+   "primacy_gap": -0.11301933360756888,
+   "slot_tv": 0.08,
+   "top1_flip": 0.6729347826086957
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 128.782
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "4c3a1ce8e95b9a2504f9c56c978b63df8823a56c3224eb9244881f9d4c05bd8a",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.195,
+    "debiased_accuracy": 0.19166666666666668,
+    "ece": 0.029448586737454527,
+    "family_acc_bal": 0.21,
+    "family_acc_canonical": 0.3,
+    "family_acc_rand": 0.17999999999999997,
+    "family_acc_reverse": 0.01,
+    "family_acc_rot": 0.2225,
+    "gold_rank": 15.856458333333332,
+    "modal_agreement": 0.32666666666666666,
+    "n_items": 100.0,
+    "primacy_gap": -0.07319107186656856,
+    "slot_tv": 0.18166666666666667,
+    "top1_flip": 0.8402536231884058
+   }
+  },
+  "cell": "s43/panel2/k64",
+  "ci95": {
+   "accuracy": [
+    0.15375,
+    0.2345833333333333
+   ],
+   "top1_flip": [
+    0.8145289855072464,
+    0.8623550724637681
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "f0bedd10bcb2cb9ab5596037510df52cdbc2cdf6895e6fc3a026947003354d00",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.599,
+  "per_item_rows": 2400,
+  "per_item_sha256": "443b6926aacfdcbf037ac6ee8442a92b8ce3a69e630fd1f55f2180e68768ba6b",
+  "point": {
+   "accuracy": 0.195,
+   "debiased_accuracy": 0.19166666666666668,
+   "ece": 0.029448586737454527,
+   "family_acc_bal": 0.21,
+   "family_acc_canonical": 0.3,
+   "family_acc_rand": 0.17999999999999997,
+   "family_acc_reverse": 0.01,
+   "family_acc_rot": 0.2225,
+   "gold_rank": 15.856458333333332,
+   "modal_agreement": 0.32666666666666666,
+   "n_items": 100.0,
+   "primacy_gap": -0.07319107186656856,
+   "slot_tv": 0.18166666666666667,
+   "top1_flip": 0.8402536231884058
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 84.653
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "4c3a1ce8e95b9a2504f9c56c978b63df8823a56c3224eb9244881f9d4c05bd8a",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.11208333333333334,
+    "debiased_accuracy": 0.015416666666666665,
+    "ece": 0.03420713558119015,
+    "family_acc_bal": 0.125,
+    "family_acc_canonical": 0.32,
+    "family_acc_rand": 0.10499999999999994,
+    "family_acc_reverse": 0.0,
+    "family_acc_rot": 0.08,
+    "gold_rank": 57.97,
+    "modal_agreement": 0.2020833333333333,
+    "n_items": 100.0,
+    "primacy_gap": 0.20838044980525194,
+    "slot_tv": 0.4429166666666667,
+    "top1_flip": 0.9396376811594203
+   }
+  },
+  "cell": "s43/panel2/k128",
+  "ci95": {
+   "accuracy": [
+    0.09,
+    0.13708333333333333
+   ],
+   "top1_flip": [
+    0.9313768115942028,
+    0.9485144927536231
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "1b407e9011b95743479406edce6a6816f2fe8cd6df91fe78bd6d58a2e48d8937",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.664,
+  "per_item_rows": 2400,
+  "per_item_sha256": "4bf16488cb3d2fa0f493116f1179b5403761c6dee82051bf5362f7db6dab3d35",
+  "point": {
+   "accuracy": 0.11208333333333334,
+   "debiased_accuracy": 0.015416666666666665,
+   "ece": 0.03420713558119015,
+   "family_acc_bal": 0.125,
+   "family_acc_canonical": 0.32,
+   "family_acc_rand": 0.10499999999999994,
+   "family_acc_reverse": 0.0,
+   "family_acc_rot": 0.08,
+   "gold_rank": 57.97,
+   "modal_agreement": 0.2020833333333333,
+   "n_items": 100.0,
+   "primacy_gap": 0.20838044980525194,
+   "slot_tv": 0.4429166666666667,
+   "top1_flip": 0.9396376811594203
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 86.436
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "4c3a1ce8e95b9a2504f9c56c978b63df8823a56c3224eb9244881f9d4c05bd8a",
+  "arm": "panel2",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.08541666666666665,
+    "debiased_accuracy": 0.034583333333333334,
+    "ece": 0.1126963430083984,
+    "family_acc_bal": 0.09375,
+    "family_acc_canonical": 0.39,
+    "family_acc_rand": 0.08199999999999998,
+    "family_acc_reverse": 0.0,
+    "family_acc_rot": 0.0225,
+    "gold_rank": 111.75,
+    "modal_agreement": 0.14541666666666667,
+    "n_items": 100.0,
+    "primacy_gap": 0.43755496921723835,
+    "slot_tv": 0.72375,
+    "top1_flip": 0.968731884057971
+   }
+  },
+  "cell": "s43/panel2/k256",
+  "ci95": {
+   "accuracy": [
+    0.0725,
+    0.1025
+   ],
+   "top1_flip": [
+    0.9625724637681159,
+    0.973840579710145
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "c3d2206c04c2c33d4fbfff759d7068de562dc2e05ae907206b841daa79835922",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.783,
+  "per_item_rows": 2400,
+  "per_item_sha256": "afef8dda8cc4a84bcd0e30aa9ecc957bf677591f1e1b6d1bd0ed58206b999352",
+  "point": {
+   "accuracy": 0.08541666666666665,
+   "debiased_accuracy": 0.034583333333333334,
+   "ece": 0.1126963430083984,
+   "family_acc_bal": 0.09375,
+   "family_acc_canonical": 0.39,
+   "family_acc_rand": 0.08199999999999998,
+   "family_acc_reverse": 0.0,
+   "family_acc_rot": 0.0225,
+   "gold_rank": 111.75,
+   "modal_agreement": 0.14541666666666667,
+   "n_items": 100.0,
+   "primacy_gap": 0.43755496921723835,
+   "slot_tv": 0.72375,
+   "top1_flip": 0.968731884057971
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 145.149
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0dfd2932f151d048ef2ad72dbb1f60472603c578b854e6a7009a714152ddd679",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.32333333333333336,
+    "debiased_accuracy": 0.31875,
+    "ece": 0.1427648089924425,
+    "family_acc_bal": 0.3225,
+    "family_acc_canonical": 0.32,
+    "family_acc_rand": 0.327,
+    "family_acc_reverse": 0.3,
+    "family_acc_rot": 0.3225,
+    "gold_rank": 1.4210416666666665,
+    "modal_agreement": 0.525,
+    "n_items": 100.0,
+    "primacy_gap": -0.11360820233727739,
+    "slot_tv": 0.09333333333333334,
+    "top1_flip": 0.6193840579710145
+   }
+  },
+  "cell": "s43/marker_causal/k8",
+  "ci95": {
+   "accuracy": [
+    0.2795833333333333,
+    0.3695833333333334
+   ],
+   "top1_flip": [
+    0.5967753623188405,
+    0.6466666666666667
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "71db42c1733a7fb6631aef8acfac933dccc60460e816215e16b508084156e5fc",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.556,
+  "per_item_rows": 2400,
+  "per_item_sha256": "e364af39adcd815ffafdeed0eb7864ecc0a95932cdfc20ab12a4c2bbdc6830f7",
+  "point": {
+   "accuracy": 0.32333333333333336,
+   "debiased_accuracy": 0.31875,
+   "ece": 0.1427648089924425,
+   "family_acc_bal": 0.3225,
+   "family_acc_canonical": 0.32,
+   "family_acc_rand": 0.327,
+   "family_acc_reverse": 0.3,
+   "family_acc_rot": 0.3225,
+   "gold_rank": 1.4210416666666665,
+   "modal_agreement": 0.525,
+   "n_items": 100.0,
+   "primacy_gap": -0.11360820233727739,
+   "slot_tv": 0.09333333333333334,
+   "top1_flip": 0.6193840579710145
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 90.717
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0dfd2932f151d048ef2ad72dbb1f60472603c578b854e6a7009a714152ddd679",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2941666666666667,
+    "debiased_accuracy": 0.29291666666666666,
+    "ece": 0.1647030373445478,
+    "family_acc_bal": 0.3025,
+    "family_acc_canonical": 0.34,
+    "family_acc_rand": 0.289,
+    "family_acc_reverse": 0.26,
+    "family_acc_rot": 0.2875,
+    "gold_rank": 1.6733333333333333,
+    "modal_agreement": 0.5758333333333333,
+    "n_items": 100.0,
+    "primacy_gap": -0.19121075003427943,
+    "slot_tv": 0.11833333333333333,
+    "top1_flip": 0.568659420289855
+   }
+  },
+  "cell": "s43/marker_causal/k32",
+  "ci95": {
+   "accuracy": [
+    0.24625,
+    0.34
+   ],
+   "top1_flip": [
+    0.5418115942028985,
+    0.5952536231884058
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "dd4e79ad7f59f98595ae9543c29963067ce8fb356f7360bf02e25e0fe46c5984",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.632,
+  "per_item_rows": 2400,
+  "per_item_sha256": "cd04d7c333632e1929d9ad140bd81d71cbd6b5b4c40bd8b3c4a19191f8262168",
+  "point": {
+   "accuracy": 0.2941666666666667,
+   "debiased_accuracy": 0.29291666666666666,
+   "ece": 0.1647030373445478,
+   "family_acc_bal": 0.3025,
+   "family_acc_canonical": 0.34,
+   "family_acc_rand": 0.289,
+   "family_acc_reverse": 0.26,
+   "family_acc_rot": 0.2875,
+   "gold_rank": 1.6733333333333333,
+   "modal_agreement": 0.5758333333333333,
+   "n_items": 100.0,
+   "primacy_gap": -0.19121075003427943,
+   "slot_tv": 0.11833333333333333,
+   "top1_flip": 0.568659420289855
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 140.43
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0dfd2932f151d048ef2ad72dbb1f60472603c578b854e6a7009a714152ddd679",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.265,
+    "debiased_accuracy": 0.2679166666666667,
+    "ece": 0.17811245092876588,
+    "family_acc_bal": 0.26125,
+    "family_acc_canonical": 0.34,
+    "family_acc_rand": 0.26,
+    "family_acc_reverse": 0.23,
+    "family_acc_rot": 0.275,
+    "gold_rank": 1.7814583333333334,
+    "modal_agreement": 0.5575,
+    "n_items": 100.0,
+    "primacy_gap": -0.2023056168751533,
+    "slot_tv": 0.0925,
+    "top1_flip": 0.5872101449275362
+   }
+  },
+  "cell": "s43/marker_causal/k64",
+  "ci95": {
+   "accuracy": [
+    0.22625,
+    0.3108333333333333
+   ],
+   "top1_flip": [
+    0.5643115942028986,
+    0.6063405797101449
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "e50fc0d1906944adfe8737301f62f10767a28e141fe71c02a9b377247eeb18ba",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.731,
+  "per_item_rows": 2400,
+  "per_item_sha256": "877af91ca728f6eb007d5b00cb612fd4670e3d3e6c29befac7511c3ee7910d34",
+  "point": {
+   "accuracy": 0.265,
+   "debiased_accuracy": 0.2679166666666667,
+   "ece": 0.17811245092876588,
+   "family_acc_bal": 0.26125,
+   "family_acc_canonical": 0.34,
+   "family_acc_rand": 0.26,
+   "family_acc_reverse": 0.23,
+   "family_acc_rot": 0.275,
+   "gold_rank": 1.7814583333333334,
+   "modal_agreement": 0.5575,
+   "n_items": 100.0,
+   "primacy_gap": -0.2023056168751533,
+   "slot_tv": 0.0925,
+   "top1_flip": 0.5872101449275362
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 104.099
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0dfd2932f151d048ef2ad72dbb1f60472603c578b854e6a7009a714152ddd679",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2679166666666667,
+    "debiased_accuracy": 0.2608333333333333,
+    "ece": 0.1577338544609107,
+    "family_acc_bal": 0.26,
+    "family_acc_canonical": 0.34,
+    "family_acc_rand": 0.2779999999999999,
+    "family_acc_reverse": 0.3,
+    "family_acc_rot": 0.2325,
+    "gold_rank": 1.9327083333333335,
+    "modal_agreement": 0.5770833333333334,
+    "n_items": 100.0,
+    "primacy_gap": -0.20737529840432214,
+    "slot_tv": 0.09583333333333334,
+    "top1_flip": 0.5657971014492754
+   }
+  },
+  "cell": "s43/marker_causal/k128",
+  "ci95": {
+   "accuracy": [
+    0.22166666666666668,
+    0.31666666666666665
+   ],
+   "top1_flip": [
+    0.5386231884057971,
+    0.5926086956521739
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "bd3ae2b36bb27ab7e211989565ea4344e1713429d6e596e179eb336932e719cd",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.917,
+  "per_item_rows": 2400,
+  "per_item_sha256": "640853f19bc857b55af8f6417eba512a4b99c33710fd59487e0524e6fa8e9797",
+  "point": {
+   "accuracy": 0.2679166666666667,
+   "debiased_accuracy": 0.2608333333333333,
+   "ece": 0.1577338544609107,
+   "family_acc_bal": 0.26,
+   "family_acc_canonical": 0.34,
+   "family_acc_rand": 0.2779999999999999,
+   "family_acc_reverse": 0.3,
+   "family_acc_rot": 0.2325,
+   "gold_rank": 1.9327083333333335,
+   "modal_agreement": 0.5770833333333334,
+   "n_items": 100.0,
+   "primacy_gap": -0.20737529840432214,
+   "slot_tv": 0.09583333333333334,
+   "top1_flip": 0.5657971014492754
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 118.625
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0dfd2932f151d048ef2ad72dbb1f60472603c578b854e6a7009a714152ddd679",
+  "arm": "marker_causal",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2683333333333333,
+    "debiased_accuracy": 0.26416666666666666,
+    "ece": 0.14995002005218308,
+    "family_acc_bal": 0.2775,
+    "family_acc_canonical": 0.33,
+    "family_acc_rand": 0.265,
+    "family_acc_reverse": 0.27,
+    "family_acc_rot": 0.2425,
+    "gold_rank": 2.2745833333333336,
+    "modal_agreement": 0.5920833333333334,
+    "n_items": 100.0,
+    "primacy_gap": -0.21619131381664364,
+    "slot_tv": 0.11916666666666667,
+    "top1_flip": 0.5588405797101449
+   }
+  },
+  "cell": "s43/marker_causal/k256",
+  "ci95": {
+   "accuracy": [
+    0.22291666666666668,
+    0.3179166666666667
+   ],
+   "top1_flip": [
+    0.5240579710144927,
+    0.5918478260869565
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "a31b3a485ac1da63c2beea28c19c1cb210c8d807dc1ffd2f494ea6aaeb99c52e",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 2.306,
+  "per_item_rows": 2400,
+  "per_item_sha256": "a2407ff7b1cf974388762a6f1db8c3bd6e885fd8c0e5c8916592079875248f55",
+  "point": {
+   "accuracy": 0.2683333333333333,
+   "debiased_accuracy": 0.26416666666666666,
+   "ece": 0.14995002005218308,
+   "family_acc_bal": 0.2775,
+   "family_acc_canonical": 0.33,
+   "family_acc_rand": 0.265,
+   "family_acc_reverse": 0.27,
+   "family_acc_rot": 0.2425,
+   "gold_rank": 2.2745833333333336,
+   "modal_agreement": 0.5920833333333334,
+   "n_items": 100.0,
+   "primacy_gap": -0.21619131381664364,
+   "slot_tv": 0.11916666666666667,
+   "top1_flip": 0.5588405797101449
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 234.802
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0988bbf1bbea5e45e977e16e299b7352b2fbd2889fa47b20f8bcfc1175934e1b",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.24791666666666667,
+    "debiased_accuracy": 0.23625,
+    "ece": 0.10710058910852777,
+    "family_acc_bal": 0.245,
+    "family_acc_canonical": 0.36,
+    "family_acc_rand": 0.24599999999999994,
+    "family_acc_reverse": 0.17,
+    "family_acc_rot": 0.25,
+    "gold_rank": 2.0045833333333336,
+    "modal_agreement": 0.44416666666666665,
+    "n_items": 100.0,
+    "primacy_gap": -0.24542019971330695,
+    "slot_tv": 0.21166666666666667,
+    "top1_flip": 0.6949275362318841
+   }
+  },
+  "cell": "s43/list_score_chain/k8",
+  "ci95": {
+   "accuracy": [
+    0.22291666666666668,
+    0.28125
+   ],
+   "top1_flip": [
+    0.6797101449275362,
+    0.7096014492753624
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "58cdfcb4758ec1ad5be20a4c93815b951a13d53cda7108ca204789a3ccf4da6d",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.554,
+  "per_item_rows": 2400,
+  "per_item_sha256": "e1e369fcbb68e0b8631f574d811fdfa75f555d751237f3bb15b38731f6053a3a",
+  "point": {
+   "accuracy": 0.24791666666666667,
+   "debiased_accuracy": 0.23625,
+   "ece": 0.10710058910852777,
+   "family_acc_bal": 0.245,
+   "family_acc_canonical": 0.36,
+   "family_acc_rand": 0.24599999999999994,
+   "family_acc_reverse": 0.17,
+   "family_acc_rot": 0.25,
+   "gold_rank": 2.0045833333333336,
+   "modal_agreement": 0.44416666666666665,
+   "n_items": 100.0,
+   "primacy_gap": -0.24542019971330695,
+   "slot_tv": 0.21166666666666667,
+   "top1_flip": 0.6949275362318841
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 91.681
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0988bbf1bbea5e45e977e16e299b7352b2fbd2889fa47b20f8bcfc1175934e1b",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2370833333333333,
+    "debiased_accuracy": 0.23875,
+    "ece": 0.15355565476143002,
+    "family_acc_bal": 0.25,
+    "family_acc_canonical": 0.22,
+    "family_acc_rand": 0.22699999999999992,
+    "family_acc_reverse": 0.19,
+    "family_acc_rot": 0.2525,
+    "gold_rank": 2.3172916666666667,
+    "modal_agreement": 0.48083333333333333,
+    "n_items": 100.0,
+    "primacy_gap": -0.2535650623885918,
+    "slot_tv": 0.14833333333333334,
+    "top1_flip": 0.6609782608695651
+   }
+  },
+  "cell": "s43/list_score_chain/k32",
+  "ci95": {
+   "accuracy": [
+    0.20666666666666667,
+    0.2725
+   ],
+   "top1_flip": [
+    0.6493115942028986,
+    0.6744565217391305
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "808a5d4c48cd049ef452a4c16aae28560fbeac70a99145fe7bafc100f8a5b63b",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.616,
+  "per_item_rows": 2400,
+  "per_item_sha256": "ba6ca0dbdb17e1644a48d1320f1ed533a031aba23e19559b9b4afc47aff6bc18",
+  "point": {
+   "accuracy": 0.2370833333333333,
+   "debiased_accuracy": 0.23875,
+   "ece": 0.15355565476143002,
+   "family_acc_bal": 0.25,
+   "family_acc_canonical": 0.22,
+   "family_acc_rand": 0.22699999999999992,
+   "family_acc_reverse": 0.19,
+   "family_acc_rot": 0.2525,
+   "gold_rank": 2.3172916666666667,
+   "modal_agreement": 0.48083333333333333,
+   "n_items": 100.0,
+   "primacy_gap": -0.2535650623885918,
+   "slot_tv": 0.14833333333333334,
+   "top1_flip": 0.6609782608695651
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 136.942
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0988bbf1bbea5e45e977e16e299b7352b2fbd2889fa47b20f8bcfc1175934e1b",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2175,
+    "debiased_accuracy": 0.21875,
+    "ece": 0.15225760732676977,
+    "family_acc_bal": 0.2325,
+    "family_acc_canonical": 0.21,
+    "family_acc_rand": 0.20999999999999988,
+    "family_acc_reverse": 0.25,
+    "family_acc_rot": 0.2,
+    "gold_rank": 2.4689583333333336,
+    "modal_agreement": 0.4475,
+    "n_items": 100.0,
+    "primacy_gap": -0.2304635761589404,
+    "slot_tv": 0.13083333333333333,
+    "top1_flip": 0.6981159420289855
+   }
+  },
+  "cell": "s43/list_score_chain/k64",
+  "ci95": {
+   "accuracy": [
+    0.19041666666666668,
+    0.24041666666666667
+   ],
+   "top1_flip": [
+    0.6860507246376811,
+    0.7095652173913044
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "fbe00db2fac9f4fd81b9e2954ee0df249e7f7b369041e6686282f9bdaed2e0e3",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.7,
+  "per_item_rows": 2400,
+  "per_item_sha256": "3d91a05efaa5d3d4fc144f6fcff79650b48d7473b339255e91e948a4e3b00f5f",
+  "point": {
+   "accuracy": 0.2175,
+   "debiased_accuracy": 0.21875,
+   "ece": 0.15225760732676977,
+   "family_acc_bal": 0.2325,
+   "family_acc_canonical": 0.21,
+   "family_acc_rand": 0.20999999999999988,
+   "family_acc_reverse": 0.25,
+   "family_acc_rot": 0.2,
+   "gold_rank": 2.4689583333333336,
+   "modal_agreement": 0.4475,
+   "n_items": 100.0,
+   "primacy_gap": -0.2304635761589404,
+   "slot_tv": 0.13083333333333333,
+   "top1_flip": 0.6981159420289855
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 111.303
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0988bbf1bbea5e45e977e16e299b7352b2fbd2889fa47b20f8bcfc1175934e1b",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.21291666666666667,
+    "debiased_accuracy": 0.21458333333333332,
+    "ece": 0.14509526316737523,
+    "family_acc_bal": 0.175,
+    "family_acc_canonical": 0.17,
+    "family_acc_rand": 0.23300000000000004,
+    "family_acc_reverse": 0.2,
+    "family_acc_rot": 0.2525,
+    "gold_rank": 3.92,
+    "modal_agreement": 0.43125,
+    "n_items": 100.0,
+    "primacy_gap": -0.2163378983959459,
+    "slot_tv": 0.2579166666666667,
+    "top1_flip": 0.7214855072463768
+   }
+  },
+  "cell": "s43/list_score_chain/k128",
+  "ci95": {
+   "accuracy": [
+    0.18416666666666667,
+    0.2366666666666667
+   ],
+   "top1_flip": [
+    0.7085144927536231,
+    0.7323913043478261
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "72d4970bd25bf3e306a021ef8b9cca6f3dcbd717c12ad700904c17a1441c9999",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.872,
+  "per_item_rows": 2400,
+  "per_item_sha256": "39a23aef744aab7d960b2ebdb64816ecc4bbeb05a0bf4dd8fd1855a421fbffb9",
+  "point": {
+   "accuracy": 0.21291666666666667,
+   "debiased_accuracy": 0.21458333333333332,
+   "ece": 0.14509526316737523,
+   "family_acc_bal": 0.175,
+   "family_acc_canonical": 0.17,
+   "family_acc_rand": 0.23300000000000004,
+   "family_acc_reverse": 0.2,
+   "family_acc_rot": 0.2525,
+   "gold_rank": 3.92,
+   "modal_agreement": 0.43125,
+   "n_items": 100.0,
+   "primacy_gap": -0.2163378983959459,
+   "slot_tv": 0.2579166666666667,
+   "top1_flip": 0.7214855072463768
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 112.349
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "0988bbf1bbea5e45e977e16e299b7352b2fbd2889fa47b20f8bcfc1175934e1b",
+  "arm": "list_score_chain",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.1975,
+    "debiased_accuracy": 0.2020833333333333,
+    "ece": 0.07766611986213323,
+    "family_acc_bal": 0.17875,
+    "family_acc_canonical": 0.06,
+    "family_acc_rand": 0.22599999999999998,
+    "family_acc_reverse": 0.13,
+    "family_acc_rot": 0.215,
+    "gold_rank": 7.7775,
+    "modal_agreement": 0.40125,
+    "n_items": 100.0,
+    "primacy_gap": -0.20844327176781002,
+    "slot_tv": 0.22583333333333333,
+    "top1_flip": 0.7631159420289855
+   }
+  },
+  "cell": "s43/list_score_chain/k256",
+  "ci95": {
+   "accuracy": [
+    0.17125,
+    0.22416666666666668
+   ],
+   "top1_flip": [
+    0.7484420289855072,
+    0.7765942028985507
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "5cb3015be20a17865813c746f5ad7527954661fba90d44ba08b32d8b5477239f",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 2.203,
+  "per_item_rows": 2400,
+  "per_item_sha256": "2d73b643b2966d828413d83f225a7b1b13c3658e876eafca0a7f5dabccaae9dc",
+  "point": {
+   "accuracy": 0.1975,
+   "debiased_accuracy": 0.2020833333333333,
+   "ece": 0.07766611986213323,
+   "family_acc_bal": 0.17875,
+   "family_acc_canonical": 0.06,
+   "family_acc_rand": 0.22599999999999998,
+   "family_acc_reverse": 0.13,
+   "family_acc_rot": 0.215,
+   "gold_rank": 7.7775,
+   "modal_agreement": 0.40125,
+   "n_items": 100.0,
+   "primacy_gap": -0.20844327176781002,
+   "slot_tv": 0.22583333333333333,
+   "top1_flip": 0.7631159420289855
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 270.612
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "e8845f51ea78b452d448ed7d09c23d68ba98cc227cb8917b212b3737b0c1ba22",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.21,
+    "debiased_accuracy": 0.21583333333333332,
+    "ece": 0.2075617422268493,
+    "family_acc_bal": 0.205,
+    "family_acc_canonical": 0.27,
+    "family_acc_rand": 0.21,
+    "family_acc_reverse": 0.21,
+    "family_acc_rot": 0.205,
+    "gold_rank": 1.6039583333333334,
+    "modal_agreement": 0.8904166666666667,
+    "n_items": 100.0,
+    "primacy_gap": 0.00233241818314342,
+    "slot_tv": 0.034583333333333334,
+    "top1_flip": 0.16105072463768116
+   }
+  },
+  "cell": "s43/list_score_cand_tree/k8",
+  "ci95": {
+   "accuracy": [
+    0.14166666666666666,
+    0.2775
+   ],
+   "top1_flip": [
+    0.11931159420289855,
+    0.2131159420289855
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "bc7310d588f0fb00736b3333f048fc0b47b683497f2171798ef504d076d88fc7",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "8",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.556,
+  "per_item_rows": 2400,
+  "per_item_sha256": "da61789f074adf4e298b918136be7bb880dc99f21b660891a415ab6f264f13cc",
+  "point": {
+   "accuracy": 0.21,
+   "debiased_accuracy": 0.21583333333333332,
+   "ece": 0.2075617422268493,
+   "family_acc_bal": 0.205,
+   "family_acc_canonical": 0.27,
+   "family_acc_rand": 0.21,
+   "family_acc_reverse": 0.21,
+   "family_acc_rot": 0.205,
+   "gold_rank": 1.6039583333333334,
+   "modal_agreement": 0.8904166666666667,
+   "n_items": 100.0,
+   "primacy_gap": 0.00233241818314342,
+   "slot_tv": 0.034583333333333334,
+   "top1_flip": 0.16105072463768116
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 111.782
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "e8845f51ea78b452d448ed7d09c23d68ba98cc227cb8917b212b3737b0c1ba22",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.2008333333333333,
+    "debiased_accuracy": 0.2070833333333333,
+    "ece": 0.22156195318213748,
+    "family_acc_bal": 0.19875,
+    "family_acc_canonical": 0.19,
+    "family_acc_rand": 0.201,
+    "family_acc_reverse": 0.19,
+    "family_acc_rot": 0.21,
+    "gold_rank": 1.623125,
+    "modal_agreement": 0.8879166666666667,
+    "n_items": 100.0,
+    "primacy_gap": -0.02968600027423557,
+    "slot_tv": 0.05416666666666667,
+    "top1_flip": 0.158731884057971
+   }
+  },
+  "cell": "s43/list_score_cand_tree/k32",
+  "ci95": {
+   "accuracy": [
+    0.13458333333333333,
+    0.2779166666666667
+   ],
+   "top1_flip": [
+    0.11177536231884058,
+    0.20652173913043476
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "b0b784179d74ec8c6e0d9c27afdb47f3aee7e750d4fa37342e2e65a2dc098857",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "32",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.616,
+  "per_item_rows": 2400,
+  "per_item_sha256": "006096c1bf89089e5bd7f3e736b541318b73e57f307e81f630c7af5c1fd2c22c",
+  "point": {
+   "accuracy": 0.2008333333333333,
+   "debiased_accuracy": 0.2070833333333333,
+   "ece": 0.22156195318213748,
+   "family_acc_bal": 0.19875,
+   "family_acc_canonical": 0.19,
+   "family_acc_rand": 0.201,
+   "family_acc_reverse": 0.19,
+   "family_acc_rot": 0.21,
+   "gold_rank": 1.623125,
+   "modal_agreement": 0.8879166666666667,
+   "n_items": 100.0,
+   "primacy_gap": -0.02968600027423557,
+   "slot_tv": 0.05416666666666667,
+   "top1_flip": 0.158731884057971
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 191.412
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "e8845f51ea78b452d448ed7d09c23d68ba98cc227cb8917b212b3737b0c1ba22",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.22875,
+    "debiased_accuracy": 0.2316666666666667,
+    "ece": 0.15307685726864473,
+    "family_acc_bal": 0.23625,
+    "family_acc_canonical": 0.23,
+    "family_acc_rand": 0.23100000000000004,
+    "family_acc_reverse": 0.2,
+    "family_acc_rot": 0.215,
+    "gold_rank": 1.6077083333333335,
+    "modal_agreement": 0.8720833333333333,
+    "n_items": 100.0,
+    "primacy_gap": 0.000932057885700277,
+    "slot_tv": 0.04708333333333333,
+    "top1_flip": 0.1810144927536232
+   }
+  },
+  "cell": "s43/list_score_cand_tree/k64",
+  "ci95": {
+   "accuracy": [
+    0.15625,
+    0.3070833333333333
+   ],
+   "top1_flip": [
+    0.1369927536231884,
+    0.23181159420289854
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "432000ed4b07f20d6fe320dc82adbb2a2d9dce2bd63b35ff8cd7f517c7e31e07",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "64",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.711,
+  "per_item_rows": 2400,
+  "per_item_sha256": "f333c72cf0d9e6a0a2ab5864f58d8984c8665ee540054881bec710a8d6736244",
+  "point": {
+   "accuracy": 0.22875,
+   "debiased_accuracy": 0.2316666666666667,
+   "ece": 0.15307685726864473,
+   "family_acc_bal": 0.23625,
+   "family_acc_canonical": 0.23,
+   "family_acc_rand": 0.23100000000000004,
+   "family_acc_reverse": 0.2,
+   "family_acc_rot": 0.215,
+   "gold_rank": 1.6077083333333335,
+   "modal_agreement": 0.8720833333333333,
+   "n_items": 100.0,
+   "primacy_gap": 0.000932057885700277,
+   "slot_tv": 0.04708333333333333,
+   "top1_flip": 0.1810144927536232
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 210.682
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "e8845f51ea78b452d448ed7d09c23d68ba98cc227cb8917b212b3737b0c1ba22",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.24625,
+    "debiased_accuracy": 0.24458333333333332,
+    "ece": 0.13683896438965548,
+    "family_acc_bal": 0.2475,
+    "family_acc_canonical": 0.2,
+    "family_acc_rand": 0.258,
+    "family_acc_reverse": 0.2,
+    "family_acc_rot": 0.2375,
+    "gold_rank": 1.501875,
+    "modal_agreement": 0.84125,
+    "n_items": 100.0,
+    "primacy_gap": 0.05840348452485655,
+    "slot_tv": 0.06166666666666667,
+    "top1_flip": 0.2280072463768116
+   }
+  },
+  "cell": "s43/list_score_cand_tree/k128",
+  "ci95": {
+   "accuracy": [
+    0.17666666666666667,
+    0.30875
+   ],
+   "top1_flip": [
+    0.1775,
+    0.2756521739130435
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "df465c06987905cae23a0fd31bea7f1a8a36abaab9513ab837205e6b962265e7",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "128",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 1.878,
+  "per_item_rows": 2400,
+  "per_item_sha256": "22c20c1dd8329a77eef95bac1a08379c7ab4f20c611974bbd1224ac2150ade44",
+  "point": {
+   "accuracy": 0.24625,
+   "debiased_accuracy": 0.24458333333333332,
+   "ece": 0.13683896438965548,
+   "family_acc_bal": 0.2475,
+   "family_acc_canonical": 0.2,
+   "family_acc_rand": 0.258,
+   "family_acc_reverse": 0.2,
+   "family_acc_rot": 0.2375,
+   "gold_rank": 1.501875,
+   "modal_agreement": 0.84125,
+   "n_items": 100.0,
+   "primacy_gap": 0.05840348452485655,
+   "slot_tv": 0.06166666666666667,
+   "top1_flip": 0.2280072463768116
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 413.239
+ },
+ {
+  "adapter_name": "adapter.pt",
+  "adapter_sha256": "e8845f51ea78b452d448ed7d09c23d68ba98cc227cb8917b212b3737b0c1ba22",
+  "arm": "list_score_cand_tree",
+  "by_tier": {
+   "clean": {
+    "accuracy": 0.27375,
+    "debiased_accuracy": 0.26125,
+    "ece": 0.0837451125802489,
+    "family_acc_bal": 0.275,
+    "family_acc_canonical": 0.27,
+    "family_acc_rand": 0.265,
+    "family_acc_reverse": 0.28,
+    "family_acc_rot": 0.2925,
+    "gold_rank": 1.6402083333333335,
+    "modal_agreement": 0.81625,
+    "n_items": 100.0,
+    "primacy_gap": 0.012627214474180137,
+    "slot_tv": 0.06125,
+    "top1_flip": 0.25807971014492753
+   }
+  },
+  "cell": "s43/list_score_cand_tree/k256",
+  "ci95": {
+   "accuracy": [
+    0.2,
+    0.34958333333333336
+   ],
+   "top1_flip": [
+    0.21365942028985507,
+    0.3047826086956522
+   ]
+  },
+  "code_commit": "97dd61b",
+  "config_sha256": "016f6276d051b4c3cad06481e6af75b2cd3aa731d4e6745d6df89215339eeb44",
+  "data_kind": "items_file",
+  "distractors": "random",
+  "exploratory": false,
+  "head": "retained",
+  "k": "256",
+  "long_factor": 1,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "model_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "n_items": 100,
+  "n_random": 10,
+  "peak_vram_gib": 2.256,
+  "per_item_rows": 2400,
+  "per_item_sha256": "ac16cfaa77988076d910ba3280186d2176af897c6539f00af40b49d07c52edad",
+  "point": {
+   "accuracy": 0.27375,
+   "debiased_accuracy": 0.26125,
+   "ece": 0.0837451125802489,
+   "family_acc_bal": 0.275,
+   "family_acc_canonical": 0.27,
+   "family_acc_rand": 0.265,
+   "family_acc_reverse": 0.28,
+   "family_acc_rot": 0.2925,
+   "gold_rank": 1.6402083333333335,
+   "modal_agreement": 0.81625,
+   "n_items": 100.0,
+   "primacy_gap": 0.012627214474180137,
+   "slot_tv": 0.06125,
+   "top1_flip": 0.25807971014492753
+  },
+  "probe_seed": 0,
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "set": "choice",
+  "status": "ok",
+  "wall_s": 1589.362
+ }
+]
