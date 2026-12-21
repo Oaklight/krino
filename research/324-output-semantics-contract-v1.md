@@ -1,7 +1,7 @@
 # 324: Output-semantics contract v1.0 (NOUL, CHOICE, SCORE)
 
 Contract id: `krino.output_semantics/1.0`. Date: 2026-12-21.
-Status: authoritative contract for RQ1/RQ2/RQ3 evaluation and post-SFT calibration; supersedes the metric definitions used by the exploratory pilot in `research/323` and its summary script. Implementation of record: `model/evaluation/output_semantics.py`; post-calibration driver: `model/scripts/rq2_post_calibration.py` (see note 325 for the gap audit and the adapted full-study prereg).
+Status: authoritative contract for RQ1/RQ2/RQ3 evaluation and post-SFT calibration; supersedes the metric definitions used by the exploratory pilot in `research/323` and its summary script. Implementation of record: `model/evaluation/output_semantics.py` at commit `c8c2253` (branch `experiment/position-bias-hard-gates`); post-calibration driver: `model/scripts/rq2_post_calibration.py` (same commit); companion checks (order invariance, choice candidate-subset invariance, risk-coverage, ordinal reliability): `model/scripts/contract_checks.py`. See note 325 for the gap audit and the adapted full-study prereg.
 
 ## 1. Precedence and scope
 

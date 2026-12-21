@@ -1,6 +1,6 @@
 # 325: Output-semantics gap audit (pilot `33eb1bb`) and adapted full-study prereg
 
-Status: audit `已完成`. Independent contract metrics for the 6 pilot arms `已完成` (`results/contract_audit/rq2_contract_audit_s42.json`). Contract module and post-calibration driver in the architecture worktree `进行中` (uncommitted at audit time; defects listed in Section 5). Full study `未开始`: do not launch until Section 6 gates close. Pilot `research/323` and `results/rq2_learning_pilot_s42.json` remain `exploratory` with legacy metrics; they are not relabelled.
+Status: audit `已完成`. Independent contract metrics for the 6 pilot arms `已完成` (`results/contract_audit/rq2_contract_audit_s42.json`). Canonical contract module, post-calibration driver, study evaluator patch and semantics audit `已完成` and committed as `c8c2253` on branch `experiment/position-bias-hard-gates` (review findings 1-4 fixed; finding 5 stays a launch gate; remaining pre-launch gaps in Section 5/6.7). Companion checks (`model/scripts/contract_checks.py`, tests `tests/test_contract_checks.py`) `已完成` in this worktree. Full study `未开始`: do not launch until Section 6 gates close. Pilot `research/323` and `results/rq2_learning_pilot_s42.json` remain `exploratory` with legacy metrics; they are not relabelled.
 
 Contract: `research/324-output-semantics-contract-v1.md` (`krino.output_semantics/1.0`). This audit covers the joint RQ2 × RQ3 × RQ1 learning-strategy pilot: commit `842e419` (prereg), `33eb1bb` (pilot results), `7851a60`, `9a997c3`, `943bc6c`/`42867ef` (summary script). Plan inputs: gold-plan train `cbc3dbda...` and plan-indep val `86dae18a...`.
 
@@ -13,7 +13,7 @@ Contract: `research/324-output-semantics-contract-v1.md` (`krino.output_semantic
    - **No required post-SFT calibration stage**: no separate leakage-free calibration split, no temperature/vector/ordinal comparison, no calibrated NLL/Brier/ECE/RPS/MAE. `rq2_learning_summary.py` (`42867ef:29-57, 205-206, 222-228, 279-284`) propagates index-based score RPS into H-LS4/H-LS5 contrasts and uses mixed `all.ece`.
    - **No cross-K/candidate-set invariance and no abstention risk-coverage** anywhere in the pilot.
    - **Eval-sample contamination**: the 600-item pilot slice contains one train near-duplicate (`corpus:synthetic-financial_analysis-0054-cf-choice-0`, state token-5gram Jaccard 0.8696 to `tabfact-train-28433`) and one row with duplicate option texts (`corpus:apigen-next-00183`); the full 2999-row val split has two near-duplicate pairs. V2 remains quarantined.
-2. **The contract adaptation in the architecture worktree fixes the per-task semantics and removes the mixed `all` block** (module `model/evaluation/output_semantics.py`; `evaluate_predictions` returns `per_task` only). Our independent implementation agrees with it on score RPS/MAE and noul NLL for all 6 arms; choice differs only because we exclude the duplicate-option row. Remaining defects and missing stages are listed in Section 5.
+2. **The contract adaptation is committed as `c8c2253` (branch `experiment/position-bias-hard-gates`) and fixes the per-task semantics and removes the mixed `all` block** (module `model/evaluation/output_semantics.py`; `evaluate_predictions` returns `per_task` only). Our independent implementation agrees with it on score RPS/MAE and noul NLL for all 6 arms; choice differs only because we exclude the duplicate-option row. Remaining gaps before the full study are listed in Section 5 and Section 6.7.
 3. **My own earlier RQ2 V2 probe K-sweep also needs a semantics caveat**: for V2 exploratory rows the probe grew noul (natural K=2) and score (natural K=3-6) rows with random distractor texts at K=32-256. Those cells are distractor position-bias probes, not task-conditional scaling. Cross-K claims are choice-only; noul/score are valid only at natural K with order permutations. Notes 320/322 remain exploratory; no stored number is relabelled.
 4. **No full-study run is launched.**
 
@@ -90,7 +90,7 @@ Risk-coverage here uses raw top-1 confidence and 0/1 or |E[L]-gold| loss; it is 
 
 ### 3.4 Independent verification of the adapted module
 
-Our `model/scripts/rq2_contract_audit.py` with its independent NumPy reference `model/scripts/output_semantics_reference.py` (not the module under audit) was compared with `model/evaluation/output_semantics.py` (uncommitted architecture-worktree module) on the same predictions: score RPS, expected-level MAE and noul NLL agree to `<1e-9` for all 6 arms; choice metrics agree once the duplicate-option row is excluded. This is a code-level cross-check, not a statistical claim.
+Our `model/scripts/rq2_contract_audit.py` with its independent NumPy reference `model/scripts/output_semantics_reference.py` (not the module under audit) was compared with `model/evaluation/output_semantics.py` at commit `c8c2253` on the same predictions: score RPS, expected-level MAE and noul NLL agree to `<1e-9` for all 6 arms; choice metrics agree once the duplicate-option row is excluded (our n=288 vs the module's n=289; excluding both flagged rows gives n=598, choice 287, and marker_frozen choice NLL 1.6279 vs 1.6318 including the duplicate row, per `results/rq2_learning_pilot_s42_contract_audit_excl_flagged.json` in the architecture branch). This is a code-level cross-check, not a statistical claim.
 
 ## 4. Audit of my RQ2 probe lane against the same contract
 
@@ -100,20 +100,20 @@ Our `model/scripts/rq2_contract_audit.py` with its independent NumPy reference `
 - The `knatural` cells (100 items, natural K per row) are the valid noul/score cells.
 No stored result is changed; notes 320/322 and this caveat apply together. The same caveat applies to the study-pilot `rq2_head_probe` K cells (mixed rows at K=8-256).
 
-## 5. Review of the adapted implementation (uncommitted architecture-worktree files at audit time)
+## 5. Review of the adapted implementation (committed as `c8c2253`)
 
-Valid fixes present:
-- `model/evaluation/output_semantics.py`: parses `Level N` per option, maps logits to ordinal levels, computes RPS/expected-level MAE on levels, per-task NLL/Brier/ECE/reliability, no `all` block; calibrators temperature (all), binary affine (noul), vector choice, ordinal cumulative-link (score); `evaluate_predictions` returns `per_task` only.
+Valid fixes present in `c8c2253`:
+- `model/evaluation/output_semantics.py`: parses `Level N` per option, maps logits to ordinal levels, computes RPS/expected-level MAE on levels, per-task NLL/Brier/ECE/reliability, no `all` block; calibrators temperature (all), binary affine (noul), ordinal cumulative-link (score); adds `order_tv_mean`, `order_expected_level_shift_mean`, and `ece_level_by_level_count` with `ece_level_scope` caveat; `evaluate_predictions` returns `per_task` only.
 - `model/scripts/rq2_learning_study.py`: eval records carry `levels` for score; `summarize` emits `contract_version`, `per_task` and a non-scored `mixed_diagnostic` note.
-- `model/scripts/rq2_semantics_audit.py`: reports plan permutation counts, noul polarity disagreements, and legacy vs contract per-arm values.
-- `model/scripts/rq2_post_calibration.py`: refuses overlapping calibration/test ids.
+- `model/scripts/rq2_semantics_audit.py`: reports plan permutation counts, noul polarity disagreements, masked `answerable:false` count, duplicate-option-text ids, `--exclude-ids` sensitivity, and legacy vs contract per-arm values.
+- `model/scripts/rq2_post_calibration.py`: refuses overlapping calibration/test ids; choice calibration uses temperature only; noul affine uses `apply_noul_vector_affine`.
 
-Findings to fix before commit/use:
-1. **Noul `vector_affine` in `rq2_post_calibration.py` doubles the margin.** It fits `p = sigmoid(a*m + b)` on `m = z_yes - z_no`, then applies logits `[-(a*m+b), +(a*m+b)]`; softmax gives `p_yes = sigmoid(2*(a*m+b))`. Apply `[0, a*m+b]` (or halve the scaled margin). A test should assert the post-cal `p_yes` equals `sigmoid(a*m+b)`.
-2. **Choice vector scaling is not a justified contract calibrator.** `fit_vector_choice` scales option `j` by natural-order index; candidate identities change across items, so parameters are not identifiable and not permutation-equivariant (a reordering of the natural option list changes the model). Use temperature as the choice calibrator; if vector is kept as an exploratory baseline, label it so and take `max_k` over `cal U test` (test k > cal kmax would index out of range).
-3. **Score `ece_level` pools level probabilities across rubric scales and rubrics.** In the 600-item slice 122/133 score items are L=5, 36 synthetic rubric sets + 1 yelp set; report per level count and add threshold-averaged or expected-level reliability so the pooled number is not read as a single scale.
-4. **Missing contract-required outputs**: abstention risk-coverage; order-invariance TV and `|ΔE[L]|`/`|Δp_yes|`; choice candidate-set/cross-K invariance; per-scale score breakdown; explicit masked-row count in summaries; duplicate-option-text exclusion/flag (the pilot's choice n=289 includes `apigen-next-00183`; excluding gives n=288 and marker_frozen choice NLL 1.628 vs 1.632).
-5. **Calibration split does not exist for the pilot.** `rq2_post_calibration.py` refuses overlap, so it cannot be run on the pilot's single eval slice; the V2 quarantine also blocks using V2 rows as a leakage-free calibration split. Post-calibration is machinery only until a clean split exists; no pilot calibration numbers are claimable.
+Findings from the audit and their status at `c8c2253`:
+1. **[fixed in `c8c2253`] Noul `vector_affine` doubled the margin.** The pre-commit version fit `p = sigmoid(a*m + b)` on `m = z_yes - z_no` and applied `[-(a*m+b), +(a*m+b)]`, giving `sigmoid(2*(a*m+b))`. Now `apply_noul_vector_affine` returns logits whose softmax has `p_yes = sigmoid(a*m+b)`, with a regression test.
+2. **[fixed in `c8c2253`] Choice vector scaling was not a justified contract calibrator.** Choice calibration now rejects per-option-index vector scaling (`calibrate_and_evaluate` uses temperature only; `fit_vector_choice` remains as a labelled exploratory helper). Choice temperature is the justified set-equivariant calibrator.
+3. **[fixed in `c8c2253`] Score `ece_level` pooled rubric scales.** `ece_level_by_level_count` reports keys `3`, `4`, `5`, and `ece_level_scope` states the pooled value is not comparable across scales. The threshold-averaged and expected-level reliability forms are implemented in `model/scripts/contract_checks.py` (this worktree) for the full-study report.
+4. **[partly fixed in `c8c2253`] Sample hygiene and missing outputs.** Masked `answerable:false` count, duplicate option-text ids and `--exclude-ids` sensitivity are now reported; excluding both flagged ids (`apigen-next-00183` and the train near-duplicate `...0054-cf-choice-0`) gives n=598 (choice 287, noul 178, score 133) and marker_frozen choice NLL 1.6279 vs 1.6318. Order-invariance TV and score expected-level shift are added. Still missing before launch: abstention risk-coverage, choice candidate-set/cross-K invariance, carrying `texts`/masked counts into every study summary payload, and per-scale ordinal threshold-averaged/expected-level reliability in the study summary (helpers now in `model/scripts/contract_checks.py`).
+5. **[open launch gate] Calibration split does not exist for the pilot.** `rq2_post_calibration.py` refuses overlapping calibration/test ids and was not run on the pilot (one eval slice); the V2 quarantine also blocks using V2 rows as a leakage-free calibration split. Post-calibration is machinery only until a clean separate split exists; no pilot calibration numbers are claimable.
 
 ## 6. Adapted full-study prereg (draft; to be committed before launch)
 
@@ -155,7 +155,10 @@ Design of record stays the 6-arm factorial of `research/323` (readout {marker_ca
 Pre-registered decision rules follow `research/323` style; pilot hypotheses H-LS1-H-LS3 on accuracy/primacy are retained with contract per-task accuracy and position diagnostics.
 
 ### 6.7 Implementation changes required before launch
-1. Fix findings 1-4 of Section 5 in the architecture-worktree module/driver; add tests for binary-affine application, calibrator permutation invariance, per-scale score breakdown, duplicate-option exclusion, masked count, risk-coverage, order/candidate-set invariance; run pytest.
-2. Extend study `evaluate_items`/predictions schema to include `texts` or `texts_sha`, `levels`, `display_to_natural`, split/leakage meta; add calibration split loader and fit/apply stage; save per-item calibrated probabilities and params under a new directory; keep pilot (`33eb1bb`) untouched and labelled legacy/exploratory.
+Completed in `c8c2253`: task-semantic module and per-task metrics; noul affine application fix; choice temperature-only calibration; per-scale `ece_level_by_level_count`; order TV/expected-level shift; masked count, duplicate ids, `--exclude-ids`; calibrated levels emitted.
+Completed in this worktree: `model/scripts/contract_checks.py` with tests for order invariance, choice candidate-subset invariance, risk-coverage/AURC, and score ordinal threshold/expected-level reliability.
+Still required before launch:
+1. Wire `contract_checks` helpers into the full-study evaluator/report: order-invariance fields, choice cross-K/candidate-set invariance, per-task abstention risk-coverage (thresholds fit on the calibration split), and per-scale ordinal threshold-averaged/expected-level reliability; extend study summary payloads with `texts`/texts sha, masked count and excluded-id lists.
+2. Add the separate leakage-free calibration split loader and fit/apply stage (disjoint from train and eval; V2 rows cannot serve); save per-item calibrated probabilities and params sha under a new directory; keep pilot (`33eb1bb`/`c8c2253` audit) untouched and labelled legacy/exploratory.
 3. Add the leakage audit of cal/eval/train splits and the duplicate/near-duplicate exclusion list; record resulting counts in the prereg artifact.
-4. Commit contract (324), gap audit (325), adapted prereg, code and tests before any full-study GPU launch; log GPU ledger entries and artifact shas per repo rules.
+4. Commit the remaining code and tests, run pytest, and commit this adapted prereg alongside the module before any full-study GPU launch; log GPU ledger entries and artifact shas per repo rules.
