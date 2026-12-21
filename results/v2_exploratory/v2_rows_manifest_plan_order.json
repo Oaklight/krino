@@ -1,0 +1,23 @@
+{
+ "by_type": {
+  "choice": 1426,
+  "noul": 872,
+  "score": 701
+ },
+ "construction": "build_rows(plan, noul_gold='role'); plan option order; round-robin across q_type",
+ "exploratory": true,
+ "leakage_gate": "UNVERIFIED_EXPLORATORY",
+ "n_rows": 2999,
+ "n_skipped": 1,
+ "note": "V2-derived internal exploratory rows in plan option order; not a held-out claim",
+ "plan_sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+ "rows_sha256": "a88428125cf40d86e97cfd7b387f85e6bd08ce711038131988e385de359c80b7",
+ "schema": "krino.position_bias.exploratory_rows/1",
+ "skipped": [
+  {
+   "id": "apigen-next-00183",
+   "reason": "duplicate option texts"
+  }
+ ],
+ "split": "val"
+}
