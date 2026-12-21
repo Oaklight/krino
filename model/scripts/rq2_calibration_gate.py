@@ -18,8 +18,10 @@ gate against every forbidden split (training, model-selection, evaluation/test):
 * hygiene: duplicate option texts inside the calibration split are flagged and
   excluded from fit-eligible ids (listed explicitly); malformed or empty items,
   degenerate candidate sets, duplicate ids, missing required tasks or too few
-  eligible items fail closed.  The near-duplicate threshold is bounded to
-  [0.8, 1.0]; provenance always requires manifest ``leakage_gate == "PASS"``
+  eligible items fail closed; duplicate option texts use lowercase/whitespace
+  normalisation.  The near-duplicate threshold is pinned to the contract 0.8
+  (any other value is refused, never allowed to weaken the check); provenance
+  always requires manifest ``leakage_gate == "PASS"``
   (``require_gate_pass=False`` is refused), ``required_tasks`` must cover all
   three contract tasks, forbidden roles must have distinct split and
   role/source/split-independent canonical content digests (train cannot serve
@@ -54,6 +56,7 @@ POLARITY_MARK = "\nQuestion: "
 OPTION_MARK = "\nDoes this option correctly answer the question?"
 CALIBRATION_SPLIT_LABELS = frozenset({"calibration", "calib", "cal"})
 ROLE_OPTION_TEXTS = frozenset({"no", "yes", "true", "false"})
+NEAR_DUP_THRESHOLD = 0.8
 VALID_Q_TYPES = ("noul", "choice", "score")
 QUARANTINED_SOURCE_SHAS = frozenset(
     {
@@ -88,6 +91,17 @@ def norm_state_sha(state: str) -> str:
 
 def canonical_id(rid: str) -> str:
     return rid.split(":", 1)[1] if ":" in rid else rid
+
+
+def normalized_option_texts(texts: Sequence[Any]) -> list[str]:
+    """Normalise option texts the same way as leakage option-overlap checks."""
+    return [norm_text(t) for t in texts]
+
+
+def has_duplicate_option_texts(texts: Sequence[Any]) -> bool:
+    """True when option texts repeat after case/whitespace normalisation."""
+    norm = normalized_option_texts(texts)
+    return len(set(norm)) != len(norm)
 
 
 def split_digest(items: Sequence[Mapping[str, Any]]) -> str:
@@ -780,23 +794,24 @@ def audit_calibration_split(
     report.  ``assert_gate_passed`` converts a refusal to an exception.
     """
     reasons: list[str] = []
-    # Policy knobs are validated; near-dup threshold can never be lowered below
-    # the contract 0.80 or raised above 1.0 to disable the check.
+    # The near-duplicate threshold is pinned to the contract value 0.80.
+    # Raising it (e.g. to 1.0) would disable leakage detection for pairs below
+    # the requested value, so any value other than 0.80 is refused and the
+    # audit still runs with the pinned threshold.
     try:
         requested_threshold = float(near_dup_threshold)
     except (TypeError, ValueError):
         requested_threshold = float("nan")
     threshold_valid = (
         math.isfinite(requested_threshold)
-        and 0.8 <= requested_threshold <= 1.0
+        and requested_threshold == NEAR_DUP_THRESHOLD
     )
     if not threshold_valid:
         reasons.append(
-            f"near_dup_threshold must be finite in [0.8, 1.0], got {near_dup_threshold!r}"
+            f"near_dup_threshold must equal the contract value "
+            f"{NEAR_DUP_THRESHOLD}, got {near_dup_threshold!r}"
         )
-    effective_threshold = (
-        requested_threshold if threshold_valid else 0.8
-    )
+    effective_threshold = NEAR_DUP_THRESHOLD
     if not isinstance(min_items_per_task, int) or isinstance(min_items_per_task, bool) or min_items_per_task < 1:
         reasons.append(
             f"min_items_per_task must be an int >= 1, got {min_items_per_task!r}"
@@ -838,7 +853,7 @@ def audit_calibration_split(
             reasons.append(f"calibration duplicate canonical id {cid!r}")
         seen_canon.add(cid)
         texts = item.get("texts") or []
-        if isinstance(texts, list) and len(set(texts)) != len(texts):
+        if isinstance(texts, list) and has_duplicate_option_texts(texts):
             duplicate_option_ids.append(rid)
     duplicate_option_ids = sorted(set(duplicate_option_ids))
     excluded = set(duplicate_option_ids)
@@ -980,7 +995,8 @@ def audit_calibration_split(
         "policy": {
             "near_dup_threshold": requested_threshold,
             "near_dup_threshold_effective": effective_threshold,
-            "near_dup_threshold_bounds": [0.8, 1.0],
+            "near_dup_threshold_required": NEAR_DUP_THRESHOLD,
+            "near_dup_threshold_bounds": [NEAR_DUP_THRESHOLD, NEAR_DUP_THRESHOLD],
             "calibration_split_labels": sorted(CALIBRATION_SPLIT_LABELS),
             "role_option_texts_exempt_from_option_overlap_failure": sorted(
                 ROLE_OPTION_TEXTS
@@ -989,7 +1005,8 @@ def audit_calibration_split(
             "required_forbidden_roles": ["train", "eval|test"],
             "required_tasks": list(required_tasks),
             "min_items_per_task": min_items_per_task,
-            "duplicate_option_texts": "flagged, excluded from fit-eligible ids, listed",
+            "duplicate_option_texts": "normalised (lowercase + whitespace collapse), flagged, excluded from fit-eligible ids, listed",
+            "duplicate_option_text_normalization": "lowercase + whitespace collapse (norm_text)",
             "manifest_requires_leakage_gate": "PASS",
             "role_source_split_independent_content_digest": True,
             "forbidden_cross_role_checks_required": True,
@@ -1057,6 +1074,10 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
         policy = {}
     if policy.get("manifest_requires_leakage_gate") != "PASS":
         reasons.append("gate policy does not require manifest leakage_gate PASS")
+    if policy.get("near_dup_threshold_effective") != NEAR_DUP_THRESHOLD:
+        reasons.append("gate policy near_dup_threshold_effective is not the pinned 0.8")
+    if policy.get("near_dup_threshold") != NEAR_DUP_THRESHOLD:
+        reasons.append("gate policy near_dup_threshold is not the pinned 0.8")
     required_tasks = list(policy.get("required_tasks") or [])
     if not required_tasks:
         reasons.append("gate policy has no required tasks")

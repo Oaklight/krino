@@ -85,7 +85,13 @@ def _pred(item, *, scores=None, scores_rev=None):
     }
 
 
-def _make_case(*, n_noul=16, n_choice=12, n_score3=15, n_score2=6):
+def _make_case(
+    *,
+    n_noul=16,
+    n_choice=12,
+    n_score3=pc.PREREG_MIN_SCORE_SCALE_ITEMS,
+    n_score2=pc.PREREG_MIN_SCORE_SCALE_ITEMS,
+):
     cal = []
     for i in range(n_noul):
         gold = 1 if i % 2 == 0 else 0
@@ -423,13 +429,22 @@ def test_apply_and_evaluate_never_call_fitting_functions(monkeypatch):
     assert art["artifact_sha256"] == pc._artifact_digest(art)
 
 
-def test_score_scale_below_minimum_not_fitted_and_unseen_scale_fails_closed():
+def test_score_scale_below_prereg_minimum_not_fitted_and_unseen_scale_fails_closed():
     case = _make_case(n_score2=4)
-    art = _fit(case, min_score_scale_items=5)
+    # lowering the prereg minimum below 200 fails closed
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case, min_score_scale_items=5)
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case, min_score_scale_items=199)
+    art = _fit(case)
     sid3, sid2 = _scale_id(case, 3), _scale_id(case, 2)
     assert set(art["tasks"]["score"]["by_level_count"]) == {sid3}
     assert art["tasks"]["score"]["not_fitted"][sid2]["n"] == 4
-    assert art["tasks"]["score"]["not_fitted"][sid2]["min_required"] == 5
+    assert (
+        art["tasks"]["score"]["not_fitted"][sid2]["min_required"]
+        == pc.PREREG_MIN_SCORE_SCALE_ITEMS
+    )
+    assert art["min_score_scale_items"] == pc.PREREG_MIN_SCORE_SCALE_ITEMS
     with pytest.raises(pc.CalibrationIsolationError):
         pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
 
@@ -623,7 +638,7 @@ def test_score_calibration_scale_separates_rubric_wordings_with_same_level_count
     case = _make_case()
     extra = []
     for rtag in ("agree", "freq"):
-        for i in range(2):
+        for i in range(pc.PREREG_MIN_SCORE_SCALE_ITEMS):
             it = _score_item(
                 f"cal-extra-{rtag}-{i}", "calibration", rtag, 3, gold=i % 3, rubric=rtag
             )

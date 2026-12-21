@@ -1,6 +1,6 @@
 # 327 — Calibration split provenance/leakage gate and fit/apply isolation (contract v1.0)
 
-Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 45 tests exit 0; contract-eval 9 tests exit 0; full local suite 2111 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
+Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 49 tests exit 0; contract-eval 9 tests exit 0; full local suite 2115 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
 
 ## 1. Question
 
@@ -19,7 +19,7 @@ The following plan sources were inspected on the data host. Paths are dataset-re
 
 Additional checks over the data directories found no file carrying `"split"/"internal_split": "calibration"|"calib"|"cal"` and no manifest with literal `"leakage_gate": "PASS"`. The V3 `ig` manifest itself states that `leakage_gate` stays `UNVERIFIED` until the gate report is embedded. V2 plans also remain quarantined by the prior leakage audit (V2 parent plan; near-duplicate and option-text findings below).
 
-The updated gate was run read-only against the closest existing candidate: calibration `plan_gold_only_teacher_rows` val (1500 items) versus train (same file, disjoint split) and eval `plan_indep` val (3000 items). Result: `REFUSED`, exit code 2, report digest `40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0`, stored sanitized in `results/calibration/gate_v2_refused.json` (file sha256 `838f6fbbe0f1c2c42ee15037045f9d005277be463cf45bcb1cb806434b7086d9`). Refusal reasons:
+The updated gate was run read-only against the closest existing candidate: calibration `plan_gold_only_teacher_rows` val (1500 items) versus train (same file, disjoint split) and eval `plan_indep` val (3000 items). Result: `REFUSED`, exit code 2, report digest `a7aa2004e1b013cfe7b8899b78834b5326bab381a293a361fe20523c0b3f90c3`, stored sanitized in `results/calibration/gate_v2_refused.json` (file sha256 `e953da1dfe1915b3ca9097ae9301a159bb246fe10450dc991245e91c76dbc06e`). Refusal reasons:
 
 - calibration source is a quarantined V2-derived plan (`cbc3dbda…`, leakage gate FAIL);
 - calibration manifest has no `leakage_gate` (got `None`, required `PASS`);
@@ -73,7 +73,7 @@ The previous ungated `calibrate_and_evaluate` entry point was removed.
 - `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit code 0 (`已验证`, CPU, torch-free).
 - `python3 -m pytest tests/ -q` → 2108 passed, 65 skipped, exit code 0 (`已验证`, local CPU; skips are environment/torch-gated existing tests).
 - Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit code 0 (`已验证`, CPU only; includes split-scoped masked counts).
-- Read-only gate CLI against `plan_gold_only_teacher_rows` val vs train/eval → `REFUSED`, exit code 2, report sealed `40e731f6…` (`已验证`, CPU ~34 s; output stored at `results/calibration/gate_v2_refused.json`).
+- Read-only gate CLI against `plan_gold_only_teacher_rows` val vs train/eval → `REFUSED`, exit code 2, report sealed `a7aa2004…` (`已验证`, CPU ~34 s; output stored at `results/calibration/gate_v2_refused.json`).
 - Fit/apply on clean synthetic splits → covered by the 14 isolation tests (`已验证`); no fit was run on any real split because none passes the gate (`阻塞`).
 
 ## 7. Prerequisites to unblock calibration
@@ -148,7 +148,7 @@ Verification:
 - `python3 -m pytest tests/ -q` → 2108 passed, 65 skipped, exit 0.
 - Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit 0.
 - Peer fixtures `test_review_0deba7b.py` + `test_review_b135471.py` run read-only with non-strict xfail reporting: R4, R2, R1, R4b and R7 residual strict xfails now XPASS; R3 and R5 remain XFAIL; all other 16 tests pass.
-- Read-only gate CLI on V2 candidate → `REFUSED`, exit 2, report sealed `40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0`, ~34 s; stored `results/calibration/gate_v2_refused.json` (file sha256 `838f6fbbe0f1c2c42ee15037045f9d005277be463cf45bcb1cb806434b7086d9`). New report includes canonical content digests and cross-role `eval|train` checks (2 near-duplicate pairs, 101 option-text overlaps).
+- Read-only gate CLI on V2 candidate → `REFUSED`, exit 2, report sealed `40e731f6…` at that commit; artifact later refreshed in §12 (current digest `a7aa2004…`, file sha256 `e953da1d…`).
 
 
 ## 11. Independent review 331 follow-up (review commit `4d7cfb4` on `4bfb131`)
@@ -168,3 +168,25 @@ Verification:
 - `python3 -m pytest tests/ -q` → 2111 passed, 65 skipped, exit 0.
 - Remote CPU torch-gated evaluator tests → 13 passed, exit 0.
 - Reviewer fixtures require updating to pass `forbidden` into `fit_calibrators` / `assert_gate_passed`; this API change is reported to the architecture/review session after commit.
+
+
+## 12. Independent review 332 follow-up (review commit `45ce4a5` on `981ccdd`)
+
+Review 332 confirmed R8 fixed and reported R9 normalized duplicate-option texts, R10 near-dup threshold upper bound, and unchanged R3/R5. This revision:
+
+| residual | status | fix |
+|---|---|---|
+| R9 normalized duplicate-option exclusion | `已完成` / `已验证` | Shared `gate.has_duplicate_option_texts` applies `norm_text` (lowercase + whitespace collapse) consistently to calibration gate duplicate detection, `fit_calibrators` excluded-id check, `apply_calibrators` eval duplicate exclusion, `rq2_contract_eval.excluded_ids_for`, and `parse_plan_report`. Case/whitespace variants (e.g. `["Same", " same ", "other"]`) are flagged, excluded from fit ids and primary metrics, listed in `excluded_duplicate_option_ids`, and policy records the normalization. |
+| R10 threshold upper bound | `已完成` / `已验证` | Contract threshold pinned to `NEAR_DUP_THRESHOLD = 0.8`. Any requested value other than 0.8 (including 0.9, 1.0, 1.01, 0.79) produces a refusal reason while the audit still runs at 0.8; report policy records required/effective 0.8 and bounds `[0.8, 0.8]`; gate consistency rejects PASS reports with a changed policy threshold. |
+| R5 prereg volume minimum | `已完成` / `已验证` | `PREREG_MIN_SCORE_SCALE_ITEMS = 200`; direct `fit_calibrators` default and CLI default are 200, any lower `min_score_scale_items` raises/refuses (CLI returns exit 2 before fit), artifact consistency requires `min_score_scale_items >= 200`, and scales below 200 remain in `not_fitted`. If eval has score items but no fitted score scale, `apply_calibrators` fails closed (no evaluation report or `performed_after_passed_gate` claim); CLI catches fit/apply isolation errors, returns exit 2 and writes neither artifact nor evaluation output. Successful clean synthetic fit/apply fixtures now need >=200 score items per rubric. |
+| R3 unkeyed artifact/manifest provenance | `未修复` (documented blocker) | No cryptographic provenance claim; artifact/report seals remain unkeyed SHA-256, manifest `leakage_gate: PASS` and caller-supplied forbidden bundles remain operator-asserted. |
+| R7 caller configuration | `未修复` (documented residual) | `min_items_per_task` and optional `model_selection` role remain caller-configurable; `exclude_duplicate_option_texts_requested` is mutable request metadata while effective exclusion stays true. |
+
+Tests/evidence:
+- New `tests/test_review_45ce4a5_regressions.py`: 4 passed, exit 0 (clean control with 200 score items roundtrip; R5 lowering/not-fitted/fail-closed/no false claim and artifact reseal refusal; R9 cal/eval/contract-eval normalized duplicates; R10 pinned threshold and forged policy consistency).
+- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py tests/test_review_0deba7b_regressions.py tests/test_review_b135471_regressions.py tests/test_review_4bfb131_regressions.py tests/test_review_45ce4a5_regressions.py -q` → 49 passed, exit 0.
+- `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit 0.
+- `python3 -m pytest tests/ -q` → 2115 passed, 65 skipped, exit 0.
+- Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit 0.
+- Read-only V2 gate CLI → `REFUSED`, exit 2, ~34 s, report sealed `a7aa2004e1b013cfe7b8899b78834b5326bab381a293a361fe20523c0b3f90c3`; `results/calibration/gate_v2_refused.json` sha256 `e953da1dfe1915b3ca9097ae9301a159bb246fe10450dc991245e91c76dbc06e`; V2 leakage remains FAIL and formal calibration remains `阻塞` (no clean calibration split).
+- API/fixture note for reviewer: successful clean fit/apply fixtures need >=200 score items per rubric under R5; small clean fixtures now fail closed at apply with no fitted score calibrator. The R9 fixture likewise needs a 200-score-item clean case to reach apply/evaluation; R10 and R5 residual fixtures can be updated to expect refusal/not_fitted.

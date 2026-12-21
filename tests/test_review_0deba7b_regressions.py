@@ -86,7 +86,7 @@ def _clean_case():
         (ev, "ev", "eval"),
         (tr, "tr", "train"),
     ):
-        for i in range(4):
+        for i in range(pc.PREREG_MIN_SCORE_SCALE_ITEMS):
             lst.append(
                 _item(
                     f"{prefix}-s{i}",

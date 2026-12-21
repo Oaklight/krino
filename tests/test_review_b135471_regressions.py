@@ -79,7 +79,7 @@ def _bundle(name: str, items: list[dict], sha: str, manifest=None) -> dict:
     return out
 
 
-def _clean_case(score_n: int = 4):
+def _clean_case(score_n: int = pc.PREREG_MIN_SCORE_SCALE_ITEMS):
     cal, ev, tr = [], [], []
     for lst, prefix, split in (
         (cal, "cal", "calibration"),
