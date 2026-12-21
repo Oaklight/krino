@@ -1,11 +1,22 @@
 """Generate LLM-based question-specific confounders for augmented noul items.
 
 Reads noul questions from families JSONL files, generates 3 question-specific
-confounder options via an LLM (Qwen3.8-27B or similar), and writes results to
+confounder options via an LLM, and writes results to
 separate `{domain}_llm_confounders.jsonl` files (one record per noul question).
 Does NOT modify families in-place — use --merge to apply confounders back.
 
 Resumable: skips questions whose IDs already appear in the output file.
+
+Generator policy (owner directive, 2026-12): only the six free generators in
+``data/generator_allowlist.py`` may be used.  ``--model`` is checked against that
+list before any file is read or request is built, and a model outside it exits
+with an error.  The Qwen3.8-27B model that produced the existing
+``*_llm_confounders.jsonl`` rows is *not* a valid choice any more; it is kept only
+as ``LEGACY_DEFAULT_MODEL`` so the provenance of those rows stays readable.  Their
+``"model"`` field is never rewritten.
+
+Credentials: ``LLM_BASE_URL`` and ``LLM_API_KEY`` come from the environment (for
+example ``set -a; . ./.env; set +a``).  They are never logged.
 
 Usage:
     python generate_llm_confounders.py --data-dir /path/to/synthetic/    # dry-run
@@ -20,17 +31,36 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import re
+import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from data.generator_allowlist import (  # noqa: E402
+    ALLOWED_GENERATORS,
+    LEGACY_CONFOUNDER_MODEL,
+    require_allowed_generator,
+)
 
 logger = logging.getLogger("generate_llm_confounders")
 
 _SNAKE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 
-DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
-DEFAULT_BASE_URL = "http://localhost:8765"
+# Model that produced the existing *_llm_confounders.jsonl rows.  Provenance only:
+# it is rejected by the allowlist and must not be used as a default.
+LEGACY_DEFAULT_MODEL = LEGACY_CONFOUNDER_MODEL
+
+# Validated in research/71-generator-bakeoff.md.  Must be a member of ALLOWED_GENERATORS.
+DEFAULT_MODEL = "inkling-2-small"
+assert DEFAULT_MODEL in ALLOWED_GENERATORS
+
+# Reasoning generators spend part of the cap on hidden reasoning; 300 tokens returned
+# empty content for one of them in the bake-off, so the cap is larger than the legacy 300.
+DEFAULT_MAX_TOKENS = 3000
 
 
 def _build_augment_prompt(
@@ -91,6 +121,31 @@ def _parse_augment_response(content: str) -> dict[str, str] | None:
     return base
 
 
+def build_chat_payload(model: str, prompt: str, max_tokens: int = DEFAULT_MAX_TOKENS) -> dict:
+    """Request body for one confounder prompt.  Raises if ``model`` is not allowed."""
+    require_allowed_generator(model)
+    return {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0,
+        "max_tokens": max_tokens,
+    }
+
+
+def resolve_endpoint(base_url: str | None) -> tuple[str, dict[str, str]]:
+    """Chat-completions URL and headers from ``--base-url`` or the environment."""
+    base = (base_url or os.environ.get("LLM_BASE_URL", "")).rstrip("/")
+    if not base:
+        raise SystemExit("set LLM_BASE_URL (or pass --base-url); no default endpoint is assumed")
+    if not base.endswith("/v1"):
+        base += "/v1"
+    headers = {"Content-Type": "application/json"}
+    key = os.environ.get("LLM_API_KEY")
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return base + "/chat/completions", headers
+
+
 def _discover_domains(data_dir: Path) -> list[str]:
     return sorted(
         f.name.replace("_families.jsonl", "")
@@ -129,19 +184,28 @@ async def _generate_confounders_for_domain(
     domain: str,
     data_dir: Path,
     model: str,
-    base_url: str,
+    base_url: str | None,
     max_concurrent: int,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
 ) -> tuple[int, int, int]:
     """Generate LLM confounders for one domain. Returns (skipped, generated, failed)."""
     import urllib.request
 
+    require_allowed_generator(model)
+    endpoint, headers = resolve_endpoint(base_url)
     fam_path = data_dir / f"{domain}_families.jsonl"
     out_path = _confounder_path(data_dir, domain)
     families = _load_jsonl(fam_path)
 
     existing_ids: set[str] = set()
+    census: dict[str, int] = {}
     for rec in _load_jsonl(out_path):
         existing_ids.add(rec.get("id", ""))
+        census[rec.get("model", "?")] = census.get(rec.get("model", "?"), 0) + 1
+    others = {m: n for m, n in census.items() if m != model}
+    if others:
+        # Resume never rewrites old rows; make the mixture visible instead of silent.
+        logger.warning("  %s: %d existing rows came from other models: %s", domain, sum(others.values()), others)
 
     work: list[tuple[int, int, dict, str]] = []
     skipped = 0
@@ -167,23 +231,13 @@ async def _generate_confounders_for_domain(
             nq.get("label", True),
             nq.get("cognitive_type", "unknown"),
         )
-        payload = json.dumps({
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0,
-            "max_tokens": 300,
-            "chat_template_kwargs": {"enable_thinking": False},
-        }).encode()
+        payload = json.dumps(build_chat_payload(model, prompt, max_tokens)).encode()
 
         for attempt in range(3):
             try:
                 async with semaphore:
                     loop = asyncio.get_event_loop()
-                    req = urllib.request.Request(
-                        f"{base_url}/v1/chat/completions",
-                        data=payload,
-                        headers={"Content-Type": "application/json"},
-                    )
+                    req = urllib.request.Request(endpoint, data=payload, headers=headers)
                     resp_data = await loop.run_in_executor(
                         None,
                         lambda: urllib.request.urlopen(req, timeout=60).read(),
@@ -199,6 +253,7 @@ async def _generate_confounders_for_domain(
                         "cognitive_type": nq.get("cognitive_type", "unknown"),
                         "augmented_options_llm": options,
                         "model": model,
+                        "generator_policy": "v3-allowlist-2026-12",
                     }
                     return
                 else:
@@ -333,7 +388,7 @@ async def main_async(args: argparse.Namespace) -> None:
         logger.info("Processing %s...", domain)
         dt0 = time.monotonic()
         skipped, generated, failed = await _generate_confounders_for_domain(
-            domain, data_dir, args.model, args.base_url, args.max_concurrent,
+            domain, data_dir, args.model, args.base_url, args.max_concurrent, args.max_tokens,
         )
         elapsed = time.monotonic() - dt0
         logger.info(
@@ -366,10 +421,18 @@ def main() -> None:
     parser.add_argument("--domain", type=str, help="Process a single domain.")
     parser.add_argument("--shard", type=int, default=None, help="Shard index (0-based).")
     parser.add_argument("--num-shards", type=int, default=1, help="Total number of shards.")
-    parser.add_argument("--model", type=str, default=DEFAULT_MODEL, help="Model identifier.")
-    parser.add_argument("--base-url", type=str, default=DEFAULT_BASE_URL, help="vLLM base URL.")
-    parser.add_argument("--max-concurrent", type=int, default=16, help="Max concurrent requests.")
+    parser.add_argument(
+        "--model", type=str, default=DEFAULT_MODEL,
+        help="Generator model; must be one of: " + ", ".join(ALLOWED_GENERATORS),
+    )
+    parser.add_argument("--base-url", type=str, default=None, help="Gateway base URL (default: $LLM_BASE_URL).")
+    parser.add_argument("--max-concurrent", type=int, default=4, help="Max concurrent requests.")
+    parser.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS, help="Completion cap per request.")
     args = parser.parse_args()
+    try:
+        require_allowed_generator(args.model)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     asyncio.run(main_async(args))
 

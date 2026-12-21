@@ -1,0 +1,41 @@
+{
+ "generator_gold_key_as_written": {
+  "a": 78,
+  "b": 90,
+  "c": 72
+ },
+ "gold_position_after_shuffle": {
+  "a": 11,
+  "b": 11,
+  "c": 11,
+  "d": 12
+ },
+ "input": "verified choice items from results/generator_bakeoff, each used 3 times with distinct ids (pool larger than the quota of 45)",
+ "master_seed": 20261220,
+ "mode": "balanced",
+ "note": "Stand-in for the production run: same code path, real generator output, not the production agent's rows.",
+ "order_dependent_dropped": [],
+ "pool_rows": 240,
+ "position_gate": {
+  "by_option_count": {
+   "4": {
+    "chi2_p": 0.9955,
+    "counts": [
+     11,
+     11,
+     11,
+     12
+    ],
+    "pass": true
+   }
+  },
+  "choice_rows": 45,
+  "failed_invariants": 0,
+  "mode": "balanced",
+  "ok": true,
+  "unshuffled": 0
+ },
+ "selected_choice_rows": 45,
+ "unshuffle_mismatches_vs_generator_output": 0,
+ "verified_items": 80
+}

@@ -1,0 +1,154 @@
+diff --git a/data/v3/gen_stage.py b/data/v3/gen_stage.py
+index eb4f036..0f545a5 100644
+--- a/data/v3/gen_stage.py
++++ b/data/v3/gen_stage.py
+@@ -29,7 +29,7 @@ from data.generator_bakeoff import sources as S
+ from data.generator_bakeoff import verify as V
+ from data.generator_bakeoff.client import GatewayClient
+ from data.v3.gateway import GATEWAY_HOST, TunnelTransport
+-from data.v3 import option_shuffle as OS
++from data import option_shuffle as OS
+ from data.v3.generators import ACTIVE, require_active_generator
+ 
+ SEED = 20261220
+@@ -274,8 +274,6 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
+         by_task[a["prompt"]["task"]].append(a)
+     for task, items in by_task.items():
+         items.sort(key=lambda a: hashlib.sha256(f"{SEED}|{a['prompt']['prompt_id']}".encode()).hexdigest())
+-        if task == "choice":  # exact gold-position balance, assigned by program
+-            targets = OS.balanced_targets(len(items), SEED)
+         if task == "noul":  # label balance: equal trues and falses, up to what exists
+             t = [a for a in items if a["verdict"]["gold"]]
+             f = [a for a in items if not a["verdict"]["gold"]]
+@@ -290,9 +288,9 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
+             if task == "noul":
+                 q, label = {"type": "noul", "instructions": v["question"]}, bool(v["gold"])
+             elif task == "choice":
+-                sh = OS.shuffle_choice(rid, v["options"], v["answer"], SEED, target_gold=targets[idx])
+-                q, label = {"type": "choice", "instructions": v["question"], "criteria": sh["criteria"]}, sh["label"]
+-                extra = {"option_ids": sh["option_ids"], "shuffle": sh["shuffle"]}
++                # Generator order is kept here on purpose.  Positions are assigned by program in
++                # `finalize_rows`, AFTER quota selection, so the rows that ship are exactly balanced.
++                q, label = {"type": "choice", "instructions": v["question"], "criteria": dict(v["options"])}, v["answer"]
+             else:
+                 n = score_levels(random.Random(f"{SEED}|{p['prompt_id']}"))
+                 level = min(int(v["gold"] * n), n - 1)
+@@ -303,9 +301,6 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
+                          "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
+                          "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
+                          "policy": POLICY, "seed": SEED, **extra})
+-    for r in rows:
+-        if r["question"]["type"] == "choice":
+-            OS.check_row(r)
+     return rows
+ 
+ 
+@@ -319,6 +314,23 @@ def select_quota(rows: list[dict]) -> list[dict]:
+     return out
+ 
+ 
++def finalize_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
++    """Drop order-dependent choice rows, select the quota, then shuffle choice options.
++
++    The shuffle runs last so the selected rows, not the pool, have exactly balanced gold
++    positions (counts differ by at most 1).  Returns ``(selected, dropped)``.
++    """
++    ok, dropped = [], []
++    for r in rows:
++        why = OS.order_dependent_reason(r) if r["question"]["type"] == "choice" else None
++        if why:
++            dropped.append({"id": r["id"], "reason": why})
++        else:
++            ok.append(r)
++    sel, _ = OS.shuffle_choice_rows(select_quota(ok), SEED, mode="balanced", on_order_dependent="raise")
++    return sel, dropped
++
++
+ def ngram_leak(rows: list[dict], ref_dir: Path, n: int = 8) -> dict[str, Any]:
+     ref: set[str] = set()
+     files = 0
+@@ -363,7 +375,8 @@ def main(argv=None) -> int:
+     store = CallStore(d / "calls.jsonl")
+     acc, rej = gate_items(prompts, store.records)
+     rows = to_rows(acc)
+-    sel = select_quota(rows)
++    sel, order_dropped = finalize_rows(rows)
++    shuffle_gate = OS.position_gate(sel, mode="balanced")
+     leak = ngram_leak(sel, Path(a.reference_dir)) if a.reference_dir else {"checked": False}
+     (d / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sel))
+     (d / "rejected.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rej))
+@@ -373,6 +386,7 @@ def main(argv=None) -> int:
+            "generated_by_model": dict(Counter(r["generator"] for r in sel)),
+            "noul_true_fraction": (lambda xs: round(sum(xs) / len(xs), 3) if xs else None)([r["label"] for r in sel if r["question"]["type"] == "noul"]),
+            "choice_gold_position": dict(Counter(r["label"] for r in sel if r["question"]["type"] == "choice")),
++           "choice_shuffle_gate": shuffle_gate, "order_dependent_dropped": order_dropped,
+            "ngram_leakage_scan": leak, "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
+            "bakeoff_routing_weights": routing_weights()}
+     (d / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
+diff --git a/tests/test_v3_gen_stage.py b/tests/test_v3_gen_stage.py
+index 89e7962..cea61df 100644
+--- a/tests/test_v3_gen_stage.py
++++ b/tests/test_v3_gen_stage.py
+@@ -16,13 +16,27 @@ def _acc(i, gold_key, task="choice"):
+     return {"prompt": p, "verdict": {"question": f"q{i}", "options": opts, "answer": gold_key, "gold": 0}, "repaired": False}
+ 
+ 
+-def test_choice_gold_position_balanced_and_gold_text_preserved():
+-    rows = g.to_rows([_acc(i, "abcd"[i % 4]) for i in range(40)])
+-    pos = Counter(r["label"] for r in rows)
+-    assert set(pos) == set("abcd") and max(pos.values()) - min(pos.values()) <= 1
+-    for r in rows:
+-        assert sorted(r["question"]["criteria"].values()) == ["w", "xx", "yyy", "zz"]
+-        assert r["id"].startswith("v3gen-choice-pkg-")
++def test_choice_gold_position_balanced_after_quota_and_gold_text_preserved():
++    from data import option_shuffle as OS
++    for pool in (40, 130, 400):
++        rows = g.to_rows([_acc(i, "abcd"[i % 4]) for i in range(pool)])
++        sel, dropped = g.finalize_rows(rows)
++        choice = [r for r in sel if r["question"]["type"] == "choice"]
++        assert dropped == [] and len(choice) == min(pool, g.QUOTAS["choice"])
++        pos = Counter(r["label"] for r in choice)
++        assert set(pos) == set("abcd") and max(pos.values()) - min(pos.values()) <= 1, pos
++        assert OS.position_gate(sel)["ok"]
++        for r in choice:
++            assert sorted(r["question"]["criteria"].values()) == ["w", "xx", "yyy", "zz"]
++            assert r["id"].startswith("v3gen-choice-pkg-")
++            assert r["shuffle"]["row_seed"] and r["shuffle"]["mode"] == "balanced"
++
++
++def test_order_dependent_choice_rows_are_dropped_not_shuffled():
++    acc = [_acc(i, "abcd"[i % 4]) for i in range(8)]
++    acc[2]["verdict"]["options"]["b"] = "None of the above"
++    sel, dropped = g.finalize_rows(g.to_rows(acc))
++    assert len(dropped) == 1 and "refers to other options" in dropped[0]["reason"] and len(sel) == 7
+ 
+ 
+ def test_score_levels_cover_unit_interval():
+diff --git a/tests/test_v3_option_shuffle.py b/tests/test_v3_option_shuffle.py
+index f800f85..fecdca5 100644
+--- a/tests/test_v3_option_shuffle.py
++++ b/tests/test_v3_option_shuffle.py
+@@ -72,17 +72,19 @@ def test_teacher_probs_follow_the_permutation():
+ 
+ 
+ def test_no_provenance_or_original_order_visible_in_question():
++    from data import option_shuffle as shared
+     items = []
+     for i in range(8):
+         v = {"question": "How many?", "options": OPTS, "answer": "a", "gold": 0}
+         p = {"prompt_id": f"choice:p{i}", "task": "choice", "domain": "pkg", "state": "s", "generator": "ergo",
+              "solver": "inkling-2-small", "difficulty": "easy"}
+         items.append({"prompt": p, "verdict": v, "repaired": False})
+-    rows = G.to_rows(items)
++    rows, dropped = G.finalize_rows(G.to_rows(items))
++    assert dropped == []
+     for r in rows:
+-        OS.check_row(r)
+-        blob = repr(r["question"])
+-        for leak in ("shuffle", "perm", "original", "option_ids", "seed"):
++        shared.check_row_shuffle(r)
++        blob = repr(r["question"]) + repr(r["state"]) + repr(r["label"])
++        for leak in ("shuffle", "permutation", "original_order", "row_seed", "seed"):
+             assert leak not in blob
+     assert Counter(r["label"] for r in rows) == Counter({"a": 2, "b": 2, "c": 2, "d": 2})
+ 

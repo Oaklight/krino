@@ -1,0 +1,57 @@
+{
+ "by_model_from_ledgers": {
+  "ergo": {
+   "calls": 1361,
+   "calls_ok": 1359,
+   "completion_tokens": 1658107,
+   "error_rate": 0.0436,
+   "errors_by_status": {
+    "http_502": 61,
+    "http_521": 1
+   },
+   "http_attempts": 1421,
+   "latency_p50_s": 6.53,
+   "latency_p95_s": 70.72
+  },
+  "inkling-2-small": {
+   "calls": 1394,
+   "calls_ok": 1394,
+   "completion_tokens": 1794055,
+   "error_rate": 0.0587,
+   "errors_by_status": {
+    "http_429": 82,
+    "http_502": 4,
+    "http_503": 1
+   },
+   "http_attempts": 1481,
+   "latency_p50_s": 21.97,
+   "latency_p95_s": 68.12
+  },
+  "nemochonk-flash": {
+   "calls": 1288,
+   "calls_ok": 1288,
+   "completion_tokens": 1191406,
+   "error_rate": 0.0031,
+   "errors_by_status": {
+    "http_503": 2,
+    "http_521": 2
+   },
+   "http_attempts": 1292,
+   "latency_p50_s": 5.21,
+   "latency_p95_s": 22.01
+  },
+  "nemochonk-nano": {
+   "calls": 995,
+   "calls_ok": 995,
+   "completion_tokens": 766155,
+   "error_rate": 0.001,
+   "errors_by_status": {
+    "http_503": 1
+   },
+   "http_attempts": 996,
+   "latency_p50_s": 1.89,
+   "latency_p95_s": 10.16
+  }
+ },
+ "note": "provider = gateway model id; the gateway routes ergo and inkling-2-small across two backing providers by weight, so per-provider splits are not observable from the client"
+}
