@@ -183,3 +183,29 @@ def test_by_sa_note_without_the_word_share_alike_is_conditional(tmp_path):
     f.write_text(json.dumps(m))
     got = migrate_v2.load_licence_manifest(f, verdicts_path=tmp_path / "none.json")["groups"]
     assert got["fever"]["verdict"] == "conditional" and got["mmlu"]["verdict"] == "permissive"
+
+
+def test_research_use_policy_admits_share_alike_tier_b_and_keeps_unresolved_out(tmp_path):
+    """research/30 policy: research training allowed for tiers a and b; tier d stays out; nothing is promoted to permissive."""
+    tiers = migrate_v2.load_research_tiers()
+    assert set(tiers["groups"]) == set(json.loads((migrate_v2.ROOT / "data" / "licence_manifest.json").read_text())["groups"]) | set(json.loads(migrate_v2.VERDICTS_PATH.read_text())["groups"])
+    assert not any(e["tier"] == "c_no_training_prohibition" for e in tiers["groups"].values())
+    assert tiers["groups"]["arc"]["tier"] == "b_commercial_or_redistribution_restricted"
+    assert tiers["groups"]["hellaswag"]["tier"] == "d_unresolved"
+    assert tiers["groups"]["project"]["tier"] == "d_provider_terms_owner_decision"
+    p, sha = write(tmp_path)
+    out = tmp_path / "out-research"
+    m = migrate_v2.migrate(p, out, verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha, seed=1, profile="train_only", licence_policy="research_use")
+    rej = m["rejected_by_reason_and_type"]
+    assert "licence_conditional" not in rej and "licence_restrictive" not in rej
+    assert rej["generator_terms_unresolved"] == {"choice": 2}  # synthetic rows still need provider terms: tier file cannot admit project or seeded rows
+    assert m["licence_policy"] == "research_use"
+    meta = [json.loads(x) for x in (out / "train_only_exploratory" / "meta.jsonl").read_text().splitlines()]
+    assert "arc" in {x["source"] for x in meta}  # tier b admitted under the research-use policy
+    assert verify_dir(out / "train_only_exploratory") == []
+    # an unresolved tier is still excluded
+    bad = migrate_v2.policy_causes(v2_rows()[6], "hellaswag", set(), {"groups": {"hellaswag": {"verdict": "unresolved"}}}, profile="train_only", research=tiers)
+    assert any(c.startswith("research_tier_not_admitted:d_unresolved") for c in bad) or any(c.startswith("research_tier_not_admitted") for c in bad)
+    # research_use is refused for the strict profile and unknown policies are refused
+    with pytest.raises(migrate_v2.IntakeRefused):
+        migrate_v2.migrate(p, tmp_path / "o2", verdicts_path=tmp_path / "none.json", pinned_v2_sha256=sha, profile="strict", licence_policy="research_use")

@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("--reference-v2-eval", type=Path, action="append", default=[], help="reference file that is a V2 held-out set (class v2_eval_split)")
     mg.add_argument("--reference-v2-derived", type=Path, action="append", default=[], help="reference file constructed from V2 rows, e.g. the abstention eval (class v2_derived)")
     mg.add_argument("--profile", choices=("strict", "train_only"), default="strict", help="strict: V3 candidate; train_only: exploratory train-only tier, benchmark-derived rows tagged")
+    mg.add_argument("--licence-policy", choices=("commercial_safe", "research_use"), default="commercial_safe", help="commercial_safe (default): commercial-use manifest verdicts; research_use (train_only only): per-source research-use tiers from research/30")
     mg.add_argument("--seed", type=int, default=0)
     mg.add_argument("--include-fractional-scores", action="store_true", help="keep label_kind=fractional score rows (excluded by default as ambiguous)")
     fo = sub.add_parser("forensics", help="every-cause attrition and per-reference attribution over a V2 corpus (read-only)")
@@ -92,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         classes = {**{str(p): "v2_eval_split" for p in args.reference_v2_eval}, **{str(p): "v2_derived" for p in args.reference_v2_derived}}
         refs = list(args.reference) + list(args.reference_v2_eval) + list(args.reference_v2_derived)
         try:
-            m = migrate(args.v2, args.out, reference_files=refs, heldout_ids=held, seed=args.seed, sample_stride=args.sample_stride, include_fractional_scores=args.include_fractional_scores, profile=args.profile, reference_classes=classes)
+            m = migrate(args.v2, args.out, reference_files=refs, heldout_ids=held, seed=args.seed, sample_stride=args.sample_stride, include_fractional_scores=args.include_fractional_scores, profile=args.profile, reference_classes=classes, licence_policy=args.licence_policy)
         except IntakeRefused as exc:
             print(f"REFUSED: {exc}", file=sys.stderr)
             return 2

@@ -1,0 +1,344 @@
+{
+ "schema": "krino-v3-research-use-tiers/v1",
+ "checked_on": "2026-12-20",
+ "policy": "research/30-canonical-source-licences.md (owner decision 2026-11-06): Krino is research use only and keeps every group. 'restrictive' in the original manifest means commercial use is restricted, not that training is barred. This file classifies each group by what the stated terms allow for non-commercial research training.",
+ "tiers": {
+  "a_research_training_allowed": "stated terms allow research training with no commercial or training limit",
+  "b_commercial_or_redistribution_restricted": "research training is not barred; commercial use and or redistribution is restricted",
+  "c_no_training_prohibition": "the stated terms prohibit training; no group is in this tier: none of the quoted terms contains a training prohibition",
+  "d_unresolved": "no licence stated or contradictory; kept for research by research/30 but not a grant",
+  "d_credentialed": "credentialed access under a data use agreement; holder status unconfirmed",
+  "d_provider_terms_owner_decision": "generator-provider terms; owner decision"
+ },
+ "provider_terms": {
+  "checked_on": "2026-12-20",
+  "note": "quotes are verbatim from the fetched pages; pages change. The generator actually used per row is not recorded in V2, and the pipeline reaches providers through a gateway whose own terms were not audited. These clauses are conditional on competition; they are not blanket training bans. Whether an independent non-commercial decision model competes is the owner's call.",
+  "anthropic": {
+   "url": "https://www.anthropic.com/legal/commercial-terms",
+   "clause": "D.4",
+   "quote": "Customer may not and must not attempt to (a) access the Services to build a competing product or service, including to train competing AI models or resell the Services except as expressly approved by Anthropic;",
+   "also": "Customer owns its Outputs (section B); the consumer terms carry a parallel clause: 'To develop any products or services that compete with our Services, including to develop or train any artificial intelligence or machine learning algorithms or models'",
+   "role": "base families (claude-sonnet-4-20250514 default)"
+  },
+  "openai": {
+   "url": "https://openai.com/policies/row-terms-of-use/",
+   "quote": "Use Output to develop models that compete with OpenAI.",
+   "role": "variants (GPT-4.1-mini default) and repair (gpt-4.1-nano default)"
+  },
+  "google": {
+   "url": "https://ai.google.dev/gemini-api/terms",
+   "quote": "You may not use the Services to develop models that compete with the Services (e.g., Gemini API or Google AI Studio).",
+   "role": "judge only (gemini-2.0-flash default); filters families, writes no rows"
+  }
+ },
+ "groups": {
+  "mnli": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "MIT",
+   "citation": "https://huggingface.co/datasets/nyu-mll/multi_nli",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1955
+  },
+  "mmlu": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "MIT",
+   "citation": "https://huggingface.co/datasets/cais/mmlu",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 9109
+  },
+  "mmlu_pro": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "MIT",
+   "citation": "https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 9965
+  },
+  "commonsenseqa": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "MIT",
+   "citation": "https://huggingface.co/datasets/tau/commonsense_qa",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 10404
+  },
+  "tabfact": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "CC BY 4.0",
+   "citation": "https://huggingface.co/datasets/wenhu/tab_fact",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 8976
+  },
+  "banking77": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "CC BY 4.0",
+   "citation": "https://huggingface.co/datasets/legacy-datasets/banking77",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 2979
+  },
+  "musique": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "CC BY 4.0",
+   "citation": "https://github.com/StonyBrookNLP/musique/blob/main/LICENSE",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 476
+  },
+  "longbench": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "MIT",
+   "citation": "https://github.com/THUDM/LongBench/blob/main/LICENSE",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 426
+  },
+  "winogrande": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "Apache-2.0",
+   "citation": "https://github.com/allenai/winogrande/blob/master/LICENSE",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1393
+  },
+  "piqa": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "Academic Free License 3.0",
+   "citation": "https://yonatanbisk.com/piqa/",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1425
+  },
+  "swag": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "MIT in the release repository (data/ included); HF card says unknown",
+   "citation": "https://github.com/rowanz/swagaf/blob/master/LICENSE",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1890
+  },
+  "openjev_authored144": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "project-authored; repository MIT",
+   "citation": "scripts/build_authored_holdout.py",
+   "training_note": "stated terms impose no commercial or training limit",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 41
+  },
+  "typed_decisions": {
+   "tier": "a_research_training_allowed",
+   "licence_as_stated": "Apache-2.0",
+   "citation": "https://huggingface.co/datasets/LocalLLaMA/typed-decisions",
+   "training_note": "licence allows training; the group is a benchmark-tagged eval family and stays excluded by the family rule, not by licence",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 8037
+  },
+  "boolq": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-SA 3.0",
+   "citation": "https://huggingface.co/datasets/google/boolq",
+   "training_note": "CC licence allows use of the data; the condition is on redistribution of adaptations",
+   "restrictions": [
+    "share-alike: derivatives and redistributed adaptations carry the same licence; whether the obligation reaches model weights is not settled"
+   ],
+   "canonical_records_2026_11_06": 8397
+  },
+  "fever": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-SA 3.0; GPL-3.0 (code)",
+   "citation": "https://huggingface.co/datasets/copenlu/fever_gold_evidence",
+   "training_note": "CC licence allows use of the data; the condition is on redistribution of adaptations",
+   "restrictions": [
+    "share-alike: derivatives and redistributed adaptations carry the same licence; whether the obligation reaches model weights is not settled"
+   ],
+   "canonical_records_2026_11_06": 8732
+  },
+  "arc": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-SA 4.0",
+   "citation": "https://huggingface.co/datasets/allenai/ai2_arc",
+   "training_note": "CC licence allows use of the data; the condition is on redistribution of adaptations",
+   "restrictions": [
+    "share-alike: derivatives and redistributed adaptations carry the same licence; whether the obligation reaches model weights is not settled"
+   ],
+   "canonical_records_2026_11_06": 8114
+  },
+  "hotpotqa": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-SA 4.0",
+   "citation": "https://huggingface.co/datasets/hotpotqa/hotpot_qa",
+   "training_note": "CC licence allows use of the data; the condition is on redistribution of adaptations",
+   "restrictions": [
+    "share-alike: derivatives and redistributed adaptations carry the same licence; whether the obligation reaches model weights is not settled"
+   ],
+   "canonical_records_2026_11_06": 7140
+  },
+  "drop": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-SA 4.0",
+   "citation": "https://huggingface.co/datasets/ucinlp/drop",
+   "training_note": "CC licence allows use of the data; the condition is on redistribution of adaptations",
+   "restrictions": [
+    "share-alike: derivatives and redistributed adaptations carry the same licence; whether the obligation reaches model weights is not settled"
+   ],
+   "canonical_records_2026_11_06": 6820
+  },
+  "anli": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-NC 4.0",
+   "citation": "https://huggingface.co/datasets/facebook/anli",
+   "training_note": "research use is stated; the stated limit is commercial use",
+   "restrictions": [
+    "non-commercial terms: no commercial use; any corpus or weight release must carry the research-only restriction"
+   ],
+   "canonical_records_2026_11_06": 8185
+  },
+  "contractnli": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-NC-SA 4.0",
+   "citation": "https://huggingface.co/datasets/kiddothe2b/contract-nli",
+   "training_note": "research use is stated; the stated limit is commercial use",
+   "restrictions": [
+    "non-commercial terms: no commercial use; any corpus or weight release must carry the research-only restriction",
+    "share-alike"
+   ],
+   "canonical_records_2026_11_06": 11181
+  },
+  "apigen": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "CC BY-NC 4.0; 'This release is for research purposes only'",
+   "citation": "https://huggingface.co/datasets/Salesforce/APIGen-MT-5k",
+   "training_note": "research use is stated; the stated limit is commercial use",
+   "restrictions": [
+    "non-commercial terms: no commercial use; any corpus or weight release must carry the research-only restriction"
+   ],
+   "canonical_records_2026_11_06": 16081
+  },
+  "race": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "'RACE dataset is available for non-commercial research purpose only.'",
+   "citation": "https://huggingface.co/datasets/ehovy/race",
+   "training_note": "research use is stated; the stated limit is commercial use",
+   "restrictions": [
+    "non-commercial terms: no commercial use; any corpus or weight release must carry the research-only restriction"
+   ],
+   "canonical_records_2026_11_06": 2546
+  },
+  "agnews": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "'...and any other non-commercial activity.'; card: 'provided by the academic comunity for research purposes in data mining (clustering, classification, etc)'",
+   "citation": "https://huggingface.co/datasets/fancyzhx/ag_news",
+   "training_note": "research use is stated; the stated limit is commercial use",
+   "restrictions": [
+    "non-commercial terms: no commercial use; any corpus or weight release must carry the research-only restriction"
+   ],
+   "canonical_records_2026_11_06": 1118
+  },
+  "multirc": {
+   "tier": "b_commercial_or_redistribution_restricted",
+   "licence_as_stated": "SuperGLUE: 'these licenses allow for their use and redistribution in a research context'",
+   "citation": "https://huggingface.co/datasets/aps/super_glue",
+   "training_note": "research use is stated; the stated limit is commercial use",
+   "restrictions": [
+    "non-commercial terms: no commercial use; any corpus or weight release must carry the research-only restriction"
+   ],
+   "canonical_records_2026_11_06": 6184
+  },
+  "hellaswag": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "card claims MIT; GitHub repository blocked under a DMCA notice dated 2026-09-14 (WikiHow text)",
+   "citation": "https://github.com/rowanz/hellaswag",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 2571
+  },
+  "sst2": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "license: unknown; no LICENSE file in the source repository",
+   "citation": "https://huggingface.co/datasets/stanfordnlp/sst2",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1876
+  },
+  "sst5": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "no licence field; source is the Stanford Sentiment Treebank",
+   "citation": "https://huggingface.co/datasets/SetFit/sst5",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1741
+  },
+  "logiqa": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "no licence in the card or the repository",
+   "citation": "https://huggingface.co/datasets/lucasmccabe/logiqa",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 10931
+  },
+  "codesearchnet": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "each repository has its own licence; per-example licences not recorded",
+   "citation": "https://huggingface.co/datasets/code-search-net/code_search_net",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 7468
+  },
+  "quality": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "no licence file in the repository",
+   "citation": "https://github.com/emozilla/quality",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 2380
+  },
+  "2wiki": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "no licence in the official repository; a mirror states Apache-2.0 but the converted source is not recorded",
+   "citation": "https://github.com/Alab-NLP/2WikiMultiHopQA",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 345
+  },
+  "stsb": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "GLUE card: 'We refer users to the original licenses'; STS-B mirror states unknown",
+   "citation": "https://huggingface.co/datasets/nyu-mll/glue",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1430
+  },
+  "yelp": {
+   "tier": "d_unresolved",
+   "licence_as_stated": "Yelp Open Dataset page: 'intended for educational use'; HF tag other. The full Dataset Terms of Use were not retrievable on 2026-12-20 (page renders without them)",
+   "citation": "https://business.yelp.com/data/resources/open-dataset/",
+   "training_note": "no licence stated or position cannot be relied on; research/30 keeps the group for research use, but there is no positive grant",
+   "restrictions": [],
+   "canonical_records_2026_11_06": 1070
+  },
+  "mednli": {
+   "tier": "d_credentialed",
+   "licence_as_stated": "PhysioNet Credentialed Health Data License 1.5.0",
+   "citation": "https://physionet.org/content/mednli/view-license/1.0.0/",
+   "training_note": "licence text read 2026-12-20: data for 'the sole purpose of lawful use in scientific research'; LICENSEE 'will not share access to PhysioNet restricted data with anyone else'. It contains no training prohibition. Whether the corpus holder is a credentialed user with a signed DUA is not recorded",
+   "restrictions": [
+    "the rows may not be shared or released",
+    "credentialed access and DUA status unconfirmed"
+   ],
+   "canonical_records_2026_11_06": 9422
+  },
+  "project": {
+   "tier": "d_provider_terms_owner_decision",
+   "licence_as_stated": "project-generated; repository MIT covers code; generation-provider output terms apply to the generated text",
+   "citation": "data/synthetic.py defaults; data/benchmarks/synthetic/README_en.md",
+   "training_note": "provider terms are conditional on whether the trained model competes with the provider's service; applicability to this project is an owner decision (see provider_terms)",
+   "restrictions": [
+    "provider terms unresolved"
+   ],
+   "canonical_records_2026_11_06": 62558
+  }
+ }
+}

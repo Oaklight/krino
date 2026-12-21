@@ -44,6 +44,9 @@ ROOT = Path(__file__).resolve().parents[2]
 STRICT_BUILD = "exclude_restrictive_and_unresolved"
 EVAL_REFERENCE_GROUPS = frozenset({"openjev_authored144"})
 PROFILES = ("strict", "train_only")
+LICENCE_POLICIES = ("commercial_safe", "research_use")
+TIERS_PATH = Path(__file__).with_name("research_use_tiers.json")
+DEFAULT_RESEARCH_ADMIT = frozenset({"a_research_training_allowed", "b_commercial_or_redistribution_restricted"})
 SPLIT_TOKENS = ("validation", "val", "dev", "test")
 PUBLIC_TRAIN_TOKENS = frozenset({"train", "auxiliary_train"})
 
@@ -113,7 +116,12 @@ def repaired_label(item: dict[str, Any]) -> tuple[Any, bool]:
     return new, new != lab or type(new) is not type(lab)
 
 
-def policy_causes(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any], include_fractional: bool = False, profile: str = "strict") -> list[str]:
+def load_research_tiers(path: Path | None = None) -> dict[str, Any]:
+    """Per-group research-use tiers (research/30 policy: research use only, every group retained)."""
+    return json.loads((path or TIERS_PATH).read_text())
+
+
+def policy_causes(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any], include_fractional: bool = False, profile: str = "strict", research: dict[str, Any] | None = None, research_admit: frozenset[str] = DEFAULT_RESEARCH_ADMIT) -> list[str]:
     """Every policy cause that applies to one V2 row, in first-match order.
 
     ``strict`` excludes every benchmark family and seed lineage. ``train_only`` admits
@@ -166,6 +174,17 @@ def policy_causes(item: dict[str, Any], group: str, heldout: set[str], licences:
             # only if its id carries a public train token. Absence of proof is not a pass.
             out.append("public_split_unproven")
     entry = licences["groups"].get(group)
+    if research is not None:
+        # research_use policy: the tier table replaces the commercial-use verdict. Unlisted groups and tiers not
+        # admitted stay out; nothing is promoted to permissive.
+        t = research["groups"].get(group)
+        if t is None:
+            out.append("licence_unclassified")
+        elif t["tier"] not in research_admit:
+            out.append(f"research_tier_not_admitted:{t['tier']}")
+        if entry is not None and entry.get("stage_for_owner"):
+            out.append("licence_staged_owner_decision")
+        return out
     if entry is None:
         out.append("licence_unclassified")
     elif entry.get("stage_for_owner"):
@@ -176,9 +195,9 @@ def policy_causes(item: dict[str, Any], group: str, heldout: set[str], licences:
     return out
 
 
-def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any], include_fractional: bool = False, profile: str = "strict") -> str | None:
+def policy_reason(item: dict[str, Any], group: str, heldout: set[str], licences: dict[str, Any], include_fractional: bool = False, profile: str = "strict", research: dict[str, Any] | None = None, research_admit: frozenset[str] = DEFAULT_RESEARCH_ADMIT) -> str | None:
     """The first policy rejection reason for one V2 row, or None."""
-    c = policy_causes(item, group, heldout, licences, include_fractional, profile)
+    c = policy_causes(item, group, heldout, licences, include_fractional, profile, research, research_admit)
     return c[0] if c else None
 
 
@@ -248,6 +267,9 @@ def migrate(
     pinned_v2_sha256: str | None = None,
     profile: str = "strict",
     reference_classes: dict[str, str] | None = None,
+    licence_policy: str = "commercial_safe",
+    research_admit: frozenset[str] | None = None,
+    tiers_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run the pilot or full migration. V2 is opened read-only and never written.
 
@@ -256,6 +278,10 @@ def migrate(
     """
     if profile not in PROFILES:
         raise IntakeRefused(json.dumps({"unknown_profile": profile}))
+    if licence_policy not in LICENCE_POLICIES or (licence_policy == "research_use" and profile != "train_only"):
+        raise IntakeRefused(json.dumps({"licence_policy_invalid_for_profile": [licence_policy, profile]}))
+    research = load_research_tiers(tiers_path) if licence_policy == "research_use" else None
+    admit = frozenset(research_admit) if research_admit else DEFAULT_RESEARCH_ADMIT
     ref_cls = {str(k): v for k, v in (reference_classes or {}).items()}
     bad = sorted(v for v in ref_cls.values() if v not in REF_CLASSES)
     if bad:
@@ -287,7 +313,7 @@ def migrate(
         base = {"old_id": iid, "source": item.get("source"), "old_split": item.get("split"), "task_type": qtype, "old_row_sha256": row_sha}
         group = _licence_group(item) if isinstance(item.get("source"), str) else "missing"
         base["licence_group"] = group
-        why = policy_reason(item, group, heldout, licences, include_fractional_scores, profile)
+        why = policy_reason(item, group, heldout, licences, include_fractional_scores, profile, research, admit)
         if why:
             rejected[(why.split(":")[0], qtype)] += 1
             ledger.append({**base, "new_id": None, "disposition": "rejected", "reason": why})
@@ -426,6 +452,8 @@ def migrate(
         "output_tier": tier,
         "profile": profile,
         "usage": "train_only_exploratory: not for eval, export or the V3 target count" if profile == "train_only" else "v3 candidate",
+        "licence_policy": licence_policy,
+        "research_admit_tiers": sorted(admit) if research is not None else None,
         "reference_classes": {str(k): v for k, v in ref_cls.items()},
         "blocking_rules": leak_gate.get("blocking_rules"),
         "released_overlap_rows": len(released),

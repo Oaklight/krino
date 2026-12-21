@@ -88,3 +88,16 @@ Synthetic rows: 0 are admitted in train_only (`generator_terms_unresolved`, 150,
 Forensic attribution (all-rows pool; strict profile): first-match leaves `benchmark_family` at 134,050, but only 10,323 rows have it as their sole cause. Only 118 rows overlap an independent reference at all and 2 are blocked there. 2,545 rows are blocked only by phrase overlap with the V2-derived abstention eval. Public-split evidence is per row id token, because V2's legacy split is a per-source assignment.
 
 Unverified: the independent leakage gate by the eval session has not run on these tiers (`independent_gate: pending`). Licence status of every row stays "pending owner decision" or "conditional"; no tier is licence-signed-off.
+
+## Research-use licence tiers (`data/intake/research_use_tiers.json`, 2026-12-20)
+
+`research/30-canonical-source-licences.md` (owner decision 2026-11-06) set Krino to research use only and kept every group. Under that policy the original manifest's "restrictive" means commercial use is restricted, not that research training is forbidden. The tier file reclassifies all 35 groups (34 manifest groups plus the `project` verdict override) from the stated terms:
+
+- **a, research training allowed (13 groups):** mnli, mmlu, mmlu_pro, commonsenseqa, tabfact, banking77, musique, longbench, winogrande, piqa, swag, openjev_authored144, typed_decisions. `typed_decisions` stays excluded by the benchmark-family rule, not by licence.
+- **b, commercial or redistribution restricted, research training allowed (11):** the five CC BY-SA groups (boolq, fever, arc, hotpotqa, drop: share-alike condition on redistribution, unsettled for weights) and six non-commercial groups (anli, contractnli, apigen, race, agnews, multirc).
+- **c, no-training prohibition:** empty. None of the quoted terms bars research training.
+- **d, unresolved or conditional access (11):** hellaswag (DMCA-blocked repo), sst2, sst5, logiqa, codesearchnet, quality, 2wiki, stsb, yelp (educational-use wording; full terms not retrievable on 2026-12-20), mednli (PhysioNet Credentialed Health Data License 1.5.0: research use only, no sharing, credential status unrecorded), and `project` (generator-provider terms).
+
+Provider terms fetched 2026-12-20 (quotes verbatim in the JSON): Anthropic Commercial Terms D.4 bars using the Services "to train competing AI models"; OpenAI terms bar using Output "to develop models that compete with OpenAI"; Gemini API terms bar using the Services "to develop models that compete with the Services". Each clause is conditional on competition; the generator actually used per row is not recorded in V2, and the pipeline used a gateway whose terms were not audited. Whether this independent non-commercial project competes is an owner decision.
+
+`migrate-v2 --profile train_only --licence-policy research_use` admits tiers a and b only; tier d stays rejected as `research_tier_not_admitted:<tier>` (the `project` synthetic rows also hit `generator_terms_unresolved` first). Nothing is promoted to permissive. `commercial_safe` remains the default and `research_use` is refused for `strict`. The policy has not been run on the full corpus.
