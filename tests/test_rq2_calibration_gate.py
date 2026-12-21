@@ -236,20 +236,24 @@ def _write_plan(path, records):
 
 
 def _plan_records_for(prefix, split, *, state_tag, opt_tag, noul_gold=1):
+    filler = " ".join(f"{state_tag}word{i}" for i in range(14))
+    noul_state = f"{state_tag} noul context {filler}"
+    choice_state = f"{state_tag} choice context {filler}"
+    score_state = f"{state_tag} score context {filler}"
     out = []
-    out.append(_plan_record(f"{prefix}-n", "noul", split, f"{state_tag} noul state unique", ["no", "yes"],
+    out.append(_plan_record(f"{prefix}-n", "noul", split, noul_state, ["no", "yes"],
                             1, option_index=0, label=noul_gold,
                             state_key=f"{prefix}-n-sk"))
     # noul single-record branch uses suffix prompt; provide that form too:
-    out[-1]["suffix"] = f"State: {state_tag} noul state unique\nQuestion: q?\nAnswer:"
+    out[-1]["suffix"] = f"State: {noul_state}\nQuestion: q?\nAnswer:"
     for idx, opt in enumerate([f"{opt_tag} alpha", f"{opt_tag} beta", f"{opt_tag} gamma"]):
-        out.append(_plan_record(f"{prefix}-c", "choice", split, f"{state_tag} choice state unique",
+        out.append(_plan_record(f"{prefix}-c", "choice", split, choice_state,
                                 [f"{opt_tag} alpha", f"{opt_tag} beta", f"{opt_tag} gamma"], 1,
                                 option_index=idx, source="synth",
                                 state_key=f"{prefix}-c-sk"))
     score_texts = [f"Level 2: {opt_tag} high", f"Level 0: {opt_tag} low", f"Level 1: {opt_tag} mid"]
     for idx, text in enumerate(score_texts):
-        out.append(_plan_record(f"{prefix}-s", "score", split, f"{state_tag} score state unique",
+        out.append(_plan_record(f"{prefix}-s", "score", split, score_state,
                                 score_texts, 0,
                                 option_index=idx, state_key=f"{prefix}-s-sk"))
     return out
@@ -277,7 +281,7 @@ def test_plan_loader_parses_masked_and_splits():
     assert parsed["available_splits"] == {"calibration": 4}
     ids = {i["id"]: i for i in parsed["items"]}
     assert ids["corpus:cal-n"]["gold"] == 1 and ids["corpus:cal-n"]["texts"] == ["no", "yes"]
-    assert ids["corpus:cal-n"]["state"] == "cal noul state unique"
+    assert ids["corpus:cal-n"]["state"].startswith("cal noul context calword")
     assert ids["corpus:cal-c"]["gold"] == 1
     assert len(ids["corpus:cal-s"]["texts"]) == 3
 
@@ -346,3 +350,69 @@ def test_gate_cli_fail_closed_on_v2_style_and_pass_on_clean(tmp_path):
     assert rep2["passed"] is True
     assert rep2["contract_version"] == g.CONTRACT_VERSION
     assert rep2["forbidden"]["eval"]["passed"] is True
+
+
+def test_gate_refuses_policy_bypass_rehashed_and_non_ascii_or_short_near_dups():
+    cal, forbidden = _clean_inputs()
+    # require_gate_pass=False cannot disable provenance
+    rep = g.audit_calibration_split(cal, forbidden, require_gate_pass=False)
+    assert rep["passed"] is False
+    assert any("require_gate_pass" in r for r in rep["reasons"])
+    # forged PASS by editing a refused report and recomputing its digest
+    refused = g.audit_calibration_split(
+        dict(cal, manifest={"plan_sha256": cal["source"]["sha256"]}), forbidden
+    )
+    assert refused["passed"] is False and refused["reasons"]
+    forged = {k: v for k, v in refused.items() if k != "report_sha256"}
+    forged["passed"] = True
+    forged["status"] = "PASS"
+    forged["reasons"] = []
+    forged["report_sha256"] = g.sha256_bytes(g.canonical_json(forged).encode())
+    with pytest.raises(g.CalibrationGateError):
+        g.assert_gate_passed(forged)
+    # threshold knobs cannot disable or weaken the 0.8 policy
+    long_state = " ".join(f"token{i}" for i in range(30))
+    near_state = long_state + " extra"
+    cal_long = [dict(cal["items"][0], state=long_state)] + cal["items"][1:]
+    cal_long_b = _bundle("cal", cal_long, sha=cal["source"]["sha256"],
+                         manifest=_pass_manifest(cal["source"]["sha256"]))
+    train_near = forbidden["train"]["items"] + [
+        _item("t-near", split="train", texts=["q1", "q2", "q3"], state=near_state)
+    ]
+    f_near = {"train": _bundle("train", train_near), "eval": forbidden["eval"]}
+    rep = g.audit_calibration_split(cal_long_b, f_near, near_dup_threshold=1.01)
+    assert rep["passed"] is False
+    assert any("near_dup_threshold" in r for r in rep["reasons"])
+    # short (<5 token) and non-ASCII near-duplicates are refused
+    for cal_state, train_state in (
+        ("alpha beta gamma delta", "alpha beta gamma delta epsilon"),
+        ("这是一个完全不同的中文状态描述用于测试", "这是一个完全不同的中文状态描述用于测试额外"),
+    ):
+        citems = [dict(cal["items"][0], state=cal_state)] + cal["items"][1:]
+        cb = _bundle("cal", citems, sha=cal["source"]["sha256"],
+                     manifest=_pass_manifest(cal["source"]["sha256"]))
+        titems = forbidden["train"]["items"] + [
+            _item("t-near-text", split="train", texts=["q1", "q2", "q3"], state=train_state)
+        ]
+        rep = g.audit_calibration_split(cb, {"train": _bundle("train", titems), "eval": forbidden["eval"]})
+        assert rep["passed"] is False
+    # score rubric texts are shared scale vocabulary, not choice-option leakage
+    score_texts = cal["items"][2]["texts"]
+    train_score = forbidden["train"]["items"] + [
+        _item("t-score", "score", split="train", texts=score_texts,
+              state="train score state totally different long wording alpha beta gamma delta zeta")
+    ]
+    rep = g.audit_calibration_split(cal, {"train": _bundle("train", train_score), "eval": forbidden["eval"]})
+    assert rep["passed"] is True, rep["reasons"]
+
+
+def test_gate_level_parser_matches_canonical_and_rejects_degenerate_sets():
+    bad_score = _item("s-bad", "score", texts=["Note Level 0: low", "Level 1: mid", "Level 2: high"])
+    reasons: list[str] = []
+    assert g._validate_item(bad_score, "calibration", reasons) is False
+    one_choice = _item("c-one", "choice", texts=["only option"])
+    reasons = []
+    assert g._validate_item(one_choice, "calibration", reasons) is False
+    one_level = _item("s-one", "score", texts=["Level 0: only"])
+    reasons = []
+    assert g._validate_item(one_level, "calibration", reasons) is False

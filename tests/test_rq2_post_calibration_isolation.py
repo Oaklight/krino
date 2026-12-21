@@ -50,10 +50,11 @@ def _noul_item(rid, split, tag, gold):
     }
 
 
-def _score_item(rid, split, tag, L, gold=0):
+def _score_item(rid, split, tag, L, gold=0, rubric=None):
     # permuted option order; option j text Level lv[j]
     lv = list(reversed(range(L))) if L % 2 == 0 else (list(range(1, L)) + [0])
-    texts = [f"Level {l}: {tag} level {l} wording" for l in lv]
+    wording = rubric if rubric is not None else f"rubric L{L} common"
+    texts = [f"Level {l}: {wording} level {l}" for l in lv]
     return {
         "id": rid,
         "state": f"{tag} state {rid} unique alpha beta gamma delta epsilon",
@@ -172,6 +173,15 @@ def _fit(case, **kw):
     )
 
 
+def _scale_id(case, L):
+    item = next(
+        i
+        for i in case["cal_bundle"]["items"]
+        if i["q_type"] == "score" and len(i["texts"]) == L
+    )
+    return pc.score_rubric_id(item["texts"])
+
+
 def test_fit_task_specific_artifact_and_apply_metrics():
     case = _make_case()
     artifact = _fit(case)
@@ -184,9 +194,13 @@ def test_fit_task_specific_artifact_and_apply_metrics():
     # task-specific calibrators
     assert set(artifact["tasks"]["noul"]["calibrators"]) == {"temperature", "binary_affine"}
     assert set(artifact["tasks"]["choice"]["calibrators"]) == {"temperature"}
-    assert set(artifact["tasks"]["score"]["by_level_count"]) == {"2", "3"}
-    for L in ("2", "3"):
-        assert set(artifact["tasks"]["score"]["by_level_count"][L]["calibrators"]) == {
+    assert set(artifact["tasks"]["score"]["by_level_count"]) == {
+        _scale_id(case, 2),
+        _scale_id(case, 3),
+    }
+    for L in (2, 3):
+        sid = _scale_id(case, L)
+        assert set(artifact["tasks"]["score"]["by_level_count"][sid]["calibrators"]) == {
             "temperature",
             "ordinal_cumulative",
         }
@@ -230,7 +244,8 @@ def test_fit_task_specific_artifact_and_apply_metrics():
         pred_ord = ord_by_id[pred_orig["id"]]
         item = next(i for i in case["eval_bundle"]["items"] if i["id"] == pred_orig["id"])
         L = len(osem.parse_score_levels(item["texts"]))
-        T_s = artifact["tasks"]["score"]["by_level_count"][str(L)]["calibrators"][
+        sid = pc.score_rubric_id(item["texts"])
+        T_s = artifact["tasks"]["score"]["by_level_count"][sid]["calibrators"][
             "temperature"
         ]["params"]["T"]
         assert osem.softmax(pred_temp["scores"]) == pytest.approx(
@@ -238,7 +253,7 @@ def test_fit_task_specific_artifact_and_apply_metrics():
         )
         lv = osem.parse_score_levels(item["texts"])
         base = osem.level_distribution(pred_orig["scores"], lv)
-        ordp = artifact["tasks"]["score"]["by_level_count"][str(L)]["calibrators"][
+        ordp = artifact["tasks"]["score"]["by_level_count"][sid]["calibrators"][
             "ordinal_cumulative"
         ]["params"]
         exp = osem.apply_ordinal_cumulative(base, ordp)
@@ -327,12 +342,21 @@ def test_artifact_tamper_source_and_overlap_fail_closed():
     tampered["tasks"]["choice"]["calibrators"]["temperature"]["params"]["T"] += 1.0
     with pytest.raises(pc.CalibrationIsolationError):
         pc.apply_calibrators(tampered, case["eval_preds"], case["eval_bundle"])
-    # a single plan file can hold disjoint splits, but identical split content
-    # or overlapping fit ids are refused
+    # a single plan file can hold disjoint splits when the gate audited that
+    # exact eval split; identical split content or overlapping ids are refused
     same_file_disjoint = dict(
         case["eval_bundle"], source=dict(case["cal_bundle"]["source"])
     )
-    applied_same_file = pc.apply_calibrators(art, case["eval_preds"], same_file_disjoint)
+    same_report = gate.audit_calibration_split(
+        case["cal_bundle"], {"train": case["train_bundle"], "eval": same_file_disjoint}
+    )
+    assert same_report["passed"] is True, same_report["reasons"]
+    same_art = pc.fit_calibrators(
+        case["cal_preds"], case["cal_bundle"], gate_report=same_report
+    )
+    applied_same_file = pc.apply_calibrators(
+        same_art, case["eval_preds"], same_file_disjoint
+    )
     assert applied_same_file["n_eval_primary"] == len(case["eval_preds"])
     identical = dict(
         case["cal_bundle"],
@@ -379,9 +403,10 @@ def test_apply_and_evaluate_never_call_fitting_functions(monkeypatch):
 def test_score_scale_below_minimum_not_fitted_and_unseen_scale_fails_closed():
     case = _make_case(n_score2=4)
     art = _fit(case, min_score_scale_items=5)
-    assert set(art["tasks"]["score"]["by_level_count"]) == {"3"}
-    assert art["tasks"]["score"]["not_fitted"]["2"]["n"] == 4
-    assert art["tasks"]["score"]["not_fitted"]["2"]["min_required"] == 5
+    sid3, sid2 = _scale_id(case, 3), _scale_id(case, 2)
+    assert set(art["tasks"]["score"]["by_level_count"]) == {sid3}
+    assert art["tasks"]["score"]["not_fitted"][sid2]["n"] == 4
+    assert art["tasks"]["score"]["not_fitted"][sid2]["min_required"] == 5
     with pytest.raises(pc.CalibrationIsolationError):
         pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
 
@@ -413,7 +438,14 @@ def test_fitted_calibrators_are_invariant_to_display_permutation():
         new_items.append(ni)
         new_preds.append(npred)
     perm_bundle = dict(case["eval_bundle"], items=new_items, source={"sha256": _sha("eval-perm")})
-    applied = pc.apply_calibrators(art, new_preds, perm_bundle)
+    perm_report = gate.audit_calibration_split(
+        case["cal_bundle"], {"train": case["train_bundle"], "eval": perm_bundle}
+    )
+    assert perm_report["passed"] is True, perm_report["reasons"]
+    perm_art = pc.fit_calibrators(
+        case["cal_preds"], case["cal_bundle"], gate_report=perm_report
+    )
+    applied = pc.apply_calibrators(perm_art, new_preds, perm_bundle)
     # compare probability vectors by item id and option text (choice) or level (score)
     for task in ("choice", "score"):
         for mname in applied["tasks"][task]["methods"]:
@@ -496,3 +528,119 @@ def test_cli_fails_closed_without_writing_artifact(tmp_path):
     assert rc == 2
     assert not art.exists()
     assert not ev_out.exists()
+
+
+def _resealed_artifact(art):
+    tam = json.loads(json.dumps(art))
+    return tam
+
+
+def test_artifact_verify_rejects_resealed_consistency_tampering():
+    case = _make_case()
+    art = _fit(case)
+    mutations = [
+        lambda a: a["sealed_against"].__setitem__("manifest_leakage_gate", "UNVERIFIED"),
+        lambda a: a["sealed_against"].__setitem__("gate_schema", "bogus/1"),
+        lambda a: a.__setitem__("fit_ids_sha256", "1" * 64),
+        lambda a: a["tasks"]["choice"]["calibrators"]["temperature"].__setitem__("params_sha256", "2" * 64),
+        lambda a: a["tasks"]["choice"]["calibrators"]["temperature"]["params"].__setitem__("T", -1.0),
+        lambda a: a["sealed_against"]["eval_binding"].__setitem__("role", "train"),
+        lambda a: a["sealed_against"].__setitem__("calibration_source_sha256",
+                                                  "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da"),
+    ]
+    for mutate in mutations:
+        tam = _resealed_artifact(art)
+        mutate(tam)
+        pc.seal_artifact(tam)
+        with pytest.raises(pc.CalibrationIsolationError):
+            pc.verify_artifact(tam)
+
+
+def test_apply_requires_gate_audited_eval_binding_and_full_calibration_overlap():
+    case = _make_case()
+    art = _fit(case)
+    # changed eval source sha is not the gate-audited eval split
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.apply_calibrators(
+            art, case["eval_preds"],
+            dict(case["eval_bundle"], source={"sha256": _sha("unaudited-eval")}),
+        )
+    # a copy of a calibration row, even under a new id and eval label, is not bound
+    leaked = json.loads(json.dumps(case["cal_bundle"]["items"][1]))
+    leaked["id"] = "leaked-cal-row"
+    leaked["split"] = "eval"
+    bundle = dict(
+        case["eval_bundle"],
+        items=list(case["eval_bundle"]["items"]) + [leaked],
+        source={"sha256": _sha("leaked-eval-source")},
+    )
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.apply_calibrators(art, list(case["eval_preds"]) + [_pred(leaked)], bundle)
+
+
+def test_fit_rejects_relabelled_or_rewritten_calibration_bundle_after_gate():
+    case = _make_case()
+    for mutate in (
+        lambda b: b["items"][0].__setitem__("split", "train"),
+        lambda b: b["items"][0].__setitem__("instr", "altered question text after gate"),
+    ):
+        mutated = json.loads(json.dumps(case["cal_bundle"]))
+        mutate(mutated)
+        with pytest.raises(pc.CalibrationIsolationError):
+            pc.fit_calibrators(case["cal_preds"], mutated, gate_report=case["report"])
+
+
+def test_score_calibration_scale_separates_rubric_wordings_with_same_level_count():
+    case = _make_case()
+    extra = []
+    for rtag in ("agree", "freq"):
+        for i in range(2):
+            it = _score_item(
+                f"cal-extra-{rtag}-{i}", "calibration", rtag, 3, gold=i % 3, rubric=rtag
+            )
+            it["state"] = f"{rtag} extra {i} unique state alpha beta gamma delta epsilon"
+            extra.append(it)
+    items = case["cal_bundle"]["items"] + extra
+    sha = _sha("cal-two-rubrics")
+    bundle = {
+        "name": "cal",
+        "items": items,
+        "source": {"sha256": sha, "kind": "test"},
+        "manifest": {"leakage_gate": "PASS", "plan_sha256": sha},
+    }
+    report = gate.audit_calibration_split(bundle, case["forbidden"])
+    assert report["passed"] is True, report["reasons"]
+    preds = list(case["cal_preds"]) + [_pred(i) for i in extra]
+    art = pc.fit_calibrators(preds, bundle, gate_report=report)
+    scales = art["tasks"]["score"]["by_level_count"]
+    expected = {pc.score_rubric_id(it["texts"]) for it in extra}
+    assert len(expected) == 2
+    assert expected <= set(scales)
+
+
+def test_singleton_score_scale_not_fitted_by_default_and_min_one_refused():
+    case = _make_case(n_score3=1, n_score2=0)
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case, min_score_scale_items=1)
+    art = _fit(case)
+    sid = _scale_id(case, 3)
+    assert art["tasks"]["score"]["by_level_count"] == {}
+    assert art["tasks"]["score"]["not_fitted"][sid]["n"] == 1
+    # eval score items have no fitted scale -> apply refuses
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
+
+
+def test_evaluate_calibrated_rejects_tampered_and_rehashed_applied_scores():
+    case = _make_case()
+    art = _fit(case)
+    applied = pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
+    tampered = json.loads(json.dumps(applied))
+    rec = tampered["tasks"]["choice"]["methods"]["temperature"][0]
+    rec["scores"] = [99.0] + [0.0] * (len(rec["scores"]) - 1)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(art, tampered, case["eval_preds"], case["eval_bundle"])
+    # even a rehashed applied payload is rejected by recomputation from params
+    tampered["applied_sha256"] = pc._applied_digest(tampered)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(art, tampered, case["eval_preds"], case["eval_bundle"])

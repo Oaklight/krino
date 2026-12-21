@@ -389,6 +389,8 @@ def evaluate_choice_cross_k(
             "k_subset": k_sub,
             "n_compared": n,
             "n_skipped_natural_k_le_subset": skipped,
+            "vacuous": n == 0,
+            "status": "ok" if n else "vacuous_no_natural_k_gt_subset",
             "mean_total_variation": (sum(tvs) / n) if n else None,
             "total_variation_ci95": _bootstrap_ci(tvs, n_boot, boot_seed + k_sub),
             "mean_delta_nll": (sum(d_nlls) / n) if n else None,
@@ -396,6 +398,17 @@ def evaluate_choice_cross_k(
             "mean_nll_subset": (sum(nll_sub) / n) if n else None,
             "mean_nll_full_restricted": (sum(nll_full) / n) if n else None,
         }
+    vacuous = sorted(
+        int(k) for k, v in out["subsets"].items() if v["n_compared"] == 0
+    )
+    if vacuous:
+        max_natural = max((len(it["texts"]) for it in choice_items), default=0)
+        out["vacuous_subsets"] = vacuous
+        out["warning"] = (
+            f"requested cross-K subset(s) {vacuous} have n_compared=0: no choice "
+            f"item has natural K > k_subset (max natural K={max_natural}); "
+            "use distractor-grown items or smaller k_subsets for candidate-set invariance"
+        )
     return out
 
 

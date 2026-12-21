@@ -118,3 +118,31 @@ def test_summarize_delegates_to_contract_eval():
     assert got == want
     assert got["counts"]["masked_answerable_false"] == 1
     assert "risk_coverage" in got["contract_checks"]
+
+
+def test_parse_plan_report_masked_by_split_and_eval_scope(tmp_path, monkeypatch):
+    p = tmp_path / "plan.jsonl"
+    raw_records = [
+        {"row_id": "t-masked", "split": "train", "option_index": 0, "answerable": False},
+        {"row_id": "v-masked", "split": "val", "option_index": 0, "answerable": False},
+        {"row_id": "v-n", "internal_split": "val", "option_index": 0, "answerable": True},
+    ]
+    # internal_split field must be consistent across all records for scan? parse scan only reads split fallback;
+    # build_rows is monkeypatched, so keep one split field per record check in parse_plan_report scan.
+    p.write_text("\n".join(json.dumps(r) for r in raw_records) + "\n")
+    rows = [
+        SimpleNamespace(row_id="v-n", state="s", instructions="q", texts=["no", "yes"], gold=1,
+                        q_type="noul", source="synthetic", split="val"),
+    ]
+    monkeypatch.setattr(rls, "build_rows", lambda raw, noul_gold="role": (rows, "internal_split", 2))
+    items, report = rls.parse_plan_report(p, hashlib.sha256(p.read_bytes()).hexdigest()[:12])
+    assert report["masked_answerable_false"] == 2
+    assert report["masked_answerable_false_by_split"] == {"train": 1, "val": 1}
+    assert report["masked_scope"] == "plan"
+    monkeypatch.setattr(rls.torch.cuda, "reset_peak_memory_stats", lambda: None)
+    monkeypatch.setattr(rls.torch.cuda, "synchronize", lambda: None)
+    monkeypatch.setattr(rls.torch.cuda, "max_memory_allocated", lambda: 0)
+    summary = rls.evaluate_items(_FakeStudy(), items, tmp_path / "eval", plan_counts=report)
+    assert summary["counts"]["masked_answerable_false"] == 1
+    assert summary["counts"]["plan"]["masked_scope"] == "eval_split:val"
+    assert summary["counts"]["plan"]["masked_answerable_false_plan_total"] == 2

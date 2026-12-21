@@ -1,6 +1,6 @@
 # 327 — Calibration split provenance/leakage gate and fit/apply isolation (contract v1.0)
 
-Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted 24 tests exit 0; full local suite 2089 passed / 65 skipped exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits.
+Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted 32 tests exit 0; contract-eval 9 tests exit 0; full local suite 2098 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
 
 ## 1. Question
 
@@ -19,13 +19,13 @@ The following plan sources were inspected on the data host. Paths are dataset-re
 
 Additional checks over the data directories found no file carrying `"split"/"internal_split": "calibration"|"calib"|"cal"` and no manifest with literal `"leakage_gate": "PASS"`. The V3 `ig` manifest itself states that `leakage_gate` stays `UNVERIFIED` until the gate report is embedded. V2 plans also remain quarantined by the prior leakage audit (V2 parent plan; near-duplicate and option-text findings below).
 
-The updated gate was run read-only against the closest existing candidate: calibration `plan_gold_only_teacher_rows` val (1500 items) versus train (same file, disjoint split) and eval `plan_indep` val (3000 items). Result: `REFUSED`, exit code 2, report digest `28a57d816167369a949b94c63198097698009eb96ef4955ee9d16d1adfb5f220`, stored sanitized in `results/calibration/gate_v2_refused.json` (file sha256 `ace74c62d42aa60a676a06951c84998c35b1770a74618806057437b9c12116cd`). Refusal reasons:
+The updated gate was run read-only against the closest existing candidate: calibration `plan_gold_only_teacher_rows` val (1500 items) versus train (same file, disjoint split) and eval `plan_indep` val (3000 items). Result: `REFUSED`, exit code 2, report digest `279474ada0f779bc8ddd0ebdc713c1ec24c2f8465e5cd165a5cd2e609b959328`, stored sanitized in `results/calibration/gate_v2_refused.json` (file sha256 `737735e6304e2d25f28b8c16e9b9522c33eaa87829fe61075b8dffe519ed913f`). Refusal reasons:
 
 - calibration source is a quarantined V2-derived plan (`cbc3dbda…`, leakage gate FAIL);
 - calibration manifest has no `leakage_gate` (got `None`, required `PASS`);
 - calibration items carry split `val`, while calibration split labels are `calibration` / `calib` / `cal`;
-- calibration vs eval (`plan_indep` val): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`commonsenseqa-train-02191` ↔ `synthetic-commonsense_decision-0060-choice-0`), 1 token-5-gram pair at Jaccard 1.0 (char-5 Jaccard 1.0), 231 non-role option-text overlaps;
-- calibration vs train (same plan file, disjoint split digest): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`piqa-train-13542` ↔ `piqa-train-01230`), 349 non-role option-text overlaps.
+- calibration vs eval (`plan_indep` val): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`commonsenseqa-train-02191` ↔ `synthetic-commonsense_decision-0060-choice-0`), 1 token-5-gram pair at Jaccard 1.0 (char-5 Jaccard 1.0), 111 non-role choice option-text overlaps (score rubric texts are exempt shared scale vocabulary);
+- calibration vs train (same plan file, disjoint split digest): 1 `state_key` overlap, 1 normalised-state sha256 overlap (`piqa-train-13542` ↔ `piqa-train-01230`), 1 near-duplicate pair detected by the short/non-ASCII fallback (token-set Jaccard 1.0), 243 non-role choice option-text overlaps.
 
 Same-source-file splits are allowed only when their split content digests differ (`split_digest`, recorded as `same_source_file_as_calibration`); identical split content is refused. Here the train/eval checks fail on overlap independently of the source-file relationship.
 
@@ -37,8 +37,9 @@ Implementation: `model/scripts/rq2_calibration_gate.py` (stdlib only).
 
 - Provenance: requires a manifest with `leakage_gate == "PASS"` (not `UNVERIFIED`, absent, `FAIL`, or `exploratory: true`), bound to the split source SHA (`plan_sha256` / `rows_sha256` / `sha256`); refuses quarantined source SHAs `86dae18a…` and `cbc3dbda…`; requires the calibration split label to be one of `calibration` / `calib` / `cal`; validates every item has `id`, `state`, `texts`, `gold`, `q_type`, `source`, `split`; rejects duplicate raw and canonical ids (prefix such as `corpus:` stripped).
 - Leakage vs each forbidden role (`train` and `eval`/`test` required; `model_selection` optional): exact id overlap, canonical id overlap, `state_key` overlap, normalised-state sha256 overlap, token-5-gram Jaccard ≥ 0.80 near-duplicate pairs (char-5 Jaccard reported per pair), and exact non-role option-text overlap (`no`/`yes`/`true`/`false` are reported as role-only and do not fail). Identical calibration/forbidden split content digest fails; same source file with a distinct disjoint split digest is allowed and recorded.
-- Hygiene: duplicate option texts inside the calibration split are flagged, excluded from fit-eligible ids and listed explicitly; masked records (`answerable: false`) are counted before split parsing; required tasks and per-task minimum eligible counts fail closed; duplicate ids, malformed records or zero items fail closed.
-- Report is deterministic JSON with `status` `PASS`/`REFUSED`, `passed`, `reasons`, policy, calibration provenance/eligible ids, per-forbidden-role check details, and a sealed `report_sha256` checked by `verify_report_digest` / `assert_gate_passed`.
+- Hygiene: duplicate option texts inside the calibration split are flagged, excluded from fit-eligible ids and listed explicitly; masked records (`answerable: false`) are counted before split parsing; required tasks and per-task minimum eligible counts fail closed; duplicate ids, malformed records, degenerate choice/score sets or zero items fail closed. Score level validation uses the same anchored `^(?:Option:\s*)?Level\s+(\d+):` pattern as the canonical parser.
+- Policy bounds: `near_dup_threshold` must be finite in `[0.8, 1.0]` (cannot be lowered or raised to disable), `require_gate_pass=False` is refused, and `leakage_gate` must be exactly `PASS`. Short (<5 token) and non-ASCII states use token-set/character-5/sequence fallbacks so near-duplicates cannot evade token-5-gram indexing.
+- Report is deterministic JSON with `status` `PASS`/`REFUSED`, `passed`, `reasons`, policy, calibration provenance/eligible ids, per-forbidden-role check details, and a sealed `report_sha256` checked by `verify_report_digest` / `assert_gate_passed`. `assert_gate_passed` also checks internal consistency: empty reasons, forbidden roles present and passed with zero overlap/near-dup/option counts, calibration provenance `PASS` and non-quarantined source, eligible/excluded counts, and digest fields.
 
 CLI: `python3 model/scripts/rq2_calibration_gate.py --cal-plan … --cal-manifest … --train-plan … --eval-plan … [--model-selection-plan …] --out …`; exit code 0 on `PASS`, 2 on `REFUSED` (the gate writes the refusal report and does not fit anything).
 
@@ -46,11 +47,11 @@ CLI: `python3 model/scripts/rq2_calibration_gate.py --cal-plan … --cal-manifes
 
 The previous ungated `calibrate_and_evaluate` entry point was removed.
 
-- `fit_calibrators(cal_predictions, cal_bundle, gate_report=…)` calls `gate.assert_gate_passed`, re-checks the calibration bundle source SHA and split content digest against the gate report, fits only gate-eligible ids, requires exact prediction coverage for eligible ids, and refuses predictions for ids outside the calibration bundle. Duplicate-option rows never enter a fit, even if predictions include them.
-- Task methods: `noul` independent Bernoulli (`temperature` on `[z_no, z_yes]` and `binary_affine` with single margin `a*(z_yes-z_no)+b`); `choice` categorical `temperature` only (per-option-index vector scaling rejected as non-identifiable/non-permutation-equivariant); `score` ordinal per level-count `L` (`temperature` on level logits and proportional-odds `ordinal_cumulative`), each scale fitted separately and never pooled; scales below `min_score_scale_items` are recorded in `not_fitted` and left unfitted.
-- Fit writes a sealed `krino.calibration_artifact/1` with `fit_ids`, `fit_ids_sha256`, excluded duplicate ids, masked count, per-task/per-scale parameters with parameter digests, and `sealed_against` (gate status/passed/report SHA, calibration source SHA and split SHA, manifest gate). Artifact digest is verified on load.
-- `apply_calibrators(artifact, eval_predictions, eval_bundle)` verifies the artifact digest and that it was sealed against a passed gate; refuses eval that is the identical calibration split, overlaps fit ids, has mismatched ids, or uses a score level count without fitted parameters; allows a same-source-file disjoint eval split; excludes duplicate-option eval rows explicitly and records counts. It never calls any fitting function and never uses eval labels to estimate parameters.
-- `evaluate_calibrated(artifact, applied, eval_predictions, eval_bundle)` reports raw and per-method calibrated metrics through `model.evaluation.output_semantics.evaluate_predictions` on the eval split (no pooled cross-task `all`), with `calibration_stage: "performed_after_passed_gate"` and a sealed report digest. CLI runs the gate first; on refusal it writes the gate report if requested and exits 2 without writing an artifact or calibrated evaluation.
+- `fit_calibrators(cal_predictions, cal_bundle, gate_report=…)` calls `gate.assert_gate_passed`, re-checks manifest `leakage_gate == "PASS"` and manifest digest, calibration source SHA, split content digest (including split label, instructions, source and canonical id), and split labels/item validity, fits only gate-eligible ids, requires exact prediction coverage for eligible ids, and refuses predictions for ids outside the calibration bundle. Duplicate-option rows never enter a fit, even if predictions include them.
+- Task methods: `noul` independent Bernoulli (`temperature` on `[z_no, z_yes]` and `binary_affine` with single margin `a*(z_yes-z_no)+b`); `choice` categorical `temperature` only (per-option-index vector scaling rejected as non-identifiable/non-permutation-equivariant); `score` ordinal per rubric scale (`temperature` on level logits and proportional-odds `ordinal_cumulative`), where scale id is `L{L}-<rubric hash>` over normalised level-ordered rubric wording; distinct wordings with the same `L` are never pooled. Scales below `min_score_scale_items` are recorded in `not_fitted` and left unfitted; direct fit default is 2 (values <2 rejected), CLI default is 200 per the prereg.
+- Fit writes a sealed `krino.calibration_artifact/1` with `fit_ids`, `fit_ids_sha256`, excluded duplicate ids, masked count, per-task/per-scale parameters with parameter digests, and `sealed_against` (gate status/passed/report SHA, calibration source/split/manifest digests, manifest gate, and the gate-audited eval-role binding source/split digests). `verify_artifact` checks digest, internal consistency, parameter digests/shapes, id counts and the eval binding, not just the top-level seal.
+- `apply_calibrators(artifact, eval_predictions, eval_bundle)` verifies artifact integrity and requires the eval bundle source SHA and split digest to equal the gate-audited eval binding; refuses calibration split labels, overlap with calibration ids (including excluded duplicate rows and canonical ids), mismatched ids, or eval score rubric scales without fitted parameters; excludes duplicate-option eval rows explicitly and records counts. It never calls any fitting function and never uses eval labels to estimate parameters. Its output is sealed with `applied_sha256`.
+- `evaluate_calibrated(artifact, applied, eval_predictions, eval_bundle)` verifies the applied seal and recomputes the applied payload from the stored artifact parameters and eval predictions (rejecting even rehashed edits), then reports raw and per-method calibrated metrics through `model.evaluation.output_semantics.evaluate_predictions` on the eval split (no pooled cross-task `all`), with `calibration_stage: "performed_after_passed_gate"` and a sealed report digest. CLI runs the gate first; on refusal it writes the gate report if requested and exits 2 without writing an artifact or calibrated evaluation.
 
 ## 5. Code and tests
 
@@ -58,20 +59,45 @@ The previous ungated `calibrate_and_evaluate` entry point was removed.
 |---|---|
 | `model/scripts/rq2_calibration_gate.py` | gate policy, plan/manifest loader, leakage checks, sealed report, CLI |
 | `model/scripts/rq2_post_calibration.py` | gated fit, sealed artifact, isolated apply, calibrated evaluation, CLI |
-| `tests/test_rq2_calibration_gate.py` | 6 tests: clean pass; manifest/split-label/quarantine fail-closed; id/canonical-id/state_key/state-hash/near-dup/option overlap; required roles/tasks/duplicates/masked counts; plan loader; CLI fail-closed + clean synthetic pass |
-| `tests/test_rq2_post_calibration_isolation.py` | 8 tests: task artifact + apply/evaluate metrics; fit refuses ungated/mismatch/unknown/missing/wrong-gold predictions; duplicate-option exclusion + deterministic artifact; tamper/source/overlap safeguards; apply/evaluate never call fit functions; score scale below minimum not fitted/unseen scale refused; display-permutation invariance; CLI refuses without writing artifact |
-| `tests/test_output_semantics.py` | adapted calibration tests (10 tests; part of the 24-test targeted run) asserting gated refusal and task-method table |
+| `tests/test_rq2_calibration_gate.py` | 8 tests: clean pass; manifest/split-label/quarantine fail-closed; id/canonical-id/state_key/state-hash/near-dup/option overlap; required roles/tasks/duplicates/masked counts; plan loader; CLI fail-closed + clean synthetic pass; provenance bypass/rehashed report/threshold/short+non-ASCII fallback; anchored level parser and degenerate set rejection |
+| `tests/test_rq2_post_calibration_isolation.py` | 14 tests: task artifact + apply/evaluate metrics; fit refuses ungated/mismatch/unknown/missing/wrong-gold predictions; duplicate-option exclusion + deterministic artifact; tamper/source/overlap safeguards; apply/evaluate never call fit functions; score scale below minimum not fitted/unseen scale refused; display-permutation invariance; CLI refuses without writing artifact; artifact consistency and eval binding; relabelled/rewritten calibration bundle refusal; rubric scale separation; singleton/min=1 refusal; sealed/recomputed applied tamper refusal |
+| `tests/test_output_semantics.py` | adapted calibration tests (10 tests; part of the 32-test targeted run) asserting gated refusal and task-method table |
 | `results/calibration/gate_v2_refused.json` | sanitized refusal report from the read-only audit above |
+| `tests/test_rq2_contract_eval.py` | cross-K vacuous-subset warning/flags regression (9 tests) |
 
 ## 6. Verification
 
-- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py -q` → 24 passed, exit code 0 (`已验证`, CPU, torch-free).
-- `python3 -m pytest tests/ -q` → 2089 passed, 65 skipped, exit code 0 (`已验证`, local CPU; skips are environment/torch-gated existing tests).
-- Read-only gate CLI against `plan_gold_only_teacher_rows` val vs train/eval → `REFUSED`, exit code 2, report sealed `28a57d81…` (`已验证`, CPU; output stored at `results/calibration/gate_v2_refused.json`).
-- Fit/apply on a clean synthetic split → covered by the isolation tests (`已验证`); no fit was run on any real split because none passes the gate (`阻塞`).
+- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py -q` → 32 passed, exit code 0 (`已验证`, CPU, torch-free).
+- `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit code 0 (`已验证`, CPU, torch-free).
+- `python3 -m pytest tests/ -q` → 2098 passed, 65 skipped, exit code 0 (`已验证`, local CPU; skips are environment/torch-gated existing tests).
+- Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit code 0 (`已验证`, CPU only; includes split-scoped masked counts).
+- Read-only gate CLI against `plan_gold_only_teacher_rows` val vs train/eval → `REFUSED`, exit code 2, report sealed `279474ad…` (`已验证`, CPU ~34 s; output stored at `results/calibration/gate_v2_refused.json`).
+- Fit/apply on clean synthetic splits → covered by the 14 isolation tests (`已验证`); no fit was run on any real split because none passes the gate (`阻塞`).
 
 ## 7. Prerequisites to unblock calibration
 
 1. A calibration split disjoint from train, model-selection and eval/test with noul, choice and score rows and explicit calibration split labels.
 2. A manifest embedding `leakage_gate: "PASS"` for that split content and the independent gate evidence bound to its digest.
 3. Re-run `rq2_calibration_gate.py` on that split; only an exit-0 `PASS` report may be passed to `fit_calibrators`, and only its artifact used by `apply_calibrators` on a disjoint eval split.
+
+
+## 8. Independent adversarial review follow-up
+
+Independent CPU-only adversarial review was run on commit `9f63939` on branch `review/calibration-gate-9f63939` (commit `76e7034`; note `research/328-independent-review-9f63939.md`, report file on that branch only). Findings and fixes in this revision:
+
+| finding | fix |
+|---|---|
+| F1 `require_gate_pass=False` bypass | provenance always requires exact `leakage_gate == "PASS"`; non-True flag records a refusal reason and cannot disable the check |
+| F2 digest-only seals | `assert_gate_passed` checks internal consistency (empty reasons, forbidden role checks zero/passed, provenance/counts/digests); `verify_artifact` checks gate schema/status, manifest gate, quarantined source, eval binding, id counts, parameter digests/shapes and fit-id digest |
+| F3 un-audited eval accepted | artifact seals the gate-audited eval/test binding (source SHA + split digest); apply requires exact source/split digest and rejects any overlap with all calibration ids (fit plus excluded duplicate/canonical ids) |
+| F4 rubric pooling by L | score calibrators keyed by rubric scale id (`L{L}-<hash>` of normalised level-ordered rubric wording); distinct wordings with same L fit separately; evaluation reports params by scale id |
+| F5 singleton fit default | direct `fit_calibrators` default minimum 2 and refuses <2; CLI default 200; scales below minimum listed in `not_fitted` |
+| F6 split digest ignored split/instr | `split_digest` includes split, instr, source, canonical id and state key; fit rechecks labels/item validity and manifest digest/PASS against the gate report |
+| F7 near-dup bypasses/threshold knob | threshold must be finite in [0.8, 1.0]; short (<5 token) and non-ASCII states use indexed token-set/char-5/bounded sequence fallbacks; score rubric texts exempt from option-text leakage (choice options still checked) |
+| F8 unsealed applied payload | applied payload sealed with `applied_sha256`; `evaluate_calibrated` recomputes it from stored parameters and rejects any mismatch, including rehashed edits |
+| F9 level parser/degenerate sets | gate uses the canonical anchored `Level N:` prefix pattern; choice requires >=2 options and score >=2 contiguous levels |
+| F10 vacuous cross-K battery | requested subsets with `n_compared=0` flagged per subset (`vacuous`, `status`) and top-level `vacuous_subsets` + `warning` |
+| F11 masked count scope | `parse_plan_report` records `masked_answerable_false_by_split`; `evaluate_items` scopes masked count to the eval slice split(s) and keeps plan total |
+| F12 manifest self-assertion | documented limitation: seals are unkeyed SHA-256 integrity checks and manifest `PASS` is operator-asserted; the gate still performs its own provenance/leakage audit. A signed/independently published gate attestation remains a prerequisite before any calibrated claim. |
+
+Note on the peer adversarial fixture: its clean-control case assigns a distinct rubric wording to every score item and different wordings between calibration and eval. Under the contract's rubric-scale separation and minimum-2 rule those n=1 per-rubric scales are correctly `not_fitted` and cannot be applied to eval, so the fixture's clean control needs shared calibration/eval rubric wordings with enough items per scale in any re-run.

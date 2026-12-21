@@ -1531,7 +1531,7 @@
   "per_task_excluded": {},
   "source_sha256": "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7",
   "split_field": "internal_split",
-  "split_sha256": "f0523cd48c550d573d19395046cd4c6cdd9e6e611e55f915a740dfec37441d4c"
+  "split_sha256": "44e992335a2a3c4da6e37a9c0de52c60564a4eafb3e2b6d357db89da480111f4"
  },
  "contract_version": "krino.output_semantics/1.0",
  "forbidden": {
@@ -1568,7 +1568,7 @@
       "combining information from multiple sections",
       "combining multiple facts to derive a new fact"
      ],
-     "n": 233,
+     "n": 113,
      "non_role_examples": [
       "act alone on a subtask that contributes to the objective",
       "actions fall within contract terms",
@@ -1591,8 +1591,31 @@
       "combining information from multiple sections",
       "combining multiple facts to derive a new fact"
      ],
-     "non_role_n": 231,
-     "role_only_n": 2
+     "non_role_n": 111,
+     "role_only_n": 2,
+     "score_rubric_examples": [
+      "level 0: 1 star \u2014 terrible",
+      "level 0: blocked: cannot proceed without resolving a problem",
+      "level 0: chaotic: agents are working at cross-purposes",
+      "level 0: critical: resources are severely insufficient for key objectives",
+      "level 0: elementary: basic recall or simple application",
+      "level 0: inadequate: no understanding demonstrated",
+      "level 0: invalid: conclusion does not follow from premises",
+      "level 0: losing: opponent has decisive advantage",
+      "level 0: minimal: no actionable claim likely",
+      "level 0: no evidence: premise and hypothesis are unrelated",
+      "level 0: non-urgent: stable, no acute findings",
+      "level 0: none: code is correct and well-written",
+      "level 0: none: content is clearly acceptable",
+      "level 0: poor: likely low quality, vague specs, no brand recognition",
+      "level 0: simple: single-paragraph comprehension sufficient",
+      "level 0: single hop: answer is in one paragraph",
+      "level 0: trivial: direct extraction of a single number",
+      "level 0: very close: within arm's reach or a few steps",
+      "level 0: very far: many steps and obstacles remain",
+      "level 0: very low: dry, niche, or poorly written"
+     ],
+     "score_rubric_text_n": 120
     },
     "state_key_overlap": {
      "examples": [
@@ -1617,7 +1640,10 @@
        "a": "corpus:commonsenseqa-train-02191",
        "b": "corpus:synthetic-commonsense_decision-0060-choice-0",
        "char5_jaccard": 1.0,
-       "token5_jaccard": 1.0
+       "sequence_ratio": 0.0,
+       "similarity": 1.0,
+       "token5_jaccard": 1.0,
+       "token_set_jaccard": 0.0
       }
      ],
      "threshold": 0.8
@@ -1630,12 +1656,12 @@
    "reasons": [
     "calibration vs eval: 1 state_key overlap(s), examples ['a85b64bf23564c5b6582345563b0dce7']",
     "calibration vs eval: 1 normalised state sha256 overlap(s), examples [['corpus:commonsenseqa-train-02191', 'corpus:synthetic-commonsense_decision-0060-choice-0']]",
-    "calibration vs eval: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:commonsenseqa-train-02191', 'b': 'corpus:synthetic-commonsense_decision-0060-choice-0', 'token5_jaccard': 1.0, 'char5_jaccard': 1.0}]",
-    "calibration vs eval: 231 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']"
+    "calibration vs eval: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:commonsenseqa-train-02191', 'b': 'corpus:synthetic-commonsense_decision-0060-choice-0', 'similarity': 1.0, 'token5_jaccard': 1.0, 'char5_jaccard': 1.0, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}]",
+    "calibration vs eval: 111 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']"
    ],
    "same_source_file_as_calibration": false,
    "source_sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
-   "split_sha256": "83bc1b802ca897acc992f5e8fbf062ec02c44cfd716d67975c4448769642bc14"
+   "split_sha256": "c2e3807e8d60981e7b6c3caa1724bf147c8a05c69162dfca3a647f1246234c98"
   },
   "train": {
    "checks": {
@@ -1670,7 +1696,7 @@
       "automatic top up",
       "avoid known hazards even if longer"
      ],
-     "n": 351,
+     "n": 245,
      "non_role_examples": [
       "act alone on a subtask that contributes to the objective",
       "actions fall within contract terms",
@@ -1693,8 +1719,31 @@
       "automatic top up",
       "avoid known hazards even if longer"
      ],
-     "non_role_n": 349,
-     "role_only_n": 2
+     "non_role_n": 243,
+     "role_only_n": 2,
+     "score_rubric_examples": [
+      "level 0: 1 star \u2014 terrible",
+      "level 0: blocked: cannot proceed without resolving a problem",
+      "level 0: elementary: basic recall or simple application",
+      "level 0: inadequate: no understanding demonstrated",
+      "level 0: invalid: conclusion does not follow from premises",
+      "level 0: losing: opponent has decisive advantage",
+      "level 0: minimal: no actionable claim likely",
+      "level 0: no evidence: premise and hypothesis are unrelated",
+      "level 0: no similarity",
+      "level 0: none: code is correct and well-written",
+      "level 0: poor: likely low quality, vague specs, no brand recognition",
+      "level 0: single hop: answer is in one paragraph",
+      "level 0: trivial: direct extraction of a single number",
+      "level 0: very close: within arm's reach or a few steps",
+      "level 0: very far: many steps and obstacles remain",
+      "level 0: very low: dry, niche, or poorly written",
+      "level 0: very low: fundamental flaws in methodology",
+      "level 0: very low: multiple answers are equally plausible",
+      "level 0: very low: strong balance sheet, stable cash flows",
+      "level 0: very negative"
+     ],
+     "score_rubric_text_n": 106
     },
     "state_key_overlap": {
      "examples": [
@@ -1712,9 +1761,19 @@
      "n": 1
     },
     "token_5gram_jaccard": {
-     "max_jaccard": 0.0,
-     "n_pairs_ge_thresh": 0,
-     "pairs": [],
+     "max_jaccard": 1.0,
+     "n_pairs_ge_thresh": 1,
+     "pairs": [
+      {
+       "a": "corpus:piqa-train-13542",
+       "b": "corpus:piqa-train-01230",
+       "char5_jaccard": 0.0,
+       "sequence_ratio": 0.0,
+       "similarity": 1.0,
+       "token5_jaccard": 0.0,
+       "token_set_jaccard": 1.0
+      }
+     ],
      "threshold": 0.8
     }
    },
@@ -1725,11 +1784,12 @@
    "reasons": [
     "calibration vs train: 1 state_key overlap(s), examples ['df51d0c210fcad40a75135c35207ff50']",
     "calibration vs train: 1 normalised state sha256 overlap(s), examples [['corpus:piqa-train-13542', 'corpus:piqa-train-01230']]",
-    "calibration vs train: 349 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'activate my card', 'add, subtract, multiply, or divide values', 'age limit']"
+    "calibration vs train: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:piqa-train-13542', 'b': 'corpus:piqa-train-01230', 'similarity': 1.0, 'token5_jaccard': 0.0, 'char5_jaccard': 0.0, 'token_set_jaccard': 1.0, 'sequence_ratio': 0.0}]",
+    "calibration vs train: 243 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'activate my card', 'add, subtract, multiply, or divide values', 'age limit']"
    ],
    "same_source_file_as_calibration": true,
    "source_sha256": "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7",
-   "split_sha256": "ef2e9ad1e77dc058727c0d62f23688595cc9e8fae0b79a2dbadf8f976f62358b"
+   "split_sha256": "ab07681655cec1585d974fb5c79729107bce507a08300dc60c54c9910ee634da"
   }
  },
  "passed": false,
@@ -1743,6 +1803,11 @@
   "manifest_requires_leakage_gate": "PASS",
   "min_items_per_task": 1,
   "near_dup_threshold": 0.8,
+  "near_dup_threshold_bounds": [
+   0.8,
+   1.0
+  ],
+  "near_dup_threshold_effective": 0.8,
   "quarantined_source_shas": [
    "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
    "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7"
@@ -1761,7 +1826,8 @@
    "no",
    "true",
    "yes"
-  ]
+  ],
+  "score_rubric_texts_exempt_from_option_overlap_failure": true
  },
  "reasons": [
   "calibration source is a quarantined V2-derived plan (leakage gate FAIL)",
@@ -1769,13 +1835,14 @@
   "calibration item 'corpus:swag-train-68531' has split 'val'; expected one of ['cal', 'calib', 'calibration']",
   "calibration vs eval: 1 state_key overlap(s), examples ['a85b64bf23564c5b6582345563b0dce7']",
   "calibration vs eval: 1 normalised state sha256 overlap(s), examples [['corpus:commonsenseqa-train-02191', 'corpus:synthetic-commonsense_decision-0060-choice-0']]",
-  "calibration vs eval: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:commonsenseqa-train-02191', 'b': 'corpus:synthetic-commonsense_decision-0060-choice-0', 'token5_jaccard': 1.0, 'char5_jaccard': 1.0}]",
-  "calibration vs eval: 231 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']",
+  "calibration vs eval: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:commonsenseqa-train-02191', 'b': 'corpus:synthetic-commonsense_decision-0060-choice-0', 'similarity': 1.0, 'token5_jaccard': 1.0, 'char5_jaccard': 1.0, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}]",
+  "calibration vs eval: 111 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']",
   "calibration vs train: 1 state_key overlap(s), examples ['df51d0c210fcad40a75135c35207ff50']",
   "calibration vs train: 1 normalised state sha256 overlap(s), examples [['corpus:piqa-train-13542', 'corpus:piqa-train-01230']]",
-  "calibration vs train: 349 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'activate my card', 'add, subtract, multiply, or divide values', 'age limit']"
+  "calibration vs train: 1 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:piqa-train-13542', 'b': 'corpus:piqa-train-01230', 'similarity': 1.0, 'token5_jaccard': 0.0, 'char5_jaccard': 0.0, 'token_set_jaccard': 1.0, 'sequence_ratio': 0.0}]",
+  "calibration vs train: 243 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'activate my card', 'add, subtract, multiply, or divide values', 'age limit']"
  ],
- "report_sha256": "28a57d816167369a949b94c63198097698009eb96ef4955ee9d16d1adfb5f220",
+ "report_sha256": "279474ada0f779bc8ddd0ebdc713c1ec24c2f8465e5cd165a5cd2e609b959328",
  "schema": "krino.calibration_split_gate/1",
  "status": "REFUSED"
 }

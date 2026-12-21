@@ -10,12 +10,18 @@ gate against every forbidden split (training, model-selection, evaluation/test):
   manifest marked ``exploratory: true`` or non-PASS are refused.
 * leakage: calibration vs each forbidden split is audited for exact id overlap
   (raw and canonical id), ``state_key`` overlap, normalised-state sha256
-  overlap, token-5-gram Jaccard >= 0.80 pairs (char-5 reported for each pair),
-  and exact option-text overlap.  Role texts (no/yes/true/false) are excluded
-  from the option-text hard failure; any other shared option text fails.
+  overlap, token-5-gram Jaccard >= 0.80 pairs (with char-5 reported for each
+  pair, plus short/non-ASCII token-set/char/sequence fallbacks), and exact
+  choice option-text overlap.  Role texts (no/yes/true/false) are exempt, and
+  score rubric texts are shared scale vocabulary (reported, not a leakage
+  failure); any other shared choice option text fails.
 * hygiene: duplicate option texts inside the calibration split are flagged and
   excluded from fit-eligible ids (listed explicitly); malformed or empty items,
-  duplicate ids, missing required tasks or too few eligible items fail closed.
+  degenerate candidate sets, duplicate ids, missing required tasks or too few
+  eligible items fail closed.  The near-duplicate threshold is bounded to
+  [0.8, 1.0]; provenance always requires manifest ``leakage_gate == "PASS"``
+  (``require_gate_pass=False`` is refused) and re-hashes/consistency checks
+  reject forged or internally contradictory PASS reports.
 
 The gate never fits and never reads forbidden labels beyond audit fields; it
 does not mutate inputs.  ``passed`` is true only if every required check is
@@ -26,8 +32,10 @@ post-calibration refuses any ungated or refused stage.
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
+import math
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -48,7 +56,7 @@ QUARANTINED_SOURCE_SHAS = frozenset(
 )
 WS_RE = re.compile(r"\s+")
 TOKEN_RE = re.compile(r"[a-z0-9]+")
-LEVEL_RE = re.compile(r"Level\s*(\d+)")
+LEVEL_RE = re.compile(r"^(?:Option:\s*)?Level\s+(\d+):")
 
 
 class CalibrationGateError(ValueError):
@@ -76,16 +84,27 @@ def canonical_id(rid: str) -> str:
 
 
 def split_digest(items: Sequence[Mapping[str, Any]]) -> str:
-    """Content digest of one split's items (ids, states, texts, gold, type)."""
+    """Content digest of one split's items.
+
+    Includes the split label, instructions, source and canonical id as well as
+    state/texts/gold/q_type, so relabelling or rewording after the gate changes
+    the digest and cannot pass a fit/apply digest check.
+    """
     body = []
     for it in sorted(items, key=lambda x: str(x.get("id"))):
+        rid = str(it.get("id"))
         body.append(
             {
-                "id": str(it.get("id")),
+                "id": rid,
+                "canonical_id": canonical_id(rid),
                 "state": str(it.get("state")),
+                "instr": str(it.get("instr", "")),
                 "texts": [str(t) for t in it.get("texts", [])],
                 "gold": int(it.get("gold", -1)),
                 "q_type": str(it.get("q_type")),
+                "source": str(it.get("source", "")),
+                "split": str(it.get("split", "")),
+                "state_key": it.get("state_key"),
             }
         )
     return sha256_bytes(canonical_json(body).encode("utf-8"))
@@ -96,6 +115,11 @@ def token5_shingles(state: str) -> set[tuple[str, ...]]:
     return {tuple(toks[i : i + 5]) for i in range(max(0, len(toks) - 4))}
 
 
+def char5_shingles(text: str) -> set[str]:
+    n = norm_text(text)
+    return {n[i : i + 5] for i in range(max(0, len(n) - 4))}
+
+
 def char5_jaccard(a: str, b: str) -> float:
     na, nb = norm_text(a), norm_text(b)
     A = {na[i : i + 5] for i in range(max(0, len(na) - 4))}
@@ -103,46 +127,144 @@ def char5_jaccard(a: str, b: str) -> float:
     return len(A & B) / len(A | B) if A | B else 0.0
 
 
+def _sequence_ratio(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(
+        None, norm_text(a), norm_text(b), autojunk=False
+    ).ratio()
+
+
 def near_duplicate_pairs(
     a_states: Mapping[str, str],
     b_states: Mapping[str, str],
     threshold: float = 0.8,
 ) -> dict[str, Any]:
-    """Token-5-gram near-duplicate pairs between two state maps (>= threshold)."""
-    b_sh = {k: token5_shingles(v) for k, v in b_states.items()}
-    inv: dict[tuple[str, ...], list[str]] = defaultdict(list)
-    for bid, sh in b_sh.items():
-        for gram in sh:
-            inv[gram].append(bid)
+    """Near-duplicate state pairs using token-5-grams plus short/non-ASCII fallbacks.
+
+    Token-5-gram Jaccard is the primary test for long ASCII states.  States
+    shorter than five tokens or containing non-ASCII text can have no
+    token-5-gram shingles, so token-set Jaccard, character-5-gram Jaccard and
+    normalised sequence ratio are considered for those states, indexed by
+    tokens/character-5-grams so the audit does not scan every pair.  A pair is
+    reported when the applicable similarity maximum is >= threshold.
+    """
+    t = float(threshold)
+    a_meta: dict[str, tuple[str, list[str], int, set[tuple[str, ...]], set[str], bool]] = {}
+    short_tokens: set[str] = set()
+    fallback_grams: set[str] = set()
+    for aid, a_text in a_states.items():
+        na = norm_text(a_text)
+        atoks = TOKEN_RE.findall(na)
+        an = len(atoks)
+        ash5 = {tuple(atoks[i : i + 5]) for i in range(max(0, an - 4))}
+        ac5 = {na[i : i + 5] for i in range(max(0, len(na) - 4))}
+        anon = any(ord(ch) > 127 for ch in na)
+        a_meta[aid] = (na, atoks, an, ash5, ac5, anon)
+        if an < 5:
+            short_tokens.update(atoks)
+        if an < 5 or anon:
+            fallback_grams.update(ac5)
+
+    b_info: dict[
+        str, tuple[str, list[str], int, set[tuple[str, ...]], set[str], bool]
+    ] = {}
+    inv5: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    invtok: dict[str, list[str]] = defaultdict(list)
+    invshorttok: dict[str, list[str]] = defaultdict(list)
+    invchar: dict[str, list[str]] = defaultdict(list)
+    for bid, b_text in b_states.items():
+        nb = norm_text(b_text)
+        toks = TOKEN_RE.findall(nb)
+        n = len(toks)
+        sh5 = {tuple(toks[i : i + 5]) for i in range(max(0, n - 4))}
+        c5 = {nb[i : i + 5] for i in range(max(0, len(nb) - 4))}
+        non_ascii = any(ord(ch) > 127 for ch in nb)
+        b_info[bid] = (nb, toks, n, sh5, c5, non_ascii)
+        for g in sh5:
+            inv5[g].append(bid)
+        if short_tokens:
+            for tok in set(toks) & short_tokens:
+                invtok[tok].append(bid)
+        if n < 5:
+            for tok in set(toks):
+                invshorttok[tok].append(bid)
+        if fallback_grams and (n < 5 or non_ascii):
+            for g in c5 & fallback_grams:
+                invchar[g].append(bid)
+
     hits: list[dict[str, Any]] = []
     max_j = 0.0
-    for aid, a_text in a_states.items():
-        ash = token5_shingles(a_text)
-        if not ash:
-            continue
-        counts: dict[str, int] = defaultdict(int)
-        for gram in ash:
-            for bid in inv.get(gram, ()):
-                counts[bid] += 1
-        for bid, inter in counts.items():
-            bsh = b_sh[bid]
-            if inter < 0.75 * min(len(ash), len(bsh)):
-                continue
-            j = inter / (len(ash) + len(bsh) - inter)
-            if j > max_j:
-                max_j = j
-            if j >= threshold:
+    for aid, (na, atoks, an, ash5, ac5, anon_ascii) in a_meta.items():
+        candidates: set[str] = set()
+        for gram in ash5:
+            candidates.update(inv5.get(gram, ()))
+        if an < 5:
+            for tok in set(atoks):
+                candidates.update(invtok.get(tok, ()))
+            for gram in ac5:
+                candidates.update(invchar.get(gram, ()))
+        else:
+            if anon_ascii:
+                for gram in ac5:
+                    candidates.update(invchar.get(gram, ()))
+            # A short forbidden state cannot produce token-5-grams; index it by
+            # token so a long calibration state still meets it as a candidate.
+            for tok in set(atoks):
+                candidates.update(invshorttok.get(tok, ()))
+        aset = set(atoks)
+        for bid in sorted(candidates):
+            bnb, btoks, bn, bsh5, bc5, bnon_ascii = b_info[bid]
+            if ash5 and bsh5:
+                inter5 = len(ash5 & bsh5)
+                j5 = inter5 / (len(ash5) + len(bsh5) - inter5)
+            else:
+                j5 = 0.0
+            need_fallback = an < 5 or bn < 5 or anon_ascii or bnon_ascii
+            if need_fallback:
+                if ac5 and bc5:
+                    inter_c = len(ac5 & bc5)
+                    cj = inter_c / (len(ac5) + len(bc5) - inter_c)
+                else:
+                    cj = 0.0
+                if (an < 5 or bn < 5) and aset and btoks:
+                    bset = set(btoks)
+                    tsj = len(aset & bset) / len(aset | bset)
+                else:
+                    tsj = 0.0
+                base = max(j5, cj, tsj)
+                seq = 0.0
+                # Character sequence ratio is only a bounded short-state
+                # fallback; long non-ASCII states use char/token shingles.
+                if base < t and len(na) <= 200 and len(bnb) <= 200:
+                    seq = _sequence_ratio(na, bnb)
+                sim = max(base, seq)
+            else:
+                cj = 0.0
+                tsj = 0.0
+                seq = 0.0
+                sim = j5
+            if sim > max_j:
+                max_j = sim
+            if sim >= t:
+                # Report char-5 overlap accurately for hits even when the
+                # primary long-state path used token-5-grams only.
+                cj_report = cj
+                if not need_fallback and ac5 and bc5:
+                    inter_c = len(ac5 & bc5)
+                    cj_report = inter_c / (len(ac5) + len(bc5) - inter_c)
                 hits.append(
                     {
                         "a": aid,
                         "b": bid,
-                        "token5_jaccard": round(j, 4),
-                        "char5_jaccard": round(char5_jaccard(a_text, b_states[bid]), 4),
+                        "similarity": round(sim, 4),
+                        "token5_jaccard": round(j5, 4),
+                        "char5_jaccard": round(cj_report, 4),
+                        "token_set_jaccard": round(tsj, 4),
+                        "sequence_ratio": round(seq, 4),
                     }
                 )
-    hits.sort(key=lambda x: (-x["token5_jaccard"], x["a"], x["b"]))
+    hits.sort(key=lambda x: (-x["similarity"], x["a"], x["b"]))
     return {
-        "threshold": threshold,
+        "threshold": t,
         "n_pairs_ge_thresh": len(hits),
         "max_jaccard": round(max_j, 4),
         "pairs": hits[:50],
@@ -326,15 +448,23 @@ def _validate_item(item: dict[str, Any], role: str, reasons: list[str]) -> bool:
         reasons.append(f"{label} has unknown q_type {item['q_type']!r}")
         ok = False
     else:
-        if item["q_type"] == "noul" and list(texts) != ["no", "yes"]:
-            reasons.append(f"{label} noul texts must be ['no','yes']")
-            ok = False
-        if item["q_type"] == "score":
+        if item["q_type"] == "noul":
+            if list(texts) != ["no", "yes"]:
+                reasons.append(f"{label} noul texts must be ['no','yes']")
+                ok = False
+        elif item["q_type"] == "choice":
+            if len(texts) < 2:
+                reasons.append(f"{label} choice needs at least 2 options")
+                ok = False
+        elif item["q_type"] == "score":
+            if len(texts) < 2:
+                reasons.append(f"{label} score rubric needs at least 2 levels")
+                ok = False
             levels: list[int] = []
             for t in texts:
-                m = LEVEL_RE.search(t)
+                m = LEVEL_RE.match(str(t).strip())
                 if not m:
-                    reasons.append(f"{label} score option lacks Level N marker")
+                    reasons.append(f"{label} score option lacks Level N prefix")
                     ok = False
                     break
                 levels.append(int(m.group(1)))
@@ -355,22 +485,36 @@ def _validate_item(item: dict[str, Any], role: str, reasons: list[str]) -> bool:
 def _option_overlap(
     cal_items: Sequence[dict[str, Any]], other_items: Sequence[dict[str, Any]]
 ) -> dict[str, Any]:
+    """Option-text overlap for leakage checks.
+
+    Score option texts are rubric level labels and are expected to be shared by
+    their rubric scale across calibration/eval rows, so they are reported
+    separately and do not fail the overlap check.  Choice option texts and noul
+    role words are checked (noul role words are reported but exempt).
+    """
     cal_opts: dict[str, list[str]] = defaultdict(list)
     oth_opts: dict[str, list[str]] = defaultdict(list)
+    cal_rubric: dict[str, list[str]] = defaultdict(list)
+    oth_rubric: dict[str, list[str]] = defaultdict(list)
     for it in cal_items:
+        target = cal_rubric if it.get("q_type") == "score" else cal_opts
         for t in it["texts"]:
-            cal_opts[norm_text(t)].append(str(it["id"]))
+            target[norm_text(t)].append(str(it["id"]))
     for it in other_items:
+        target = oth_rubric if it.get("q_type") == "score" else oth_opts
         for t in it["texts"]:
-            oth_opts[norm_text(t)].append(str(it["id"]))
+            target[norm_text(t)].append(str(it["id"]))
     hits = sorted(set(cal_opts) & set(oth_opts))
     non_role = sorted(x for x in hits if x not in ROLE_OPTION_TEXTS)
+    rubric_hits = sorted(set(cal_rubric) & set(oth_rubric))
     return {
         "n": len(hits),
         "examples": hits[:20],
         "non_role_n": len(non_role),
         "non_role_examples": non_role[:20],
         "role_only_n": len(hits) - len(non_role),
+        "score_rubric_text_n": len(rubric_hits),
+        "score_rubric_examples": rubric_hits[:20],
     }
 
 
@@ -489,13 +633,14 @@ def _provenance_reasons(
                 reasons.append(
                     f"calibration manifest {k} does not match source sha256"
                 )
-    if require_gate_pass:
-        if not isinstance(gate_val, str) or gate_val.strip().upper() != "PASS":
-            reasons.append(
-                f"calibration manifest leakage_gate must be PASS, got {gate_val!r}"
-            )
-    else:
-        pass
+    if not isinstance(gate_val, str) or gate_val != "PASS":
+        reasons.append(
+            f"calibration manifest leakage_gate must be PASS, got {gate_val!r}"
+        )
+    if require_gate_pass is not True:
+        reasons.append(
+            "require_gate_pass=False is refused: provenance gate must always require PASS"
+        )
     return reasons, info
 
 
@@ -533,6 +678,28 @@ def audit_calibration_split(
     report.  ``assert_gate_passed`` converts a refusal to an exception.
     """
     reasons: list[str] = []
+    # Policy knobs are validated; near-dup threshold can never be lowered below
+    # the contract 0.80 or raised above 1.0 to disable the check.
+    try:
+        requested_threshold = float(near_dup_threshold)
+    except (TypeError, ValueError):
+        requested_threshold = float("nan")
+    threshold_valid = (
+        math.isfinite(requested_threshold)
+        and 0.8 <= requested_threshold <= 1.0
+    )
+    if not threshold_valid:
+        reasons.append(
+            f"near_dup_threshold must be finite in [0.8, 1.0], got {near_dup_threshold!r}"
+        )
+    effective_threshold = (
+        requested_threshold if threshold_valid else 0.8
+    )
+    if not isinstance(min_items_per_task, int) or isinstance(min_items_per_task, bool) or min_items_per_task < 1:
+        reasons.append(
+            f"min_items_per_task must be an int >= 1, got {min_items_per_task!r}"
+        )
+        min_items_per_task = 1
     if not isinstance(cal_bundle, Mapping):
         reasons.append("calibration bundle missing or not a mapping")
         cal_bundle = {}
@@ -601,7 +768,7 @@ def audit_calibration_split(
         for item in other_items:
             _validate_item(item, f"forbidden:{role}", local_reasons)
         _split_fields(other_items, role, local_reasons)
-        checks = _compare_cal_to_other(cal_items, other_items, near_dup_threshold)
+        checks = _compare_cal_to_other(cal_items, other_items, effective_threshold)
         local_reasons.extend(_forbidden_failures(role, checks))
         forbidden_report[role] = {
             "name": bundle.get("name"),
@@ -631,11 +798,14 @@ def audit_calibration_split(
         "passed": not reasons,
         "reasons": reasons,
         "policy": {
-            "near_dup_threshold": near_dup_threshold,
+            "near_dup_threshold": requested_threshold,
+            "near_dup_threshold_effective": effective_threshold,
+            "near_dup_threshold_bounds": [0.8, 1.0],
             "calibration_split_labels": sorted(CALIBRATION_SPLIT_LABELS),
             "role_option_texts_exempt_from_option_overlap_failure": sorted(
                 ROLE_OPTION_TEXTS
             ),
+            "score_rubric_texts_exempt_from_option_overlap_failure": True,
             "required_forbidden_roles": ["train", "eval|test"],
             "required_tasks": list(required_tasks),
             "min_items_per_task": min_items_per_task,
@@ -675,15 +845,134 @@ def verify_report_digest(report: Mapping[str, Any]) -> bool:
     return sha256_bytes(canonical_json(body).encode("utf-8")) == recorded
 
 
+def _is_hex64(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
+    reasons: list[str] = []
+    if report.get("schema") != GATE_SCHEMA:
+        reasons.append(
+            f"unexpected gate schema {report.get('schema')!r}, need {GATE_SCHEMA!r}"
+        )
+    if report.get("contract_version") != CONTRACT_VERSION:
+        reasons.append(
+            f"unexpected contract version {report.get('contract_version')!r}"
+        )
+    if report.get("passed") is not True or report.get("status") != "PASS":
+        reasons.append("gate report status/passed is not PASS")
+    if report.get("reasons") != []:
+        reasons.append("PASS gate report has non-empty refusal reasons")
+    policy = report.get("policy")
+    if not isinstance(policy, Mapping):
+        reasons.append("gate report policy missing")
+        policy = {}
+    if policy.get("manifest_requires_leakage_gate") != "PASS":
+        reasons.append("gate policy does not require manifest leakage_gate PASS")
+    required_tasks = list(policy.get("required_tasks") or [])
+    if not required_tasks:
+        reasons.append("gate policy has no required tasks")
+    min_items = policy.get("min_items_per_task")
+    if not isinstance(min_items, int) or isinstance(min_items, bool) or min_items < 1:
+        reasons.append("gate policy min_items_per_task invalid")
+        min_items = 1
+    cal = report.get("calibration")
+    if not isinstance(cal, Mapping):
+        reasons.append("gate report calibration section missing")
+        cal = {}
+    if cal.get("manifest_leakage_gate") != "PASS":
+        reasons.append("PASS gate report calibration manifest_leakage_gate is not PASS")
+    for key in ("source_sha256", "manifest_sha256", "split_sha256"):
+        if not _is_hex64(cal.get(key)):
+            reasons.append(f"PASS gate report calibration {key} missing or malformed")
+    if cal.get("source_sha256") in QUARANTINED_SOURCE_SHAS:
+        reasons.append("PASS gate report calibration source is quarantined")
+    eligible = cal.get("eligible_ids")
+    excluded = cal.get("excluded_duplicate_option_ids")
+    if not isinstance(eligible, list) or not eligible:
+        reasons.append("PASS gate report has no eligible ids")
+        eligible = []
+    if not isinstance(excluded, list):
+        reasons.append("PASS gate report excluded duplicate ids missing")
+        excluded = []
+    if len(set(map(str, eligible))) != len(eligible):
+        reasons.append("PASS gate report eligible ids contain duplicates")
+    if set(map(str, eligible)) & set(map(str, excluded)):
+        reasons.append("PASS gate report eligible and excluded ids overlap")
+    if cal.get("n_eligible") != len(eligible):
+        reasons.append("PASS gate report n_eligible disagrees with eligible_ids")
+    n_items = cal.get("n_items")
+    if not isinstance(n_items, int) or n_items != len(eligible) + len(excluded):
+        reasons.append("PASS gate report n_items disagrees with eligible+excluded ids")
+    if cal.get("duplicate_option_text_ids") != excluded:
+        reasons.append("PASS gate report duplicate option id lists disagree")
+    per_task = cal.get("per_task_eligible")
+    if not isinstance(per_task, Mapping):
+        reasons.append("PASS gate report per_task_eligible missing")
+        per_task = {}
+    for task in required_tasks:
+        if not isinstance(per_task.get(task), int) or per_task.get(task, 0) < min_items:
+            reasons.append(f"PASS gate report has too few eligible {task} items")
+    forbidden = report.get("forbidden")
+    if not isinstance(forbidden, Mapping):
+        reasons.append("PASS gate report forbidden section missing")
+        forbidden = {}
+    if "train" not in forbidden:
+        reasons.append("PASS gate report lacks forbidden train role")
+    if "eval" not in forbidden and "test" not in forbidden:
+        reasons.append("PASS gate report lacks forbidden eval/test role")
+    cal_split_sha = cal.get("split_sha256")
+    for role, entry in sorted(forbidden.items()):
+        if not isinstance(entry, Mapping):
+            reasons.append(f"PASS gate report forbidden {role} entry malformed")
+            continue
+        if entry.get("passed") is not True or entry.get("reasons") != []:
+            reasons.append(f"PASS gate report forbidden {role} did not pass")
+        if not _is_hex64(entry.get("source_sha256")):
+            reasons.append(f"PASS gate report forbidden {role} source sha malformed")
+        if not _is_hex64(entry.get("split_sha256")):
+            reasons.append(f"PASS gate report forbidden {role} split sha malformed")
+        if entry.get("split_sha256") == cal_split_sha:
+            reasons.append(
+                f"PASS gate report forbidden {role} split digest equals calibration"
+            )
+        checks = entry.get("checks")
+        if not isinstance(checks, Mapping):
+            reasons.append(f"PASS gate report forbidden {role} checks missing")
+            continue
+        for key in (
+            "id_overlap",
+            "canonical_id_overlap",
+            "state_key_overlap",
+            "state_sha256_overlap",
+        ):
+            sub = checks.get(key)
+            if not isinstance(sub, Mapping) or sub.get("n") != 0:
+                reasons.append(f"PASS gate report forbidden {role} has {key}")
+        near = checks.get("token_5gram_jaccard")
+        if not isinstance(near, Mapping) or near.get("n_pairs_ge_thresh") != 0:
+            reasons.append(f"PASS gate report forbidden {role} has near-duplicate pairs")
+        opt = checks.get("option_text_overlap")
+        if not isinstance(opt, Mapping) or opt.get("non_role_n") != 0:
+            reasons.append(f"PASS gate report forbidden {role} has option-text overlap")
+    return reasons
+
+
 def assert_gate_passed(report: Mapping[str, Any]) -> None:
     if not isinstance(report, Mapping):
         raise CalibrationGateError("calibration gate report missing")
-    if report.get("schema") != GATE_SCHEMA:
-        raise CalibrationGateError(
-            f"unexpected gate schema {report.get('schema')!r}, need {GATE_SCHEMA!r}"
-        )
     if not verify_report_digest(report):
         raise CalibrationGateError("calibration gate report digest is missing or invalid")
+    consistency = _gate_consistency_reasons(report)
+    if consistency:
+        raise CalibrationGateError(
+            "calibration gate report inconsistent (fail-closed): "
+            + "; ".join(consistency)
+        )
     if report.get("passed") is not True or report.get("status") != "PASS":
         reasons = report.get("reasons") or ["gate did not pass"]
         raise CalibrationGateError(

@@ -332,3 +332,29 @@ def test_bootstrap_ci_deterministic_and_bounds():
     assert ci1[0] <= 1.0 <= ci1[1]
     assert ce._bootstrap_ci([], 10, 0) is None
     assert ce._bootstrap_ci([0.25], 10, 0) == [0.25, 0.25]
+
+
+def test_cross_k_vacuous_subset_sizes_are_flagged():
+    items = [
+        {
+            "id": f"c{i}",
+            "q_type": "choice",
+            "instr": "q",
+            "state": "s",
+            "texts": [f"opt {i}-{j}" for j in range(4 if i < 2 else 5)],
+            "gold": 0,
+            "source": "unit",
+            "split": "eval",
+        }
+        for i in range(4)
+    ]
+
+    def scorer(it, order):
+        return [0.1 * j for j in range(len(it["texts"]))]
+
+    res = ce.evaluate_choice_cross_k(scorer, items, [32, 64, 128, 256], n_boot=5)
+    assert res["vacuous_subsets"] == [32, 64, 128, 256]
+    assert "warning" in res and "n_compared=0" in res["warning"]
+    for v in res["subsets"].values():
+        assert v["n_compared"] == 0 and v["vacuous"] is True
+        assert v["status"] == "vacuous_no_natural_k_gt_subset"

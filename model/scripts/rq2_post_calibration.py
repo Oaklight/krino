@@ -3,11 +3,14 @@
 This stage is split into isolated fit and apply/evaluate functions:
 
 ``fit_calibrators(cal_predictions, cal_bundle, gate_report=...)``
-    Refuses unless the fail-closed calibration-split gate passed (manifest
-    ``leakage_gate == "PASS"``, calibration split labels, digest match, no
-    overlap/near-duplicate with train/model-selection/eval/test).  Fits only on
-    the gate-eligible calibration ids; duplicate-option rows are excluded and
-    listed.  Parameters are fit per task, and for score per level-count scale:
+    Refuses unless the fail-closed calibration-split gate passed and its report
+    is internally consistent (manifest ``leakage_gate == "PASS"``, bound
+    manifest/split digests, calibration split labels rechecked, no overlap with
+    train/model-selection/eval/test).  Fits only on the gate-eligible
+    calibration ids; duplicate-option rows are excluded and listed.  Parameters
+    are fit per task, and for score per rubric scale (level count plus
+    normalised level-ordered rubric wording; distinct wordings with the same L
+    are never pooled):
 
     * noul (independent Bernoulli): temperature on ``[z_no, z_yes]`` and
       binary affine ``p_yes = sigmoid(a * (z_yes - z_no) + b)``;
@@ -15,20 +18,25 @@ This stage is split into isolated fit and apply/evaluate functions:
       option-index vector scaling is rejected because option identities differ
       across items and the plan permutes option order;
     * score (ordinal level distribution): temperature on level logits and
-      proportional-odds cumulative-link recalibration, each fitted separately
-      per level count L.  Scales below ``min_score_scale_items`` are recorded
-      as not fitted, never pooled across scales.
+      proportional-odds cumulative-link recalibration, fitted separately per
+      rubric scale.  Scales below ``min_score_scale_items`` (default 2 for
+      direct callers; CLI prereg threshold 200) are recorded as not fitted.
+
+    The sealed artifact records the gate-audited eval split binding, fit ids,
+    excluded ids, manifest/source/split digests and per-parameter digests.
 
 ``apply_calibrators(artifact, eval_predictions, eval_bundle)``
-    Applies only stored parameters.  Refuses a tampered artifact digest, an
-    artifact whose gate did not pass, an eval split sharing source bytes or
-    fit ids with the calibration split, or an eval score scale without fitted
-    parameters.  It never calls a fitting function and never sees eval labels
-    for parameter estimation.
+    Applies only stored parameters.  Refuses a tampered or internally
+    inconsistent artifact/applied seal, an eval split whose source sha or split
+    digest is not the gate-audited eval binding, overlap with any calibration
+    id (including excluded duplicate rows), or an eval score rubric scale
+    without fitted parameters.  It never calls a fitting function.
 
 ``evaluate_calibrated(artifact, applied, eval_predictions, eval_bundle)``
-    Computes contract metrics for raw and calibrated probabilities on the held
-    out eval split, with excluded duplicate-option rows reported explicitly.
+    Verifies the applied payload seal and recomputes it from the artifact
+    parameters (rejecting even rehashed edits), then computes contract metrics
+    for raw and calibrated probabilities on the held-out eval split, with
+    excluded duplicate-option rows reported explicitly.
 
 Calibration metrics are reported only after a passed gate; the existing V2
 splits fail the gate (quarantined / split labels not calibration / manifests
@@ -72,15 +80,23 @@ def apply_noul_vector_affine(
     return [0.0, a * m + b]
 
 
-def _param_entry(
+def _param_payload(
     task: str, method: str, params: Mapping[str, Any], scale: int | None = None
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {"task": task, "method": method, "params": dict(params)}
     if scale is not None:
         payload["scale"] = int(scale)
+    return payload
+
+
+def _param_entry(
+    task: str, method: str, params: Mapping[str, Any], scale: int | None = None
+) -> dict[str, Any]:
     return {
         "params": dict(params),
-        "params_sha256": gate.sha256_bytes(gate.canonical_json(payload).encode("utf-8")),
+        "params_sha256": gate.sha256_bytes(
+            gate.canonical_json(_param_payload(task, method, params, scale)).encode("utf-8")
+        ),
     }
 
 
@@ -89,28 +105,247 @@ def _artifact_digest(artifact: Mapping[str, Any]) -> str:
     return gate.sha256_bytes(gate.canonical_json(body).encode("utf-8"))
 
 
+def _applied_digest(applied: Mapping[str, Any]) -> str:
+    body = {k: v for k, v in applied.items() if k != "applied_sha256"}
+    return gate.sha256_bytes(gate.canonical_json(body).encode("utf-8"))
+
+
 def seal_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
     artifact["artifact_sha256"] = _artifact_digest(artifact)
     return artifact
 
 
+def score_rubric_id(texts: Sequence[str]) -> str:
+    """Scale id: level count plus normalised level-ordered rubric wording."""
+    levels = osem.parse_score_levels(texts)
+    ordered = [
+        " ".join(str(t).strip().split())
+        for _, t in sorted(zip(levels, texts), key=lambda p: p[0])
+    ]
+    digest = gate.sha256_bytes("\n".join(ordered).encode("utf-8"))[:12]
+    return f"L{len(levels)}-{digest}"
+
+
+def _is_hex64(value: Any) -> bool:
+    return gate._is_hex64(value)
+
+
+def _is_finite_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(float(value))
+    )
+
+
+def _verify_param_entry(
+    task: str, method: str, entry: Any, scale: int | None = None
+) -> dict[str, Any]:
+    if not isinstance(entry, Mapping):
+        raise CalibrationIsolationError(f"{task}/{method}: parameter entry missing")
+    params = entry.get("params")
+    if not isinstance(params, Mapping):
+        raise CalibrationIsolationError(f"{task}/{method}: params missing")
+    expected = gate.sha256_bytes(
+        gate.canonical_json(_param_payload(task, method, params, scale)).encode("utf-8")
+    )
+    if entry.get("params_sha256") != expected:
+        raise CalibrationIsolationError(f"{task}/{method}: params_sha256 mismatch")
+    p = dict(params)
+    if method == "temperature":
+        if set(p) != {"T"} or not _is_finite_number(p["T"]) or float(p["T"]) <= 0:
+            raise CalibrationIsolationError(f"{task}/temperature: invalid T")
+    elif method == "binary_affine":
+        if task != "noul" or set(p) != {"a", "b"} or not all(
+            _is_finite_number(p[k]) for k in ("a", "b")
+        ):
+            raise CalibrationIsolationError(f"{task}/binary_affine: invalid affine params")
+    elif method == "ordinal_cumulative":
+        if task != "score" or scale is None or not isinstance(scale, int) or scale < 2:
+            raise CalibrationIsolationError("score/ordinal_cumulative needs a rubric scale")
+        alpha = p.get("alpha")
+        beta = p.get("beta")
+        if (
+            set(p) != {"alpha", "beta"}
+            or not isinstance(alpha, list)
+            or len(alpha) != scale - 1
+            or not all(_is_finite_number(x) for x in alpha)
+            or not _is_finite_number(beta)
+        ):
+            raise CalibrationIsolationError("score/ordinal_cumulative: invalid params")
+    else:
+        raise CalibrationIsolationError(f"unsupported calibrator {task}/{method}")
+    return p
+
+
+def _artifact_consistency_reasons(artifact: Mapping[str, Any]) -> list[str]:
+    reasons: list[str] = []
+    if artifact.get("schema") != ARTIFACT_SCHEMA:
+        reasons.append(f"unexpected artifact schema {artifact.get('schema')!r}")
+    if artifact.get("contract_version") != osem.CONTRACT_VERSION:
+        reasons.append(f"unexpected artifact contract {artifact.get('contract_version')!r}")
+    sealed = artifact.get("sealed_against")
+    if not isinstance(sealed, Mapping):
+        reasons.append("artifact sealed_against missing")
+        sealed = {}
+    if sealed.get("gate_schema") != gate.GATE_SCHEMA:
+        reasons.append("artifact gate_schema is not the expected gate schema")
+    if sealed.get("gate_status") != "PASS" or sealed.get("gate_passed") is not True:
+        reasons.append("artifact is not sealed against a passed gate")
+    for key in ("gate_report_sha256", "calibration_manifest_sha256"):
+        if not _is_hex64(sealed.get(key)):
+            reasons.append(f"artifact sealed_against {key} missing or malformed")
+    if sealed.get("manifest_leakage_gate") != "PASS":
+        reasons.append("artifact sealed manifest_leakage_gate is not PASS")
+    cal_source = sealed.get("calibration_source_sha256")
+    cal_split = sealed.get("calibration_split_sha256")
+    if not _is_hex64(cal_source):
+        reasons.append("artifact calibration_source_sha256 malformed")
+    elif cal_source in gate.QUARANTINED_SOURCE_SHAS:
+        reasons.append("artifact calibration source is a quarantined V2 plan")
+    if not _is_hex64(cal_split):
+        reasons.append("artifact calibration_split_sha256 malformed")
+    eval_binding = sealed.get("eval_binding")
+    if not isinstance(eval_binding, Mapping):
+        reasons.append("artifact eval_binding missing")
+    else:
+        role = eval_binding.get("role")
+        if role not in ("eval", "test"):
+            reasons.append("artifact eval_binding role must be eval or test")
+        if not _is_hex64(eval_binding.get("source_sha256")):
+            reasons.append("artifact eval_binding source_sha256 malformed")
+        if not _is_hex64(eval_binding.get("split_sha256")):
+            reasons.append("artifact eval_binding split_sha256 malformed")
+        if eval_binding.get("split_sha256") == cal_split:
+            reasons.append("artifact eval_binding split equals calibration split")
+    min_items = artifact.get("min_score_scale_items")
+    if (
+        not isinstance(min_items, int)
+        or isinstance(min_items, bool)
+        or min_items < 2
+    ):
+        reasons.append("artifact min_score_scale_items must be an int >= 2")
+        min_items = 2
+    fit_ids = artifact.get("fit_ids")
+    if (
+        not isinstance(fit_ids, list)
+        or not fit_ids
+        or not all(isinstance(x, str) and x for x in fit_ids)
+        or fit_ids != sorted(set(fit_ids))
+    ):
+        reasons.append("artifact fit_ids missing, invalid or not sorted unique")
+        fit_ids = []
+    if artifact.get("fit_ids_sha256") != gate.sha256_bytes(
+        gate.canonical_json(sorted(fit_ids)).encode("utf-8")
+    ):
+        reasons.append("artifact fit_ids_sha256 mismatch")
+    if artifact.get("n_fit_items") != len(fit_ids):
+        reasons.append("artifact n_fit_items disagrees with fit_ids")
+    excluded = artifact.get("ignored_excluded_duplicate_ids")
+    if (
+        not isinstance(excluded, list)
+        or not all(isinstance(x, str) and x for x in excluded)
+        or excluded != sorted(set(excluded))
+    ):
+        reasons.append("artifact ignored_excluded_duplicate_ids invalid")
+        excluded = []
+    if set(fit_ids) & set(excluded):
+        reasons.append("artifact fit_ids overlap excluded duplicate ids")
+    n_items = artifact.get("calibration_n_items")
+    if not isinstance(n_items, int) or n_items != len(fit_ids) + len(excluded):
+        reasons.append("artifact calibration_n_items disagrees with ids")
+    masked = artifact.get("masked_answerable_false")
+    if not isinstance(masked, int) or isinstance(masked, bool) or masked < 0:
+        reasons.append("artifact masked_answerable_false invalid")
+    tasks = artifact.get("tasks")
+    if not isinstance(tasks, Mapping) or set(tasks) != set(TASK_METHODS):
+        reasons.append("artifact tasks missing required task entries")
+        tasks = {}
+    task_fit_total = 0
+    for task in TASK_METHODS:
+        te = tasks.get(task)
+        if not isinstance(te, Mapping):
+            continue
+        n = te.get("n")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            reasons.append(f"artifact {task} n invalid")
+            n = 0
+        task_fit_total += n
+        if task == "score":
+            byl = te.get("by_level_count")
+            nf = te.get("not_fitted")
+            if not isinstance(byl, Mapping) or not isinstance(nf, Mapping):
+                reasons.append("artifact score by_level_count/not_fitted missing")
+                continue
+            total = 0
+            seen: set[str] = set()
+            for scale_id, entry in byl.items():
+                if not isinstance(entry, Mapping):
+                    reasons.append(f"artifact score scale {scale_id!r} malformed")
+                    continue
+                seen.add(str(scale_id))
+                rubric = entry.get("rubric_id")
+                L = entry.get("level_count")
+                nrow = entry.get("n")
+                if rubric != scale_id or not isinstance(L, int) or L < 2:
+                    reasons.append(f"artifact score scale {scale_id!r} id/level invalid")
+                if not isinstance(nrow, int) or nrow < int(min_items):
+                    reasons.append(f"artifact score scale {scale_id!r} below minimum")
+                    nrow = 0
+                total += nrow
+                cals = entry.get("calibrators")
+                if not isinstance(cals, Mapping) or set(cals) != set(TASK_METHODS["score"]):
+                    reasons.append(f"artifact score scale {scale_id!r} calibrators invalid")
+                    continue
+                for method, pentry in cals.items():
+                    try:
+                        p = _verify_param_entry("score", method, pentry, scale=L)
+                        if method == "ordinal_cumulative" and len(p["alpha"]) != L - 1:
+                            raise CalibrationIsolationError("alpha length mismatch")
+                    except CalibrationIsolationError as exc:
+                        reasons.append(str(exc))
+            for scale_id, entry in nf.items():
+                if str(scale_id) in seen:
+                    reasons.append(f"artifact score scale {scale_id!r} both fitted and not")
+                if not isinstance(entry, Mapping):
+                    reasons.append(f"artifact score not_fitted {scale_id!r} malformed")
+                    continue
+                nrow = entry.get("n")
+                L = entry.get("level_count")
+                if entry.get("rubric_id") != scale_id or not isinstance(L, int) or L < 2:
+                    reasons.append(f"artifact score not_fitted {scale_id!r} id/level invalid")
+                if not isinstance(nrow, int) or nrow < 1 or nrow >= int(min_items):
+                    reasons.append(f"artifact score not_fitted {scale_id!r} n invalid")
+                    nrow = 0
+                total += nrow
+            if total != n:
+                reasons.append("artifact score scale counts disagree with task n")
+        else:
+            cals = te.get("calibrators")
+            if not isinstance(cals, Mapping) or set(cals) != set(TASK_METHODS[task]):
+                reasons.append(f"artifact {task} calibrators missing or invalid")
+                continue
+            for method, pentry in cals.items():
+                try:
+                    _verify_param_entry(task, method, pentry)
+                except CalibrationIsolationError as exc:
+                    reasons.append(str(exc))
+    if task_fit_total != len(fit_ids):
+        reasons.append("artifact task n sum disagrees with fit_ids")
+    return reasons
+
+
 def verify_artifact(artifact: Mapping[str, Any]) -> None:
     if not isinstance(artifact, Mapping):
         raise CalibrationIsolationError("calibration artifact missing")
-    if artifact.get("schema") != ARTIFACT_SCHEMA:
-        raise CalibrationIsolationError(
-            f"unexpected artifact schema {artifact.get('schema')!r}"
-        )
-    if artifact.get("contract_version") != osem.CONTRACT_VERSION:
-        raise CalibrationIsolationError(
-            f"artifact contract {artifact.get('contract_version')!r} != {osem.CONTRACT_VERSION!r}"
-        )
     recorded = artifact.get("artifact_sha256")
-    if recorded != _artifact_digest(artifact):
+    if not isinstance(recorded, str) or recorded != _artifact_digest(artifact):
         raise CalibrationIsolationError("calibration artifact digest mismatch (tampered)")
-    sealed = artifact.get("sealed_against") or {}
-    if sealed.get("gate_passed") is not True or sealed.get("gate_status") != "PASS":
-        raise CalibrationIsolationError("artifact is not sealed against a passed gate")
+    reasons = _artifact_consistency_reasons(artifact)
+    if reasons:
+        raise CalibrationIsolationError(
+            "calibration artifact inconsistent (fail-closed): " + "; ".join(reasons)
+        )
 
 
 def _check_prediction_record(
@@ -165,36 +400,103 @@ def _unique_items(bundle: Mapping[str, Any], role: str) -> dict[str, dict[str, A
     return out
 
 
+def _eval_binding_from_gate_report(gate_report: Mapping[str, Any]) -> dict[str, Any]:
+    forbidden = gate_report.get("forbidden") or {}
+    for role in ("eval", "test"):
+        entry = forbidden.get(role) if isinstance(forbidden, Mapping) else None
+        if isinstance(entry, Mapping):
+            if entry.get("passed") is not True:
+                raise CalibrationIsolationError(
+                    f"passed gate report forbidden {role} role did not pass"
+                )
+            return {
+                "role": role,
+                "name": entry.get("name"),
+                "source_sha256": entry.get("source_sha256"),
+                "split_sha256": entry.get("split_sha256"),
+            }
+    raise CalibrationIsolationError(
+        "passed gate report has no forbidden eval/test role binding"
+    )
+
+
 def fit_calibrators(
     cal_predictions: Sequence[Mapping[str, Any]],
     cal_bundle: Mapping[str, Any],
     *,
     gate_report: Mapping[str, Any],
-    min_score_scale_items: int = 1,
+    min_score_scale_items: int = 2,
 ) -> dict[str, Any]:
-    """Fit task-specific calibrators on gate-approved calibration rows only."""
+    """Fit task-specific calibrators on gate-approved calibration rows only.
+
+    Score calibrators are fitted per rubric scale (level count plus normalised
+    level-ordered rubric wording), never pooled across distinct rubric wordings.
+    ``min_score_scale_items`` must be >= 2 (direct caller default); the CLI uses
+    the prereg threshold of 200.  Smaller scales are recorded in ``not_fitted``.
+    """
     gate.assert_gate_passed(gate_report)
+    if (
+        not isinstance(min_score_scale_items, int)
+        or isinstance(min_score_scale_items, bool)
+        or min_score_scale_items < 2
+    ):
+        raise CalibrationIsolationError(
+            "min_score_scale_items must be an int >= 2 (a singleton scale cannot be fitted)"
+        )
+    if not isinstance(cal_bundle, Mapping):
+        raise CalibrationIsolationError("calibration bundle missing or malformed")
+    report_cal = gate_report["calibration"]
     cal_source = (cal_bundle.get("source") or {}).get("sha256")
-    if cal_source != gate_report["calibration"].get("source_sha256"):
+    if cal_source != report_cal.get("source_sha256"):
         raise CalibrationIsolationError(
             "calibration bundle source sha does not match the passed gate report"
         )
+    manifest = cal_bundle.get("manifest")
+    if not isinstance(manifest, Mapping) or manifest.get("leakage_gate") != "PASS":
+        raise CalibrationIsolationError(
+            "calibration bundle manifest does not carry leakage_gate PASS"
+        )
+    manifest_sha = gate.sha256_bytes(gate.canonical_json(manifest).encode("utf-8"))
+    if manifest_sha != report_cal.get("manifest_sha256"):
+        raise CalibrationIsolationError(
+            "calibration bundle manifest digest does not match the passed gate report"
+        )
     items = _unique_items(cal_bundle, "calibration")
     actual_split_sha = gate.split_digest(list(items.values()))
-    if actual_split_sha != gate_report["calibration"].get("split_sha256"):
+    if actual_split_sha != report_cal.get("split_sha256"):
         raise CalibrationIsolationError(
             "calibration split content digest does not match the passed gate report"
         )
-    eligible_ids = set(map(str, gate_report["calibration"]["eligible_ids"]))
-    dup_excluded = set(
-        map(str, gate_report["calibration"].get("excluded_duplicate_option_ids", []))
+    recheck: list[str] = []
+    gate._split_fields(list(items.values()), "calibration", recheck)
+    for item in items.values():
+        gate._validate_item(item, "calibration", recheck)
+    if recheck:
+        raise CalibrationIsolationError(
+            "calibration bundle failed gate field recheck: " + "; ".join(recheck)
+        )
+    eligible_ids = set(map(str, report_cal["eligible_ids"]))
+    if eligible_ids != set(map(str, report_cal.get("eligible_ids", []))):
+        raise CalibrationIsolationError("gate reported duplicate eligible ids")
+    dup_excluded = sorted(
+        set(map(str, report_cal.get("excluded_duplicate_option_ids", [])))
     )
+    actual_dups = sorted(
+        rid for rid, item in items.items() if len(set(item["texts"])) != len(item["texts"])
+    )
+    if dup_excluded != actual_dups:
+        raise CalibrationIsolationError(
+            "gate excluded duplicate option ids do not match the calibration bundle"
+        )
+    if eligible_ids & set(dup_excluded):
+        raise CalibrationIsolationError("gate excluded duplicate ids overlap eligible ids")
+    if eligible_ids != set(items) - set(dup_excluded):
+        raise CalibrationIsolationError(
+            "gate eligible ids do not cover every non-excluded calibration item"
+        )
     if not eligible_ids:
         raise CalibrationIsolationError("gate report has no fit-eligible ids")
-    if not eligible_ids <= set(items):
-        raise CalibrationIsolationError("gate eligible ids are not in calibration bundle")
-    if dup_excluded & eligible_ids:
-        raise CalibrationIsolationError("gate excluded duplicate ids overlap eligible ids")
+    eval_binding = _eval_binding_from_gate_report(gate_report)
 
     preds_by_id: dict[str, Mapping[str, Any]] = {}
     for pred in cal_predictions:
@@ -215,7 +517,7 @@ def fit_calibrators(
     for rid in sorted(eligible_ids):
         _check_prediction_record(preds_by_id[rid], items[rid], "calibration")
     # Duplicate-option rows never enter a fit, even if predictions include them.
-    ignored_duplicates = sorted(set(preds_by_id) & dup_excluded)
+    ignored_duplicate_preds = sorted(set(preds_by_id) & set(dup_excluded))
     fit_preds = [preds_by_id[rid] for rid in sorted(eligible_ids)]
 
     noul_preds = [p for p in fit_preds if items[str(p["id"])]["q_type"] == "noul"]
@@ -247,20 +549,22 @@ def fit_calibrators(
         choice_cal["temperature"] = _param_entry("choice", "temperature", {"T": float(T)})
     tasks["choice"] = {"n": len(choice_preds), "calibrators": choice_cal}
 
-    # Score: ordinal level distribution fitted per rubric level count L.
+    # Score: ordinal level distribution fitted per rubric scale (L + wording).
     score_scales: dict[str, list[Mapping[str, Any]]] = {}
     for p in score_preds:
         item = items[str(p["id"])]
-        L = len(osem.parse_score_levels(item["texts"]))
-        score_scales.setdefault(str(L), []).append(p)
+        scale_id = score_rubric_id(item["texts"])
+        score_scales.setdefault(scale_id, []).append(p)
     score_by_scale: dict[str, Any] = {}
     score_not_fitted: dict[str, Any] = {}
-    for L_str in sorted(score_scales, key=int):
-        L = int(L_str)
-        rows = score_scales[L_str]
-        if len(rows) < max(1, int(min_score_scale_items)):
-            score_not_fitted[L_str] = {
+    for scale_id in sorted(score_scales):
+        rows = score_scales[scale_id]
+        L = len(osem.parse_score_levels(items[str(rows[0]["id"])]["texts"]))
+        if len(rows) < min_score_scale_items:
+            score_not_fitted[scale_id] = {
                 "n": len(rows),
+                "level_count": L,
+                "rubric_id": scale_id,
                 "reason": "n_below_min_score_scale_items",
                 "min_required": int(min_score_scale_items),
             }
@@ -280,9 +584,10 @@ def fit_calibrators(
             )
         T = osem.fit_temperature(level_logits, gold_levels)
         ordp = osem.fit_ordinal_cumulative(probs_by_level, gold_levels)
-        score_by_scale[L_str] = {
+        score_by_scale[scale_id] = {
             "n": len(rows),
             "level_count": L,
+            "rubric_id": scale_id,
             "calibrators": {
                 "temperature": _param_entry("score", "temperature", {"T": float(T)}, L),
                 "ordinal_cumulative": _param_entry(
@@ -306,16 +611,18 @@ def fit_calibrators(
             "gate_report_sha256": gate_report.get("report_sha256"),
             "calibration_source_sha256": cal_source,
             "calibration_split_sha256": actual_split_sha,
+            "calibration_manifest_sha256": manifest_sha,
             "calibration_name": cal_bundle.get("name"),
-            "manifest_leakage_gate": gate_report["calibration"].get(
-                "manifest_leakage_gate"
-            ),
+            "manifest_leakage_gate": manifest.get("leakage_gate"),
+            "eval_binding": eval_binding,
         },
         "fit_ids": sorted(eligible_ids),
         "fit_ids_sha256": gate.sha256_bytes(
             gate.canonical_json(sorted(eligible_ids)).encode("utf-8")
         ),
-        "ignored_excluded_duplicate_ids": ignored_duplicates,
+        "ignored_excluded_duplicate_ids": dup_excluded,
+        "ignored_prediction_duplicate_ids": ignored_duplicate_preds,
+        "calibration_n_items": len(items),
         "masked_answerable_false": int(
             gate_report["calibration"].get("masked_answerable_false", 0)
         ),
@@ -323,7 +630,9 @@ def fit_calibrators(
         "min_score_scale_items": int(min_score_scale_items),
         "tasks": tasks,
     }
-    return seal_artifact(artifact)
+    artifact = seal_artifact(artifact)
+    verify_artifact(artifact)
+    return artifact
 
 
 def _apply_record(
@@ -371,24 +680,66 @@ def apply_calibrators(
     *,
     exclude_duplicate_option_texts: bool = True,
 ) -> dict[str, Any]:
-    """Apply stored calibrator parameters to held-out eval predictions.
+    """Apply stored calibrator parameters to the gate-audited held-out eval split.
 
-    Never calls any fitting routine.  Checks artifact integrity, source-sha
-    difference from calibration, zero fit-id overlap, exact bundle alignment,
-    and that every eval score scale has fitted parameters (unfitted/unseen
-    scales fail closed).
+    Never calls any fitting routine.  Verifies artifact integrity/consistency,
+    that the eval bundle source sha and split digest match the gate-audited
+    eval/test binding, split labels and item validity, zero overlap with all
+    calibration ids (fit and excluded duplicate rows), exact id alignment, and
+    that every eval score rubric scale has fitted parameters.
     """
     verify_artifact(artifact)
+    if not isinstance(eval_bundle, Mapping):
+        raise CalibrationIsolationError("eval bundle missing or malformed")
     sealed = artifact["sealed_against"]
+    eval_binding = sealed.get("eval_binding")
+    if not isinstance(eval_binding, Mapping):
+        raise CalibrationIsolationError("artifact has no gate-audited eval binding")
     eval_source = (eval_bundle.get("source") or {}).get("sha256")
-    if not isinstance(eval_source, str) or len(eval_source) != 64:
+    if not _is_hex64(eval_source):
         raise CalibrationIsolationError("eval bundle source sha256 missing or malformed")
+    if eval_source != eval_binding.get("source_sha256"):
+        raise CalibrationIsolationError(
+            "eval bundle source sha does not match the gate-audited eval split binding"
+        )
     items = _unique_items(eval_bundle, "eval")
+    field_reasons: list[str] = []
+    gate._split_fields(
+        list(items.values()), str(eval_binding.get("role") or "eval"), field_reasons
+    )
+    for item in items.values():
+        gate._validate_item(item, "eval", field_reasons)
+    if field_reasons:
+        raise CalibrationIsolationError(
+            "eval bundle failed gate field recheck: " + "; ".join(field_reasons)
+        )
     eval_split_sha = gate.split_digest(list(items.values()))
     if eval_split_sha == sealed.get("calibration_split_sha256"):
         raise CalibrationIsolationError(
             "eval split content is identical to the calibration split; refusing to apply"
         )
+    if eval_split_sha != eval_binding.get("split_sha256"):
+        raise CalibrationIsolationError(
+            "eval split content digest does not match the gate-audited eval split binding"
+        )
+    cal_ids = set(artifact["fit_ids"]) | set(
+        artifact.get("ignored_excluded_duplicate_ids", [])
+    )
+    overlap = set(items) & cal_ids
+    if overlap:
+        raise CalibrationIsolationError(
+            f"eval items overlap calibration ids ({len(overlap)}), e.g. {sorted(overlap)[:5]}"
+        )
+    cal_canon = {gate.canonical_id(str(x)) for x in cal_ids}
+    eval_canon_map: dict[str, list[str]] = {}
+    for rid in items:
+        eval_canon_map.setdefault(gate.canonical_id(rid), []).append(rid)
+    canon_hits = sorted(set(eval_canon_map) & cal_canon)
+    if canon_hits:
+        raise CalibrationIsolationError(
+            f"eval items overlap calibration canonical ids ({len(canon_hits)}), e.g. {canon_hits[:5]}"
+        )
+
     preds_by_id: dict[str, Mapping[str, Any]] = {}
     for pred in eval_predictions:
         rid = str(pred.get("id"))
@@ -399,11 +750,6 @@ def apply_calibrators(
         raise CalibrationIsolationError(
             "eval predictions and eval bundle ids differ "
             f"(missing {len(set(items) - set(preds_by_id))}, extra {len(set(preds_by_id) - set(items))})"
-        )
-    overlap = set(preds_by_id) & set(artifact["fit_ids"])
-    if overlap:
-        raise CalibrationIsolationError(
-            f"eval predictions overlap calibration fit ids ({len(overlap)}), e.g. {sorted(overlap)[:5]}"
         )
     for rid in sorted(items):
         _check_prediction_record(preds_by_id[rid], items[rid], "eval")
@@ -420,8 +766,8 @@ def apply_calibrators(
         if task == "score":
             fitted_scales = task_entry.get("by_level_count") or {}
             methods_present: list[str] = []
-            for L_str, L_entry in fitted_scales.items():
-                for mname in L_entry.get("calibrators", {}):
+            for scale_entry in fitted_scales.values():
+                for mname in scale_entry.get("calibrators", {}):
                     if mname not in methods_present:
                         methods_present.append(mname)
             methods_present = [m for m in TASK_METHODS[task] if m in methods_present]
@@ -430,21 +776,21 @@ def apply_calibrators(
                     "eval has score items but artifact has no fitted score calibrator"
                 )
             for rid in task_ids:
-                L_str = str(len(osem.parse_score_levels(items[rid]["texts"])))
-                if L_str not in fitted_scales:
+                scale_id = score_rubric_id(items[rid]["texts"])
+                if scale_id not in fitted_scales:
                     raise CalibrationIsolationError(
-                        f"eval score scale L={L_str} was not fitted "
-                        f"(not_fitted={task_entry.get('not_fitted', {}).get(L_str)})"
+                        f"eval score rubric scale {scale_id} was not fitted "
+                        f"(not_fitted={task_entry.get('not_fitted', {}).get(scale_id)})"
                     )
             by_method: dict[str, list[dict[str, Any]]] = {m: [] for m in methods_present}
             for rid in task_ids:
                 item = items[rid]
-                L_str = str(len(osem.parse_score_levels(item["texts"])))
-                cals = fitted_scales[L_str]["calibrators"]
+                scale_id = score_rubric_id(item["texts"])
+                cals = fitted_scales[scale_id]["calibrators"]
                 for mname in methods_present:
                     if mname not in cals:
                         raise CalibrationIsolationError(
-                            f"score scale L={L_str} has no {mname!r} calibrator"
+                            f"score scale {scale_id} has no {mname!r} calibrator"
                         )
                     by_method[mname].append(
                         _apply_record(
@@ -469,7 +815,7 @@ def apply_calibrators(
                         )
                     )
             applied_tasks[task] = {"methods": by_method}
-    return {
+    out: dict[str, Any] = {
         "schema": APPLIED_SCHEMA,
         "contract_version": osem.CONTRACT_VERSION,
         "artifact_sha256": artifact["artifact_sha256"],
@@ -477,15 +823,19 @@ def apply_calibrators(
         "eval_source_sha256": eval_source,
         "eval_split_sha256": eval_split_sha,
         "calibration_split_sha256": sealed.get("calibration_split_sha256"),
+        "eval_binding": dict(eval_binding),
         "fit_ids_sha256": artifact["fit_ids_sha256"],
         "eval_ids_sha256": gate.sha256_bytes(
             gate.canonical_json(sorted(items)).encode("utf-8")
         ),
         "n_eval_predictions": len(eval_predictions),
         "n_eval_primary": len(primary_ids),
+        "exclude_duplicate_option_texts": bool(exclude_duplicate_option_texts),
         "excluded_duplicate_option_ids": sorted(excluded),
         "tasks": applied_tasks,
     }
+    out["applied_sha256"] = _applied_digest(out)
+    return out
 
 
 def evaluate_calibrated(
@@ -494,15 +844,30 @@ def evaluate_calibrated(
     eval_predictions: Sequence[Mapping[str, Any]],
     eval_bundle: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Evaluate raw and calibrated predictions on the held-out eval split."""
+    """Evaluate raw and calibrated predictions on the gate-audited eval split."""
     verify_artifact(artifact)
     if not isinstance(applied, Mapping) or applied.get("schema") != APPLIED_SCHEMA:
         raise CalibrationIsolationError("applied calibration payload missing/invalid")
-    if applied.get("artifact_sha256") != artifact.get("artifact_sha256"):
-        raise CalibrationIsolationError("applied payload is for a different artifact")
+    if applied.get("applied_sha256") != _applied_digest(applied):
+        raise CalibrationIsolationError("applied calibration payload digest mismatch (tampered)")
+    exclude_dup = applied.get("exclude_duplicate_option_texts")
+    if not isinstance(exclude_dup, bool):
+        raise CalibrationIsolationError(
+            "applied calibration payload lacks exclude_duplicate_option_texts flag"
+        )
+    # Recompute from stored artifact parameters; rejects unsealed/rehashed edits.
+    expected = apply_calibrators(
+        artifact,
+        eval_predictions,
+        eval_bundle,
+        exclude_duplicate_option_texts=exclude_dup,
+    )
+    if gate.canonical_json(applied) != gate.canonical_json(expected):
+        raise CalibrationIsolationError(
+            "applied calibration payload does not match recomputation from stored parameters"
+        )
+    applied = expected
     eval_source = (eval_bundle.get("source") or {}).get("sha256")
-    if applied.get("eval_source_sha256") != eval_source:
-        raise CalibrationIsolationError("applied payload eval source does not match bundle")
     items = _unique_items(eval_bundle, "eval")
     preds_by_id = {str(p.get("id")): p for p in eval_predictions}
     if len(preds_by_id) != len(eval_predictions) or set(preds_by_id) != set(items):
@@ -534,11 +899,11 @@ def evaluate_calibrated(
             if task == "score":
                 scales: dict[str, str] = {}
                 for rid in task_ids:
-                    L_str = str(len(osem.parse_score_levels(items[rid]["texts"])))
-                    entry_p = artifact["tasks"]["score"]["by_level_count"][L_str][
+                    scale_id = score_rubric_id(items[rid]["texts"])
+                    entry_p = artifact["tasks"]["score"]["by_level_count"][scale_id][
                         "calibrators"
                     ][mname]
-                    scales[L_str] = entry_p["params_sha256"]
+                    scales[scale_id] = entry_p["params_sha256"]
                 params_sha: Any = {"by_level_count": scales}
             else:
                 params_sha = artifact["tasks"][task]["calibrators"][mname][
@@ -557,6 +922,7 @@ def evaluate_calibrated(
             "calibration_source_sha256"
         ),
         "eval_source_sha256": eval_source,
+        "eval_split_sha256": applied.get("eval_split_sha256"),
         "fit_ids_sha256": artifact["fit_ids_sha256"],
         "eval_ids_sha256": applied.get("eval_ids_sha256"),
         "n_eval_items": len(primary_preds),
@@ -595,7 +961,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--eval-out", type=Path, required=True)
     p.add_argument("--near-dup-threshold", type=float, default=0.8)
     p.add_argument("--min-items-per-task", type=int, default=1)
-    p.add_argument("--min-score-scale-items", type=int, default=1)
+    p.add_argument("--min-score-scale-items", type=int, default=200)
     return p.parse_args(argv)
 
 

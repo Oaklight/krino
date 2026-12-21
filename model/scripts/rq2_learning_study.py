@@ -240,6 +240,24 @@ def parse_plan_report(
     if not actual.startswith(sha_prefix):
         raise SystemExit(f"plan sha {actual} does not start with {sha_prefix}")
     rows, split_field, masked = build_rows(raw, noul_gold=noul_gold)
+    masked_by_split: dict[str, int] = {}
+    first_records: dict[str, tuple[int, dict]] = {}
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        rid = rec.get("row_id")
+        if rid is None:
+            continue
+        rid = str(rid)
+        idx = int(rec.get("option_index", 0))
+        prev = first_records.get(rid)
+        if prev is None or idx < prev[0]:
+            first_records[rid] = (idx, rec)
+    for _rid, (_idx, rec) in first_records.items():
+        if rec.get("answerable") is False:
+            split_name = str(rec.get("internal_split", rec.get("split", "train")))
+            masked_by_split[split_name] = masked_by_split.get(split_name, 0) + 1
     items = [
         {
             "id": r.row_id,
@@ -265,6 +283,8 @@ def parse_plan_report(
         "split_field": split_field,
         "n_rows": len(items),
         "masked_answerable_false": int(masked),
+        "masked_answerable_false_by_split": dict(sorted(masked_by_split.items())),
+        "masked_scope": "plan",
         "per_split_q_type": per_split,
         "duplicate_option_text_ids": duplicate_ids,
     }
@@ -417,6 +437,26 @@ def evaluate_items(
     cross_k_subsets: list[int] | tuple[int, ...] = (),
     cross_k_seed: int = 0,
 ) -> dict:
+    if plan_counts is not None and "masked_answerable_false_by_split" in plan_counts:
+        splits = {str(it.get("split")) for it in items if it.get("split") is not None}
+        by_split = plan_counts.get("masked_answerable_false_by_split") or {}
+        if len(splits) == 1:
+            split_name = next(iter(splits))
+            plan_counts = dict(plan_counts)
+            plan_counts["masked_answerable_false_plan_total"] = int(
+                plan_counts.get("masked_answerable_false", 0)
+            )
+            plan_counts["masked_answerable_false"] = int(by_split.get(split_name, 0))
+            plan_counts["masked_scope"] = f"eval_split:{split_name}"
+        elif len(splits) > 1:
+            plan_counts = dict(plan_counts)
+            plan_counts["masked_answerable_false_plan_total"] = int(
+                plan_counts.get("masked_answerable_false", 0)
+            )
+            plan_counts["masked_answerable_false"] = int(
+                sum(int(by_split.get(str(s), 0)) for s in splits)
+            )
+            plan_counts["masked_scope"] = "eval_items_splits:" + ",".join(sorted(map(str, splits)))
     out_dir.mkdir(parents=True, exist_ok=True)
     pred_path = out_dir / "predictions.jsonl"
     fh = pred_path.open("w")
