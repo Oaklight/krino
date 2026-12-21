@@ -10,6 +10,7 @@ from collections import defaultdict
 V2A = Path.home() / "scratch/v2arch"
 V2B = Path.home() / "scratch/v2bench"
 ARMS = ["panel2", "marker_causal", "list_score_chain", "list_score_cand_tree"]
+K_STRATA = ("natural", "8", "32", "64", "128", "256")
 
 
 def load_cell_items(path):
@@ -154,12 +155,12 @@ def main():
     for seed in (42, 43):
         for arm in ARMS:
             name = arm + f"_s{seed}"
-            for k in ("natural", "32", "256"):
+            for k in K_STRATA:
                 data[(seed, arm, k)] = load_cell_items(
                     V2B / "runs/v2archplan" / name / f"k{k}/probe_k{k}.per_item.jsonl"
                 )
     paired_bat = []
-    for k in ("natural", "32", "256"):
+    for k in K_STRATA:
         ids = sorted(data[(42, ARMS[0], k)])
         for seed in (42, 43):
             for i in range(len(ARMS)):
@@ -220,6 +221,7 @@ def main():
     merged["caveats"] = [
         "V2-derived exploratory rows (canonical V2); V2 leakage FAIL recorded. Not independent benchmarks, not V3 inputs.",
         "Probe battery (path B) uses 100 items sampled as flat[::29][:100] from 2999 flat rows (same items at natural/K32/K256); the 2999 flat rows equal plan_indep val (3000 items) minus apigen-next-00183 (14 option rows, one duplicated option text); 0 field diffs on the 2999.",
+        "K=8 probe cells have 36 items (12 per tier, a prefix of the fixed 100-item list) because the probe growth refuses items with more than 8 natural options; K=32/64/128/256 cells have the 100 items. K=8 paired comparisons use the 36 common items.",
         "At K32/256 build_k_item keeps base options in front and appends distractors, so canonical order places gold at its original small index; canonical-order accuracy and canonical McNemar are slot-confounded. Battery-averaged accuracy and family_acc_bal are the primary K32/256 accuracy measures.",
         "Natural-K full table (path A) is canonical-order only over 3000 items (flip = canonical vs reverse, 2 orders). Probe natural-K cell (path B) is the 100-item subset with the full battery; its canonical accuracy is comparable to path A on the same items.",
         "Latency path C times merged adapters with bench_latency_matrix.py commit 80ae69a at ctx 1024/4096, 64 tokens per option; the tree adapter (list_score_cand_tree weights) was timed under the list_score_tree layout arm because list_score_cand_tree is not an arm of that harness (empty matrix_list_score_cand_tree_s42.jsonl from a failed run). Tree path C numbers are therefore not a like-for-like timing of the cand_tree readout.",

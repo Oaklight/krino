@@ -31,6 +31,7 @@ SHORT = {
     "list_score_cand_tree": "tree",
 }
 SLOT_BINS = 8
+K_STRATA = ("natural", "8", "32", "64", "128", "256")
 problems = []
 
 
@@ -244,7 +245,7 @@ def main():
     for seed in (42, 43):
         for arm in ARMS:
             name = NAME_OF[arm] + f"_s{seed}"
-            for k in ("natural", "32", "256"):
+            for k in K_STRATA:
                 base = V2B / "runs/v2archplan" / name / f"k{k}"
                 pj = json.load(open(base / f"probe_k{k}.json"))
                 meta, rows = load_per_item(base / f"probe_k{k}.per_item.jsonl")
@@ -287,7 +288,17 @@ def main():
                     == meta["config_sha256"],
                     f"{tag}: config sha",
                 )
-                check(c["status"] == "ok" and rec["n_items"] == 100, f"{tag}: status/n")
+                want_n = 36 if k == "8" else 100
+                check(
+                    c["status"] == "ok" and rec["n_items"] == want_n,
+                    f"{tag}: status/n",
+                )
+                check(
+                    c["report"]["n_items"] == rec["n_items"],
+                    f"{tag}: raw n_items",
+                )
+                if e is not None:
+                    check(e["n_items"] == rec["n_items"], f"{tag}: export n_items")
                 if e is not None:
                     for key in (
                         "accuracy",
@@ -312,7 +323,7 @@ def main():
                 # canonical row check: d2n == identity
                 canon_rows = [r for r in rows if r["order_family"] == "canonical"]
                 check(
-                    len(canon_rows) == 100
+                    len(canon_rows) == rec["n_items"]
                     and all(
                         r["display_to_natural"] == list(range(r["item_k"]))
                         for r in canon_rows
@@ -351,17 +362,20 @@ def main():
                     }
                 )
     out["cells"] = cells
-    # same 100 items across K?
+    # same items across K?  K=8 is a 36-item prefix (12 per tier); other Ks are the 100.
     nat_ids = set(all_items_by_k["natural"])
-    out["item_identity"] = {
-        "n_natural": len(nat_ids),
-        "k32_same": set(all_items_by_k["32"]) == nat_ids,
-        "k256_same": set(all_items_by_k["256"]) == nat_ids,
-    }
-    check(
-        out["item_identity"]["k32_same"] and out["item_identity"]["k256_same"],
-        "item sets differ across K",
-    )
+    ident = {"n_natural": len(nat_ids)}
+    for k in K_STRATA:
+        ids = set(all_items_by_k[k])
+        ident[f"k{k}_n"] = len(ids)
+        ident[f"k{k}_equal_natural"] = ids == nat_ids
+        ident[f"k{k}_subset_natural"] = ids <= nat_ids
+        if k == "8":
+            ident["k8_is_subset"] = ids <= nat_ids
+        else:
+            check(ids == nat_ids, f"item set at k={k} differs from natural")
+    out["item_identity"] = ident
+    check(ident["k8_is_subset"], "k8 item set is not a subset of natural")
     # ---- natural-K probe vs my v2arch_eval predictions
     mine = {}
     for seed in (42, 43):
@@ -421,7 +435,7 @@ def main():
         return d
 
     paired = []
-    for k in ("natural", "32", "256"):
+    for k in K_STRATA:
         data = {}
         for seed in (42, 43):
             for arm in ARMS:
