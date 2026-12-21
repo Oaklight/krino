@@ -115,7 +115,12 @@ def main() -> int:
     missing = sorted(set(ids) - set(canon))
     if missing:
         raise SystemExit(f"{len(missing)} plan ids missing from canonical, e.g. {missing[:5]}")
-    rows = [row_from_canonical(cid, canon[cid]) for cid in sorted(ids)]
+    rows, skipped = [], []
+    for cid in sorted(ids):
+        try:
+            rows.append(row_from_canonical(cid, canon[cid]))
+        except ValueError as exc:
+            skipped.append({"id": cid, "reason": str(exc)[:160]})
     # Round-robin across question types so an even slice (probe --n-items)
     # samples every type in proportion to its count.
     by_q: dict[str, list[dict[str, Any]]] = {}
@@ -182,6 +187,8 @@ def main() -> int:
         "plan_sha256": hashlib.sha256(Path(args.plan).read_bytes()).hexdigest(),
         "split": args.split,
         "n_rows": len(rows),
+        "n_skipped": len(skipped),
+        "skipped": skipped[:50],
         "by_type": by_type,
         "duplicate_state_texts": dup_states,
         "overlap": checks,
@@ -189,7 +196,7 @@ def main() -> int:
     if args.manifest_out:
         Path(args.manifest_out).write_text(json.dumps(manifest, indent=1, sort_keys=True))
     print(json.dumps({"rows_sha256": rows_sha, "n_rows": len(rows), "by_type": by_type,
-                      "duplicate_state_texts": dup_states,
+                      "n_skipped": len(skipped), "duplicate_state_texts": dup_states,
                       "overlap_n": {k: (v.get("ids", v).get("n_overlap") if isinstance(v, dict) else None)
                                     for k, v in checks.items()}}, sort_keys=True))
     return 0
