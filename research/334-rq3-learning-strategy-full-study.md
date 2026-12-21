@@ -80,3 +80,22 @@ Pre-registered hypotheses (rules from research/323; both seeds):
 - **H-LS5 (score top-1 and RPS rank strategies differently):** observed in only 1 of 4 readout-seed cells (Marker seed 42: top-1 ranks lora > joint > frozen_head while RPS ranks joint < lora < frozen_head); same ranking in the other 3 cells.
 
 Reading (exploratory, V2-derived rows, 2 seeds, 900 steps): adapting beyond a frozen linear head improves pooled top-1 by about +3 to +6 pp over frozen_head in both readouts, and for Panel-2 LoRA-only is the best arm in both seeds (about +5 pp; joint adds less). Marker's best strategy is not consistent (joint seed 43, lora seed 42 within ~1 pp). The pilot's "Panel-2 is helped more by adaptation" pattern does not hold at 900 steps: both readouts gain, and the difference-of-differences CIs include 0. No claim of calibration readiness: these are exploratory numbers on V2-derived data and the calibration gate remains FAIL/REFUSED. No full-study hypothesis is claimed confirmed from one run of each seed.
+
+## Seed 44 continuation (third matched seed, provisional/exploratory)
+
+Launched 2026-12-21 22:03 UTC on the same GPUs 4–7 after the seed-42/43 runs finished; same code (`981ccdd`), 900 steps, 3,000 eval items, identical plan hashes. All six arms exited `rc=0` and wrote 900 train steps, a loading checkpoint (adapter for LoRA), 3,000 predictions matching the summary sha256 with identical ids across arms. Evidence index for all 18 runs (42, 43, 44): `results/rq3_learning_full_evidence_index_s42_s43_s44.json` (sha256 `c577bb2d001aeacfbf500a0d6389cd13e86e900d7b87f1f60083495c78db06c3`); combined summary: `results/rq3_learning_full_s42_s43_s44.json` (sha256 `879e52fd5054413232b44f8d0ce2e2d44d56aba023103391be60fab3f713ed96`).
+
+**Gate: seed 44 FAILS the run-completeness gate on one arm.** `panel2_frozen_head_s44` train loss rose from first-quarter 1.642 to last-quarter 1.768 (the linear probe on frozen states at lr 1e-3 oscillates; no NaN, peak 1.71 GiB, artifacts complete). The other five arms drop. Seed 44 is reported as provisional and is not used to confirm anything; rerunning it with a lower head lr would be a new, post-hoc arm.
+
+| readout | strategy | train loss Q1 → Q4 | acc | choice acc | noul acc | score RPS | score level MAE | choice flip | choice ECE | noul ECE | score ECE |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Marker | frozen_head | 1.269 → 1.258 | 0.317 | 0.257 | 0.491 | 0.1758 | 1.009 | 0.780 | 0.115 | 0.098 | 0.036 |
+| Marker | joint | 1.256 → 1.212 | 0.363 | 0.324 | 0.494 | 0.1683 | 0.977 | 0.661 | 0.030 | 0.072 | 0.016 |
+| Marker | lora | 1.316 → 1.229 | 0.357 | 0.299 | 0.512 | 0.1687 | 0.975 | 0.623 | 0.065 | 0.140 | 0.007 |
+| Panel-2 | frozen_head | 1.642 → 1.768 (gate fail) | 0.310 | 0.236 | 0.514 | 0.1960 | 1.046 | 0.862 | 0.327 | 0.342 | 0.117 |
+| Panel-2 | joint | 1.535 → 1.255 | 0.356 | 0.318 | 0.517 | 0.1761 | 1.004 | 0.795 | 0.026 | 0.124 | 0.058 |
+| Panel-2 | lora | 1.312 → 1.223 | 0.376 | 0.351 | 0.516 | 0.1716 | 0.992 | 0.562 | 0.026 | 0.080 | 0.006 |
+
+Paired pooled top-1 contrasts (seed 44): Marker joint − frozen_head +4.6 pp [+2.9, +6.3] p=4.7e-8; Marker lora − frozen_head +4.0 pp [+1.8, +6.1] p=0.00037; Marker joint − lora +0.7 pp [−1.5, +2.7]. Panel-2 joint − frozen_head +4.6 pp [+2.9, +6.3] p=8.7e-8; Panel-2 lora − frozen_head +6.6 pp [+4.8, +8.6] p=3.4e-11; Panel-2 lora − joint +2.0 pp [+0.3, +3.8] p=0.024. Difference-of-differences (Panel-2 minus Marker): lora +2.67 pp [−0.20, +5.43], joint −0.03 pp [−2.40, +2.37], best +2.00 pp [−0.40, +4.53]; all include 0.
+
+Across the three seeds the direction repeats: joint and lora beat frozen_head in both readouts; Panel-2 lora is the top arm with +5.0, +5.3 and +6.6 pp over its frozen head; Marker's best arm alternates between joint and lora within about 1 pp; no H-LS2 readout-by-strategy difference is resolved. Exploratory only, no calibrated or confirmatory claim.
