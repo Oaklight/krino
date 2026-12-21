@@ -1,16 +1,17 @@
 """Independent adversarial tests for contract-eval-wiring 4bfb131.
 
 Passing tests verify R4b canonical content/relabeling, cross-role overlap,
-R7 duplicate-option exclusion and forged calibration content SHA. Strict
-xfails record remaining fail-open paths: forged forbidden eval binding in a
-rehashed gate report, unkeyed artifact rebind, tiny-scale fit, and normalized
-duplicate-option texts.
+R7 duplicate-option exclusion and forged calibration content SHA. Follow-up
+fixtures for b37afaa verify normalized duplicate-option exclusion, pinned
+near-duplicate threshold 0.8 and prereg minimum 200 score-scale items. One
+strict xfail records the remaining R3 unkeyed artifact rebind.
 """
 
 from __future__ import annotations
 
 import copy
 import hashlib
+import json
 
 import pytest
 
@@ -80,7 +81,7 @@ def _bundle(name: str, items: list[dict], sha: str, manifest=None) -> dict:
     return out
 
 
-def _clean_case(score_n: int = 4):
+def _clean_case(score_n: int = 200):
     cal, ev, tr = [], [], []
     for lst, prefix, split in (
         (cal, "cal", "calibration"),
@@ -273,7 +274,12 @@ def test_forged_calibration_content_sha_rejected_by_fit():
     forged = _rehash_report(forged)
     # format/relation consistency alone cannot recompute cal content; fit must
     with pytest.raises(pc.CalibrationIsolationError):
-        pc.fit_calibrators(case["cal_preds"], case["cal_bundle"], gate_report=forged)
+        pc.fit_calibrators(
+            case["cal_preds"],
+            case["cal_bundle"],
+            gate_report=forged,
+            forbidden=case["forbidden"],
+        )
 
 
 def test_evaluate_rejects_rehashed_payload_metadata_and_scores():
@@ -353,15 +359,20 @@ def test_assert_gate_passed_requires_bundles_and_accepts_clean():
 
 
 def test_r9_exact_duplicate_control_and_normalization_semantics():
-    # norm_text collapses case and whitespace, but duplicate detection uses exact set(texts)
+    # norm_text collapses case and whitespace, and duplicate detection now uses it.
     assert gate.norm_text("Same") == gate.norm_text(" same ") == "same"
+    assert gate.has_duplicate_option_texts(["Same", " same ", "other"])
+    assert not gate.has_duplicate_option_texts(["one", "two", "three"])
     case = _clean_case()
     dup = _item(
         "ev-dup-exact", "choice", "eval", texts=["same", "same", "other"], gold=0
     )
-    ev_items = list(case["eval_bundle"]["items"]) + [dup]
+    norm_dup = _item(
+        "ev-dup-norm", "choice", "eval", texts=["Same", " same ", "other"], gold=0
+    )
+    ev_items = list(case["eval_bundle"]["items"]) + [dup, norm_dup]
     ev_b = dict(
-        case["eval_bundle"], items=ev_items, source={"sha256": _sha("eval-exact-dup")}
+        case["eval_bundle"], items=ev_items, source={"sha256": _sha("eval-dup-pair")}
     )
     forbidden = {"train": case["train_bundle"], "eval": ev_b}
     rep = gate.audit_calibration_split(case["cal_bundle"], forbidden)
@@ -369,17 +380,13 @@ def test_r9_exact_duplicate_control_and_normalization_semantics():
     art = pc.fit_calibrators(
         case["cal_preds"], case["cal_bundle"], gate_report=rep, forbidden=forbidden
     )
-    ev_preds = list(case["eval_preds"]) + [_pred(dup)]
+    ev_preds = list(case["eval_preds"]) + [_pred(dup), _pred(norm_dup)]
     ap = pc.apply_calibrators(art, ev_preds, ev_b, exclude_duplicate_option_texts=False)
     assert "ev-dup-exact" in ap["excluded_duplicate_option_ids"]
+    assert "ev-dup-norm" in ap["excluded_duplicate_option_ids"]
     out = pc.evaluate_calibrated(art, ap, ev_preds, ev_b)
     assert "ev-dup-exact" in out["excluded_duplicate_option_ids"]
-    # the normalized variant is NOT detected by exact duplicate logic (R9 residual)
-    norm_dup = _item(
-        "ev-dup-norm", "choice", "eval", texts=["Same", "same", "other"], gold=0
-    )
-    assert len(set(norm_dup["texts"])) == len(norm_dup["texts"]) == 3
-    assert len({gate.norm_text(t) for t in norm_dup["texts"]}) == 2
+    assert "ev-dup-norm" in out["excluded_duplicate_option_ids"]
 
 
 def test_r10_threshold_control_semantics():
@@ -401,29 +408,25 @@ def test_r10_threshold_control_semantics():
     assert pair["n_pairs_ge_thresh"] == 1
     sim = pair["pairs"][0]["similarity"]
     assert 0.8 <= sim < 1.0
-    # contract threshold 0.8 and stricter 0.9 both refuse; invalid bounds refuse
-    for t in (0.8, 0.9):
+    # Contract threshold 0.8 refuses the near-duplicate pair; any other value
+    # (including 1.0) is refused by policy and audited at the pinned 0.8.
+    rep08 = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=0.8)
+    assert rep08["passed"] is False and rep08["status"] == "REFUSED"
+    for t in (0.9, 1.0, 0.79, 1.01):
         rep = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=t)
         assert rep["passed"] is False and rep["status"] == "REFUSED"
-    for t in (0.79, 1.01):
-        rep = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=t)
-        assert rep["passed"] is False
         assert any(
-            "near_dup_threshold must be finite in [0.8, 1.0]" in r
+            "near_dup_threshold must equal the contract value 0.8" in r
             for r in rep["reasons"]
         )
-    # threshold 1.0 is accepted by the bounds and misses the sub-1.0 pair (R10 residual)
-    rep10 = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=1.0)
-    assert rep10["passed"] is True
-    assert rep10["policy"]["near_dup_threshold"] == 1.0
-    gate.assert_gate_passed(rep10, cal_bundle=cal_b, forbidden=forbidden)
+        assert rep["policy"]["near_dup_threshold_effective"] == 0.8
+        assert rep["policy"]["near_dup_threshold_required"] == 0.8
+        assert rep["policy"]["near_dup_threshold_bounds"] == [0.8, 0.8]
+        with pytest.raises(gate.CalibrationGateError):
+            gate.assert_gate_passed(rep, cal_bundle=cal_b, forbidden=forbidden)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R9 residual: duplicate option texts differing only by case/whitespace are not excluded from primary metrics",
-)
-def test_residual_normalized_duplicate_option_texts_excluded():
+def test_r9_normalized_duplicate_option_texts_excluded():
     case = _clean_case()
     dup = _item("ev-dupn", "choice", "eval", texts=["Same", "same", "other"], gold=0)
     ev_items = list(case["eval_bundle"]["items"]) + [dup]
@@ -447,11 +450,7 @@ def test_residual_normalized_duplicate_option_texts_excluded():
     assert "ev-dupn" in out["excluded_duplicate_option_ids"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R10 residual: raising near_dup_threshold to 1.0 disables detection of a 0.963 token-5gram near-duplicate pair",
-)
-def test_residual_near_dup_threshold_upper_bound_cannot_disable():
+def test_r10_threshold_upper_bound_cannot_disable():
     case = _clean_case()
     long_state = " ".join(f"token{i}" for i in range(30))
     cal = copy.deepcopy(case["cal_bundle"]["items"])
@@ -473,6 +472,9 @@ def test_residual_near_dup_threshold_upper_bound_cannot_disable():
     }
     rep = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=1.0)
     assert rep["passed"] is False
+    assert rep["policy"]["near_dup_threshold_effective"] == 0.8
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(rep, cal_bundle=cal_b, forbidden=forbidden)
 
 
 @pytest.mark.xfail(
@@ -492,11 +494,147 @@ def test_residual_r3_artifact_rebind_refused():
         pc.verify_artifact(rebound)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R5 residual: direct fit accepts a 2-item score rubric scale (min_score_scale_items default 2)",
-)
-def test_residual_r5_two_item_score_scale_refused():
+def test_r5_two_item_score_scale_refused_and_not_fitted():
     case = _clean_case(score_n=2)
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case, min_score_scale_items=2)
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case, min_score_scale_items=199)
     art = _fit(case)
-    assert not art["tasks"]["score"]["by_level_count"]
+    assert art["min_score_scale_items"] == 200
+    assert art["tasks"]["score"]["by_level_count"] == {}
+    sid = pc.score_rubric_id(_rubric())
+    assert art["tasks"]["score"]["not_fitted"][sid]["n"] == 2
+    assert art["tasks"]["score"]["not_fitted"][sid]["min_required"] == 200
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.apply_calibrators(art, case["eval_preds"], case["eval_bundle"])
+
+
+def _write_plan(path, items):
+    lines = []
+    for it in items:
+        prefix = f"State: {it['state']}\nQuestion: {it['instr']}\nAnswer:"
+        if it["q_type"] == "noul":
+            suffix = prefix
+            lines.append(
+                json.dumps(
+                    {
+                        "row_id": it["id"],
+                        "source": it["source"],
+                        "internal_split": it["split"],
+                        "q_type": "noul",
+                        "label": 1 if it["gold"] == 1 else 0,
+                        "option_index": 0,
+                        "n_options": 2,
+                        "prefix": prefix,
+                        "suffix": suffix,
+                        "answerable": True,
+                    }
+                )
+            )
+            continue
+        for j, text in enumerate(it["texts"]):
+            suffix = (
+                f"Option: {text}\n"
+                "Does this option correctly answer the question? Answer:"
+            )
+            lines.append(
+                json.dumps(
+                    {
+                        "row_id": it["id"],
+                        "source": it["source"],
+                        "internal_split": it["split"],
+                        "q_type": it["q_type"],
+                        "label": 1 if j == it["gold"] else 0,
+                        "option_index": j,
+                        "n_options": len(it["texts"]),
+                        "prefix": prefix,
+                        "suffix": suffix,
+                        "answerable": True,
+                    }
+                )
+            )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_cli_refuses_lowered_minimum_and_fit_apply_failure_without_outputs(
+    tmp_path, capsys
+):
+    case = _clean_case(score_n=2)
+    cal = tmp_path / "cal.jsonl"
+    tr = tmp_path / "train.jsonl"
+    ev = tmp_path / "eval.jsonl"
+    _write_plan(cal, case["cal_bundle"]["items"])
+    _write_plan(tr, case["train_bundle"]["items"])
+    _write_plan(ev, case["eval_bundle"]["items"])
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "leakage_gate": "PASS",
+                "plan_sha256": gate.sha256_bytes(cal.read_bytes()),
+            }
+        ),
+        encoding="utf-8",
+    )
+    cal_pred = tmp_path / "cal_preds.jsonl"
+    ev_pred = tmp_path / "ev_preds.jsonl"
+    cal_pred.write_text(
+        "\n".join(json.dumps(r) for r in case["cal_preds"]) + "\n",
+        encoding="utf-8",
+    )
+    ev_pred.write_text(
+        "\n".join(json.dumps(r) for r in case["eval_preds"]) + "\n",
+        encoding="utf-8",
+    )
+    base = [
+        "--cal-plan",
+        str(cal),
+        "--cal-manifest",
+        str(manifest),
+        "--train-plan",
+        str(tr),
+        "--eval-plan",
+        str(ev),
+        "--cal-split",
+        "calibration",
+        "--train-split",
+        "train",
+        "--eval-split",
+        "eval",
+        "--cal-predictions",
+        str(cal_pred),
+        "--eval-predictions",
+        str(ev_pred),
+    ]
+    art = tmp_path / "artifact.json"
+    out = tmp_path / "eval_out.json"
+    # Lowering the prereg minimum is refused before reading inputs/writing outputs.
+    rc = pc.main(
+        base
+        + [
+            "--min-score-scale-items",
+            "199",
+            "--artifact-out",
+            str(tmp_path / "early_art.json"),
+            "--eval-out",
+            str(tmp_path / "early_out.json"),
+        ]
+    )
+    assert rc == 2
+    assert not (tmp_path / "early_art.json").exists()
+    assert not (tmp_path / "early_out.json").exists()
+    # Small clean score scale leaves score not_fitted; apply fails closed and
+    # the CLI returns 2 without writing artifact or evaluation outputs.
+    rc = pc.main(
+        base
+        + [
+            "--artifact-out",
+            str(art),
+            "--eval-out",
+            str(out),
+        ]
+    )
+    assert rc == 2
+    assert not art.exists()
+    assert not out.exists()
