@@ -249,7 +249,9 @@ def train(args, items: list[dict], train_rows: list[dict]) -> dict:
         "lora_cfg": studym.lora_cfg,
         "scope": SCOPE,
         "code_commit": args.code_commit,
-        "args": vars(args),
+        "args": {
+            k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()
+        },
     }
     print(json.dumps({k: v for k, v in meta.items() if k != "args"}), flush=True)
     studym.set_mode(True)
