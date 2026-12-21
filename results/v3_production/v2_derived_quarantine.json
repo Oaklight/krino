@@ -1,0 +1,31 @@
+{
+ "schema": "v2-derived-quarantine/v1",
+ "status": "QUARANTINED",
+ "reason": "Rows were sampled from Canonical V2, whose leakage gate is FAIL (owner hard gate, 2026-12-19). These artifacts are evidence of a teacher-comparison run only.",
+ "allowed_use": "none in V3 train, eval, export or teacher-routing decisions; keep as immutable evidence",
+ "v2_corpus_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+ "v2_files_modified": false,
+ "recorded_utc": "2026-12-19T15:09:06Z",
+ "files": {
+  "matched_gold.jsonl": {
+   "sha256": "ac4fc611a5b3ab97abe5458a0a657af2b59b46584079fc10babcc25328787e25",
+   "bytes": 179467
+  },
+  "matched_gold.manifest.json": {
+   "sha256": "696d0cd12f6fbf9df80edc2cbf3a6fef28a4a0293fc62c7d95ce99df3e768abb",
+   "bytes": 1325
+  },
+  "matched_ledger.jsonl": {
+   "sha256": "3694cd209dc66470df21accf5c9f8f9a32d2ed841daf23dc33b380755d0e1da8",
+   "bytes": 295134
+  },
+  "smoke_ledger.jsonl": {
+   "sha256": "723eb50b31b8b40372354186c778d37289d66d400cef1ecd54eecdb63865595d",
+   "bytes": 8222
+  },
+  "teacher_policy.json": {
+   "sha256": "dae0da820680cb12e01345d4c5bb4c78d00bcd14202dc10b610cee2608d48495",
+   "bytes": 2379
+  }
+ }
+}

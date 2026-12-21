@@ -1,0 +1,56 @@
+{
+ "schema": "teacher-pilot-run/v1",
+ "teacher_a": {
+  "name": "jev",
+  "source": "saved teacher_probs['jev'] in pinned canonical V2 (jev-preview per owner); not re-queried; saved values are 2-decimal"
+ },
+ "teacher_b": {
+  "name": "drex",
+  "model_id_reported": "drex-v2.0",
+  "model_ids_seen": [
+   "drex-v2.0"
+  ],
+  "weights": "drex-v2.0 Q4_K_M GGUF, 21,170,954,464 bytes (file sha256 not computed)",
+  "runtime": "llama.cpp fork (vendor branch drex-v2.0, commit 5ba1949), systemone pointer head, one forward pass per request, no generated tokens",
+  "server_flags": "--embedding --pooling none -np 2 -c 32768 -b 1024 -ub 1024 --no-repack -ngl 99 -sm layer; request caps 16384 tokens (state, branch, packed)",
+  "gpus": "8x 16 GB T4, layer split, shared host; other tenants use other devices",
+  "endpoint": "POST /v1/systemone, Bearer auth, reached over an SSH local forward; host and key are not recorded",
+  "quantisation_note": "Q4_K_M quantised weights: results are not the vendor's full-precision numbers"
+ },
+ "request": {
+  "one_question_per_request": true,
+  "question_key": "q",
+  "fields_sent": [
+   "type",
+   "instructions",
+   "criteria"
+  ],
+  "model_field": "drex-v2.0",
+  "choice_reversed_variant": "criteria dict order reversed, same keys"
+ },
+ "run": {
+  "first_ts": "2026-12-18T23:43:00Z",
+  "last_ts": "2026-12-18T23:45:18Z",
+  "concurrency": 2,
+  "timeout_s": 120,
+  "retries": 2,
+  "n_records": 340,
+  "n_errors": 0,
+  "smoke_rows": 20,
+  "smoke_requests": 27
+ },
+ "cost": {
+  "api_token_charge": 0,
+  "note": "self-hosted; no Jev/OpenAI-style API calls were made; GPU time ~2 min wall for 340 requests"
+ },
+ "code": {
+  "script": "probing/scripts/drex_pilot.py",
+  "script_sha256": "9c068991a14d6aaf5e456ab6c122cd31ae8bc4df21e38166127c20aba5903fde",
+  "seed": 20261218
+ },
+ "inputs": {
+  "corpus_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+  "sample_file_sha256": "efa203a3eb82901a7adbf10893054214070bbdc9d07a60c1da39a03fd5f6a038",
+  "sample_ids_sha256": "a9a5bd524e85d194891ac9df2833fb2ef3b651c6c681de3d6e465a4eb1ced58b"
+ }
+}

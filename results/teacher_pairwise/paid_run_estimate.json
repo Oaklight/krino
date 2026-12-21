@@ -1,0 +1,29 @@
+{
+ "schema": "paid-run-estimate/v1",
+ "by_type": {
+  "choice": {
+   "requests": 200,
+   "smoke_observations": 14,
+   "mean_input_tokens": 243.0,
+   "mean_output_tokens": 143.8
+  },
+  "noul": {
+   "requests": 80,
+   "smoke_observations": 7,
+   "mean_input_tokens": 509.4,
+   "mean_output_tokens": 34.7
+  },
+  "score": {
+   "requests": 60,
+   "smoke_observations": 6,
+   "mean_input_tokens": 277.8,
+   "mean_output_tokens": 245.7
+  }
+ },
+ "total_requests": 340,
+ "est_input_tokens": 106024,
+ "est_output_tokens": 46274,
+ "basis": "smoke-run means per type x full-run request counts; the smoke rows are a stratified head, not a random draw",
+ "est_usd": null,
+ "price_basis": "no price supplied; no price is recorded in the gateway or repository"
+}

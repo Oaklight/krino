@@ -1,0 +1,292 @@
+{
+ "schema": "v2-to-v3-migration/v1",
+ "v2_corpus_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+ "v2_rows": 234285,
+ "v2_status": "FAIL (unchanged)",
+ "recipe_sha256": "90316fe4c35bce65b244728f266131afbde8b0fd92a013df8ad9f2bdc1462b8e",
+ "split_seed": "krino-v3-split-0",
+ "eval_fraction": 0.05,
+ "protected_references": [
+  {
+   "name": "jevbench_easy",
+   "rows": 48,
+   "sha256": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b"
+  },
+  {
+   "name": "jevbench_hard",
+   "rows": 111,
+   "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb"
+  },
+  {
+   "name": "jevbench_original",
+   "rows": 72,
+   "sha256": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180"
+  },
+  {
+   "name": "dev_800",
+   "rows": 828,
+   "sha256": "3a8af06e0acdd95b2e2ce58d36ffb9fc57c9bc0d2ecf7db05d5aae3622fc6a04"
+  },
+  {
+   "name": "authored_holdout",
+   "rows": 255,
+   "sha256": "fe83099b27684a828c9fab598f391ca98160b9a237999895fdceaa6ebe05bd38"
+  },
+  {
+   "name": "authored144",
+   "rows": 144,
+   "sha256": "6414a3a3a2434cf4cf3ffc35caf84aec7fe310bd84acd4b6189ccf389f323bbc"
+  },
+  {
+   "name": "abstention_eval",
+   "rows": 11262,
+   "sha256": "085223eb3da4c23e0f3063dd3268f3f736ebb4150dbe554b5bc5f178ecdb02e8"
+  }
+ ],
+ "heldout_manifest_sha256": "aeb3c43b6a36ef50c58004b84493782e637fb244c7504e4f22ca037901391221",
+ "license_verdicts_supplied": 28,
+ "adjudicated_shingles": 0,
+ "constant_label_groups": [],
+ "eligible": 0,
+ "eligible_pending_license": 16718,
+ "license_rejected": {
+  "synthetic:medical_triage": 4434,
+  "synthetic:legal_judgment": 570,
+  "mednli": 923
+ },
+ "gate": {
+  "gate": "v3_migration",
+  "rows": 0,
+  "checks": {},
+  "examples": {},
+  "pending_license_rows": 16718,
+  "passed": false,
+  "note": "vacuous (no eligible rows)"
+ },
+ "batch_written": false,
+ "elapsed_s": 270,
+ "summary": {
+  "by_state_reason_task": {
+   "eligible_pending_license|license_conditional": {
+    "choice": 608,
+    "score": 596,
+    "noul": 819,
+    "total": 2023
+   },
+   "eligible_pending_license|license_unresolved": {
+    "choice": 4170,
+    "score": 2783,
+    "noul": 7742,
+    "total": 14695
+   },
+   "quarantined|benchmark_family": {
+    "choice": 35696,
+    "score": 4203,
+    "noul": 11994,
+    "total": 51893
+   },
+   "quarantined|benchmark_family_seed": {
+    "choice": 17400,
+    "score": 8640,
+    "noul": 35020,
+    "total": 61060
+   },
+   "quarantined|protected_exact_content": {
+    "noul": 1184,
+    "choice": 210,
+    "total": 1394
+   },
+   "quarantined|protected_heldout_id_or_cluster": {
+    "noul": 313,
+    "choice": 167,
+    "total": 480
+   },
+   "quarantined|protected_near_duplicate": {
+    "noul": 2865,
+    "choice": 591,
+    "score": 233,
+    "total": 3689
+   },
+   "quarantined|protected_shingle_hard": {
+    "noul": 25162,
+    "choice": 16654,
+    "score": 4426,
+    "total": 46242
+   },
+   "quarantined|protected_shingle_needs_adjudication": {
+    "choice": 2594,
+    "noul": 5947,
+    "score": 1246,
+    "total": 9787
+   },
+   "quarantined|public_eval_split": {
+    "choice": 619,
+    "noul": 197,
+    "total": 816
+   },
+   "rejected|exact_duplicate_of": {
+    "choice": 1756,
+    "noul": 1,
+    "total": 1757
+   },
+   "rejected|invalid_label": {
+    "noul": 6315,
+    "score": 5087,
+    "choice": 11342,
+    "total": 22744
+   },
+   "rejected|license_restrictive": {
+    "noul": 4177,
+    "choice": 856,
+    "score": 894,
+    "total": 5927
+   },
+   "rejected|near_duplicate_of": {
+    "choice": 1022,
+    "noul": 9578,
+    "score": 1178,
+    "total": 11778
+   }
+  },
+  "by_source_state": {
+   "2wiki_long_choice": {
+    "quarantined": 175,
+    "eligible_pending_license": 170
+   },
+   "agnews": {
+    "quarantined": 987,
+    "rejected": 126
+   },
+   "anli": {
+    "quarantined": 1034,
+    "rejected": 189
+   },
+   "apigen_policy_compliance": {
+    "rejected": 138
+   },
+   "apigen_tool_action": {
+    "rejected": 411
+   },
+   "apigen_tool_argument": {
+    "rejected": 5210
+   },
+   "apigen_tool_choice": {
+    "rejected": 412
+   },
+   "apigen_tool_next_action": {
+    "rejected": 3330
+   },
+   "arc": {
+    "quarantined": 1034,
+    "rejected": 81
+   },
+   "banking77": {
+    "quarantined": 2740,
+    "rejected": 222
+   },
+   "boolq": {
+    "quarantined": 1116,
+    "rejected": 258
+   },
+   "codesearchnet": {
+    "quarantined": 393,
+    "rejected": 63
+   },
+   "commonsenseqa": {
+    "quarantined": 3117,
+    "rejected": 269
+   },
+   "contractnli": {
+    "quarantined": 3800,
+    "rejected": 803
+   },
+   "fever": {
+    "quarantined": 1586,
+    "rejected": 139
+   },
+   "hellaswag": {
+    "quarantined": 2377,
+    "rejected": 182
+   },
+   "hotpotqa_long_choice": {
+    "quarantined": 899
+   },
+   "logiqa": {
+    "quarantined": 3655,
+    "rejected": 305
+   },
+   "longbench_long_choice": {
+    "quarantined": 426
+   },
+   "mednli": {
+    "quarantined": 1120,
+    "rejected": 1329
+   },
+   "mmlu": {
+    "quarantined": 1991,
+    "rejected": 189
+   },
+   "mmlu_pro_short_reasoning_choice": {
+    "quarantined": 9961
+   },
+   "mnli": {
+    "quarantined": 1626,
+    "rejected": 282
+   },
+   "multirc": {
+    "quarantined": 5021,
+    "rejected": 961
+   },
+   "openjev_authored144": {
+    "quarantined": 37,
+    "rejected": 4
+   },
+   "piqa": {
+    "quarantined": 1412
+   },
+   "race": {
+    "quarantined": 1896,
+    "rejected": 138
+   },
+   "race_short_passage_choice": {
+    "quarantined": 498
+   },
+   "sst2": {
+    "quarantined": 1498,
+    "rejected": 331
+   },
+   "sst5": {
+    "quarantined": 1718
+   },
+   "stsb": {
+    "quarantined": 1418
+   },
+   "swag": {
+    "quarantined": 1734,
+    "rejected": 143
+   },
+   "synthetic": {
+    "quarantined": 115706,
+    "rejected": 20701,
+    "eligible_pending_license": 16400
+   },
+   "tabfact": {
+    "quarantined": 1699,
+    "rejected": 380
+   },
+   "typed_decisions": {
+    "eligible_pending_license": 148,
+    "quarantined": 2237,
+    "rejected": 5610
+   },
+   "winogrande": {
+    "quarantined": 1383
+   },
+   "yelp": {
+    "quarantined": 1067
+   }
+  }
+ },
+ "ledger_sha256": "cbe75a6fd778b44bf5b21cad37f4ddff0bccf4aa8ecb46b792dd92d07199fbe1",
+ "rows_sha256": null
+}

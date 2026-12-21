@@ -1,0 +1,143 @@
+{
+ "policy": "teacher-policy/v1",
+ "flip_max": 0.2,
+ "types": {
+  "choice": {
+   "n_matched": 45,
+   "stats": {
+    "jev": {
+     "n": 45,
+     "accuracy": 0.9556,
+     "nll": 0.0701,
+     "brier": 0.0391,
+     "ece": 0.0449,
+     "flip_rate": 0.0222,
+     "accuracy_reversed": 0.9778
+    },
+    "commercial": {
+     "n": 45,
+     "accuracy": 0.9556,
+     "nll": 0.0933,
+     "brier": 0.0552,
+     "ece": 0.0353,
+     "flip_rate": 0.0444,
+     "accuracy_reversed": 0.9556
+    },
+    "free": {
+     "n": 45,
+     "accuracy": 0.8,
+     "nll": 0.3624,
+     "brier": 0.1972,
+     "ece": 0.0904,
+     "flip_rate": 0.1778,
+     "accuracy_reversed": 0.8444
+    }
+   },
+   "eligible": [
+    "jev",
+    "commercial",
+    "free"
+   ],
+   "decision": "jev",
+   "reason": "tie_default",
+   "best_vs_runner_up": {
+    "best": "jev",
+    "runner_up": "commercial",
+    "nll_delta": -0.0232,
+    "ci95": [
+     -0.1015,
+     0.0362
+    ]
+   }
+  },
+  "noul": {
+   "n_matched": 30,
+   "stats": {
+    "jev": {
+     "n": 30,
+     "accuracy": 0.9,
+     "nll": 0.2599,
+     "brier": 0.1686,
+     "ece": 0.09
+    },
+    "commercial": {
+     "n": 30,
+     "accuracy": 1.0,
+     "nll": 0.0424,
+     "brier": 0.0214,
+     "ece": 0.0349
+    },
+    "free": {
+     "n": 30,
+     "accuracy": 0.8667,
+     "nll": 0.3453,
+     "brier": 0.203,
+     "ece": 0.0795
+    }
+   },
+   "eligible": [
+    "jev",
+    "commercial",
+    "free"
+   ],
+   "decision": "commercial",
+   "reason": "winner",
+   "best_vs_runner_up": {
+    "best": "commercial",
+    "runner_up": "jev",
+    "nll_delta": -0.2175,
+    "ci95": [
+     -0.5159,
+     -0.0092
+    ]
+   }
+  },
+  "score": {
+   "n_matched": 25,
+   "stats": {
+    "jev": {
+     "n": 25,
+     "accuracy": 0.92,
+     "nll": 0.2061,
+     "brier": 0.102,
+     "ece": 0.0724
+    },
+    "commercial": {
+     "n": 25,
+     "accuracy": 0.92,
+     "nll": 0.2601,
+     "brier": 0.1366,
+     "ece": 0.0973
+    },
+    "free": {
+     "n": 25,
+     "accuracy": 0.56,
+     "nll": 1.1072,
+     "brier": 0.5951,
+     "ece": 0.1961
+    }
+   },
+   "eligible": [
+    "jev",
+    "commercial",
+    "free"
+   ],
+   "decision": "jev",
+   "reason": "tie_default",
+   "best_vs_runner_up": {
+    "best": "jev",
+    "runner_up": "commercial",
+    "nll_delta": -0.054,
+    "ci95": [
+     -0.1844,
+     0.0827
+    ]
+   }
+  }
+ },
+ "assignment": {
+  "choice": "jev",
+  "noul": "commercial",
+  "score": "jev"
+ }
+}

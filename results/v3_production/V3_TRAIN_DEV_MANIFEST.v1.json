@@ -1,0 +1,77 @@
+{
+ "created_utc": "2026-12-20T08:23Z",
+ "files": {
+  "dev_full": {
+   "file": "dev.jsonl",
+   "rows": 50,
+   "sha256": "d74c2a57ce68cba32d67e0d3c66ca2a26571b35f6ccb5f3202a1e884a5bc3cf6"
+  },
+  "dev_independently_gated": {
+   "file": "dev.independently_gated.jsonl",
+   "rows": 44,
+   "sha256": "cfe040f4fd44a64dafd575cdbd135896bcebd0850302b138b93039fbfdcc715a"
+  },
+  "train_full": {
+   "file": "train.jsonl",
+   "rows": 1048,
+   "sha256": "7d3abbbe9e1d16f83b618a4cdd134b5463389df65e4efe979a3312f19a1d2b00"
+  },
+  "train_independently_gated": {
+   "file": "train.independently_gated.jsonl",
+   "rows": 954,
+   "sha256": "1308f4b06cf2427dde9d3a59b68d2a0ed8c0fa309ee60197d67b6a9ee7619929"
+  }
+ },
+ "gates": {
+  "global_dedup": {
+   "corpora_checked": [
+    {
+     "hits": 0,
+     "method": "integrate.py exact+near, at integration time",
+     "name": "canonical V2 corpus",
+     "rows": 234285
+    },
+    {
+     "hits": 0,
+     "method": "CandidateIndex exact+near",
+     "name": "screened V2 provisional batch (run4)",
+     "rows": 8907,
+     "sha256": "e47468cedd9878f98b34bcb4e05677d8115a313e4dbdc9b6483d51e9330349a6"
+    },
+    {
+     "hits": 0,
+     "method": "content-hash exact",
+     "name": "registry accepted V2 subset",
+     "rows": 1136,
+     "sha256": "ec9735ad678bad052b4b42a3f7fff717c8879e7185e1ce97e29d64814c917b1d"
+    }
+   ]
+  },
+  "leakage_independent": {
+   "by": "eval run4_v3only (fixed driver)",
+   "report_1098": {
+    "file_sha256": "939eb0cf7e8d622b03c9c7b314eaa9be9606e867171fb52ed6bfdf18cd098efa",
+    "report_sha256": "b06c47241bc81f88aea15b609fd81c9c2d5f6585f1688e4f63f61c8d6ee77573"
+   },
+   "report_998": {
+    "file_sha256": "8661408b14a3da34249d6c19b8f59fe84d663d3556d455fca523be6b5f4653da",
+    "report_sha256": "b67f9e6a1f29c897d1604a6915a0f42242ca6d5b497e62e5dd045794075cbd48"
+   },
+   "scope": "leakage only"
+  }
+ },
+ "kind": "V3-only synthetic train/dev set (no V2 rows)",
+ "known_limits": [
+  "3 same-state sibling pairs sit in different clusters (all train); fixed in code, files kept so bound hashes stay valid",
+  "leakage gate does not produce train_batch_content_sha256, registry_sha256 or dev_set_sha256",
+  "dev has 50 rows total, 13 choice; too few for a model-selection gate"
+ ],
+ "licence_status": {
+  "consequence": "usable for internal research training; not cleared for redistribution",
+  "generator_terms": "unconfirmed (not assumed permissive)",
+  "source_licences": "unconfirmed",
+  "v2_rows_in_files": 0
+ },
+ "manifest_version": "v3-data-1.0.0",
+ "teacher_soft_labels": "teacher_v3int/ledger_*.jsonl, joined on id, not part of the rows files"
+}

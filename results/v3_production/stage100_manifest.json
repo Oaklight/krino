@@ -1,0 +1,65 @@
+{
+ "policy": "gen-stage/v1",
+ "seed": 20261220,
+ "prompts": 306,
+ "gate_passed": 163,
+ "balanced_pool": 150,
+ "selected": 100,
+ "selected_by_type": {
+  "choice": 45,
+  "noul": 30,
+  "score": 25
+ },
+ "rejected": 143,
+ "rejected_by_reason": {
+  "check_failed": 43,
+  "gold_in_question": 20,
+  "score_near_level_boundary": 25,
+  "field_name_leak": 9,
+  "schema:no_json_object": 17,
+  "hedged_question": 18,
+  "gold_strictly_longest": 6,
+  "gold_not_verified": 2,
+  "near_duplicate_question": 3
+ },
+ "generated_by_model": {
+  "nemochonk-flash": 31,
+  "inkling-2-small": 30,
+  "ergo": 26,
+  "nemochonk-nano": 13
+ },
+ "noul_true_fraction": 0.5,
+ "choice_gold_position": {
+  "d": 13,
+  "b": 13,
+  "c": 10,
+  "a": 9
+ },
+ "ngram_leakage_scan": {
+  "reference_files": 6,
+  "reference_ngrams": 168891,
+  "rows_with_hit": 0,
+  "rows": 100,
+  "checked": true
+ },
+ "rows_sha256": "87ff2afd0d7d1cfe45f3ed1f6e19f47cb13982fe36926987448b4fe881a2b913",
+ "bakeoff_routing_weights": {
+  "choice": {
+   "inkling-2-small": 0.3697,
+   "ergo": 0.3151,
+   "nemochonk-flash": 0.3151
+  },
+  "noul": {
+   "inkling-2-small": 0.2588,
+   "ergo": 0.2695,
+   "nemochonk-flash": 0.248,
+   "nemochonk-nano": 0.2237
+  },
+  "score": {
+   "inkling-2-small": 0.2918,
+   "ergo": 0.2523,
+   "nemochonk-flash": 0.2158,
+   "nemochonk-nano": 0.2401
+  }
+ }
+}
