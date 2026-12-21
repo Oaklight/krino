@@ -1,0 +1,579 @@
+{
+ "schema": "krino.evidence_matrix/1",
+ "updated": "2026-12-21",
+ "scope": "Review-branch update of the claim-to-evidence matrix: RQ -> hypothesis -> runs -> raw predictions -> configs -> stats -> threats; V2 gate FAIL remains and formal 900-step/P2 stay blocked.",
+ "columns": [
+  "rq",
+  "hypothesis",
+  "runs",
+  "raw_predictions",
+  "configs",
+  "stats",
+  "threats"
+ ],
+ "rows": [
+  {
+   "id": "rq1_zero_shot_19",
+   "rq": "RQ1 capability: frozen zero-shot reference across 19 benchmarks",
+   "hypothesis": "Frozen models without a Krino head establish reference accuracy; larger/different families may rank higher, but readout changes conclusions.",
+   "runs": [
+    "research/33-zero-shot-logit-baselines.md",
+    "model/scripts/eval_logit.py"
+   ],
+   "raw_predictions": [
+    "model/experiments/logit_*.json (16 benchmark files; see research/33)"
+   ],
+   "configs": [
+    "model/scripts/eval_logit.py CLI",
+    "research/33-zero-shot-logit-baselines.md"
+   ],
+   "stats": [
+    "research/33-zero-shot-logit-baselines.md (16-entry accuracy aggregate; 200 items/benchmark, 144 authored144; score benchmarks excluded)"
+   ],
+   "threats": [
+    "different model families; base vs instruct pair uncontrolled; Banking77 at chance for wide labels; deterministic single read; no seed variation"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/33-zero-shot-logit-baselines.md"
+    },
+    {
+     "kind": "path",
+     "target": "model/scripts/eval_logit.py"
+    },
+    {
+     "kind": "path",
+     "target": "model/experiments/logit_Qwen_Qwen3-4B.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/324-zero-shot-closeout-2026-12-21.md"
+    }
+   ]
+  },
+  {
+   "id": "rq1_zero_shot_jevbench",
+   "rq": "RQ1 capability: frozen 0.6B JevBench public baseline and readout matrix",
+   "hypothesis": "Qwen3-0.6B-Base judgement vs continuation and readout variants can be separated on JevBench-public; 0.6B is a small reference, not an official board claim.",
+   "runs": [
+    "research/315-qwen3-0p6b-base-zeroshot.md",
+    "research/34-jevbench-zero-shot-logit.md",
+    "research/35-jevbench-readout-matrix.md",
+    "research/316-0p6b-lm-head-readout-pilot.md",
+    "research/324-zero-shot-closeout-2026-12-21.md"
+   ],
+   "raw_predictions": [
+    "model/experiments/jevbench_judgement_qwen3_0p6b_base.json",
+    "model/experiments/jevbench_continuation_qwen3_0p6b_base.json"
+   ],
+   "configs": [
+    "model/configs/eval_jevbench.yaml",
+    "model/scripts/eval_logit.py",
+    "research/315-qwen3-0p6b-base-zeroshot.md"
+   ],
+   "stats": [
+    "research/315-qwen3-0p6b-base-zeroshot.md (231 predictions / 195 distinct questions; 102/231 judgement, 108/231 continuation, McNemar p=0.6241)",
+    "research/35-jevbench-readout-matrix.md"
+   ],
+   "threats": [
+    "195 distinct questions, not 231 independent questions; one deterministic run; noul default-yes per-index check not recorded; not an official JevBench board score; model-family/readout differences"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/315-qwen3-0p6b-base-zeroshot.md"
+    },
+    {
+     "kind": "path",
+     "target": "model/experiments/jevbench_judgement_qwen3_0p6b_base.json"
+    },
+    {
+     "kind": "path",
+     "target": "model/experiments/jevbench_continuation_qwen3_0p6b_base.json"
+    },
+    {
+     "kind": "path",
+     "target": "model/configs/eval_jevbench.yaml"
+    }
+   ]
+  },
+  {
+   "id": "rq1_data_v2_v3_gate",
+   "rq": "RQ1 data governance: V2 salvage forensics and V3 admission gates",
+   "hypothesis": "V2-derived rows cannot be clean evidence while the leakage gate remains FAIL; V3-only rows require strict licence and leakage screening.",
+   "runs": [
+    "research/48-near-duplicate-remediation.md",
+    "research/79-v2-license-verdicts.md",
+    "research/81-consolidation-and-experiment-index-2026-12-20.md",
+    "research/78-v3-production-stage100.md",
+    "research/v3-research-only-leakage-audit-v1.md",
+    "research/v3-research-only-leakage-audit-v2.md"
+   ],
+   "raw_predictions": [
+    "research/48-near-duplicate-remove-manifest.json"
+   ],
+   "configs": [
+    "data/v3/recipe.v3.3.json",
+    "data/v3/recipe.v3.3.sha256",
+    "data/v3/evidence"
+   ],
+   "stats": [
+    "research/48-near-duplicate-remediation.md",
+    "research/81-consolidation-and-experiment-index-2026-12-20.md",
+    "results/v3_production/V3_TRAIN_DEV_MANIFEST.v1.json"
+   ],
+   "threats": [
+    "V2 leakage gate FAIL unchanged; V2-derived rows are exploratory and never V3 input/eval; generator terms unresolved; admitted rows = 0"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/48-near-duplicate-remediation.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/79-v2-license-verdicts.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/v3_production/V3_TRAIN_DEV_MANIFEST.v1.json"
+    },
+    {
+     "kind": "path",
+     "target": "data/v3/recipe.v3.3.json"
+    },
+    {
+     "kind": "path",
+     "target": "data/v3/evidence"
+    }
+   ]
+  },
+  {
+   "id": "rq2_architecture_scaling",
+   "rq": "RQ2 architecture scaling: Tree / Chain / Panel-2 / Marker across natural K and K=8..256",
+   "hypothesis": "Architectures differ in accuracy, position stability, and latency/memory scaling as K grows; natural-K and K-sweep cells must be paired by item and seed.",
+   "runs": [
+    "research/321-rq2-architecture-scaling.md",
+    "research/322-rq2-k-sweep-8-64-128.md",
+    "model/scripts/position_bias_probe.py",
+    "model/scripts/rq2_merge_scaling.py",
+    "model/scripts/rq2_verify_scaling.py"
+   ],
+   "raw_predictions": [
+    "results/rq2_arch_scaling.json",
+    "results/v2_exploratory/cells_v2archplan.json",
+    "results/v2_exploratory/cells_v2plan.json",
+    "results/v2_exploratory/paired_v2archplan.json",
+    "results/v2_exploratory/latency_raw.json"
+   ],
+   "configs": [
+    "research/321-rq2-architecture-scaling.md (cell/plan definitions)",
+    "research/322-rq2-k-sweep-8-64-128.md (K=8/64/128 battery)"
+   ],
+   "stats": [
+    "results/rq2_arch_scaling.json (48 cells, 72 paired contrasts; sha256 926ac99f...)",
+    "research/321-rq2-architecture-scaling.md",
+    "research/322-rq2-k-sweep-8-64-128.md"
+   ],
+   "threats": [
+    "V2-derived exploratory rows only; small n (36 items at K=8, 100 at K>=32); no held-out claim; V2 gate FAIL; probe K-grown cells for noul/score are distractor probes, not task-conditional scaling"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/321-rq2-architecture-scaling.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/322-rq2-k-sweep-8-64-128.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq2_arch_scaling.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/v2_exploratory/cells_v2archplan.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/v2_exploratory/latency_raw.json"
+    }
+   ]
+  },
+  {
+   "id": "rq2_learning_strategy_pilot",
+   "rq": "RQ2 x RQ3 x RQ1 learning strategy pilot: Marker vs Panel-2 x frozen_head / joint / LoRA",
+   "hypothesis": "Backbone/head adaptation strategy (frozen linear probe vs joint vs LoRA) changes accuracy and position bias differently for Marker and Panel-2 under matched rows, seeds, steps, orders, and tokens.",
+   "runs": [
+    "review branch review/calibration-gate-981ccdd@98122d4: research/323-rq2-marker-panel2-learning-strategy.md",
+    "prereg and 60-step seed-42 pilot, 6 arms; raw checkpoints/logs remain on training host"
+   ],
+   "raw_predictions": [
+    "review/calibration-gate-981ccdd@98122d4:results/rq2_learning_pilot_s42.json",
+    "review/calibration-gate-981ccdd@98122d4:results/rq2_learning_pilot_s42_contract_audit.json",
+    "review/calibration-gate-981ccdd@98122d4:results/rq2_learning_pilot_s42_contract_audit_excl_flagged.json"
+   ],
+   "configs": [
+    "review/calibration-gate-981ccdd@98122d4:research/323-rq2-marker-panel2-learning-strategy.md (pre-registered design, 60 steps, seed 42, eval stride 5)",
+    "review/calibration-gate-981ccdd@98122d4:model/scripts/rq2_learning_study.py"
+   ],
+   "stats": [
+    "review/calibration-gate-981ccdd@98122d4:research/323-rq2-marker-panel2-learning-strategy.md sections 6-8 (per-task corrected metrics; 60 paired contrasts; gate PASS)",
+    "review/calibration-gate-981ccdd@98122d4:results/rq2_learning_pilot_s42_contract_audit.json"
+   ],
+   "threats": [
+    "V2-derived exploratory rows; 1 seed, 60 steps, 600-item slice; legacy index-based score RPS/MAE and mixed all metrics invalid and preserved only as exploratory; no clean calibration split; full 900-step study blocked in this review scope"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "git",
+     "target": "98122d4:research/323-rq2-marker-panel2-learning-strategy.md"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:results/rq2_learning_pilot_s42.json"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:results/rq2_learning_pilot_s42_contract_audit.json"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:model/scripts/rq2_learning_study.py"
+    }
+   ]
+  },
+  {
+   "id": "rq2_calibration_gate_contract",
+   "rq": "RQ1/RQ2/RQ3 supporting: output-semantics contract v1.0 and post-SFT calibration split gate",
+   "hypothesis": "NOUL/CHOICE/SCORE are distinct probability spaces; calibration must be fit on a separate leakage-free split, compared per task (temperature/ordinal/affine), and fail closed on forged or leaky provenance.",
+   "runs": [
+    "review branch review/calibration-gate-981ccdd@98122d4: model/evaluation/output_semantics.py",
+    "review/calibration-gate-981ccdd@98122d4: model/scripts/rq2_calibration_gate.py",
+    "review/calibration-gate-981ccdd@98122d4: model/scripts/rq2_post_calibration.py",
+    "review/calibration-gate-981ccdd@98122d4: model/scripts/rq2_contract_eval.py",
+    "review branch commits c8c2253 -> 981ccdd -> 98122d4"
+   ],
+   "raw_predictions": [
+    "review/calibration-gate-981ccdd@98122d4:results/calibration/gate_v2_refused.json",
+    "review/calibration-gate-981ccdd@98122d4:results/rq2_learning_pilot_s42_contract_audit.json"
+   ],
+   "configs": [
+    "review/calibration-gate-981ccdd@98122d4:research/327-calibration-split-gate-and-fit-apply-isolation.md",
+    "review/calibration-gate-981ccdd@98122d4:tests/test_review_4bfb131.py"
+   ],
+   "stats": [
+    "review/calibration-gate-981ccdd@98122d4:research/327-calibration-split-gate-and-fit-apply-isolation.md",
+    "review/calibration-gate-981ccdd@98122d4:research/332-independent-review-981ccdd.md",
+    "review/calibration-gate-981ccdd@98122d4:research/333-r9-r10-verification-981ccdd.md"
+   ],
+   "threats": [
+    "No leakage-free calibration split exists; V2 plan gate REFUSED (exit 2); no calibration fitted/claimed; residual R3 unkeyed seals, R5 tiny-scale minimum, R9 normalized duplicate option texts, R10 threshold 1.0 weakening; formal 900-step/P2 blocked; review branch not merged"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "git",
+     "target": "98122d4:model/evaluation/output_semantics.py"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:model/scripts/rq2_calibration_gate.py"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:model/scripts/rq2_post_calibration.py"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:research/327-calibration-split-gate-and-fit-apply-isolation.md"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:research/332-independent-review-981ccdd.md"
+    },
+    {
+     "kind": "git",
+     "target": "98122d4:research/333-r9-r10-verification-981ccdd.md"
+    }
+   ]
+  },
+  {
+   "id": "rq3_position_bias",
+   "rq": "RQ3 position bias: frozen battery and trained-arm hard gates",
+   "hypothesis": "Position bias is a hard gate: arms must pass order-flip and accuracy-drop checks; trained adapters should reduce order sensitivity versus frozen.",
+   "runs": [
+    "research/317-position-bias-hard-gate.md",
+    "research/317a-trained-arm-evidence-reconciliation.md",
+    "research/317b-hard-distractor-long-candidate-gates.md",
+    "model/scripts/position_bias_probe.py"
+   ],
+   "raw_predictions": [
+    "results/position_bias/trained_gated_v3/summary.tsv",
+    "results/position_bias/hardgate_v3/summary.tsv",
+    "results/position_bias/offline_jevbench_orders.json"
+   ],
+   "configs": [
+    "model/evaluation/position_bias_data.py",
+    "results/position_bias/trained_gated_v3/run_manifest_as_used.json",
+    "results/position_bias/hardgate_v3/hardgate_launcher.sh"
+   ],
+   "stats": [
+    "research/317-position-bias-hard-gate.md",
+    "research/317a-trained-arm-evidence-reconciliation.md",
+    "research/317b-hard-distractor-long-candidate-gates.md"
+   ],
+   "threats": [
+    "all 32/32 gated trained-arm cells FAIL and 24/24 hard/long cells STOP; 100-item test; 46% candidate-text overlap in random-distractor cells; exploratory smoke label; V2 gate FAIL"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/317-position-bias-hard-gate.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/317a-trained-arm-evidence-reconciliation.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/317b-hard-distractor-long-candidate-gates.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/position_bias/trained_gated_v3/summary.tsv"
+    },
+    {
+     "kind": "path",
+     "target": "results/position_bias/hardgate_v3/summary.tsv"
+    },
+    {
+     "kind": "path",
+     "target": "model/scripts/position_bias_probe.py"
+    }
+   ]
+  },
+  {
+   "id": "rq3_lmhead_pilot",
+   "rq": "RQ3 readout: frozen 0.6B LM-head pilot",
+   "hypothesis": "A 0.6B LM-head readout may beat native/learned heads on JevBench-public without training.",
+   "runs": [
+    "research/316-0p6b-lm-head-readout-pilot.md",
+    "model/scripts/lmhead_pilot.py"
+   ],
+   "raw_predictions": [
+    "results/lmhead/zeroshot_reranker.json",
+    "results/lmhead/zeroshot_base_model.json",
+    "results/lmhead/ksweep_canonical.json"
+   ],
+   "configs": [
+    "research/316-0p6b-lm-head-readout-pilot.md",
+    "model/scripts/lmhead_inspect.py"
+   ],
+   "stats": [
+    "research/316-0p6b-lm-head-readout-pilot.md",
+    "research/324-zero-shot-closeout-2026-12-21.md"
+   ],
+   "threats": [
+    "frozen single pilot, no training; K=256 mechanical not accuracy; JevBench 231 predictions/195 distinct questions; default-yes check not recorded; not an official board score"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/316-0p6b-lm-head-readout-pilot.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/lmhead/zeroshot_reranker.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/lmhead/ksweep_canonical.json"
+    },
+    {
+     "kind": "path",
+     "target": "model/scripts/lmhead_pilot.py"
+    }
+   ]
+  },
+  {
+   "id": "rq4_latency_scaling",
+   "rq": "RQ4 removed from scope; latency/memory retained only as scaling evidence",
+   "hypothesis": "No deployment threshold is claimed; measure throughput/latency/VRAM trade-offs as architectural scaling evidence.",
+   "runs": [
+    "research/322-rq2-k-sweep-8-64-128.md",
+    "archive experiment/latency-length-matrix@8e373fa: research/318-0p6b-latency-length-matrix.md",
+    "archive experiment/latency-length-matrix@8e373fa: research/319-trained-head-latency-quality-tradeoff.md"
+   ],
+   "raw_predictions": [
+    "results/latency",
+    "results/v2_exploratory/latency_raw.json"
+   ],
+   "configs": [
+    "research/13-throughput-levers.md",
+    "research/14-efficiency.md",
+    "archive experiment/latency-length-matrix@8e373fa: research/319a-paired-heldout-plan-and-artifact-checklist.md"
+   ],
+   "stats": [
+    "research/322-rq2-k-sweep-8-64-128.md (K-scaling latency/VRAM)",
+    "archive experiment/latency-length-matrix@8e373fa: research/318-0p6b-latency-length-matrix.md"
+   ],
+   "threats": [
+    "RQ4 deployment feasibility removed; no <100ms pass/fail target; 318/319 evidence on archived branch; latency/VRAM are scaling evidence only; V2-derived 322 exploratory"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/322-rq2-k-sweep-8-64-128.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/v2_exploratory/latency_raw.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/latency"
+    },
+    {
+     "kind": "git",
+     "target": "8e373fa:research/318-0p6b-latency-length-matrix.md"
+    },
+    {
+     "kind": "git",
+     "target": "8e373fa:research/319-trained-head-latency-quality-tradeoff.md"
+    }
+   ]
+  },
+  {
+   "id": "teacher_and_gold",
+   "rq": "RQ1 teacher/gold non-zero-shot evidence",
+   "hypothesis": "Teacher distillation or gold-only training may beat gold on choice/noul/score, but must be separated by data lineage and seed count.",
+   "runs": [
+    "research/76-jev-vs-drex-teacher-pilot.md",
+    "research/77-drex-deployments-correction-and-pairwise.md"
+   ],
+   "raw_predictions": [
+    "results/teacher_pilot/summary.json",
+    "results/teacher_pairwise/summary.json"
+   ],
+   "configs": [
+    "results/teacher_pilot/run_metadata.json",
+    "results/teacher_pairwise/run_metadata.json"
+   ],
+   "stats": [
+    "research/76-jev-vs-drex-teacher-pilot.md",
+    "research/77-drex-deployments-correction-and-pairwise.md"
+   ],
+   "threats": [
+    "commercial Drex 240-run not authorized; small n; 2-seed teacher/gold arms V2 lineage exploratory; host-only checkpoints/logs; do not read as clean-data replication"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/76-jev-vs-drex-teacher-pilot.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/77-drex-deployments-correction-and-pairwise.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/teacher_pilot/summary.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/teacher_pairwise/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "p2_formal_lora_gate",
+   "rq": "P2 formal pre-registered 0.6B LoRA gate (not launched)",
+   "hypothesis": "Matched LoRA vs frozen requires a pre-registered full arm; preflight/smoke are not formal arm evidence.",
+   "runs": [
+    "research/68-0p6b-matched-controlled-rerun.md",
+    "research/70-0p6b-stage1-preflight-and-smoke.md",
+    "research/325-p2-evidence-closeout-2026-12-21.md",
+    "model/scripts/matched_rerun.py"
+   ],
+   "raw_predictions": [
+    "research/61-lora-run-matrix.json",
+    "host-only checkpoint/log artifacts are unconfirmed (see research/325)"
+   ],
+   "configs": [
+    "model/configs/exp_0p6b_matched_lora.json (sha256 76972d1b...)"
+   ],
+   "stats": [
+    "research/70-0p6b-stage1-preflight-and-smoke.md (bounded non-preregistered smokes)",
+    "research/325-p2-evidence-closeout-2026-12-21.md"
+   ],
+   "threats": [
+    "formal arm \u672a\u5f00\u59cb/\u963b\u585e; owner_approved=false; launch-time GPU idle/no-peer and amended prereg merge unresolved; V2 gate FAIL; no formal claim"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "model/configs/exp_0p6b_matched_lora.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/68-0p6b-matched-controlled-rerun.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/70-0p6b-stage1-preflight-and-smoke.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/325-p2-evidence-closeout-2026-12-21.md"
+    },
+    {
+     "kind": "path",
+     "target": "model/scripts/matched_rerun.py"
+    }
+   ]
+  },
+  {
+   "id": "evidence_governance_archive",
+   "rq": "Evidence governance: claim-to-evidence matrix and read-only archive reachability",
+   "hypothesis": "Every claim row must name report, runs, raw predictions, configs, stats, and threats; active review branches are retained without destructive cleanup while archive/main reachability is recorded.",
+   "runs": [
+    "scripts/check_archive_reachability.py",
+    "paper/evidence-index.md",
+    "experiments/manifest.json"
+   ],
+   "raw_predictions": [
+    "experiments/archive_reachability_2026-12-21.json"
+   ],
+   "configs": [
+    "experiments/evidence_matrix_2026-12-21.json",
+    "tests/test_evidence_matrix_and_archive.py"
+   ],
+   "stats": [
+    "experiments/archive_reachability_2026-12-21.json (22 refs; 13 manifest archive refs; main/archive SHAs recorded)"
+   ],
+   "threats": [
+    "snapshot is read-only and time-stamped; active branches not in archive are listed and preserved; no cleanup/push/merge; archive branch is origin/archive/experiments-2026-12-20 at f80d595"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "scripts/check_archive_reachability.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/archive_reachability_2026-12-21.json"
+    },
+    {
+     "kind": "path",
+     "target": "paper/evidence-index.md"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/manifest.json"
+    }
+   ]
+  }
+ ]
+}
