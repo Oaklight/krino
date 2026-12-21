@@ -1,0 +1,304 @@
+% Krino -- five decision readouts side by side: Native, Tree, Marker, Chain, Panel-2
+% Verified against model/evaluation/lmhead_readout.py, model/scripts/lmhead_pilot.py,
+% model/src/readout_ops.py and model/scripts/position_bias_probe.py.
+% Build: make five   (pdflatex twice in oaklight/texlive:science-cn)
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,shapes.geometric}
+
+\definecolor{frozenfill}{HTML}{F3F4F6}
+\definecolor{frozendraw}{HTML}{6B7280}
+\definecolor{trainfill}{HTML}{EFF6FF}
+\definecolor{trainraw}{HTML}{2563EB}
+\definecolor{datafill}{HTML}{F0FDF4}
+\definecolor{datadraw}{HTML}{16A34A}
+\definecolor{markerfill}{HTML}{FEF2F2}
+\definecolor{markerdraw}{HTML}{DC2626}
+\definecolor{codefill}{HTML}{F5F3FF}
+\definecolor{codedraw}{HTML}{7C3AED}
+\definecolor{notefill}{HTML}{FAFAF9}
+\definecolor{fusefill}{HTML}{FFFBEB}
+\definecolor{fusedraw}{HTML}{D97706}
+
+\tikzset{
+  panel/.style={draw=black!25, line width=0.6pt, rounded corners=4pt,
+                fill=white, minimum width=8.9cm, minimum height=17.3cm},
+  ttl/.style={font=\sffamily\small\bfseries, text=black!90, align=center},
+  sub/.style={font=\sffamily\tiny, text=black!60, align=center},
+  rowlab/.style={font=\sffamily\tiny\bfseries, text=black!55, align=left},
+  tok/.style={draw=black!45, fill=white, rounded corners=1.5pt,
+              minimum height=0.42cm, inner sep=2.2pt, font=\sffamily\tiny, align=center},
+  ctx/.style={tok, fill=frozenfill, draw=frozendraw},
+  cand/.style={tok, fill=datafill, draw=datadraw},
+  slot/.style={tok, fill=markerfill, draw=markerdraw, font=\sffamily\tiny\bfseries},
+  codetok/.style={tok, fill=codefill, draw=codedraw, font=\sffamily\tiny\bfseries},
+  outbox/.style={draw=fusedraw, fill=fusefill, rounded corners=2pt,
+                 inner sep=2.5pt, font=\sffamily\tiny, align=center},
+  infobox/.style={draw=black!18, fill=notefill, rounded corners=2pt,
+                  inner sep=3pt, font=\sffamily\tiny, align=flush left,
+                  text width=7.9cm},
+  badge/.style={rounded corners=2pt, inner sep=2pt, font=\sffamily\tiny\bfseries},
+  arrow/.style={-{Stealth[length=1.7mm,width=1.2mm]}, line width=0.5pt, draw=black!65},
+  seqarrow/.style={arrow, draw=black!35, dashed},
+  lbl/.style={font=\sffamily\tiny, text=black!60, align=center},
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\sffamily]
+
+\node[font=\sffamily\Large\bfseries, anchor=west] at (0.2,17.0)
+  {Five Krino decision readouts: what each option can see, where the score is read, and what it costs};
+\node[font=\sffamily\scriptsize, text=black!60, anchor=west] at (0.2,16.55)
+  {All five score the same context and $K$ candidates. Colours: grey = context/prefix, green = option text,
+   red = read slot, violet = code token, amber = score output. No arm uses a separate decision head:
+   every arm reads the backbone LM head (yes/no margin or code logits).};
+
+% ================================================================ 1 NATIVE
+\begin{scope}[shift={(0,0)}]
+  \draw[panel] (0,0) rectangle (8.9,16.15);
+  \node[ttl] at (4.45,15.70) {1\quad Native (pointwise)};
+  \node[sub] at (4.45,15.32) {reranker's own yes/no, one prompt per option};
+  \node[badge, fill=frozenfill, draw=frozendraw, anchor=east] at (8.55,15.70) {$K$ forwards};
+
+  \node[rowlab, anchor=west] at (0.35,14.75) {INPUT LAYOUT (repeated for every option $i=1\ldots K$)};
+  \node[ctx] (n1) at (1.45,13.95) {context + question};
+  \node[cand] (n2) at (4.35,13.95) {option $i$};
+  \node[slot] (n3) at (7.05,13.95) {yes/no};
+  \draw[arrow] (n1) -- (n2); \draw[arrow] (n2) -- (n3);
+  \node[lbl, text width=7.6cm] at (4.45,13.15)
+    {$K$ independent prompts; no option ever appears with another option.};
+
+  \node[rowlab, anchor=west] at (0.35,12.45) {HIDDEN-STATE READOUT};
+  \draw[draw=black!30, fill=notefill, rounded corners=2pt] (0.35,10.55) rectangle (8.55,12.15);
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.72)
+    {hidden state at the \textbf{last token}};
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.28)
+    {LM head restricted to yes/no token ids};
+  \node[outbox] at (4.45,10.78)
+    {$z_i=\operatorname{logit}(\text{yes})-\operatorname{logit}(\text{no})$};
+
+  \node[rowlab, anchor=west] at (0.35,10.05) {GROUPING / AGGREGATION};
+  \node[infobox, anchor=north west] at (0.35,9.90)
+    {Each option is scored alone; no cross-option attention and no set normalisation.
+     A softmax over $\{z_i\}$ is taken only if a distribution is needed.
+     Backbone and LM head are frozen in the zero-shot cell;
+     the trained-table native cell merges the arm's LoRA adapter into the backbone
+     (note~319), so it is \emph{adapter-merged}, not frozen.};
+
+  \node[rowlab, anchor=west] at (0.35,6.55) {MODEL FORWARDS};
+  \node[infobox, anchor=north west] at (0.35,6.40)
+    {$K$ backbone calls, $K$ sequences, one prompt per option.
+     Cost grows linearly in $K$: at ctx 1024 / 64 opt tokens and $K=256$,
+     p50 2{,}636~ms; shared-prefix KV cuts it to 548~ms (note~318).};
+
+  \node[rowlab, anchor=west] at (0.35,3.75) {$K$ SCALING \& ORDER DEPENDENCE};
+  \node[infobox, anchor=north west] at (0.35,3.60)
+    {$K$ limited only by the context window per prompt (no single-token code cap).
+     Order-neutral in principle: permuting the option list only reorders
+     independent calls, it does not change any prompt.
+     Position-bias battery: top-1 flip 0.00--0.05 across permutations.};
+  \node[font=\sffamily\tiny, text=black!45] at (4.45,0.38) {\texttt{native\_from\_options} $\cdot$ frozen or LoRA-merged backbone};
+\end{scope}
+
+% ================================================================ 2 TREE
+\begin{scope}[shift={(9.25,0)}]
+  \draw[panel] (0,0) rectangle (8.9,16.15);
+  \node[ttl] at (4.45,15.70) {2\quad Tree};
+  \node[sub] at (4.45,15.32) {one forward, shared prefix, isolated slots (4D mask)};
+  \node[badge, fill=trainfill, draw=trainraw, anchor=east] at (8.55,15.70) {1 forward};
+
+  \node[rowlab, anchor=west] at (0.35,14.75) {INPUT LAYOUT};
+  \node[ctx] (t1) at (1.85,14.05) {context + all $K$ candidates};
+  \node[slot] (t2) at (4.55,14.05) {slot 1};
+  \node[slot] (t3) at (5.75,14.05) {slot 2};
+  \node[lbl] at (6.65,14.05) {$\cdots$};
+  \node[slot] (t4) at (7.70,14.05) {slot $K$};
+  \draw[seqarrow] (t1) -- (t2);
+  \draw[seqarrow] (t1.south) to[out=-25,in=-155] (t3.south);
+  \draw[seqarrow] (t1.south) to[out=-25,in=-155] (t4.south);
+  \node[lbl, text width=7.9cm] at (4.45,13.18)
+    {list-then-score layout: full list first, then a compact ``$C_i$ correct? Answer:'' slot per candidate.};
+
+  \node[rowlab, anchor=west] at (0.35,12.45) {HIDDEN-STATE READOUT};
+  \draw[draw=black!30, fill=notefill, rounded corners=2pt] (0.35,10.55) rectangle (8.55,12.15);
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.72)
+    {hidden state at each slot's \textbf{last token}};
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.28)
+    {each slot attends the shared prefix and itself only --- never another slot};
+  \node[outbox] at (4.45,10.78)
+    {$z_i=\operatorname{logit}(\text{yes})-\operatorname{logit}(\text{no})$ per slot};
+
+  \node[rowlab, anchor=west] at (0.35,10.05) {GROUPING / AGGREGATION};
+  \node[infobox, anchor=north west] at (0.35,9.90)
+    {Every slot sees the whole candidate list once in the prefix, so this is a listwise
+     readout with slot-to-slot attention removed. Scores are individual yes/no margins;
+     no cross-slot softmax is taken.
+     Trained position-bias arm uses the candidate-wise \texttt{cand\_tree} mask
+     (each candidate + its slot isolated); note~318's latency row uses the
+     list-then-score tree. Both are one sequence, one forward.};
+
+  \node[rowlab, anchor=west] at (0.35,6.55) {MODEL FORWARDS};
+  \node[infobox, anchor=north west] at (0.35,6.40)
+    {1 backbone call, 1 sequence. The boolean/additive $T\times T$ mask leaves the
+     fused causal kernel, so at $K=256$, ctx 1024 / 64 opt tokens, p50 656~ms
+     (2.25$\times$ chain; 644~ms trained table, note~319).
+     Needs gradient checkpointing in training from about 24k tokens.};
+
+  \node[rowlab, anchor=west] at (0.35,3.75) {$K$ SCALING \& ORDER DEPENDENCE};
+  \node[infobox, anchor=north west] at (0.35,3.60)
+    {$K$ linear in suffix tokens, one forward; stopped at the 40{,}960-token window.
+     Slots are isolated from one another, so a permutation cannot change which other
+     slots a slot reads; the prefix still encodes the list in display order.
+     Trained top-1 flip 0.26--0.27, the lowest of the four trained arms at $K=256$.};
+  \node[font=\sffamily\tiny, text=black!45] at (4.45,0.38) {\texttt{forward\_tree} $\cdot$ LoRA rank 16, last 8 blocks, q/k/v/o};
+\end{scope}
+
+% ================================================================ 3 MARKER
+\begin{scope}[shift={(18.50,0)}]
+  \draw[panel] (0,0) rectangle (8.9,16.15);
+  \node[ttl] at (4.45,15.70) {3\quad Marker};
+  \node[sub] at (4.45,15.32) {candidate + slot interleaved, causal};
+  \node[badge, fill=trainfill, draw=trainraw, anchor=east] at (8.55,15.70) {1 forward};
+
+  \node[rowlab, anchor=west] at (0.35,14.75) {INPUT LAYOUT (causal)};
+  \node[ctx] (m1) at (1.05,13.95) {context};
+  \node[cand] (m2) at (2.85,13.95) {$C_1$ text};
+  \node[slot] (m3) at (4.55,13.95) {slot 1};
+  \node[cand] (m4) at (6.05,13.95) {$C_2$ text};
+  \node[slot] (m5) at (7.55,13.95) {slot 2};
+  \draw[arrow] (m1) -- (m2); \draw[arrow] (m2) -- (m3);
+  \draw[arrow] (m3) -- (m4); \draw[arrow] (m4) -- (m5);
+  \node[lbl, text width=7.9cm] at (4.45,13.10)
+    {each candidate is followed immediately by ``Is $C_i$ the correct answer? Answer:''};
+
+  \node[rowlab, anchor=west] at (0.35,12.45) {HIDDEN-STATE READOUT};
+  \draw[draw=black!30, fill=notefill, rounded corners=2pt] (0.35,10.55) rectangle (8.55,12.15);
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.72)
+    {hidden state at each ``Answer:'' slot};
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.28)
+    {LM head restricted to yes/no token ids};
+  \node[outbox] at (4.45,10.78)
+    {$z_i=\operatorname{logit}(\text{yes})-\operatorname{logit}(\text{no})$};
+
+  \node[rowlab, anchor=west] at (0.35,10.05) {GROUPING / AGGREGATION};
+  \node[infobox, anchor=north west] at (0.35,9.90)
+    {Scores are per-candidate yes/no margins, not a normalised choice distribution.
+     A slot sees every earlier candidate and every earlier slot's question, so
+     earlier options can bias later judgements. No separate head; LoRA adapts the
+     backbone and the LM head stays shared.};
+
+  \node[rowlab, anchor=west] at (0.35,6.55) {MODEL FORWARDS};
+  \node[infobox, anchor=north west] at (0.35,6.40)
+    {1 backbone call, 1 causal sequence. At $K=256$, ctx 1024 / 64 opt tokens,
+     p50 305~ms frozen (304~ms trained, note~319).
+     Suffix tokens = candidate texts + slot questions;
+     peak VRAM 4.1~GiB frozen.};
+
+  \node[rowlab, anchor=west] at (0.35,3.75) {$K$ SCALING \& ORDER DEPENDENCE};
+  \node[infobox, anchor=north west] at (0.35,3.60)
+    {$K$ linear in sequence length; one forward; 40{,}960-token window.
+     Order-dependent by construction: slot $i$ reads the prefix containing
+     candidates $1\ldots i-1$ and their slots.
+     Trained $K=256$ top-1 flip 0.56--0.60, primacy gap $-0.22$ to $-0.14$.};
+  \node[font=\sffamily\tiny, text=black!45] at (4.45,0.38) {\texttt{layout\_marker\_causal} $\cdot$ LoRA rank 16, last 8 blocks};
+\end{scope}
+
+% ================================================================ 4 CHAIN
+\begin{scope}[shift={(27.75,0)}]
+  \draw[panel] (0,0) rectangle (8.9,16.15);
+  \node[ttl] at (4.45,15.70) {4\quad Chain};
+  \node[sub] at (4.45,15.32) {full list, then compact slots in one causal sequence};
+  \node[badge, fill=trainfill, draw=trainraw, anchor=east] at (8.55,15.70) {1 forward};
+
+  \node[rowlab, anchor=west] at (0.35,14.75) {INPUT LAYOUT (causal)};
+  \node[ctx] (c1) at (1.35,13.95) {context + full list $C_1..C_K$};
+  \node[slot] (c2) at (4.65,13.95) {slot 1};
+  \node[slot] (c3) at (5.80,13.95) {slot 2};
+  \node[lbl] at (6.65,13.95) {$\cdots$};
+  \node[slot] (c4) at (7.70,13.95) {slot $K$};
+  \draw[arrow] (c1) -- (c2); \draw[seqarrow] (c2) -- (c3); \draw[seqarrow] (c3) -- (c4);
+  \node[lbl, text width=7.9cm] at (4.45,13.10)
+    {``Now judge each candidate against the whole list above.'' then only the id in each slot};
+
+  \node[rowlab, anchor=west] at (0.35,12.45) {HIDDEN-STATE READOUT};
+  \draw[draw=black!30, fill=notefill, rounded corners=2pt] (0.35,10.55) rectangle (8.55,12.15);
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.72)
+    {hidden state at each compact slot};
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.28)
+    {causal mask: later slots see all candidates and earlier slots};
+  \node[outbox] at (4.45,10.78)
+    {$z_i=\operatorname{logit}(\text{yes})-\operatorname{logit}(\text{no})$};
+
+  \node[rowlab, anchor=west] at (0.35,10.05) {GROUPING / AGGREGATION};
+  \node[infobox, anchor=north west] at (0.35,9.90)
+    {Whole list in the prefix once, then a chain of compact yes/no slots; the
+     candidate text is not repeated per slot. Slots attend earlier slots, so the
+     score vector is built sequentially. No separate head; LoRA adapts the backbone.};
+
+  \node[rowlab, anchor=west] at (0.35,6.55) {MODEL FORWARDS};
+  \node[infobox, anchor=north west] at (0.35,6.40)
+    {1 backbone call, 1 causal sequence. At $K=256$, ctx 1024 / 64 opt tokens,
+     p50 291~ms (fastest list arm; ~3--4\% fewer tokens than marker).
+     Peak VRAM 4.0~GiB frozen; 27.7~GiB at $K=256$, content 16, without checkpointing.};
+
+  \node[rowlab, anchor=west] at (0.35,3.75) {$K$ SCALING \& ORDER DEPENDENCE};
+  \node[infobox, anchor=north west] at (0.35,3.60)
+    {$K$ linear (list plus $K$ short slots); one forward; 40{,}960-token window.
+     Two order channels: the prefix list order and the slot chain.
+     Trained $K=256$ top-1 flip 0.76--0.82, primacy gap $-0.20$.};
+  \node[font=\sffamily\tiny, text=black!45] at (4.45,0.38) {\texttt{layout\_list\_score(mask=causal)} $\cdot$ LoRA rank 16};
+\end{scope}
+
+% ================================================================ 5 PANEL-2
+\begin{scope}[shift={(37.00,0)}]
+  \draw[panel] (0,0) rectangle (8.9,16.15);
+  \node[ttl] at (4.45,15.70) {5\quad Panel-2};
+  \node[sub] at (4.45,15.32) {one global next-token read over single-token codes};
+  \node[badge, fill=codefill, draw=codedraw, anchor=east] at (8.55,15.70) {1 forward};
+
+  \node[rowlab, anchor=west] at (0.35,14.75) {INPUT LAYOUT (causal)};
+  \node[ctx] (p1) at (1.30,13.95) {state + question};
+  \node[cand] (p2) at (3.48,13.95) {$\text{A. }C_1$};
+  \node[codetok] (p2b) at (4.42,13.95) {A};
+  \node[cand] (p3) at (5.55,13.95) {$\text{B. }C_2$};
+  \node[codetok] (p3b) at (6.58,13.95) {B};
+  \node[slot] (p4) at (7.95,13.95) {Answer:};
+  \draw[arrow] (p1) -- (p2); \draw[arrow] (p2) -- (p2b);
+  \draw[arrow] (p2b) -- (p3); \draw[arrow] (p3) -- (p3b); \draw[arrow] (p3b) -- (p4);
+  \node[lbl, text width=7.9cm] at (4.45,13.10)
+    {single ``Options:'' list with one code per option; ``Answer:'' is the final token.};
+
+  \node[rowlab, anchor=west] at (0.35,12.45) {HIDDEN-STATE READOUT};
+  \draw[draw=black!30, fill=notefill, rounded corners=2pt] (0.35,10.55) rectangle (8.55,12.15);
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.72)
+    {hidden state at the \textbf{final} token};
+  \node[font=\sffamily\tiny, align=center] at (4.45,11.28)
+    {LM head restricted to the $K$ code token ids, then softmax};
+  \node[outbox] at (4.45,10.78)
+    {$p(c_i \mid \text{prompt})=\operatorname{softmax}_{i=1..K}(z_{\text{code}_i})$};
+
+  \node[rowlab, anchor=west] at (0.35,10.05) {GROUPING / AGGREGATION};
+  \node[infobox, anchor=north west] at (0.35,9.90)
+    {One global distribution over all codes, argmax gives the choice.
+     Codes follow display position (A for the first shown option); remapping to
+     natural indices happens after scoring. Single-token code capacity: 84 shipped
+     symbols, extended pool larger, but no code set at $K=512$ (capacity refusal).};
+
+  \node[rowlab, anchor=west] at (0.35,6.55) {MODEL FORWARDS};
+  \node[infobox, anchor=north west] at (0.35,6.40)
+    {1 backbone call, 1 causal sequence; cost independent of a per-option head.
+     At $K=256$, ctx 1024 / 64 opt tokens, p50 230~ms frozen (227~ms trained,
+     note~319); peak VRAM 3.5~GiB frozen. Shortest sequence of the list arms.};
+
+  \node[rowlab, anchor=west] at (0.35,3.75) {$K$ SCALING \& ORDER DEPENDENCE};
+  \node[infobox, anchor=north west] at (0.35,3.60)
+    {$K$ linear in list tokens; one forward; bounded by single-token code
+     vocabulary and the 40{,}960-token window.
+     Order-sensitive: codes are positional and the causal read pools the whole list.
+     Trained $K=256$ top-1 flip 0.96--0.97, primacy gap $+0.44$ to $+0.58$.};
+  \node[font=\sffamily\tiny, text=black!45] at (4.45,0.38) {\texttt{layout\_panel2} $\cdot$ LoRA rank 16, last 8 blocks};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

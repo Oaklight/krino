@@ -6,11 +6,45 @@ kept because research/11 and research/12 still reference it.
 
 - `architecture.tex` / `architecture.pdf` — v4, current
 - `architecture-v3-b2.tex` — v3 B2 marker-residual arm (superseded)
+- `five-architectures.tex` / `five-architectures.pdf` — five LM-head readouts
+  side by side: Native, Tree, Marker, Chain, Panel-2
+
+## Five-readout comparison (`five-architectures.tex`)
+
+Verified against `model/evaluation/lmhead_readout.py`,
+`model/scripts/lmhead_pilot.py`, `model/src/readout_ops.py` and
+`model/scripts/position_bias_probe.py`, with latency/quality numbers from
+notes 318 and 319. Build with `make five`.
+
+Discrepancies between the existing diagrams/names and the implementation:
+
+- **No per-arm decision head in these five.** All read the backbone LM head:
+  the yes/no margin for Native/Tree/Marker/Chain, and code-token logits for
+  Panel-2. The `OptionMarkerHead` shown in `architecture.tex` belongs to the
+  v3/v4 residual listwise line, not to this five-arm comparison.
+- **Marker is `marker_causal`**, a per-candidate yes/no slot interleaved with
+  the candidate text and a causal mask, not the `OptionMarkerHead` marker read.
+- **Tree has two layouts.** The latency matrix (note 318) uses the
+  list-then-score tree (`list_score_tree`): full list first, then compact
+  slots isolated by a 4D tree mask. The trained position-bias arm uses
+  `list_score_cand_tree`, where each candidate and its slot form an isolated
+  block. Note 319 says its tree adapter timing used the list-then-score arm
+  with the mask layout assumed, not checked.
+- **Native in the trained table is adapter-merged**, not frozen: the probe
+  merges the LoRA adapter into the shared backbone before scoring any cell
+  (note 319 correction). The diagram labels both frozen and adapter-merged.
+- **Panel-2 K cap.** `model/evaluation/panel2.py` defines 84 shipped code
+  symbols; `lmhead_readout.py` extends the code pool beyond 84, but the
+  latency matrix still refuses K=512 for want of a single-token code set, so
+  the figure states 84 shipped, extended pool larger, capacity refusal at 512.
+- **Chain/Marker/Tree are LoRA-trained arms** (rank 16, alpha 32, last 8
+  blocks, q/k/v/o); merging LoRA does not change inference cost (note 319).
 
 ## Build
 
 ```bash
-make build        # pdflatex twice in oaklight/texlive:science-cn
+make build        # architecture.pdf
+make five         # five-architectures.pdf
 make clean        # remove PDF and aux files
 make clean-aux    # remove aux files, keep PDF
 make fmt          # latexindent in the same image
