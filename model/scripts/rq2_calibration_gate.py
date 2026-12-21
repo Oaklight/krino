@@ -20,8 +20,11 @@ gate against every forbidden split (training, model-selection, evaluation/test):
   degenerate candidate sets, duplicate ids, missing required tasks or too few
   eligible items fail closed.  The near-duplicate threshold is bounded to
   [0.8, 1.0]; provenance always requires manifest ``leakage_gate == "PASS"``
-  (``require_gate_pass=False`` is refused) and re-hashes/consistency checks
-  reject forged or internally contradictory PASS reports.
+  (``require_gate_pass=False`` is refused), ``required_tasks`` must cover all
+  three contract tasks, forbidden roles must have distinct split content
+  digests (train cannot serve as eval), eval/test roles reject train or
+  model-selection split labels, and re-hashes/consistency checks reject forged
+  or internally contradictory PASS reports.
 
 The gate never fits and never reads forbidden labels beyond audit fields; it
 does not mutate inputs.  ``passed`` is true only if every required check is
@@ -133,6 +136,38 @@ def _sequence_ratio(a: str, b: str) -> float:
     ).ratio()
 
 
+def _char_candidates(
+    ac5: set[str],
+    invchar: Mapping[str, Sequence[str]],
+    b_clen: Mapping[str, int],
+    threshold: float,
+) -> set[str]:
+    """Candidates whose char-5-gram overlap can reach Jaccard ``threshold``.
+
+    For sets A (this state) and B, Jaccard >= t implies
+    ``|A & B| >= t * |A|`` and ``t * |A| <= |B| <= |A| / t``; both necessary
+    bounds are applied before the exact similarity check, so the candidate
+    generation stays exact for the char-5-gram test.
+    """
+    if not ac5 or not invchar:
+        return set()
+    la = len(ac5)
+    need = threshold * la
+    lo = need - 1e-9
+    hi = la / threshold + 1e-9 if threshold > 0 else float("inf")
+    counts: dict[str, int] = {}
+    for gram in ac5:
+        ids = invchar.get(gram)
+        if not ids:
+            continue
+        for bid in ids:
+            lb = b_clen[bid]
+            if lb < lo or lb > hi:
+                continue
+            counts[bid] = counts.get(bid, 0) + 1
+    return {bid for bid, c in counts.items() if c + 1e-9 >= need}
+
+
 def near_duplicate_pairs(
     a_states: Mapping[str, str],
     b_states: Mapping[str, str],
@@ -143,14 +178,16 @@ def near_duplicate_pairs(
     Token-5-gram Jaccard is the primary test for long ASCII states.  States
     shorter than five tokens or containing non-ASCII text can have no
     token-5-gram shingles, so token-set Jaccard, character-5-gram Jaccard and
-    normalised sequence ratio are considered for those states, indexed by
-    tokens/character-5-grams so the audit does not scan every pair.  A pair is
-    reported when the applicable similarity maximum is >= threshold.
+    bounded sequence ratio are considered for those states.  Character-5-gram
+    candidate indexing is symmetric: a long ASCII calibration state queries
+    the non-ASCII/short forbidden index, and a short/non-ASCII calibration
+    state queries the all-state forbidden index; both use the prefilter in
+    :func:`_char_candidates` so the candidate set is exact for the char-5 test.
     """
     t = float(threshold)
     a_meta: dict[str, tuple[str, list[str], int, set[tuple[str, ...]], set[str], bool]] = {}
     short_tokens: set[str] = set()
-    fallback_grams: set[str] = set()
+    need_full_char_index = False
     for aid, a_text in a_states.items():
         na = norm_text(a_text)
         atoks = TOKEN_RE.findall(na)
@@ -162,7 +199,7 @@ def near_duplicate_pairs(
         if an < 5:
             short_tokens.update(atoks)
         if an < 5 or anon:
-            fallback_grams.update(ac5)
+            need_full_char_index = True
 
     b_info: dict[
         str, tuple[str, list[str], int, set[tuple[str, ...]], set[str], bool]
@@ -170,7 +207,9 @@ def near_duplicate_pairs(
     inv5: dict[tuple[str, ...], list[str]] = defaultdict(list)
     invtok: dict[str, list[str]] = defaultdict(list)
     invshorttok: dict[str, list[str]] = defaultdict(list)
-    invchar: dict[str, list[str]] = defaultdict(list)
+    invchar_fb: dict[str, list[str]] = defaultdict(list)
+    invchar_all: dict[str, list[str]] = defaultdict(list)
+    b_clen: dict[str, int] = {}
     for bid, b_text in b_states.items():
         nb = norm_text(b_text)
         toks = TOKEN_RE.findall(nb)
@@ -179,6 +218,7 @@ def near_duplicate_pairs(
         c5 = {nb[i : i + 5] for i in range(max(0, len(nb) - 4))}
         non_ascii = any(ord(ch) > 127 for ch in nb)
         b_info[bid] = (nb, toks, n, sh5, c5, non_ascii)
+        b_clen[bid] = len(c5)
         for g in sh5:
             inv5[g].append(bid)
         if short_tokens:
@@ -187,12 +227,17 @@ def near_duplicate_pairs(
         if n < 5:
             for tok in set(toks):
                 invshorttok[tok].append(bid)
-        if fallback_grams and (n < 5 or non_ascii):
-            for g in c5 & fallback_grams:
-                invchar[g].append(bid)
+        fallback_b = n < 5 or non_ascii
+        if fallback_b:
+            for g in c5:
+                invchar_fb[g].append(bid)
+        if need_full_char_index:
+            for g in c5:
+                invchar_all[g].append(bid)
 
     hits: list[dict[str, Any]] = []
     max_j = 0.0
+    empty_invchar: Mapping[str, Sequence[str]] = {}
     for aid, (na, atoks, an, ash5, ac5, anon_ascii) in a_meta.items():
         candidates: set[str] = set()
         for gram in ash5:
@@ -200,16 +245,23 @@ def near_duplicate_pairs(
         if an < 5:
             for tok in set(atoks):
                 candidates.update(invtok.get(tok, ()))
-            for gram in ac5:
-                candidates.update(invchar.get(gram, ()))
         else:
-            if anon_ascii:
-                for gram in ac5:
-                    candidates.update(invchar.get(gram, ()))
             # A short forbidden state cannot produce token-5-grams; index it by
-            # token so a long calibration state still meets it as a candidate.
+            # token so a long state still meets it as a candidate.
             for tok in set(atoks):
                 candidates.update(invshorttok.get(tok, ()))
+        full_char = an < 5 or anon_ascii
+        if full_char:
+            candidates.update(
+                _char_candidates(
+                    ac5,
+                    invchar_all if need_full_char_index else empty_invchar,
+                    b_clen,
+                    t,
+                )
+            )
+        else:
+            candidates.update(_char_candidates(ac5, invchar_fb, b_clen, t))
         aset = set(atoks)
         for bid in sorted(candidates):
             bnb, btoks, bn, bsh5, bc5, bnon_ascii = b_info[bid]
@@ -648,16 +700,34 @@ def _split_fields(
     items: Sequence[Mapping[str, Any]], role: str, reasons: list[str]
 ) -> None:
     for item in items:
+        split = item.get("split")
         if role == "calibration":
-            if item.get("split") not in CALIBRATION_SPLIT_LABELS:
+            if split not in CALIBRATION_SPLIT_LABELS:
                 reasons.append(
-                    f"calibration item {item.get('id')!r} has split {item.get('split')!r}; "
+                    f"calibration item {item.get('id')!r} has split {split!r}; "
                     f"expected one of {sorted(CALIBRATION_SPLIT_LABELS)}"
                 )
                 break
-        elif item.get("split") in CALIBRATION_SPLIT_LABELS:
+        elif split in CALIBRATION_SPLIT_LABELS:
             reasons.append(
                 f"forbidden {role} item {item.get('id')!r} carries calibration split label"
+            )
+            break
+        elif role in ("eval", "test") and split in ("train", "model_selection"):
+            reasons.append(
+                f"forbidden {role} item {item.get('id')!r} carries {split!r} split "
+                "label; an eval/test role cannot be the train/model-selection split"
+            )
+            break
+        elif role == "train" and split in (
+            "eval",
+            "test",
+            "val",
+            "dev",
+            "model_selection",
+        ):
+            reasons.append(
+                f"forbidden train item {item.get('id')!r} carries {split!r} split label"
             )
             break
 
@@ -700,6 +770,16 @@ def audit_calibration_split(
             f"min_items_per_task must be an int >= 1, got {min_items_per_task!r}"
         )
         min_items_per_task = 1
+    if not isinstance(required_tasks, (list, tuple, set, frozenset)) or set(
+        map(str, required_tasks)
+    ) != set(VALID_Q_TYPES):
+        reasons.append(
+            f"required_tasks must include all contract tasks {list(VALID_Q_TYPES)}, "
+            f"got {required_tasks!r}"
+        )
+        required_tasks = VALID_Q_TYPES
+    else:
+        required_tasks = tuple(map(str, required_tasks))
     if not isinstance(cal_bundle, Mapping):
         reasons.append("calibration bundle missing or not a mapping")
         cal_bundle = {}
@@ -786,6 +866,26 @@ def audit_calibration_split(
             "reasons": local_reasons,
         }
         reasons.extend(local_reasons)
+
+    # Forbidden roles must identify distinct held-out splits: train as eval (or
+    # any identical split content under two role names) is refused.
+    by_split: dict[str, list[str]] = defaultdict(list)
+    for role, entry in sorted(forbidden_report.items()):
+        sha = entry.get("split_sha256")
+        if isinstance(sha, str) and sha:
+            by_split[sha].append(role)
+    for sha, roles in sorted(by_split.items()):
+        if len(roles) > 1:
+            msg = (
+                f"forbidden roles {sorted(roles)} share identical split content "
+                f"digest {sha}; forbidden splits must be distinct"
+            )
+            reasons.append(msg)
+            for role in roles:
+                entry = forbidden_report[role]
+                if msg not in entry["reasons"]:
+                    entry["reasons"].append(msg)
+                entry["passed"] = False
 
     masked_by_split = cal.get("masked_by_split") or {}
     masked_cal = sum(
@@ -926,6 +1026,15 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
     if "eval" not in forbidden and "test" not in forbidden:
         reasons.append("PASS gate report lacks forbidden eval/test role")
     cal_split_sha = cal.get("split_sha256")
+    forbidden_split_roles: dict[str, list[str]] = defaultdict(list)
+    for role, entry in sorted(forbidden.items()):
+        if isinstance(entry, Mapping) and isinstance(entry.get("split_sha256"), str):
+            forbidden_split_roles[entry["split_sha256"]].append(str(role))
+    for sha, roles in sorted(forbidden_split_roles.items()):
+        if len(roles) > 1:
+            reasons.append(
+                f"PASS gate report forbidden roles {sorted(roles)} share split digest {sha}"
+            )
     for role, entry in sorted(forbidden.items()):
         if not isinstance(entry, Mapping):
             reasons.append(f"PASS gate report forbidden {role} entry malformed")

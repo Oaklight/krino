@@ -19,8 +19,10 @@ This stage is split into isolated fit and apply/evaluate functions:
       across items and the plan permutes option order;
     * score (ordinal level distribution): temperature on level logits and
       proportional-odds cumulative-link recalibration, fitted separately per
-      rubric scale.  Scales below ``min_score_scale_items`` (default 2 for
-      direct callers; CLI prereg threshold 200) are recorded as not fitted.
+      rubric scale.  Verified ordinal parameters require strictly increasing
+      ``alpha`` and ``beta > 0`` per contract 324 §5.2.  Scales below
+      ``min_score_scale_items`` (default 2 for direct callers; CLI prereg threshold
+      200) are recorded as not fitted.
 
     The sealed artifact records the gate-audited eval split binding, fit ids,
     excluded ids, manifest/source/split digests and per-parameter digests.
@@ -171,8 +173,13 @@ def _verify_param_entry(
             or len(alpha) != scale - 1
             or not all(_is_finite_number(x) for x in alpha)
             or not _is_finite_number(beta)
+            or any(float(alpha[i]) >= float(alpha[i + 1]) for i in range(len(alpha) - 1))
+            or float(beta) <= 0.0
         ):
-            raise CalibrationIsolationError("score/ordinal_cumulative: invalid params")
+            raise CalibrationIsolationError(
+                "score/ordinal_cumulative: params must have strictly increasing alpha "
+                "and beta > 0"
+            )
     else:
         raise CalibrationIsolationError(f"unsupported calibrator {task}/{method}")
     return p

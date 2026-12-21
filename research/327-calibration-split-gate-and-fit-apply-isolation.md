@@ -1,6 +1,6 @@
 # 327 — Calibration split provenance/leakage gate and fit/apply isolation (contract v1.0)
 
-Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted 32 tests exit 0; contract-eval 9 tests exit 0; full local suite 2098 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
+Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 37 tests exit 0; contract-eval 9 tests exit 0; full local suite 2103 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
 
 ## 1. Question
 
@@ -101,3 +101,27 @@ Independent CPU-only adversarial review was run on commit `9f63939` on branch `r
 | F12 manifest self-assertion | documented limitation: seals are unkeyed SHA-256 integrity checks and manifest `PASS` is operator-asserted; the gate still performs its own provenance/leakage audit. A signed/independently published gate attestation remains a prerequisite before any calibrated claim. |
 
 Note on the peer adversarial fixture: its clean-control case assigns a distinct rubric wording to every score item and different wordings between calibration and eval. Under the contract's rubric-scale separation and minimum-2 rule those n=1 per-rubric scales are correctly `not_fitted` and cannot be applied to eval, so the fixture's clean control needs shared calibration/eval rubric wordings with enough items per scale in any re-run.
+
+
+## 9. Independent review 329 follow-up (commit `0deba7b`, review commit `c7bed3f`)
+
+Review 329 re-ran the adversarial fixtures and reported residual fail-open paths. This revision fixes the requested residuals with copied-fixture regression tests in `tests/test_review_0deba7b_regressions.py` (5 tests):
+
+| residual | status | fix |
+|---|---|---|
+| R4 train as eval role | `已完成` / `已验证` | forbidden roles must have pairwise distinct split content digests (identical train/eval content refused and both role entries marked failed); eval/test roles reject `train`/`model_selection` split labels; train role rejects eval/test/val/dev/model-selection labels; gate report consistency rejects forged PASS with duplicate forbidden split digests; artifact eval binding and apply inherit the role-label checks |
+| R2 asymmetric long ASCII vs non-ASCII near duplicate | `已完成` / `已验证` | symmetric char-5-gram candidate indexing with exact Jaccard length/count prefilter: long ASCII calibration states query the non-ASCII/short forbidden index and short/non-ASCII calibration states query the all-state index (both directions of the 60-token fixture now refused); sequence ratio remains a bounded short-state fallback |
+| R6 ordinal parameter constraints | `已完成` / `已验证` | `_verify_param_entry` requires strictly increasing `alpha` and `beta > 0` for `ordinal_cumulative` (contract 324 §5.2); verified artifacts with non-monotone or non-positive parameters are rejected after any reseal |
+| R1 narrowed `required_tasks` | `已完成` / `已验证` | `required_tasks` must equal all three contract tasks (`noul`, `choice`, `score`); narrowed sets produce a refusal reason |
+| R3 unkeyed attestations | `未修复` (documented limitation) | artifact/report seals remain unkeyed SHA-256 integrity checks; manifest `leakage_gate: PASS` remains operator-asserted. No cryptographic provenance is claimed; a signed or independently published gate attestation remains a prerequisite. |
+| R5 prereg volume minimum | `未修复` (documented) | direct `fit_calibrators` default remains 2 (singleton refused; artifact requires >=2) and CLI default 200, but callers can lower the threshold; hardened enforcement of ~200 per fitted scale is still a launch prerequisite. |
+| R7 caller-controlled configuration | `未修复` (documented) | `required_tasks` is now fixed, but `min_items_per_task`, `min_score_scale_items`, and duplicate-option exclusion remain caller-configurable; the operator must pin these in the launch record. |
+
+Verification for this follow-up:
+- `python3 -m pytest tests/test_review_0deba7b_regressions.py -q` → 5 passed, exit 0 (includes exact R4 train-as-eval, R2 both-direction 60-token near-duplicate, R6 resealed ordinal mutations, R1 narrowing, clean control).
+- Peer review fixture `test_review_0deba7b.py` run read-only from `/tmp` with non-strict reporting: R4, R2, R1 strict xfails XPASS; R3 remains XFAIL; 11 F/control tests pass.
+- `python3 -m pytest tests/test_output_semantics.py tests/test_rq2_calibration_gate.py tests/test_rq2_post_calibration_isolation.py tests/test_review_0deba7b_regressions.py -q` → 37 passed, exit 0.
+- `python3 -m pytest tests/test_rq2_contract_eval.py -q` → 9 passed, exit 0.
+- `python3 -m pytest tests/ -q` → 2103 passed, 65 skipped, exit 0.
+- Remote CPU torch-gated evaluator tests `tests/test_rq2_learning_eval_wiring.py tests/test_rq2_learning_head_capacity.py -q` → 13 passed, exit 0.
+- Read-only gate CLI on the V2 candidate still `REFUSED`, exit 2, report sealed `279474ad…` (~25 s); stored `results/calibration/gate_v2_refused.json` unchanged.
