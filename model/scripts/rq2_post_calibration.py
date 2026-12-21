@@ -20,9 +20,9 @@ This stage is split into isolated fit and apply/evaluate functions:
     * score (ordinal level distribution): temperature on level logits and
       proportional-odds cumulative-link recalibration, fitted separately per
       rubric scale.  Verified ordinal parameters require strictly increasing
-      ``alpha`` and ``beta > 0`` per contract 324 §5.2.  Scales below
-      ``min_score_scale_items`` (default 2 for direct callers; CLI prereg threshold
-      200) are recorded as not fitted.
+      ``alpha`` and ``beta > 0`` per contract 324 §5.2.  ``min_score_scale_items``
+      defaults to the prereg minimum 200 and values below 200 fail closed;
+      smaller scales are recorded in ``not_fitted`` and never fitted/pooled.
 
     The sealed artifact records the gate-audited eval split binding, fit ids,
     excluded ids, manifest/source/split digests and per-parameter digests.
@@ -68,6 +68,7 @@ TASK_METHODS: dict[str, tuple[str, ...]] = {
     "choice": ("temperature",),
     "score": ("temperature", "ordinal_cumulative"),
 }
+PREREG_MIN_SCORE_SCALE_ITEMS = 200
 
 
 class CalibrationIsolationError(ValueError):
@@ -235,10 +236,13 @@ def _artifact_consistency_reasons(artifact: Mapping[str, Any]) -> list[str]:
     if (
         not isinstance(min_items, int)
         or isinstance(min_items, bool)
-        or min_items < 2
+        or min_items < PREREG_MIN_SCORE_SCALE_ITEMS
     ):
-        reasons.append("artifact min_score_scale_items must be an int >= 2")
-        min_items = 2
+        reasons.append(
+            "artifact min_score_scale_items must be an int >= "
+            f"{PREREG_MIN_SCORE_SCALE_ITEMS} (prereg scale minimum)"
+        )
+        min_items = PREREG_MIN_SCORE_SCALE_ITEMS
     fit_ids = artifact.get("fit_ids")
     if (
         not isinstance(fit_ids, list)
@@ -440,7 +444,7 @@ def fit_calibrators(
     *,
     gate_report: Mapping[str, Any],
     forbidden: Mapping[str, Mapping[str, Any]] | None = None,
-    min_score_scale_items: int = 2,
+    min_score_scale_items: int = PREREG_MIN_SCORE_SCALE_ITEMS,
 ) -> dict[str, Any]:
     """Fit task-specific calibrators on gate-approved calibration rows only.
 
@@ -449,18 +453,20 @@ def fit_calibrators(
     binding is sealed; a rehashed report with forged forbidden eval hashes is
     refused (review R8).  Score calibrators are fitted per rubric scale (level
     count plus normalised level-ordered rubric wording), never pooled across
-    distinct rubric wordings.  ``min_score_scale_items`` must be >= 2 (direct
-    caller default); the CLI uses the prereg threshold of 200.  Smaller scales
-    are recorded in ``not_fitted``.
+    distinct rubric wordings.  ``min_score_scale_items`` must be >=
+    ``PREREG_MIN_SCORE_SCALE_ITEMS`` (200) and defaults to 200 for direct
+    callers and the CLI; lower values fail closed.  Smaller scales are recorded
+    in ``not_fitted`` and are never silently pooled or fitted.
     """
     gate._assert_report_basic(gate_report)
     if (
         not isinstance(min_score_scale_items, int)
         or isinstance(min_score_scale_items, bool)
-        or min_score_scale_items < 2
+        or min_score_scale_items < PREREG_MIN_SCORE_SCALE_ITEMS
     ):
         raise CalibrationIsolationError(
-            "min_score_scale_items must be an int >= 2 (a singleton scale cannot be fitted)"
+            "min_score_scale_items must be an int >= "
+            f"{PREREG_MIN_SCORE_SCALE_ITEMS} (prereg minimum per fitted score scale)"
         )
     if not isinstance(cal_bundle, Mapping):
         raise CalibrationIsolationError("calibration bundle missing or malformed")
@@ -511,7 +517,8 @@ def fit_calibrators(
         set(map(str, report_cal.get("excluded_duplicate_option_ids", [])))
     )
     actual_dups = sorted(
-        rid for rid, item in items.items() if len(set(item["texts"])) != len(item["texts"])
+        rid for rid, item in items.items()
+        if gate.has_duplicate_option_texts(item["texts"])
     )
     if dup_excluded != actual_dups:
         raise CalibrationIsolationError(
@@ -793,7 +800,8 @@ def apply_calibrators(
         )
     duplicate_option_texts_requested = bool(exclude_duplicate_option_texts)
     dup_ids = sorted(
-        rid for rid, item in items.items() if len(set(item["texts"])) != len(item["texts"])
+        rid for rid, item in items.items()
+        if gate.has_duplicate_option_texts(item["texts"])
     )
     # Contract: duplicate-option rows are never primary metrics.  The legacy
     # flag is accepted for API compatibility and recorded, but cannot include
@@ -1015,12 +1023,28 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--eval-out", type=Path, required=True)
     p.add_argument("--near-dup-threshold", type=float, default=0.8)
     p.add_argument("--min-items-per-task", type=int, default=1)
-    p.add_argument("--min-score-scale-items", type=int, default=200)
+    p.add_argument("--min-score-scale-items", type=int, default=PREREG_MIN_SCORE_SCALE_ITEMS)
     return p.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     a = _parse_args(argv)
+    if a.min_score_scale_items < PREREG_MIN_SCORE_SCALE_ITEMS:
+        print(
+            json.dumps(
+                {
+                    "status": "REFUSED",
+                    "calibration_stage": "not_performed",
+                    "reasons": [
+                        f"min_score_scale_items must be >= "
+                        f"{PREREG_MIN_SCORE_SCALE_ITEMS} (prereg minimum per fitted score scale)"
+                    ],
+                },
+                indent=1,
+            )
+        )
+        return 2
+
     def _label(path: Path) -> str:
         return f"{path.parent.name}/{path.name}"
 
@@ -1068,17 +1092,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     cal_preds = _load_predictions(a.cal_predictions)
     eval_preds = _load_predictions(a.eval_predictions)
-    artifact = fit_calibrators(
-        cal_preds,
-        cal_bundle,
-        gate_report=gate_report,
-        forbidden=forbidden,
-        min_score_scale_items=a.min_score_scale_items,
-    )
+    try:
+        artifact = fit_calibrators(
+            cal_preds,
+            cal_bundle,
+            gate_report=gate_report,
+            forbidden=forbidden,
+            min_score_scale_items=a.min_score_scale_items,
+        )
+        applied = apply_calibrators(artifact, eval_preds, forbidden["eval"])
+        evaluation = evaluate_calibrated(artifact, applied, eval_preds, forbidden["eval"])
+    except CalibrationIsolationError as exc:
+        print(
+            json.dumps(
+                {
+                    "status": "REFUSED",
+                    "calibration_stage": "not_performed",
+                    "reasons": [str(exc)],
+                    "gate_report_sha256": gate_report["report_sha256"],
+                },
+                indent=1,
+            )
+        )
+        return 2
     a.artifact_out.parent.mkdir(parents=True, exist_ok=True)
     a.artifact_out.write_text(json.dumps(artifact, indent=1, sort_keys=True))
-    applied = apply_calibrators(artifact, eval_preds, forbidden["eval"])
-    evaluation = evaluate_calibrated(artifact, applied, eval_preds, forbidden["eval"])
     a.eval_out.parent.mkdir(parents=True, exist_ok=True)
     a.eval_out.write_text(json.dumps(evaluation, indent=1, sort_keys=True))
     print(

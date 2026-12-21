@@ -276,7 +276,9 @@ def parse_plan_report(
         bucket = per_split.setdefault(it["split"], {})
         bucket[it["q_type"]] = bucket.get(it["q_type"], 0) + 1
     duplicate_ids = sorted(
-        it["id"] for it in items if len(set(it["texts"])) != len(it["texts"])
+        it["id"]
+        for it in items
+        if contract_eval.has_duplicate_option_texts(it["texts"])
     )
     report = {
         "plan_sha256": actual,

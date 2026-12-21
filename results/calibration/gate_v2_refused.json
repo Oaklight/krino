@@ -1930,16 +1930,18 @@
    "calib",
    "calibration"
   ],
-  "duplicate_option_texts": "flagged, excluded from fit-eligible ids, listed",
+  "duplicate_option_text_normalization": "lowercase + whitespace collapse (norm_text)",
+  "duplicate_option_texts": "normalised (lowercase + whitespace collapse), flagged, excluded from fit-eligible ids, listed",
   "forbidden_cross_role_checks_required": true,
   "manifest_requires_leakage_gate": "PASS",
   "min_items_per_task": 1,
   "near_dup_threshold": 0.8,
   "near_dup_threshold_bounds": [
    0.8,
-   1.0
+   0.8
   ],
   "near_dup_threshold_effective": 0.8,
+  "near_dup_threshold_required": 0.8,
   "quarantined_source_shas": [
    "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
    "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7"
@@ -1977,7 +1979,7 @@
   "eval vs train: 2 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:synthetic-financial_analysis-0054-cf-choice-0', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}, {'a': 'corpus:synthetic-financial_analysis-0054-cf-noul-consistency', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}]",
   "eval vs train: 101 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']"
  ],
- "report_sha256": "40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0",
+ "report_sha256": "a7aa2004e1b013cfe7b8899b78834b5326bab381a293a361fe20523c0b3f90c3",
  "schema": "krino.calibration_split_gate/1",
  "status": "REFUSED"
 }
