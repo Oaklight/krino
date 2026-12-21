@@ -352,6 +352,73 @@ def test_assert_gate_passed_requires_bundles_and_accepts_clean():
     )
 
 
+def test_r9_exact_duplicate_control_and_normalization_semantics():
+    # norm_text collapses case and whitespace, but duplicate detection uses exact set(texts)
+    assert gate.norm_text("Same") == gate.norm_text(" same ") == "same"
+    case = _clean_case()
+    dup = _item(
+        "ev-dup-exact", "choice", "eval", texts=["same", "same", "other"], gold=0
+    )
+    ev_items = list(case["eval_bundle"]["items"]) + [dup]
+    ev_b = dict(
+        case["eval_bundle"], items=ev_items, source={"sha256": _sha("eval-exact-dup")}
+    )
+    forbidden = {"train": case["train_bundle"], "eval": ev_b}
+    rep = gate.audit_calibration_split(case["cal_bundle"], forbidden)
+    assert rep["passed"] is True
+    art = pc.fit_calibrators(
+        case["cal_preds"], case["cal_bundle"], gate_report=rep, forbidden=forbidden
+    )
+    ev_preds = list(case["eval_preds"]) + [_pred(dup)]
+    ap = pc.apply_calibrators(art, ev_preds, ev_b, exclude_duplicate_option_texts=False)
+    assert "ev-dup-exact" in ap["excluded_duplicate_option_ids"]
+    out = pc.evaluate_calibrated(art, ap, ev_preds, ev_b)
+    assert "ev-dup-exact" in out["excluded_duplicate_option_ids"]
+    # the normalized variant is NOT detected by exact duplicate logic (R9 residual)
+    norm_dup = _item(
+        "ev-dup-norm", "choice", "eval", texts=["Same", "same", "other"], gold=0
+    )
+    assert len(set(norm_dup["texts"])) == len(norm_dup["texts"]) == 3
+    assert len({gate.norm_text(t) for t in norm_dup["texts"]}) == 2
+
+
+def test_r10_threshold_control_semantics():
+    case = _clean_case()
+    long_state = " ".join(f"token{i}" for i in range(30))
+    near = long_state + " extra"
+    cal = copy.deepcopy(case["cal_bundle"]["items"])
+    cal[0]["state"] = long_state
+    sha = _sha("cal-near-threshold-control")
+    cal_b = _bundle("cal", cal, sha, {"leakage_gate": "PASS", "plan_sha256": sha})
+    train = list(case["train_bundle"]["items"]) + [
+        _item("tr-near", "choice", "train", texts=["near a", "near b"], state=near)
+    ]
+    forbidden = {
+        "train": dict(case["train_bundle"], items=train),
+        "eval": case["eval_bundle"],
+    }
+    pair = gate.near_duplicate_pairs({"a": long_state}, {"b": near}, threshold=0.8)
+    assert pair["n_pairs_ge_thresh"] == 1
+    sim = pair["pairs"][0]["similarity"]
+    assert 0.8 <= sim < 1.0
+    # contract threshold 0.8 and stricter 0.9 both refuse; invalid bounds refuse
+    for t in (0.8, 0.9):
+        rep = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=t)
+        assert rep["passed"] is False and rep["status"] == "REFUSED"
+    for t in (0.79, 1.01):
+        rep = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=t)
+        assert rep["passed"] is False
+        assert any(
+            "near_dup_threshold must be finite in [0.8, 1.0]" in r
+            for r in rep["reasons"]
+        )
+    # threshold 1.0 is accepted by the bounds and misses the sub-1.0 pair (R10 residual)
+    rep10 = gate.audit_calibration_split(cal_b, forbidden, near_dup_threshold=1.0)
+    assert rep10["passed"] is True
+    assert rep10["policy"]["near_dup_threshold"] == 1.0
+    gate.assert_gate_passed(rep10, cal_bundle=cal_b, forbidden=forbidden)
+
+
 @pytest.mark.xfail(
     strict=True,
     reason="R9 residual: duplicate option texts differing only by case/whitespace are not excluded from primary metrics",
