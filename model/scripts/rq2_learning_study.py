@@ -32,6 +32,7 @@ from model.evaluation import lmhead_readout as lh
 from model.evaluation import output_semantics as osem
 from model.evaluation import position_bias as pb
 from model.scripts import lmhead_pilot as lp
+from model.scripts import rq2_contract_eval as contract_eval
 from model.scripts.train_panel2_lora import build_rows
 from model.src import lora
 
@@ -225,13 +226,21 @@ class StudyModel:
             load_head_state(self.head, head_state)
 
 
-def parse_plan(path: Path, sha_prefix: str, noul_gold: str = "role") -> list[dict]:
+def parse_plan_report(
+    path: Path, sha_prefix: str, noul_gold: str = "role"
+) -> tuple[list[dict], dict]:
+    """Parse a plan and return (items, counts report).
+
+    The report records the masked ``answerable:false`` row count that
+    ``build_rows`` excludes, the split field, per-split/per-type counts and
+    duplicate-option-text ids, so evaluation payloads can report them explicitly.
+    """
     raw = path.read_bytes()
     actual = hashlib.sha256(raw).hexdigest()
     if not actual.startswith(sha_prefix):
         raise SystemExit(f"plan sha {actual} does not start with {sha_prefix}")
-    rows, _, _ = build_rows(raw, noul_gold=noul_gold)
-    return [
+    rows, split_field, masked = build_rows(raw, noul_gold=noul_gold)
+    items = [
         {
             "id": r.row_id,
             "state": r.state,
@@ -244,6 +253,27 @@ def parse_plan(path: Path, sha_prefix: str, noul_gold: str = "role") -> list[dic
         }
         for r in rows
     ]
+    per_split: dict[str, dict[str, int]] = {}
+    for it in items:
+        bucket = per_split.setdefault(it["split"], {})
+        bucket[it["q_type"]] = bucket.get(it["q_type"], 0) + 1
+    duplicate_ids = sorted(
+        it["id"] for it in items if len(set(it["texts"])) != len(it["texts"])
+    )
+    report = {
+        "plan_sha256": actual,
+        "split_field": split_field,
+        "n_rows": len(items),
+        "masked_answerable_false": int(masked),
+        "per_split_q_type": per_split,
+        "duplicate_option_text_ids": duplicate_ids,
+    }
+    return items, report
+
+
+def parse_plan(path: Path, sha_prefix: str, noul_gold: str = "role") -> list[dict]:
+    """Plan rows only (kept for callers that do not need the counts report)."""
+    return parse_plan_report(path, sha_prefix, noul_gold=noul_gold)[0]
 
 
 def item_loss(
@@ -377,7 +407,16 @@ def train(args, items: list[dict], train_rows: list[dict]) -> dict:
     return {"model": studym, "meta": meta}
 
 
-def evaluate_items(studym: StudyModel, items: list[dict], out_dir: Path) -> dict:
+def evaluate_items(
+    studym: StudyModel,
+    items: list[dict],
+    out_dir: Path,
+    *,
+    plan_counts: dict | None = None,
+    extra_excluded_ids: list[str] | tuple[str, ...] = (),
+    cross_k_subsets: list[int] | tuple[int, ...] = (),
+    cross_k_seed: int = 0,
+) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     pred_path = out_dir / "predictions.jsonl"
     fh = pred_path.open("w")
@@ -415,7 +454,32 @@ def evaluate_items(studym: StudyModel, items: list[dict], out_dir: Path) -> dict
         recs.append(rec)
     fh.close()
     peak_gb = round(torch.cuda.max_memory_allocated() / 2**30, 2)
-    summary = summarize(recs, {it["id"]: it for it in items})
+    cross_k = None
+    cross_k_sha = None
+    if cross_k_subsets:
+        plan_items_all = {it["id"]: it for it in items}
+        reasons = contract_eval.excluded_ids_for(
+            recs, plan_items_all, extra_excluded_ids
+        )
+        excluded = set(reasons["duplicate_option_text"]) | set(reasons["explicit_ids"])
+        choice_items = [
+            it
+            for it in items
+            if it["q_type"] == "choice" and it["id"] not in excluded
+        ]
+        cross_k = contract_eval.evaluate_choice_cross_k(
+            studym, choice_items, list(cross_k_subsets), seed=cross_k_seed
+        )
+        ck_path = out_dir / "cross_k_invariance.json"
+        ck_path.write_text(json.dumps(cross_k, indent=1))
+        cross_k_sha = sha256_file(ck_path)
+    summary = summarize(
+        recs,
+        {it["id"]: it for it in items},
+        plan_counts=plan_counts,
+        extra_excluded_ids=extra_excluded_ids,
+        cross_k_invariance=cross_k,
+    )
     summary.update(
         {
             "peak_gb": peak_gb,
@@ -423,23 +487,36 @@ def evaluate_items(studym: StudyModel, items: list[dict], out_dir: Path) -> dict
             "predictions_sha256": sha256_file(pred_path),
         }
     )
+    if cross_k_sha is not None:
+        summary["cross_k_invariance_sha256"] = cross_k_sha
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1))
     return summary
 
 
-def summarize(recs: list[dict], plan_items: dict) -> dict:
-    """Contract v1.0 metrics per task; no pooled ``all`` score across tasks."""
-    metrics = osem.evaluate_predictions(recs, plan_items)
-    return {
-        "scope": SCOPE,
-        "contract_version": osem.CONTRACT_VERSION,
-        "n_items": len(recs),
-        "per_task": metrics["per_task"],
-        "mixed_diagnostic": {
-            "n_items": len(recs),
-            "note": "NOT a proper score: pools Bernoulli, categorical and ordinal tasks; report per_task only",
-        },
-    }
+def summarize(
+    recs: list[dict],
+    plan_items: dict,
+    *,
+    plan_counts: dict | None = None,
+    extra_excluded_ids: list[str] | tuple[str, ...] = (),
+    cross_k_invariance: dict | None = None,
+) -> dict:
+    """Contract v1.0 per-task metrics plus contract_checks (no pooled ``all``).
+
+    Delegates to ``rq2_contract_eval.summarize_evaluation``: primary metrics
+    exclude duplicate-option-text rows and explicit excluded ids, and the
+    summary carries risk-coverage/AURC, per-rubric ordinal reliability, the
+    optional choice cross-K invariance block and explicit counts.
+    """
+    return contract_eval.summarize_evaluation(
+        recs,
+        plan_items,
+        scope=SCOPE,
+        contract_version=osem.CONTRACT_VERSION,
+        plan_counts=plan_counts,
+        extra_excluded_ids=extra_excluded_ids,
+        cross_k_invariance=cross_k_invariance,
+    )
 
 
 def main() -> int:
@@ -474,13 +551,30 @@ def main() -> int:
     p.add_argument("--eval-only", action="store_true")
     p.add_argument("--load-checkpoint", type=Path, default=None)
     p.add_argument("--code-commit", default="uncommitted")
+    p.add_argument(
+        "--exclude-ids",
+        default="",
+        help="comma-separated eval item ids excluded from primary metrics",
+    )
+    p.add_argument(
+        "--cross-k-subsets",
+        default="",
+        help="comma-separated choice candidate-subset sizes for cross-K invariance; empty disables",
+    )
+    p.add_argument("--cross-k-seed", type=int, default=0)
     args = p.parse_args()
     raw = args.plan.read_bytes()
     args.plan_sha256_full = hashlib.sha256(raw).hexdigest()
     if not args.plan_sha256_full.startswith(args.plan_sha256):
         raise SystemExit("plan sha mismatch")
-    rows = parse_plan(args.plan, args.plan_sha256)
+    rows, train_plan_report = parse_plan_report(args.plan, args.plan_sha256)
     train_rows = [r for r in rows if r["split"] == "train"]
+    extra_excluded_ids = [
+        x.strip() for x in str(args.exclude_ids).split(",") if x.strip()
+    ]
+    cross_k_subsets = [
+        int(x) for x in str(args.cross_k_subsets).split(",") if x.strip()
+    ]
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)
     if args.eval_only:
@@ -496,11 +590,21 @@ def main() -> int:
         trained = train(args, None, train_rows)
         studym, train_meta = trained["model"], trained["meta"]
     if args.eval_plan is not None:
-        eval_rows = parse_plan(args.eval_plan, args.eval_plan_sha256)
+        eval_rows, eval_plan_report = parse_plan_report(
+            args.eval_plan, args.eval_plan_sha256
+        )
         eval_items = [r for r in eval_rows if r["split"] == "val"][:: args.eval_stride]
         if args.eval_limit:
             eval_items = eval_items[: args.eval_limit]
-        summary = evaluate_items(studym, eval_items, out / "eval")
+        summary = evaluate_items(
+            studym,
+            eval_items,
+            out / "eval",
+            plan_counts=eval_plan_report,
+            extra_excluded_ids=extra_excluded_ids,
+            cross_k_subsets=cross_k_subsets,
+            cross_k_seed=args.cross_k_seed,
+        )
         summary.update(
             {
                 "readout": args.readout,
@@ -513,6 +617,10 @@ def main() -> int:
                 "train_plan_sha256": args.plan_sha256_full,
                 "steps": train_meta["steps"] if train_meta else None,
                 "code_commit": args.code_commit,
+                "plan_counts": {
+                    "train": train_plan_report,
+                    "eval": eval_plan_report,
+                },
             }
         )
         (out / "eval/summary.json").write_text(json.dumps(summary, indent=1))
