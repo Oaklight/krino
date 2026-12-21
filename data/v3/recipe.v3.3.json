@@ -1,0 +1,152 @@
+{
+ "benchmark_exclusion": {
+  "allowed_source_kinds": [
+   "operational_record",
+   "api_tool_spec",
+   "documentation",
+   "workflow_record",
+   "verified_label_set",
+   "synthetic_derived"
+  ],
+  "applies_to_all_splits": true,
+  "denylist_families": [
+   "ARC",
+   "MMLU",
+   "BoolQ",
+   "RACE",
+   "FEVER",
+   "HellaSwag",
+   "PIQA",
+   "CommonsenseQA",
+   "GLUE",
+   "STS-B",
+   "SQuAD",
+   "BEIR",
+   "BFCL",
+   "ANLI",
+   "MNLI",
+   "SST",
+   "Winogrande",
+   "MultiRC",
+   "LogiQA",
+   "SWAG",
+   "TabFact",
+   "AGNews",
+   "Banking77",
+   "Yelp",
+   "HotpotQA",
+   "LongBench",
+   "JevBench",
+   "CLINC",
+   "SST2",
+   "SST5",
+   "MedNLI",
+   "ContractNLI",
+   "CodeSearchNet",
+   "2WikiMultihopQA",
+   "2Wiki",
+   "TypedDecisions",
+   "MuSiQue",
+            "DROP",
+            "QuALITY"
+  ],
+  "derivatives_inherit": true,
+  "fail_closed": true,
+  "note": "Benchmark families are evaluation_only in every split, including train splits and derivatives. Separate from license and dedup. Intake's benchmark_families.json must match this list. v3.2 adds MedNLI, ContractNLI, CodeSearchNet, 2Wiki, TypedDecisions and MuSiQue after the V2 pilot showed MedNLI, 2Wiki and typed_decisions rows passing the family screen (typed_decisions is tagged benchmark:official upstream). v3.3 adds DROP and QuALITY: the seeded synthetic domains numerical_reasoning and long_document draw their states from them, and both names also match as whole tokens, so a source id containing the word drop or quality is excluded too (fail closed)."
+ },
+ "candidate_order": {
+  "key": "sha256(seed|source_id|row_id)",
+  "method": "seeded_sha256",
+  "seed": "krino-v3-order-0"
+ },
+ "capability_tags": {
+  "tool_api": {
+   "counts_toward_task_quota": false,
+   "description": "row exercises a tool/API specification; orthogonal to task_type"
+  }
+ },
+ "default_caps": {
+  "max_share_of_task": 0.3,
+  "max_share_of_total": 0.1
+ },
+ "description": "V3 data recipe: mutually exclusive task mix, tool_api is an orthogonal tag. Targets are not acquisitions.",
+ "exact_dedup": true,
+ "license_policy": {
+  "allowed_verdicts": [
+   "permissive",
+   "restrictive"
+  ],
+  "note": "unresolved and prohibited sources never receive quota; the owner may widen this list in a new recipe version"
+ },
+ "protected_eval": {
+  "never_in_train": true,
+  "note": "rows whose cluster holds a protected content hash are quarantined",
+  "sources": [
+   "jevbench_public",
+   "jevbench_sealed_derived",
+   "authored_holdout",
+   "v2_val"
+  ]
+ },
+ "quarantined_corpora": {
+  "aliases": [
+   "krino-canonical",
+   "canonical v1",
+   "canonical v2",
+   "krino-canonical-234285",
+   "krino-canonical-243366",
+   "dev_800",
+   "heldout_6400"
+  ],
+  "corpora": [
+   {
+    "id": "canonical_v2",
+    "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+    "status": "quarantined"
+   },
+   {
+    "id": "canonical_v1",
+    "sha256": "8eb3b2a490a04c600bd652ebeed738c02976bb77e731b337efa513805c62e4f6",
+    "status": "quarantined"
+   },
+   {
+    "id": "canonical_v2_nonselected",
+    "sha256_prefix": "768c4e53",
+    "status": "quarantined"
+   }
+  ],
+  "leakage_gate_status": "FAIL",
+  "policy": "Owner hard gate: the Canonical V2 leakage gate is FAIL. These corpora and anything derived from them never enter V3 train, eval or export. The registry never changes the gate status; only an owner-recorded re-evaluation on genuinely corrected data can, through a new recipe version.",
+  "row_level_salvage": {
+   "allowed": true,
+   "legacy_split_ignored": true,
+   "note": "A V2-derived source must set migration=true, and every row needs its own migration record with every screen passed and an evidence hash. The leakage gate status stays FAIL.",
+   "owner_approval": "owner message 2026-12-19: salvage safe Canonical V2 rows after row-level remediation; original V2 FAIL and pinned SHA stay unchanged",
+   "requires_screens": [
+    "exact_dedup",
+    "near_dup",
+    "benchmark_family",
+    "license",
+    "protected_refs",
+    "label_validity",
+    "sentinel_labels",
+    "template_cluster"
+   ],
+   "whole_corpus_whitelist": false
+  }
+ },
+ "recipe_id": "krino-v3-data",
+ "schema_version": 1,
+ "split": {
+  "eval_fraction": 0.05,
+  "seed": "krino-v3-split-0",
+  "unit": "cluster"
+ },
+ "target_rows": 20000,
+ "task_mix": {
+  "choice": 0.45,
+  "noul": 0.3,
+  "score": 0.25
+ },
+ "version": "v3.3"
+}
