@@ -51,6 +51,8 @@ def repair(src: Path, gate_report: Path, out: Path) -> dict:
     assert all(r["split"] == "eval" for r in dev)
     assert not ({r["cluster_id"] for r in train} & {r["cluster_id"] for r in dev})
     for sp, data in (("train", train), ("dev", dev)):
+        # File names follow the batch convention train/dev; row split values stay in the
+        # canonical namespace train/eval that the independent gate driver expects.
         (out / f"{sp}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in data))
     (out / "rejected.jsonl").write_text((src / "rejected.jsonl").read_text())
     man = {
