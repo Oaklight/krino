@@ -133,6 +133,16 @@ def recompute_rq2_highk(root: Path) -> dict:
         mismatches.append("ok cells exploratory/gate status")
     if any(c.get("raw_smoke") is not True for c in cells if c["status"] == "ok"):
         mismatches.append("ok cells raw smoke")
+    ok_per_item = [c.get("per_item_sha256") for c in cells if c["status"] == "ok"]
+    if len(set(ok_per_item)) != len(ok_per_item):
+        mismatches.append("ok cells contain byte-identical per-item aliases")
+    compact_keys = set()
+    for row in compact:
+        key = (row["cell"], row["sample_id"])
+        if key in compact_keys:
+            mismatches.append(f"duplicate compact cell/sample {key}")
+            break
+        compact_keys.add(key)
     expected_ledger = manifest.get(
         "ledger_rows",
         (manifest.get("round2") or {}).get(
@@ -173,6 +183,8 @@ def recompute_rq2_highk(root: Path) -> dict:
             cond = "lf4"
         elif seed_s.startswith("order_s1_"):
             cond = "order_s1"
+        elif seed_s.startswith("codeshuf_"):
+            cond = "codeshuf"
         else:
             cond = "lf1"
         return int(m.group(1)), arm, k_s.lstrip("k"), cond
@@ -227,6 +239,8 @@ def recompute_rq2_highk(root: Path) -> dict:
             key = ("length_lf4_minus_lf1", p["seed"], p["k"], p["arm"])
         elif p["contrast"] == "order_seed1_minus_seed0":
             key = ("order_seed1_minus_seed0", p["seed"], p["k"], p["arm"])
+        elif p["contrast"] == "codeshuf_minus_lf1":
+            key = ("codeshuf_minus_lf1", p["seed"], p["k"], p["arm"])
         else:
             mismatches.append(f"unknown paired battery contrast {p['contrast']}")
             continue
@@ -290,6 +304,31 @@ def recompute_rq2_highk(root: Path) -> dict:
                         mismatches.append(f"{contrast} {field} {seed}/{k}/{arm}")
                         break
                 battery_checked += 1
+    for (seed, k, cond), arms in sorted(groups.items()):
+        if cond != "codeshuf" or "panel2_codeshuf" not in arms:
+            continue
+        baseline_group = groups.get((seed, k, "lf1"), {})
+        if "panel2" not in baseline_group:
+            continue
+        a, b = arms["panel2_codeshuf"], baseline_group["panel2"]
+        ids = sorted(set(a) & set(b))
+        rec = compare(a, b, ids, rng)
+        expected = pb_map.get(("codeshuf_minus_lf1", int(seed), k, "panel2_codeshuf"))
+        if expected is None:
+            mismatches.append(f"missing codeshuf_minus_lf1 pair {seed}/{k}")
+            continue
+        for field, value in rec.items():
+            e = expected.get(field)
+            if isinstance(value, list):
+                if len(value) != len(e or []) or any(
+                    not _approx(x, y) for x, y in zip(value, e)
+                ):
+                    mismatches.append(f"codeshuf_minus_lf1 {field} {seed}/{k}")
+                    break
+            elif not _approx(value, e):
+                mismatches.append(f"codeshuf_minus_lf1 {field} {seed}/{k}")
+                break
+        battery_checked += 1
     if battery_checked != len(paired_battery["pairs"]):
         mismatches.append("paired battery coverage")
 
@@ -383,6 +422,8 @@ def recompute_rq2_highk(root: Path) -> dict:
             "status_counts": dict(status_counts),
             "compact_rows": len(compact),
             "compact_cells": len(by_cell),
+            "unique_ok_per_item_sha": len(set(ok_per_item)),
+            "byte_identical_alias_cells": len(ok_per_item) - len(set(ok_per_item)),
             "accuracy_flip_checked": cell_checked,
         },
         "paired_battery": {"pairs_checked": battery_checked},

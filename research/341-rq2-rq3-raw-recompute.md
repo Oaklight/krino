@@ -13,25 +13,27 @@ recomputed from a host copy (0 mismatches; record
 Recomputed from the committed compact per-item rows
 (`per_item_canonical.jsonl`, 6,563 rows, after the round-2 merge) independently,
 not via the collector:
-- 70 cells: 64 `ok`, 4 capacity refused, 2 budget; 64 compact cells; manifest
-  counts match; all 64 ok cells `exploratory=true`, raw smoke=true, gate status
-  FAIL.
+- 98 cells after round-4 recollection: 84 `ok`, 12 refused/pool-exhausted,
+  2 budget; 84 compact cells/unique per-item hashes; 8 former K=304 aliases
+  removed; manifest counts match; all 84 unique ok cells `exploratory=true`,
+  raw smoke=true, gate status FAIL.
 - For every ok cell, independent means of `item_mean_acc`, `item_top1_flip`
   and canonical `correct` match `cells.json` point accuracy/top1_flip/canonical
-  accuracy to <1e-9 (64/64).
-- Rebuilt all **114 paired-battery contrasts** (86 arm-within, 16 lf4-vs-lf1
-  length pairs, 12 order seed-1 minus seed-0 pairs) from compact rows with
+  accuracy to <1e-9 (84/84).
+- Rebuilt all **150 paired-battery contrasts** (110 arm-within, 16 lf4-vs-lf1
+  length, 20 order seed-1 minus seed-0, 4 codeshuf) from compact rows with
   exact delta/canonical McNemar and item-bootstrap CIs (seed 0, 2000
-  resamples): 114/114 match `paired_battery.json`, including CI endpoints.
+  resamples): 150/150 match `paired_battery.json`, including CI endpoints.
 - Rebuilt all **28 paired-canonical cells and 122 comparisons** from compact
   rows: cell accuracy/flip and comparison acc/delta/flip/delta/only counts/
   McNemar p match 122/122.
-- `runs.tsv`: 87 rows = 83 completed `rc=0` + 4 `RUNNING` K=304 jobs matching
-  `manifest.round3_running.active_pids`; `trains.json`: 8 records, all
+- `runs.tsv`: 106 rows, all rc=0, 0 running; `trains.json`: 8 records, all
   ok/smoke=true.
-- Artifact hashes match the merged artifacts: cells `80935492...`, manifest
-  `3cc3ca6d...`, paired_battery `9a98d4b3...`, paired_canonical `8c36d123...`,
-  per_item_canonical `f84da3d7...`, runs `86c9fc1e...`, trains `5d094273...`.
+- Current raw hashes: cells `adecf4cb...`, manifest `cc912f85...`,
+  paired_battery `23357dc8...`, paired_canonical `8c36d123...`,
+  per_item_canonical `b513f1d6...`, runs `12825aca...`, trains `5d094273...`.
+  Earlier 70/86/94-cell hashes and counts are superseded by the raw-backed
+  alias fix (note 349).
 
 ## 2. RQ2 architecture scaling (321/322)
 

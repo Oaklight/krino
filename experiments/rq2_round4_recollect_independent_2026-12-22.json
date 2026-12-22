@@ -1,0 +1,211 @@
+{
+ "collector_fix": {
+  "added_round4_cells": [
+   "order_s1_k304_s44/<arm>/k304",
+   "order_s1_k304_s45/<arm>/k304",
+   "codeshuf_k256_s44/panel2_codeshuf/k256",
+   "codeshuf_k256_s45/panel2_codeshuf/k256",
+   "codeshuf_k304_s44/panel2_codeshuf/k304",
+   "codeshuf_k304_s45/panel2_codeshuf/k304"
+  ],
+  "alias_cause": "generic repeat-ks loop included K=304 and then explicit repeat_k304 specs added the same physical runs under s44/... and repeat_k304_s44/... names; also round4 order_s1_k304 and codeshuf specs were absent",
+  "byte_identical_aliases_remaining": 0,
+  "fix": "skip K=304 in generic repeat loop; add order_s1_k304 (8) and codeshuf (4) specs; dedupe physical base path; battery_pairs adds codeshuf condition/contrast",
+  "new_cells": 98,
+  "new_compact_rows": 8563,
+  "new_ok_cells": 84,
+  "old_cells": 94,
+  "old_compact_rows": 8163,
+  "old_ok_cells": 80,
+  "removed_alias_names": [
+   "s44/<arm>/k304",
+   "s45/<arm>/k304"
+  ],
+  "unique_ok_per_item_sha": 84
+ },
+ "date": "2026-12-22",
+ "paired_examples": {
+  "codeshuf": [
+   {
+    "acc_codeshuf": 0.03541666666666667,
+    "acc_panel2": 0.0883333333333333,
+    "delta_acc": -0.05291666666666666,
+    "delta_flip": 0.023260869565217387,
+    "k": "256",
+    "seed": 44
+   },
+   {
+    "acc_codeshuf": 0.03083333333333333,
+    "acc_panel2": 0.07999999999999999,
+    "delta_acc": -0.049166666666666664,
+    "delta_flip": 0.017318840579710133,
+    "k": "304",
+    "seed": 44
+   },
+   {
+    "acc_codeshuf": 0.03583333333333333,
+    "acc_panel2": 0.08916666666666664,
+    "delta_acc": -0.05333333333333332,
+    "delta_flip": 0.02130434782608695,
+    "k": "256",
+    "seed": 45
+   },
+   {
+    "acc_codeshuf": 0.032083333333333325,
+    "acc_panel2": 0.0825,
+    "delta_acc": -0.050416666666666686,
+    "delta_flip": 0.01891304347826087,
+    "k": "304",
+    "seed": 45
+   }
+  ],
+  "order_seed1_k304": [
+   {
+    "arm": "list_score_cand_tree",
+    "delta_acc": -0.00041666666666666214,
+    "delta_flip": 0.0062318840579710134,
+    "seed": 44
+   },
+   {
+    "arm": "list_score_chain",
+    "delta_acc": -0.011666666666666667,
+    "delta_flip": 0.007246376811594202,
+    "seed": 44
+   },
+   {
+    "arm": "marker_causal",
+    "delta_acc": -0.00041666666666666827,
+    "delta_flip": -0.006992753623188405,
+    "seed": 44
+   },
+   {
+    "arm": "panel2",
+    "delta_acc": -0.0004166666666666674,
+    "delta_flip": -0.0012681159420289867,
+    "seed": 44
+   },
+   {
+    "arm": "list_score_cand_tree",
+    "delta_acc": -0.004166666666666668,
+    "delta_flip": 0.0013768115942029001,
+    "seed": 45
+   },
+   {
+    "arm": "list_score_chain",
+    "delta_acc": -0.0016666666666666646,
+    "delta_flip": 0.005543478260869567,
+    "seed": 45
+   },
+   {
+    "arm": "marker_causal",
+    "delta_acc": 0.004166666666666667,
+    "delta_flip": 0.005072463768115947,
+    "seed": 45
+   },
+   {
+    "arm": "panel2",
+    "delta_acc": 0.0012499999999999985,
+    "delta_flip": 0.0002173913043478326,
+    "seed": 45
+   }
+  ]
+ },
+ "report_sha256": "4c0ac2fbecd4a4ce5413255adb103c2c3fc504edc58280aa7cbee741d08c8a34",
+ "result": {
+  "all_cells_exploratory": true,
+  "all_ok_gate_fail": true,
+  "artifact_hashes": {
+   "cells.json": "adecf4cbcd28e6e2aa2d6f34f9863b50212a3896594060d4935da8ba1dd1a1c3",
+   "manifest.json": "cc912f856540b1193385a6d41fb2286db1d06460c15563e64cb3f33fba98cb09",
+   "paired_battery.json": "23357dc8023c71a7b7eb873b5fbc0e33cb47a8cd41d8bc0ee6edb6590321515b",
+   "per_item_canonical.jsonl": "b513f1d6a185f176fa777cfee49aa0e878442d5e239226f460b0edadaf8d43cf",
+   "runs.tsv": "12825aca9e71171b862656fb32aaf2e35322e78d9e0d401511bfd20440e3da46",
+   "trains.json": "5d094273a44c9aabe549e82be2315b3f60760f7a46420c0f116285b040a725a8"
+  },
+  "cell_counts": {
+   "budget": 2,
+   "ok": 84
+  },
+  "contrast_counts": {
+   "arm_within_condition": 110,
+   "codeshuf_minus_lf1": 4,
+   "length_lf4_minus_lf1": 16,
+   "order_seed1_minus_seed0": 20
+  },
+  "paired_contrasts": 150,
+  "refused_like_cells": 14
+ },
+ "reviewer": "independent evidence reviewer (CPU-only)",
+ "schema": "krino.rq2_round4_recollect_independent/1",
+ "scope": "Raw host-copy re-collection of RQ2 high-K round4 per-item files after precedence audit found 8 alias cells and missing round4 cells; CPU-only, no rerun; source raw files preserved; collect.py/battery_pairs.py corrected, recomputed, and compared.",
+ "source_raw": {
+  "orders_per_cell": 24,
+  "per_item_rows_per_ok_cell": 2400,
+  "raw_files_preserved": true,
+  "root": "rq2_scale_20261221/runs (host-copy)",
+  "round4_files": {
+   "codeshuf_k256_s44/panel2_codeshuf/gate_k256.json": {
+    "bytes": 12563,
+    "per_item_jsonl_sha256": "b96389705163b5276297c15538d15d22e83324ccc72756d785d8f7be37a0c4cc",
+    "sha256": "6976dda127aaa3c99e357e67c7909baaef8cdbbe3720db6aa4fe06aa1bdbb629"
+   },
+   "codeshuf_k256_s45/panel2_codeshuf/gate_k256.json": {
+    "bytes": 12605,
+    "per_item_jsonl_sha256": "3c9d5f0b360d2081e3a938e8faa876d7b4830c7f7b985bc0b8270eba08e0eb47",
+    "sha256": "82e063c54dad671b05d0dc5c9769c5ac78500d40e8afb8b115f1f6f00220984c"
+   },
+   "codeshuf_k304_s44/panel2_codeshuf/gate_k304.json": {
+    "bytes": 12584,
+    "per_item_jsonl_sha256": "c46b02f862f2a71aed527c7f3b88c2b7dca9228ee60054fbfe2375c7ea33cb29",
+    "sha256": "2203e3ffd0f30a9c0bb06db3193701e907edffe1910e8c43f451a33a981e340c"
+   },
+   "codeshuf_k304_s45/panel2_codeshuf/gate_k304.json": {
+    "bytes": 12610,
+    "per_item_jsonl_sha256": "fdba360224f4ea4a2d4a50095c2b20bc3e1931c3c95624ddbf9b314c0f5b1419",
+    "sha256": "c8c0436413615ca8041196ca3eb0970579aa86d797ff5aabd584df4986a8425e"
+   },
+   "order_s1_k304_s44/list_score_cand_tree/gate_k304.json": {
+    "bytes": 12666,
+    "per_item_jsonl_sha256": "0ddbe65b64821ea74862cccd1851e1fb3afa45ca124d9f1d0da204cce55db068",
+    "sha256": "c56e01947966ce545c4cd9f4f0f4cf03e033baf9016c0a58e8c7bf0f240255cf"
+   },
+   "order_s1_k304_s44/list_score_chain/gate_k304.json": {
+    "bytes": 12587,
+    "per_item_jsonl_sha256": "3df37a4b4313c45977aa21ec104993e5356ba1d1f3204c5669353853cdad6477",
+    "sha256": "3104ccbb85e1d8380ce8d21880d9e946aae72c51f870eb1c26e68685b48d6bc7"
+   },
+   "order_s1_k304_s44/marker_causal/gate_k304.json": {
+    "bytes": 12656,
+    "per_item_jsonl_sha256": "01922b702b7448fba7908e99708ecb7c610b05152e5cf460295b7e5c1d566a06",
+    "sha256": "e3cef5e5083a6abd1e4dd5ad2f4bce969a714be3e521a77b651699670e4ae67e"
+   },
+   "order_s1_k304_s44/panel2/gate_k304.json": {
+    "bytes": 12552,
+    "per_item_jsonl_sha256": "fef9ecb7acd07e5753ab0713dc9149d8f1a108d66efc96a6280af43e6f4229c1",
+    "sha256": "83ea561110ba853d6033b3c6f1045f34fb05acb5e29a18a8ebdda3bbf4bcf948"
+   },
+   "order_s1_k304_s45/list_score_cand_tree/gate_k304.json": {
+    "bytes": 12545,
+    "per_item_jsonl_sha256": "c134c2f7e3d77d742af71c05443ea48e8976386e88b4c47457beaeed6da6eb7c",
+    "sha256": "164601df6350db5eaf61ff9f68e7b059fb5773005345f5595f6d95cff3be3811"
+   },
+   "order_s1_k304_s45/list_score_chain/gate_k304.json": {
+    "bytes": 12589,
+    "per_item_jsonl_sha256": "c5e2eea67a0dae3ca955450965b946163f46da8a5d13d80e380768500cb0f7c7",
+    "sha256": "7db8713547aff3efef13d29c40d478b2500671578c79088db57cbe1aba6b120b"
+   },
+   "order_s1_k304_s45/marker_causal/gate_k304.json": {
+    "bytes": 12509,
+    "per_item_jsonl_sha256": "eacebe8b92f963c07889371e847654ab828b0d701b1195d1f060d2a065ee92b9",
+    "sha256": "bee919a2b2f20a0ee5df7a004043f18788973f597cbcb6538bf79b0a18a4c422"
+   },
+   "order_s1_k304_s45/panel2/gate_k304.json": {
+    "bytes": 12471,
+    "per_item_jsonl_sha256": "307acec52971269200fa1fad0888b325f19cf9c318391b6d6fac352d8f96daf4",
+    "sha256": "d16b200849de1a25ab325bcd2500dab71f3df151806e5bbf18058bf188f01b8a"
+   }
+  },
+  "same_sample_ids_across_conditions": true
+ },
+ "verdict": "Raw round4 evidence supports no order-seed mitigation and a negative code-shuffle effect (accuracy lower, flip higher). All cells EXPLORATORY smoke/UNVERIFIED; not formal evidence."
+}

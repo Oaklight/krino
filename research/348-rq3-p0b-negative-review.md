@@ -43,13 +43,14 @@ closeout, and no source artifact was modified.
 ## 2. P0-A / P0-C status
 
 P0-A has no committed run artifact in the reviewed refs; no result is
-claimed. P0-C is pre-registration plus CPU code/tests only (`78fc184`,
-`research/412-p0c-prereg-isolated-set.md`); no training/eval exists. The 7
-CPU tests were copied to a CPU-capable host and run with
-`CUDA_VISIBLE_DEVICES=''` using the project torch environment:
-`7 passed in 1.46s`, exit 0. Local laptop cannot collect them because torch is
-not installed. This verifies prereg plumbing/equivariance tests only, not a
-model result.
+claimed. P0-C now has factorial artifacts (`0a6f6aa`,
+`research/413-p0c-isolated-set-factorial-results.md`), but only arithmetic is
+verified: per-item accuracy and paired CIs match raw rows exactly, and the 8
+CPU tests pass with `CUDA_VISIBLE_DEVICES=''` (`8 passed in 1.48s`). P0-C
+validity is **blocked**: `p0c_train.py` selects the best epoch by test NLL and
+reloads it, with no validation split; it is not a validated result until
+val-only checkpoint selection is demonstrated (note 349). Local laptop cannot
+collect the torch test because torch is not installed.
 
 ## 3. R5
 

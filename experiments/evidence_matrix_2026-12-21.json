@@ -236,6 +236,66 @@
    ]
   },
   {
+   "id": "rq2_p0c_isolated_set",
+   "rq": "RQ2 candidate-isolated states × scalar/set head (P0-C factorial)",
+   "hypothesis": "Candidate-isolated local positions can improve whole-composition order equivariance; a set interaction may recover comparative accuracy under a matched 2x2 diagnostic.",
+   "runs": [
+    "research/412-p0c-prereg-isolated-set.md",
+    "research/413-p0c-isolated-set-factorial-results.md",
+    "model/scripts/p0c_train.py",
+    "model/scripts/p0c_equiv_eval.py",
+    "model/scripts/extract_p0c_states.py",
+    "tests/test_p0c_isolated_set.py"
+   ],
+   "raw_predictions": [
+    "results/p0c_isolated_set/full_equiv_eval.json",
+    "results/p0c_isolated_set/full_equiv_eval_s43.json",
+    "results/p0c_isolated_set/summary_paired.json",
+    "experiments/rq3_p0c_independent_audit_2026-12-22.json"
+   ],
+   "configs": [
+    "research/412-p0c-prereg-isolated-set.md",
+    "experiments/rq3_p0c_independent_audit_2026-12-22.json",
+    "tests/test_rq3_p0c_independent_audit.py"
+   ],
+   "stats": [
+    "P0-C arithmetic independently verified from per-item rows: 139 group-split test rows, seeds 42/43, native K and K32/256; per-item accuracy and 2000-resample paired CIs match exactly (max diff 0.0); 8 CPU tests passed with CUDA_VISIBLE_DEVICES empty",
+    "diagnostic only: native isolated scalar/set accuracy 0.288/0.295 (seed42) vs causal 0.209/0.259; K32/256 near chance; isolated order agreement higher but no accuracy advantage; stop-rule reading says do not advance",
+    "critical validity blocker: p0c_train.py selects best epoch by test NLL (evaluate test each epoch) and reloads it; no train/val split or val-only checkpoint selection demonstrated; this is not a validated result and no P0-A/P0-C formal claim is made"
+   ],
+   "threats": [
+    "test-set checkpoint selection leakage: all 5 epochs evaluated on test and min test NLL selected; val-only selection must be demonstrated before validating results",
+    "V2-derived 139-item diagnostic partition only; K32/256 grown from train-pool distractors near chance; seeds 42/43 only; not Noul/Score; no calibration/contamination claim",
+    "isolate state extraction semantics must be checked before causal vs isolated architecture claims; report is exploratory and CPU tests do not validate accuracy"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "results/p0c_isolated_set/full_equiv_eval.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0c_isolated_set/full_equiv_eval_s43.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0c_isolated_set/summary_paired.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq3_p0c_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/413-p0c-isolated-set-factorial-results.md"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_rq3_p0c_independent_audit.py"
+    }
+   ]
+  },
+  {
    "id": "rq2_learning_strategy_pilot",
    "rq": "RQ2 x RQ3 x RQ1 learning strategy pilot: Marker vs Panel-2 x frozen_head / joint / LoRA",
    "hypothesis": "Backbone/head adaptation strategy (frozen linear probe vs joint vs LoRA) changes accuracy and position bias differently for Marker and Panel-2 under matched rows, seeds, steps, orders, and tokens.",
@@ -307,13 +367,14 @@
    ],
    "stats": [
     "research/328-rq2-highk-repeat-order-2026-12-21.md",
-    "recompute after round-4 K=304 order/code-shuffle: 94 cells (80 ok / 12 refused including 8 pool_exhausted / 2 budget), 8,163 compact rows, 80/80 cells verified, 126/126 paired-battery contrasts, 106 runs all rc0; 122 canonical comparisons unchanged",
-    "artifact hashes: cells df411633..., manifest ce7eed60..., paired_battery 2a0b321a..., paired_canonical 8c36d123..., per_item bc2c5227..., runs 12825aca..., trains 5d094273...",
-    "round-2 20/20 rc0 (order seed1 no gate rescue; K256 lf4 worsens Tree flip +0.124/+0.068); round-3 K304 complete 16/16 rc0 (8 lf1 ok 2,400 rows each, actual K=304 all gate FAIL; 8 lf4 pool_exhausted refused; tree flip 0.259/0.165); round-4 K304 order-seed-1 8 cells + panel2_codeshuf 4 cells K256/K304 completed 12/12 rc0; panel2_codeshuf worsens acc, no mitigation; K304 order seed1 indistinguishable"
+    "recompute after fixed recollect: 98 cells (84 unique ok / 12 refused including 8 pool_exhausted / 2 budget), 8,563 compact rows, 84/84 unique ok cells verified, 150/150 paired-battery contrasts, 106 runs all rc0; 122 canonical comparisons unchanged; 8 former K=304 aliases removed; 8 order_s1_k304 + 4 codeshuf K=256/K=304 collected",
+    "artifact hashes: cells adecf4cb..., manifest cc912f85..., paired_battery 23357dc8..., paired_canonical 8c36d123..., per_item b513f1d6..., runs 12825aca..., trains 5d094273...",
+    "round-2 20/20 rc0; round-3 K304 8 lf1 ok +8 lf4 pool_exhausted; round-4 K304 order-seed-1 8 cells and Panel-2 code-shuffle 4 cells K=256/K=304 collected 12/12 rc0; order_s1 and codeshuf paired contrasts added: K304 order seed1 small/no gate rescue; panel2_codeshuf worsens acc (K304 .031/.032 vs .080/.084) and flip .992/.992 vs .973/.974"
    ],
    "threats": [
     "EXPLORATORY only: matched rows manifest UNVERIFIED; all probes --smoke; no leakage PASS; 100 items; raw full per-item logs host-only, compact per-item rows committed; no formal/P2/V3 claim",
-    "Panel-2 K=512 capacity refusal (304 codes); tree seeds 42/43 budget partial archived; full-100 Tree K=512 completed (4/4 ok); K=256 repeat 8/8; K=64 lf4 length 16/16; K=256 lf4 may worsen Tree flip; K304 lf4 refused on distractor-pool exhaustion, not a measurement; canonical-order paired tests slot-sensitive"
+    "collector alias bug (8 duplicate cells in 94/80 count) fixed and recomputed: 98 cells / 84 unique ok / 8,563 rows; old 86/72 and 94/80 counts are superseded; panel2_codeshuf is a code-to-slot shuffle diagnostic, not a mitigation; K304 order seed1 does not change gate outcomes; K304 lf4 pool_exhausted refused, not measured",
+    "Panel-2 K=512 capacity refusal (304 codes); tree K512 seeds 42/43 budget partial historical; K=256 lf4 may worsen Tree flip; canonical-order tests slot-sensitive; identical IDs n=100 across seeds: seed SDs are training-repeat variance, not independent item samples"
    ],
    "evidence_refs": [
     {
@@ -613,7 +674,8 @@
     "candidate is uncommitted peer workspace; no gate PASS, no independent report bound, no calibration artifact or fit/apply; R5 scale issue fixed on paper only",
     "new split loses whole-domain family-heldout (all 4 families in both cal/eval); gate refuses on near-duplicate and option-overlap failures; old verified four-role PASS applies only to old plan hashes and is preserved",
     "do not pool distinct rubric ids or lower the 200-item floor to work around the original mismatch; any repair needs a new independent leakage audit and renewed gate",
-    "R5 v3 builder/plan outputs are not independently verified at this head; score rubric semantic identity is allowed but non-role option and near-dup state overlap must both be 0 before PASS; Noul/Choice may have independent plan-level admission but no calibrated claim"
+    "R5 v3 builder/plan outputs are not independently verified at this head; score rubric semantic identity is allowed but non-role option and near-dup state overlap must both be 0 before PASS; Noul/Choice may have independent plan-level admission but no calibrated claim",
+    "R5 v3 builder FROZEN_PENDING_GATE at 27f47ca; no v3 plans/gate PASS; R5 remains blocked; do not infer PASS from v2 near-dup co-location or score scale counts"
    ],
    "evidence_refs": [
     {
