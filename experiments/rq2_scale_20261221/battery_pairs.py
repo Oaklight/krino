@@ -37,7 +37,12 @@ def parse_cell(cell):
     m = re.search(r"s(\d+)$", seed_s)
     if not m:
         raise ValueError(f"no seed in cell {cell!r}")
-    cond = "lf4" if seed_s.startswith("length_") else "lf1"
+    if seed_s.startswith("length_"):
+        cond = "lf4"
+    elif seed_s.startswith("order_s1_"):
+        cond = "order_s1"
+    else:
+        cond = "lf1"
     return int(m.group(1)), arm, k_s.lstrip("k"), cond
 
 
@@ -100,20 +105,23 @@ def main():
                    "condition": cond, "a": a_name, "b": b_name}
             rec.update(compare(a, b, ids, rng, args.n_boot))
             out.append(rec)
-    # Length intervention: lf4 minus lf1 for the same seed, K, arm, items.
-    for (seed, k, cond), arms in sorted(groups.items()):
-        if cond != "lf1":
-            continue
-        long_arms = groups.get((seed, k, "lf4"), {})
-        for arm in sorted(set(arms) & set(long_arms)):
-            a, b = long_arms[arm], arms[arm]
-            ids = sorted(set(a) & set(b))
-            if not ids:
+    # Length intervention (lf4 - lf1) and order-battery intervention
+    # (order seed 1 - seed 0), same seed, K, arm, items.
+    for cond_a, contrast in (("lf4", "length_lf4_minus_lf1"),
+                             ("order_s1", "order_seed1_minus_seed0")):
+        for (seed, k, cond), arms in sorted(groups.items()):
+            if cond != "lf1":
                 continue
-            rec = {"contrast": "length_lf4_minus_lf1", "seed": int(seed), "k": k,
-                   "condition_a": "lf4", "condition_b": "lf1", "arm": arm}
-            rec.update(compare(a, b, ids, rng, args.n_boot))
-            out.append(rec)
+            treated = groups.get((seed, k, cond_a), {})
+            for arm in sorted(set(arms) & set(treated)):
+                a, b = treated[arm], arms[arm]
+                ids = sorted(set(a) & set(b))
+                if not ids:
+                    continue
+                rec = {"contrast": contrast, "seed": int(seed), "k": k,
+                       "condition_a": cond_a, "condition_b": "lf1", "arm": arm}
+                rec.update(compare(a, b, ids, rng, args.n_boot))
+                out.append(rec)
     payload = {
         "schema": "krino.rq2_battery_pairs/1",
         "study_status": EXPLORATORY,

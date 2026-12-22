@@ -145,6 +145,16 @@ def main():
         for arm in ARMS:
             specs.append((f"length_k64_lf4_s{seed}/{arm}", "length_k64_lf4", seed,
                           f"length_k64_lf4_s{seed}/{arm}/k64", 64))
+    for seed in (44, 45):
+        for arm in ARMS:
+            specs.append((f"order_s1_k256_s{seed}/{arm}", "order_s1_k256", seed,
+                          f"order_s1_k256_s{seed}/{arm}/k256", 256))
+            specs.append((f"length_k256_lf4_s{seed}/{arm}", "length_k256_lf4", seed,
+                          f"length_k256_lf4_s{seed}/{arm}/k256", 256))
+    for seed in (44, 45):
+        for arm in ("marker_causal", "list_score_chain"):
+            specs.append((f"order_s1_k512_s{seed}/{arm}", "order_s1_k512", seed,
+                          f"order_s1_k512_s{seed}/{arm}/k512", 512))
     for rel, set_name, seed, tag, k in specs:
         base = root / rel
         js = base / f"gate_k{k}.json"
