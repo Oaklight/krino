@@ -120,3 +120,28 @@ Doubling the budget leaves Panel-2 lora and Marker lora flat; Panel-2 joint gain
 Pooled top-1 accuracy on the alternate held-out set (900-step arms, seeds 42/43/44): Marker frozen_head 0.335/0.363/0.369, joint 0.380/0.360/0.375, lora 0.380/0.392/0.372; Panel-2 frozen_head 0.321/0.320/0.341, joint 0.341/0.356/0.369, lora 0.380/0.372/0.379. 1,800-step seed 42: Marker frozen_head 0.351, joint 0.380, lora 0.369; Panel-2 frozen_head 0.331, joint 0.359, lora 0.386. Score RPS stays around 0.164–0.169 for all adapted arms; Panel-2 frozen_head 0.188–0.241. Paired contrasts on the alternate set: Panel-2 1,800-step lora − frozen_head +6.5 pp [+3.5, +9.5], Panel-2 1,800-step joint − frozen_head +3.8 pp [+1.9, +5.7], Marker 1,800-step joint − frozen_head +4.5 pp [+1.9, +7.3]. 1,800-step vs 900-step same-arm differences are small and none excludes 0 (Panel-2 lora +0.6 pp [−1.7, +2.8]; Marker joint 0.0 pp [−2.9, +2.7]; Panel-2 joint +1.9 pp [−0.6, +4.4]).
 
 Direction holds on the second held-out set: adaptation beats the frozen head in both readouts, Panel-2 lora is the strongest arm, and doubling the budget gives no resolved gain. Still exploratory and uncalibrated.
+
+## 1,800-step seeds 43 and 44 and the 36-checkpoint alternate eval (2026-12-22, provisional/exploratory)
+
+Twelve more 1,800-step runs (seeds 43 and 44 × 6 arms, same code `981ccdd`, same plans and options) ran 01:06–02:07 UTC on GPUs 4–7. All 12 exited `rc=0`, each with 1,800 train steps, a loading checkpoint (adapter for LoRA), 3,000 plan_indep predictions matching the summary sha256 and identical ids. Combined 3-seed 1,800-step evidence: `results/rq3_learning_ext1800_s42_s43_s44_summary.json` (sha256 `3819b1c68f8b4b27a6b89b88f8d53b3500eb4af415d024962d1ebfcccfcc9111`), `results/rq3_learning_ext1800_evidence_index.json` (sha256 `1398a1209fcff47eba1103c85d9989f0119f980170b90bc59a729709d3d56310`).
+
+Gate note: at 1,800 steps the `panel2_frozen_head` arm's train loss rises over the run for seeds 43 and 44 (1.626 → 1.705; 1.646 → 1.718; seed 44 at 900 steps also rose). Its linear probe on frozen states is not converging at lr 1e-3, so the loss-drop check fails for those two seeds; all other arms drop and no arm has NaN.
+
+Pooled top-1 accuracy, seeds 42/43/44 mean ± sd, 900 → 1,800 steps (plan_indep, 3,000 items):
+
+| readout | strategy | 900-step acc | 1,800-step acc | 900-step score RPS | 1,800-step score RPS | 1,800-step choice ECE |
+|---|---|---:|---:|---:|---:|---:|
+| Marker | frozen_head | 0.321 ± 0.004 | 0.325 ± 0.004 | 0.1751 | 0.1775 | 0.144 |
+| Marker | joint | 0.370 ± 0.008 | 0.382 ± 0.003 | 0.1679 | 0.1694 | 0.110 |
+| Marker | lora | 0.356 ± 0.002 | 0.373 ± 0.011 | 0.1691 | 0.1674 | 0.074 |
+| Panel-2 | frozen_head | 0.319 ± 0.010 | 0.320 ± 0.007 | 0.2124 | 0.2089 | 0.271 |
+| Panel-2 | joint | 0.346 ± 0.010 | 0.366 ± 0.006 | 0.1771 | 0.1740 | 0.041 |
+| Panel-2 | lora | 0.375 ± 0.004 | 0.381 ± 0.008 | 0.1722 | 0.1714 | 0.044 |
+
+Same-seed 900 → 1,800 paired accuracy changes are small (per arm range −0.7 to +2.8 pp; Panel-2 lora +0.3/+1.0/+0.5 pp) and none of the alternate-set 1,800-vs-900 same-arm CIs excludes 0 except one negative (Marker frozen_head seed 44 −3.3 pp [−5.5, −1.1]). Doubling the budget does not improve the best arms; it costs choice calibration on Marker (mean choice ECE: joint 0.031 at 900 → 0.110 at 1,800; lora 0.061 → 0.074).
+
+**Alternate held-out set, all 36 checkpoints** (18 × 900-step, 18 × 1,800-step): `plan_gold_only_all` val, 1,500 items. All 36 eval-only jobs exited `rc=0`; 1,500 predictions each, ids identical, prediction sha256 matches summary. `results/rq3_alt_heldout_summary_36ckpt.json` (sha256 `f06cb30674b4a6072a34bc70fbb9e29b78f3ad75d5fa6c5edb316d0ed24ab5c8`), evidence index `results/rq3_alt_heldout_evidence_index_36ckpt.json` (sha256 `cb45d8d42ed85f787a2283b8ec4d4cd69c0683d6c206fa4d2e04b830ab58ecaa`). The 24-checkpoint files from the earlier pass are kept as the subset.
+
+1,800-step alternate-set pooled top-1 accuracy (seeds 42/43/44): Marker frozen_head 0.351/0.363/0.337, joint 0.380/0.375/0.372, lora 0.369/0.362/0.380; Panel-2 frozen_head 0.331/0.337/0.337, joint 0.359/0.368/0.369, lora 0.386/0.378/0.377. The alternate set repeats the plan_indep direction: Panel-2 lora and Marker adapted arms beat the frozen heads; 1,800 steps do not separate from 900 steps for the best arms.
+
+Exploratory and uncalibrated; no calibration gate was awaited or claimed.
