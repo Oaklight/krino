@@ -120,7 +120,7 @@ def _clean_case(score_n: int = pc.PREREG_MIN_SCORE_SCALE_ITEMS):
     tr_b = _bundle("train", tr, _sha("clean-train-source"))
     ev_b = _bundle("eval", ev, _sha("clean-eval-source"))
     forbidden = {"train": tr_b, "eval": ev_b}
-    report = gate.audit_calibration_split(cal_b, forbidden)
+    report = gate.audit_calibration_split(cal_b, forbidden, model_selection_absent_attested=True)
     assert report["passed"] is True, report["reasons"]
     return {
         "cal_bundle": cal_b,
@@ -211,7 +211,7 @@ def test_r9_normalized_duplicate_option_texts_excluded_everywhere():
     cal_b = _bundle(
         "cal", cal_items, sha, {"leakage_gate": "PASS", "plan_sha256": sha}
     )
-    rep = gate.audit_calibration_split(cal_b, case["forbidden"])
+    rep = gate.audit_calibration_split(cal_b, case["forbidden"], model_selection_absent_attested=True)
     assert rep["passed"] is True, rep["reasons"]
     assert rep["calibration"]["duplicate_option_text_ids"] == ["cal-dupn"]
     assert "cal-dupn" not in rep["calibration"]["eligible_ids"]
@@ -231,7 +231,7 @@ def test_r9_normalized_duplicate_option_texts_excluded_everywhere():
         source={"sha256": _sha("eval-dup-normalized")},
     )
     ev_forbidden = {"train": case["train_bundle"], "eval": ev_b}
-    ev_rep = gate.audit_calibration_split(case["cal_bundle"], ev_forbidden)
+    ev_rep = gate.audit_calibration_split(case["cal_bundle"], ev_forbidden, model_selection_absent_attested=True)
     assert ev_rep["passed"] is True, ev_rep["reasons"]
     art = pc.fit_calibrators(
         case["cal_preds"], case["cal_bundle"], gate_report=ev_rep,
@@ -274,7 +274,7 @@ def test_r10_near_dup_threshold_pinned_to_contract_08():
     for threshold in (1.0, 0.9, 0.79, 1.01):
         rep = gate.audit_calibration_split(
             cal_b, forbidden, near_dup_threshold=threshold
-        )
+        , model_selection_absent_attested=True)
         assert rep["passed"] is False
         assert any("near_dup_threshold" in r for r in rep["reasons"])
         assert rep["policy"]["near_dup_threshold_effective"] == 0.8
@@ -285,7 +285,7 @@ def test_r10_near_dup_threshold_pinned_to_contract_08():
     assert clean["report"]["policy"]["near_dup_threshold_effective"] == 0.8
     gate.assert_gate_passed(
         clean["report"], cal_bundle=clean["cal_bundle"], forbidden=clean["forbidden"]
-    )
+    , model_selection_absent_attested=True)
     # A rehashed PASS report changing the pinned threshold fails consistency.
     forged = copy.deepcopy(clean["report"])
     forged["policy"]["near_dup_threshold"] = 1.0
@@ -293,7 +293,7 @@ def test_r10_near_dup_threshold_pinned_to_contract_08():
     with pytest.raises(gate.CalibrationGateError):
         gate.assert_gate_passed(
             forged, cal_bundle=clean["cal_bundle"], forbidden=clean["forbidden"]
-        )
+        , model_selection_absent_attested=True)
 
 
 _TEST_PROVENANCE_KEY = (
@@ -370,13 +370,13 @@ def test_r7_prereg_task_coverage_and_model_selection_declaration(tmp_path):
     for bad in (0, -1, False, True):
         refused = gate.audit_calibration_split(
             case["cal_bundle"], case["forbidden"], min_items_per_task=bad
-        )
+        , model_selection_absent_attested=True)
         assert refused["passed"] is False
         assert any("min_items_per_task must be an int >= 1" in r for r in refused["reasons"])
     # Raising the floor is allowed but any forged policy lowering is rejected.
     raised = gate.audit_calibration_split(
         case["cal_bundle"], case["forbidden"], min_items_per_task=2
-    )
+    , model_selection_absent_attested=True)
     assert raised["passed"] is True
     forged = copy.deepcopy(raised)
     forged["policy"]["min_items_per_task"] = 0
@@ -384,7 +384,7 @@ def test_r7_prereg_task_coverage_and_model_selection_declaration(tmp_path):
     with pytest.raises(gate.CalibrationGateError):
         gate.assert_gate_passed(
             forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
-        )
+        , model_selection_absent_attested=True)
     # Prereg eval coverage: eval must carry all three tasks (after duplicate
     # option exclusion), not just noul+choice.
     ev_items = [
@@ -396,7 +396,7 @@ def test_r7_prereg_task_coverage_and_model_selection_declaration(tmp_path):
         source={"sha256": _sha("eval-no-score-prereg-coverage")},
     )
     forbidden = {"train": case["train_bundle"], "eval": ev_b}
-    no_score = gate.audit_calibration_split(case["cal_bundle"], forbidden)
+    no_score = gate.audit_calibration_split(case["cal_bundle"], forbidden, model_selection_absent_attested=True)
     assert no_score["passed"] is False
     assert any("eval split has 0 eligible score item(s)" in r for r in no_score["reasons"])
     # CLI refuses without explicit model-selection declaration/attestation.
@@ -426,3 +426,87 @@ def test_r7_prereg_task_coverage_and_model_selection_declaration(tmp_path):
         ]
     )
     assert rc2 == 2 and not art_out.exists() and not ev_out.exists()
+
+
+def test_r7_direct_api_requires_model_selection_declaration():
+    case = _clean_case(score_n=4)
+    forbidden = case["forbidden"]
+    # Direct Python API without a model_selection role and without explicit
+    # attestation must refuse, unlike the old CLI-only guard.
+    missing = gate.audit_calibration_split(case["cal_bundle"], forbidden)
+    assert missing["passed"] is False
+    assert any("model_selection" in r for r in missing["reasons"])
+    false_attest = gate.audit_calibration_split(
+        case["cal_bundle"], forbidden, model_selection_absent_attested=False
+    )
+    assert false_attest["passed"] is False
+    bad_type = gate.audit_calibration_split(
+        case["cal_bundle"], forbidden, model_selection_absent_attested="yes"
+    )
+    assert bad_type["passed"] is False
+    assert any("model_selection_absent_attested must be a bool" in r for r in bad_type["reasons"])
+    # Explicit bool attestation allows the clean split and records declaration.
+    attested = gate.audit_calibration_split(
+        case["cal_bundle"], forbidden, model_selection_absent_attested=True
+    )
+    assert attested["passed"] is True
+    assert attested["policy"]["model_selection_declaration"] == "operator_attested_absent"
+    assert attested["policy"]["model_selection_required_declaration"] is True
+    # assert_gate_passed itself requires the explicit attestation as well.
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            attested, cal_bundle=case["cal_bundle"], forbidden=forbidden
+        )
+    gate.assert_gate_passed(
+        attested,
+        cal_bundle=case["cal_bundle"],
+        forbidden=forbidden,
+        model_selection_absent_attested=True,
+    )
+    # Forged report policy declaring an un-attested absence is rejected.
+    forged = copy.deepcopy(attested)
+    forged["policy"]["model_selection_declaration"] = "not_declared"
+    forged = _rehash_report(forged)
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            forged,
+            cal_bundle=case["cal_bundle"],
+            forbidden=forbidden,
+            model_selection_absent_attested=True,
+        )
+    # Supplying an audited model_selection role records audited_role without
+    # requiring the absent-attestation flag.
+    ms = _bundle(
+        "ms",
+        [
+            _item(
+                "ms-c1",
+                "choice",
+                "model_selection",
+                texts=["ms opt a", "ms opt b", "ms opt c"],
+                state="model selection unique state different words",
+            ),
+            _item(
+                "ms-n1",
+                "noul",
+                "model_selection",
+                texts=["no", "yes"],
+                state="model selection unique noul state words",
+            ),
+            _item(
+                "ms-s1",
+                "score",
+                "model_selection",
+                texts=_rubric(),
+                state="model selection unique score state words",
+            ),
+        ],
+        _sha("model-selection-source"),
+    )
+    forbidden_ms = {**forbidden, "model_selection": ms}
+    with_ms = gate.audit_calibration_split(case["cal_bundle"], forbidden_ms)
+    assert with_ms["passed"] is True, with_ms["reasons"]
+    assert with_ms["policy"]["model_selection_declaration"] == "audited_role"
+    gate.assert_gate_passed(
+        with_ms, cal_bundle=case["cal_bundle"], forbidden=forbidden_ms
+    )
