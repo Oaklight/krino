@@ -1,0 +1,116 @@
+{
+ "schema": "krino.v3.wave2_source_provenance/v1",
+ "status": "unverified_no_promotion",
+ "note": "Evidence gathered for wave2 source provenance. It records what is known and the exact gaps. It does not clear generator output terms or package-level redistribution rights.",
+ "accepted": false,
+ "batch": "integrated_v3wave2_r1",
+ "gateway_models_sha256": "4c79873c75033a2a1d5a3c0c98304ef1340577ee08574e4fab6b831cfa0881bd",
+ "gateway_endpoint": "https://rosetta.service.oaklight.top/v1/models",
+ "gateway_models_evidence_limits": "Identity/availability only. No licence, price, free flag, provider ownership, or output terms is asserted by this endpoint.",
+ "generators": {
+  "ergo": {
+   "gateway_owned_by": "alcf-minerva",
+   "availability": "active_in_wave2",
+   "licence_evidence": "gateway listing only; no provider output terms fetched or inferred",
+   "quality_evidence": "research/71-generator-bakeoff.md"
+  },
+  "inkling-2-small": {
+   "gateway_owned_by": "alcf-minerva",
+   "availability": "active_in_wave2",
+   "licence_evidence": "gateway listing only; no provider output terms fetched or inferred",
+   "quality_evidence": "research/71-generator-bakeoff.md"
+  },
+  "muse-spark-open": {
+   "gateway_owned_by": "alcf-tara",
+   "availability": "active_in_wave2",
+   "licence_evidence": "gateway listing only; no provider output terms fetched or inferred",
+   "quality_evidence": "research/71-generator-bakeoff.md"
+  },
+  "nemochonk-flash": {
+   "gateway_owned_by": "alcf-minerva",
+   "availability": "active_in_wave2",
+   "licence_evidence": "gateway listing only; no provider output terms fetched or inferred",
+   "quality_evidence": "research/71-generator-bakeoff.md"
+  },
+  "nemochonk-nano": {
+   "gateway_owned_by": "alcf-minerva",
+   "availability": "active_in_wave2",
+   "licence_evidence": "gateway listing only; no provider output terms fetched or inferred",
+   "quality_evidence": "research/71-generator-bakeoff.md"
+  }
+ },
+ "generators_disabled": {
+  "inkling": {
+   "gateway_owned_by": "alcf-tara",
+   "status": "unavailable HTTP 521; not used",
+   "licence_evidence": "none"
+  }
+ },
+ "sources": {
+  "pkg": {
+   "description": "Local Arch package metadata from pacman -Sl core extra / pacman -Si",
+   "rows_wave2_selected": 137,
+   "rows_wave2_train": 835,
+   "evidence": [
+    {
+     "url": "https://archlinux.org/packages/core/x86_64/pacman/",
+     "sha256": "02fd327ba8d4390caa0b3be0abdce7936c1b7dbad1f42eb654d7362e83c02b0b",
+     "supports": "the page lists per-package licence tags (example pacman: GPL-2.0-or-later); each wave2 pkg row carries that package licence string in its state."
+    },
+    {
+     "url": "https://terms.archlinux.org/",
+     "sha256": "b6b8bfc4058d6898d8f256c29d50a1833a1ddfd79b6e94469b1d7b7031a34900",
+     "supports": "Arch legal docs index; no collection-level licence for the repository metadata itself was found on the fetched pages."
+    }
+   ],
+   "verdict": "unresolved",
+   "reason": "Per-package tags are recorded, but there is no verified licence for Arch's repository metadata as a collection, and each package licence governs the package, not the metadata excerpt. Redistribution of a corpus of such excerpts is not cleared."
+  },
+  "zone": {
+   "description": "IANA tz database records rendered by data/generator_bakeoff/sources.py",
+   "rows_wave2_selected": 56,
+   "rows_wave2_train": 110,
+   "evidence": [
+    {
+     "url": "https://data.iana.org/time-zones/tzdb/LICENSE",
+     "sha256": "0613408568889f5739e5ae252b722a2659c02002839ad970a63dc5e9174b27cf",
+     "quote": "Unless specified below, all files in the tz code and data (including this LICENSE file) are in the public domain.",
+     "supports": "tz code and data are public domain, including computed zone offsets."
+    }
+   ],
+   "verdict": "permissive_public_domain",
+   "reason": "The tz database is public domain. Attribution is not required; the evidence is still recorded."
+  },
+  "unicode": {
+   "description": "Unicode character names, general categories and numeric/mirrored fields rendered by data/generator_bakeoff/sources.py",
+   "rows_wave2_selected": 452,
+   "rows_wave2_train": 730,
+   "evidence": [
+    {
+     "url": "https://www.unicode.org/license.txt",
+     "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+     "quote": "Permission is hereby granted, free of charge ... to deal in the Data Files or Software without restriction, including ... use, copy, modify, merge, publish, distribute, and/or sell ... provided that either (a) this copyright and permission notice appear with all copies ... or (b) ... appear in associated Documentation.",
+     "supports": "Unicode data files are usable and redistributable under the Unicode licence with the notice."
+    }
+   ],
+   "verdict": "permissive_with_notice",
+   "reason": "Any release of the rows must carry the Unicode copyright and permission notice; the obligation is recorded."
+  }
+ },
+ "row_counts": {
+  "wave2_final_rows": 645,
+  "integrated_train": 1675,
+  "integrated_dev": 68
+ },
+ "promotion": "none; accepted remains false until the owner decides generator terms and the pkg metadata question",
+ "throughput": {
+  "prompts": 2400,
+  "requests": 5200,
+  "elapsed_s": 859.3,
+  "overall_requests_per_s": 6.051,
+  "errors": 27,
+  "error_rate": 0.0052,
+  "prompt_failures": 0,
+  "breaker_trips": 0
+ }
+}
