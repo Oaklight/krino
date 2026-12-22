@@ -88,3 +88,24 @@ def test_bf16_tie_tolerance():
         l_bf16=head(states.bfloat16(), valid)
         assert torch.allclose(l_fp32, l_bf16.float(), atol=1e-2)
 
+
+def test_cand_tree_candidate_local_positions_on_permutation():
+    """Candidate-local positions reset per candidate and are invariant to order."""
+    from model.evaluation.position_bias import attention_spec
+    # head + 3 candidates with variable lengths + judge + slots
+    roles=["context","cand","cand","cand","context","slot","slot","slot"]
+    lens=[9,4,7,5,3,1,1,1]
+    sees,start=attention_spec(roles,lens,"cand_tree")
+    # All candidates share head_len, independent of their order/length
+    assert start[1]==start[2]==start[3]==9
+    for i in [1,2,3]:
+        assert sees[i]==[0,i]
+    # Permute candidate lengths (same multiset): starts must remain head_len
+    lens_p=[9,7,5,4,3,1,1,1]
+    sees_p,start_p=attention_spec(roles,lens_p,"cand_tree")
+    assert start_p[1]==start_p[2]==start_p[3]==9
+    # Judge starts after the *longest* candidate, a multiset property, not order
+    assert start_p[4]==start[4]==9+7
+    # Slots see head + all candidates + judge + self
+    for i in [5,6,7]:
+        assert sees[i]==[0,1,2,3,4,i]
