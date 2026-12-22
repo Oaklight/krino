@@ -54,6 +54,7 @@ from typing import Any, Callable
 
 from model.evaluation import lmhead_readout as lh
 from model.evaluation import position_bias as pb
+from model.evaluation import position_bias_data as pbd
 
 DEFAULT_KS = (2, 8, 32, 64, 128, 255, 256, 512)
 ARMS = (
@@ -87,7 +88,7 @@ _CODE_FILES = (
 )
 #: Args that name host-local paths; their content is hashed instead.
 _PATH_ARGS = ("output", "per_item_output", "adapter", "items_file", "manifest",
-              "exploratory_rows", "dev_path")
+              "exploratory_rows", "pool_file", "dev_path")
 
 
 def file_sha256(path: str | Path) -> str:
@@ -538,6 +539,9 @@ def main() -> int:
     p.add_argument("--smoke", action="store_true", help="allow a non-PASS manifest; tags the result smoke-only")
     p.add_argument("--exploratory-rows",
                    help="flat rows JSONL with no manifest gate; exploratory only (never held-out)")
+    p.add_argument("--pool-file",
+                   help="optional flat rows JSONL used only as the distractor pool "
+                        "(e.g. training-only rows); hashed into the data metadata")
     p.add_argument("--adapter", help="LoRA adapter directory merged into the backbone before gating")
     p.add_argument("--per-item-output",
                    help="write deterministic per-(item, order) top1/gold/order rows with config hashes")
@@ -585,8 +589,6 @@ def main() -> int:
             result["adapter_sha256"] = adapter_sha
     data_meta: dict[str, Any] | None = None
     if args.items_file:
-        from model.evaluation import position_bias_data as pbd
-
         loaded = pbd.load_rows(args.items_file, args.manifest, smoke=args.smoke)
         parts = pbd.split_rows(loaded["rows"])
         base_items = [
@@ -594,11 +596,16 @@ def main() -> int:
              "gold": int(r["gold"]), "group": {"tier": "clean"}}
             for r in parts["test"]
         ]
-        pool = pbd.option_pool(loaded["rows"])  # distractors only; never a gold in a test item
+        pool = pbd.option_pool(loaded["rows"])  # default: same-row pool
         data_meta = {"kind": "items_file", "rows_sha256": loaded["rows_sha256"],
                      "manifest_sha256": file_sha256(args.manifest) if args.manifest else None,
                      "smoke": loaded["smoke"], "n_test": len(parts["test"]), "n_pool": len(pool),
                      "exploratory": False}
+        if args.pool_file:
+            pool_loaded = load_exploratory_rows(args.pool_file)
+            pool = pbd.option_pool(pool_loaded["rows"])
+            data_meta.update({"pool_rows_sha256": pool_loaded["rows_sha256"],
+                              "n_pool": len(pool), "pool_source": "external_train_rows"})
         result["data"] = data_meta
     elif args.exploratory_rows:
         loaded = load_exploratory_rows(args.exploratory_rows)
@@ -614,6 +621,11 @@ def main() -> int:
         data_meta = {"kind": "exploratory_rows", "rows_sha256": loaded["rows_sha256"],
                      "manifest_sha256": None, "smoke": True, "n_items": len(base_items),
                      "n_pool": len(pool), "exploratory": True}
+        if args.pool_file:
+            pool_loaded = load_exploratory_rows(args.pool_file)
+            pool = pbd.option_pool(pool_loaded["rows"])
+            data_meta.update({"pool_rows_sha256": pool_loaded["rows_sha256"],
+                              "n_pool": len(pool), "pool_source": "external_train_rows"})
         result["data"] = data_meta
         result["exploratory"] = True
     else:
