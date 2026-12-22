@@ -1,13 +1,13 @@
 # 328: RQ2 high-K (K=512), repeat seeds (44/45), and candidate-order robustness
 
-Status: **EXPLORATORY**, not formal evidence. `已完成` for the requested
-continuation: high-K marker/chain, full-100 tree K=512 (seeds 42-45), repeat
-training, K=64/128/256/512 repeat cells, and the matched K=64 length
-intervention (long_factor 4 vs 1, all four arms, seeds 44/45, 16/16 rc=0) are
-complete; per-item summaries are `已验证`. Panel-2 K=512 is a verified
-capacity refusal (304 single-token codes), not a measurement. All completed
-gated cells (44 `status=ok`) FAIL the hard position-bias gate. No calibration
-gate was required for this study, and no leakage gate was waived. V2 remains
+Status: **EXPLORATORY**, not formal evidence. Previous continuation `已完成`:
+high-K marker/chain, full-100 tree K=512 (seeds 42-45), repeat training,
+K=64/128/256/512 repeat cells, and the K=64 length intervention. New matched
+order-battery (probe seed 1) and K=256 length (long_factor 4) comparisons are
+`进行中` on GPUs 0-3 (20 jobs, started 04:06:51 UTC). Panel-2 K=512 is a
+verified capacity refusal (304 single-token codes), not a measurement. All 44
+completed `status=ok` cells FAIL the hard position-bias gate (`G1_flip` 44/44).
+No calibration gate was required; no leakage gate was waived. V2 remains
 `FAIL`.
 
 ## 1. What was run and why
@@ -337,3 +337,45 @@ Logs: `runs/repeat_s44|s45/<arm>_k64/probe.log` and
 `runs/length_k64_lf4_s44|s45/<arm>/probe.log`. `runs.tsv` now has 58 rows
 (0 running); manifest/cells/paired_battery updated. These are EXPLORATORY; GPUs
 4-7 were not touched.
+
+## 11. 44/44 gate diagnosis and round-2 matched order/length launch (04:06 UTC)
+
+### 11.1 Matched per-item diagnosis of the 44 complete cells
+
+All 44 `status=ok` cells fail `G1_flip`. Failure frequencies over 44:
+`G1_flip` 44, `G2_primacy` 32, `G4_logit_bias` 31, `S1_js`/`S2_spearman`/
+`S3_top5` 32 each, `G5_family` 28, `G2b_gold_bins` 24, `G3_slot_tv` 23,
+`S4_ece_gap` 14, `G8_debias` 4. Tree fails ONLY `G1_flip` in 10/12 cells
+(`G1+G2_primacy` in 2/12); Marker fails `G1+G2+G4+S1-S3` in 12/12; Chain fails
+`G1+G2+S1-S3` in 12/12 and `G2b/G4/G5` in 11/12; Panel-2 fails `G1` plus most
+hard/soft gates in all 8 cells. Matched per-item battery deltas (seeds 42-45,
+items matched): Tree flip is 0.35-0.58 lower than Marker/Chain at every K; at
+K<=256 Marker accuracy is 4-7 pp higher than Tree, while at K=512 Tree is
+1.2 pp higher than Marker; Chain is below Marker at every K. The common
+failure is order-induced top-1 flip (near ties; K512 Tree median margin 0.125),
+with Marker/Chain adding negative primacy and logit/slot prior; Panel-2 is a
+slot-code collapse. This motivates order-battery and candidate-length probes
+at matched K/seeds rather than another identical baseline.
+
+### 11.2 Round-2 matched comparisons launched (20 jobs, GPUs 0-3)
+
+- **Order sensitivity**: probe battery seed 0 -> 1 (new balanced/random order
+  draws; canonical/reverse/rotations unchanged), same adapters/checkpoints,
+  rows, items and K. K=256 all four arms seeds 44/45 (8 cells) and K=512
+  supported arms Marker/Chain seeds 44/45 (4 cells; Panel-2 remains capacity-
+  refused at 512; Tree K512 seed-1 is not included for runtime).
+- **Length at high supported K**: `--long-factor 4` at K=256 for all four arms
+  seeds 44/45 (8 cells), matched to the existing K=256 lf1 cells. Panel-2 is
+  feasible at K=256; Tree K256 lf4 is supported.
+- All use `--smoke`, manifest `UNVERIFIED`, code `cb2267a`, 100 items,
+  24-order battery, per-item output; no data/calibration edits. Runner is
+  per-GPU sequential (PID 2814702) with four active jobs verified:
+  - PID 2814708 GPU0 `order_s1_k256_s44_list_score_cand_tree` (probe seed 1)
+  - PID 2814709 GPU1 `length_k256_lf4_s44_list_score_cand_tree` (lf4, budget 90)
+  - PID 2814710 GPU2 `order_s1_k256_s45_list_score_cand_tree` (probe seed 1)
+  - PID 2814711 GPU3 `length_k256_lf4_s45_list_score_cand_tree` (lf4, budget 90)
+  Logs under `runs/order_s1_k256_s{44,45}/list_score_cand_tree/probe.log` and
+  `runs/length_k256_lf4_s{44,45}/list_score_cand_tree/probe.log`; all four
+  created meta records at 04:07 UTC. Sixteen light jobs (K512 order Marker/
+  Chain x2 seeds; K256 order and length Marker/Chain/Panel-2 x2 seeds) queue
+  behind the Tree jobs on the four GPUs. GPUs 4-7 untouched.

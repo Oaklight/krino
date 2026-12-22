@@ -10,7 +10,7 @@ import os
 import subprocess
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from collections import defaultdict
 from pathlib import Path
 
 LOCK = threading.Lock()
@@ -36,7 +36,7 @@ def run(job, opts):
     env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu), HF_HUB_OFFLINE="1")
     env.pop("PYTHONPATH", None)
     cmd = [opts.python, "-u", "-m", module, *job["args"]]
-    with SEMS[gpu]:
+    if True:
         start = time.time()
         with open(log, "w") as fh:
             p = subprocess.Popen(cmd, cwd=opts.code_root, env=env, stdout=fh, stderr=subprocess.STDOUT)
@@ -70,13 +70,23 @@ def main():
     jobs = json.loads(Path(opts.jobs).read_text())
     if opts.only:
         jobs = [j for j in jobs if opts.only in j["name"]]
-    gpus = sorted({int(j["gpu"]) for j in jobs})
-    for g in gpus:
-        SEMS[g] = threading.Semaphore(opts.per_gpu)
+    by_gpu = defaultdict(list)
+    for j in jobs:
+        by_gpu[int(j["gpu"])].append(j)
+    gpus = sorted(by_gpu)
     Path(opts.study_ledger).parent.mkdir(parents=True, exist_ok=True)
-    print(f"launching {len(jobs)} jobs gpus={gpus} per_gpu={opts.per_gpu}", flush=True)
-    with ThreadPoolExecutor(max_workers=opts.max_workers) as ex:
-        rcs = list(ex.map(lambda j: run(j, opts), jobs))
+    print(f"launching {len(jobs)} jobs gpus={gpus} mode=per_gpu_queues", flush=True)
+    rcs = []
+
+    def gpu_worker(g, queue):
+        for j in queue:
+            rcs.append(run(j, opts))
+
+    threads = [threading.Thread(target=gpu_worker, args=(g, by_gpu[g]), daemon=False) for g in gpus]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     print(f"ALL DONE n={len(rcs)} failures={sum(r != 0 for r in rcs)}", flush=True)
 
 
