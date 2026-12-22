@@ -679,38 +679,58 @@
   },
   {
    "id": "rq2_r5_shared_rubric_redesign",
-   "rq": "RQ1/RQ2 supporting: R5 shared-rubric calibration/eval candidate (v1)",
+   "rq": "RQ1/RQ2 supporting: R5 shared-rubric calibration/eval candidate (v1 → v3)",
    "hypothesis": "A group-level calibration/eval reassignment within the four dev domains using only domain-shared score rubrics can meet the R5 >=200 per-scale floor and eval coverage while preserving leakage isolation.",
    "runs": [
-    "peer uncommitted R5 shared-rubric v1 candidate workspace (read-only audit; no peer commit)",
+    "peer commits 03403d4/27f47ca/a517558 (v1/v2/v3 builders and materialized manifests)",
     "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json",
-    "peer commits 03403d4 (v2 assignment co-location) and 27f47ca (v3 option-filter builder) on review branch"
+    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json"
    ],
    "raw_predictions": [
-    "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json (host-copy plan/manifest hashes: cal 6b92712b..., eval 9a078606..., role assignment 945b01a8...)"
+    "results/calibration/r5_shared_rubric_v3/manifests/calibration_manifest.json",
+    "results/calibration/r5_shared_rubric_v3/manifests/eval_manifest.json",
+    "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json",
+    "results/calibration/r5_noul_choice_v3/reports/noul_choice_feasibility_summary.json",
+    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json"
    ],
    "configs": [
+    "research/351-r5-v3-independent-binding.md",
     "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md",
+    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+    "tests/test_r5_v3_independent_audit.py",
     "tests/test_r5_redesign_independent_audit.py"
    ],
    "stats": [
-    "R5 v1 structure: old cal+eval union 27,540 rows -> new 25,951; 1,589 dropped rows all score; 0 retained-content changes; group allocation matches per-family SHA-256 rank ceil/floor; train/model_selection plans/manifests byte-identical; cal 12,970 / eval 12,981 rows",
-    "R5 scale counts: 4 shared score rubrics in calibration (297/300/290/300) and eval (297/300/290/294), all >=200 and all eval scales present in calibration; manifests leakage_gate UNVERIFIED / not_run / no report; no fit/apply",
-    "Independent leakage verdict FAIL: 240 token-5-gram near-duplicate pairs >=0.80 (max 0.929; game_strategy groups 0182|0198 150, 0192|0191 90); 47 non-role choice option overlaps (education 25, navigation 10, multi-agent 6, game 6); all 4 domain families in both roles; groups/ids/state_key/normalized-state overlaps 0",
-    "v2 implication: excluding shared-option choice rows leaves 175/240 near-dup pairs incl. 135 pure noul/score pairs; near-dup group pairs must be merged/co-located or one group dropped before gate PASS",
-    "R5 bounded fix update: v2 co-locates near-dup groups 0182/0198 and 0192/0191 into calibration (groups 398/394, expected near-dup 0) but 47 choice option overlaps remain; v3 frozen with same co-location + shared-option choice filter and score scales ~290-300 all >=200, status FROZEN_PENDING_GATE/未验证; no gate PASS, no fit/apply"
+    "R5 v1 FAILED and preserved: 47 non-role option overlaps + 240 token-5 near-duplicates >=0.80 (max 0.929), all four domain families in both roles; v2/v3 co-locate near-dup components and filter 3,288 option-conflict choice + 1,589 non-shared score rows",
+    "R5 v3 exact-plan audit PASS for binding: 792 groups, cal 400 / eval 392; cal 11,434 rows (2,279/7,956/1,199 choice/noul/score), eval 11,229 (2,232/7,828/1,169); 0 cross-role groups/ids/state_key/state_sha; 0 non-role option overlap; independent token-5 0 pairs (max 0.7302), full-gate fallback max 0.7801; all forbidden/cross-role pass; train/model_selection byte-identical",
+    "Score scales all >=200: cal 300/300/299/300, eval 294/300/281/294; eval scales present in calibration; score rubric text overlap (20) is intentional/exempt; no pooling/threshold lowering; duplicate option ids 0, masked answerable false 0",
+    "Gate report eb1dc8fa... REFUSED solely because calibration manifest leakage_gate=UNVERIFIED; independent audit e3a9f681... binds exact plan/manifest hashes and report digest; manifests unchanged; owner may bind audit, set PASS, rerun gate; Noul/Choice-only probe is leakage clean but contract REFUSED (score required); no fit/apply/calibrated metric"
    ],
    "threats": [
-    "candidate is uncommitted peer workspace; no gate PASS, no independent report bound, no calibration artifact or fit/apply; R5 scale issue fixed on paper only",
-    "new split loses whole-domain family-heldout (all 4 families in both cal/eval); gate refuses on near-duplicate and option-overlap failures; old verified four-role PASS applies only to old plan hashes and is preserved",
-    "do not pool distinct rubric ids or lower the 200-item floor to work around the original mismatch; any repair needs a new independent leakage audit and renewed gate",
-    "R5 v3 builder/plan outputs are not independently verified at this head; score rubric semantic identity is allowed but non-role option and near-dup state overlap must both be 0 before PASS; Noul/Choice may have independent plan-level admission but no calibrated claim",
-    "R5 v3 builder FROZEN_PENDING_GATE at 27f47ca; no v3 plans/gate PASS; R5 remains blocked; do not infer PASS from v2 near-dup co-location or score scale counts"
+    "R5 v3 independent PASS is a leakage/provenance verdict for exact plan hashes, not a calibration gate PASS; gate rerun required after owner binding; formal calibration remains 阻塞 until rerun PASS plus operator key",
+    "new split is group-disjoint but not whole-domain family-heldout: all 4 families appear in both cal/eval; near-dup components were co-located, not removed by split alone; any later row/plan change invalidates the bound audit",
+    "Noul/Choice-only plans are leakage clean but fail required all-task contract and zero score coverage; no separate contract PASS; failed v1 preserved for provenance; no calibration fit/apply/operator key/calibrated metric"
    ],
    "evidence_refs": [
     {
      "kind": "path",
+     "target": "experiments/r5_v3_independent_leakage_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
      "target": "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/calibration/r5_noul_choice_v3/reports/noul_choice_feasibility_summary.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/351-r5-v3-independent-binding.md"
     },
     {
      "kind": "path",
@@ -718,23 +738,7 @@
     },
     {
      "kind": "path",
-     "target": "research/344-r5-scale-counts-and-gate-to-fit-readiness.md"
-    },
-    {
-     "kind": "path",
-     "target": "experiments/r5_scale_counts_gate_to_fit_2026-12-21.json"
-    },
-    {
-     "kind": "path",
-     "target": "tests/test_r5_redesign_independent_audit.py"
-    },
-    {
-     "kind": "path",
-     "target": "results/calibration/r5_resolution_report_20261222.json"
-    },
-    {
-     "kind": "path",
-     "target": "scripts/build_r5_shared_rubric_v3.py"
+     "target": "tests/test_r5_v3_independent_audit.py"
     }
    ]
   },

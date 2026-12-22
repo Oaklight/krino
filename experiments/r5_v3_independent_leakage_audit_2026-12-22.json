@@ -1,0 +1,167 @@
+{
+ "candidate": {
+  "builder_sha256": "378d31f9f6f60dc851ccff793764045cc2f8fb8ee3556d63affff330ff927f65",
+  "commit": "a5175585fe2a92e3088e15b1710cfc1d3faefc58",
+  "manifests": {
+   "calibration": {
+    "file_sha256": "9efbbbf7d92345c90be0cecc97ebb977d2ac5526470840fb6f9152d9fc343d69",
+    "gate_status": "not_run",
+    "leakage_gate": "UNVERIFIED",
+    "plan_bytes": 80216065,
+    "plan_records": 23498,
+    "plan_rows": 11434,
+    "plan_sha256": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d",
+    "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0"
+   },
+   "eval": {
+    "file_sha256": "3a72638b25988c158e2c2430773279c55ce89fa30b72376b18a154d0d4cfec43",
+    "gate_status": "not_run",
+    "leakage_gate": "UNVERIFIED",
+    "plan_bytes": 80121500,
+    "plan_records": 23043,
+    "plan_rows": 11229,
+    "plan_sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+    "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0"
+   },
+   "model_selection": {
+    "file_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+    "gate_status": "PASS",
+    "leakage_gate": "PASS",
+    "plan_bytes": 41505523,
+    "plan_records": 17904,
+    "plan_rows": 6985,
+    "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+    "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
+   },
+   "train": {
+    "file_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+    "gate_status": "PASS",
+    "leakage_gate": "PASS",
+    "plan_bytes": 224459644,
+    "plan_records": 69495,
+    "plan_rows": 27896,
+    "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+    "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
+   }
+  },
+  "plans": {
+   "calibration": {
+    "bytes": 80216065,
+    "groups": 400,
+    "q_type_rows": {
+     "choice": 2279,
+     "noul": 7956,
+     "score": 1199
+    },
+    "records": 23498,
+    "rows": 11434,
+    "score_scales": {
+     "L5-39107120257f": 300,
+     "L5-7fa5fdbe28ff": 300,
+     "L5-876dd7c086d7": 299,
+     "L5-e7e3f188b67b": 300
+    },
+    "sha256": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d"
+   },
+   "eval": {
+    "bytes": 80121500,
+    "groups": 392,
+    "q_type_rows": {
+     "choice": 2232,
+     "noul": 7828,
+     "score": 1169
+    },
+    "records": 23043,
+    "rows": 11229,
+    "score_scales": {
+     "L5-39107120257f": 294,
+     "L5-7fa5fdbe28ff": 300,
+     "L5-876dd7c086d7": 281,
+     "L5-e7e3f188b67b": 294
+    },
+    "sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2"
+   },
+   "model_selection": {
+    "bytes": 41505523,
+    "records": 17904,
+    "rows": 6985,
+    "sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b"
+   },
+   "train": {
+    "bytes": 224459644,
+    "records": 69495,
+    "rows": 27896,
+    "sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+   }
+  },
+  "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0"
+ },
+ "date": "2026-12-22",
+ "gate_verification": {
+  "cross_role_all_pass": true,
+  "forbidden_all_pass": true,
+  "passed": false,
+  "reasons": [
+   "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
+  ],
+  "recomputed_report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+  "report_file_sha256": "6297515c78a8f24fcd437b8c89b45df0eee9795349a1df28096964ca671b4685",
+  "report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+  "sole_reason_is_manifest_unverified": true,
+  "status": "REFUSED"
+ },
+ "independent_checks": {
+  "all_score_scales_ge_200": true,
+  "calibration_duplicate_option_text_ids": 0,
+  "calibration_masked_answerable_false": 0,
+  "calibration_score_scales": {
+   "L5-39107120257f": 300,
+   "L5-7fa5fdbe28ff": 300,
+   "L5-876dd7c086d7": 299,
+   "L5-e7e3f188b67b": 300
+  },
+  "choice_noul_non_role_option_overlap": 0,
+  "cross_role_ids": 0,
+  "cross_role_state_key": 0,
+  "cross_role_state_sha256": 0,
+  "eval_scales_present_in_calibration": true,
+  "eval_score_scales": {
+   "L5-39107120257f": 294,
+   "L5-7fa5fdbe28ff": 300,
+   "L5-876dd7c086d7": 281,
+   "L5-e7e3f188b67b": 294
+  },
+  "forbidden_cross_role_all_pass": true,
+  "forbidden_roles_all_pass": true,
+  "full_gate_fallback_max_jaccard": 0.7801,
+  "group_assignment": "792 groups, 0 cross-role groups; calibration 400 / eval 392; near-dup components all co-located in calibration (0182/0198, 0192/0191, plus 0179/0195, 0181/0197, 0191/0192/0199, 0039/0125, 0225/0226)",
+  "near_duplicate_token5_independent": {
+   "max_jaccard_token5": 0.7302,
+   "n_pairs_ge_0.8": 0
+  },
+  "plan_content_lineage": "new cal+eval rows are a subset of the old 27,540-row cal+eval union; 0 retained row content changes; dropped rows = 3,288 choice option-conflict rows + 1,589 non-shared-score rows; no noul rows dropped",
+  "score_rubric_text_overlap_exempt": 20,
+  "train_model_selection_manifests_byte_identical": true,
+  "train_model_selection_plans_byte_identical": true
+ },
+ "report_sha256": "477cad296e625c7380a488fece1325ff582d36dfe0fde23d74e21830a6287060",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and RQ2/RQ3 owners)",
+ "schema": "krino.r5_v3_independent_leakage_audit/1",
+ "scope": "Independent CPU-only read-only audit of R5 v3 full plans/manifests in commit a517558 and host-copy materialized plan bytes; source lineage, role/group assignment, option/near-duplicate checks, score scale counts, forbidden/cross-role isolation, train/model_selection byte identity, and gate refusal reason. No fit/apply/GPU/threshold lowering/pooling.",
+ "source_lineage": {
+  "clean_v3_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "old_four_role_plan_sha256": {
+   "calibration": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+   "eval": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3",
+   "model_selection": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "train": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  },
+  "old_gate_report_sha256": "b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f"
+ },
+ "verdict": {
+  "binding_instructions": "Owner may bind this audit file_sha256 and report_sha256 for the exact v3 plan hashes, set calibration/eval manifests to PASS, and rerun the gate. Re-run is required; this audit is not a gate PASS artifact.",
+  "formal_calibration_status": "\u963b\u585e (no fit/apply/operator key/calibrated metric)",
+  "independent_leakage_verification": "PASS for exact v3 plan/manifest hashes listed in this audit (independent source-byte, group/option/near-duplicate/cross-role checks); noul_choice_only plans are NOT a contract PASS because score is excluded",
+  "manifest_leakage_gate_remaining": "UNVERIFIED in candidate manifests; reviewer did not modify them"
+ }
+}
