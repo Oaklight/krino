@@ -26,7 +26,10 @@
   "highk_budget_partial": 2,
   "highk_ok": 4,
   "highk_refused": 2,
+  "length_k256_lf4_ok": 8,
   "length_k64_lf4_ok": 8,
+  "order_k256_ok": 8,
+  "order_k512_ok": 4,
   "repeat_k128_ok": 8,
   "repeat_k256_ok": 8,
   "repeat_k512_ok": 4,
@@ -140,6 +143,32 @@
   "per_item_output": true,
   "per_item_schema": "krino.position_bias.per_item/1"
  },
+ "round2_results": {
+  "all_rc0": true,
+  "gate_fail": 20,
+  "length_k256_cells": 8,
+  "length_tree_flip_delta": [
+   [
+    0.066,
+    0.182
+   ],
+   [
+    0.009,
+    0.124
+   ]
+  ],
+  "n_jobs": 20,
+  "ok_cells": 20,
+  "order_delta_acc_range": [
+   -0.018,
+   0.013
+  ],
+  "order_delta_flip_range": [
+   -0.006,
+   0.014
+  ],
+  "order_seed1_cells": 12
+ },
  "running_round2": {
   "active": [
    {
@@ -206,6 +235,24 @@
   "runner_pid": 2814702,
   "started_utc": "2026-12-22T04:06:51Z",
   "status": "RUNNING"
+ },
+ "running_round3": {
+  "active_lf1_other_pids": [
+   2930086,
+   2931125
+  ],
+  "active_lf1_tree_pids": [
+   2927026,
+   2927029
+  ],
+  "gpus": "0-3",
+  "k": 304,
+  "lf1_jobs": 8,
+  "lf4_jobs": 8,
+  "lf4_status": "refused pool_exhausted (needs >1014 pool texts)",
+  "n_jobs": 16,
+  "runner_pid": 2927021,
+  "started_utc": "2026-12-22T05:02:34Z"
  },
  "schema": "krino.rq2.study_config/1",
  "study_id": "rq2_highk_repeat_2026-12-21",

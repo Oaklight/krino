@@ -1,14 +1,12 @@
 # 328: RQ2 high-K (K=512), repeat seeds (44/45), and candidate-order robustness
 
-Status: **EXPLORATORY**, not formal evidence. Previous continuation `已完成`:
-high-K marker/chain, full-100 tree K=512 (seeds 42-45), repeat training,
-K=64/128/256/512 repeat cells, and the K=64 length intervention. New matched
-order-battery (probe seed 1) and K=256 length (long_factor 4) comparisons are
-`进行中` on GPUs 0-3 (20 jobs, started 04:06:51 UTC). Panel-2 K=512 is a
-verified capacity refusal (304 single-token codes), not a measurement. All 44
-completed `status=ok` cells FAIL the hard position-bias gate (`G1_flip` 44/44).
-No calibration gate was required; no leakage gate was waived. V2 remains
-`FAIL`.
+Status: **EXPLORATORY**, not formal evidence. Round-2 order-battery and
+K=256 length comparisons are `已完成` (20/20 rc=0; 64 `status=ok` cells, all
+gate FAIL). Round-3 K=304 matched probes are `进行中` on GPUs 0-3 (16 jobs:
+8 K=304 lf1 active/queued, 8 K=304 lf4 refused by distractor-pool exhaustion).
+Panel-2 K=512 is a verified capacity refusal (304 single-token codes), not a
+measurement. No calibration gate was required; no leakage gate was waived.
+V2 remains `FAIL`.
 
 ## 1. What was run and why
 
@@ -379,3 +377,50 @@ at matched K/seeds rather than another identical baseline.
   created meta records at 04:07 UTC. Sixteen light jobs (K512 order Marker/
   Chain x2 seeds; K256 order and length Marker/Chain/Panel-2 x2 seeds) queue
   behind the Tree jobs on the four GPUs. GPUs 4-7 untouched.
+
+## 12. Round-2 completion, diagnosis, and round-3 K=304 probe (05:02 UTC)
+
+### 12.1 Round-2 exit ledger and effective-K verification
+
+All 20 round-2 jobs exited `rc=0` (`ALL DONE n=20 failures=0`; finish
+22:47:55 local = 04:47:55 UTC). Each of the 20 outputs is `status=ok` with
+2,401 lines = 1 meta + 2,400 item rows = 100 items x 24 orders; every row has
+actual `k=item_k=scores length` 256 (16 cells) or 512 (4 cells), and per-item
+sha256/nonzero logs are recorded. All 20 gate statuses are FAIL. Order-battery
+seed 1 (12 cells) and lf4 K=256 (8 cells) change none of the gate outcomes.
+
+Round-2 paired battery (2,000 item bootstrap, 114 pairs total in
+`paired_battery.json`):
+- Order seed 1 minus seed 0: accuracy deltas -0.018 to +0.013, flip deltas
+  -0.006 to +0.014; every 95% CI is narrow and most include 0. K=512 Marker/
+  Chain order deltas -0.009/+0.005 and -0.002/+0.006 acc; flip +0.011/+0.011
+  and -0.003/+0.011. The G1 failures are therefore not an artifact of the
+  seed-0 random/balanced order draw.
+- K=256 length lf4 minus lf1: **Tree flip worsens** by +0.124 [0.066, 0.182]
+  (seed 44) and +0.068 [0.009, 0.124] (seed 45), accuracy -0.049/+0.029 (CIs
+  include 0); Marker flip worsens +0.033/+0.045; Panel-2 flip worsens
+  +0.015/+0.012; Chain flip improves -0.032/-0.078 and seed-45 accuracy
+  +0.030 [0.011, 0.050]. Length is a real K-dependent effect but does not
+  rescue any gate: Tree long4 at K=256 reaches flip 0.369/0.241 vs 0.245/0.172
+  and fails G1 (seed 45 also G2/G5).
+
+### 12.2 Round-3 matched high-K probes launched at K=304
+
+K=304 is the maximum common supported K for all four arms (Panel-2 capacity
+304 single-token codes); matched adapters/checkpoints seeds 44/45, same rows,
+items, 24-order battery, `--smoke`, code `cb2267a`. Design: K=304 x {random
+lf1, random lf4} x 4 arms x 2 seeds = 16 cells. Jobs started 05:02:34 UTC in a
+per-GPU queue runner (PID 2927021), GPUs 0-3 only:
+- **K=304 lf1 (supported all four arms)**: active heavy Tree PIDs `2927026`
+  (GPU0, seed 44) and `2927029` (GPU2, seed 45); other verified active/queued
+  lf1 jobs include Marker PID `2930086` and Panel-2 PID `2931125`. All four
+  `per_item.jsonl` meta files exist (1.1 KB) and active GPU utilization was
+  45-76% at 05:03 UTC.
+- **K=304 lf4 is infeasible and refused, not a measurement**: all 8 jobs end
+  with `pool_exhausted: distractor pool exhausted; refusing to repeat
+  candidates` (for K=304 the long-factor-4 growth needs more unique pool texts
+  than the 1,014-text pool supplies). Five refusals were logged within ~10-13 s
+  each; the rest exit the same way. K=256 is the maximum K tested with lf4
+  under the current pool; no truncation/repetition was attempted.
+- Logs: `runs/repeat_s44|s45/<arm>_k304/probe.log`; `runs/length_k304_lf4_s44|s45/<arm>/probe.log`.
+  GPUs 4-7 (RQ3) untouched.
