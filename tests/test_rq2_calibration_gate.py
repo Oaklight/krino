@@ -64,6 +64,9 @@ def _clean_inputs():
               state="eval state one separate unique words"),
         _item("e2", "choice", split="eval", texts=["z1", "z2", "z3"], gold=0,
               state="eval state two separate unique words"),
+        _item("e3", "score", split="eval",
+              texts=["Level 0: low", "Level 1: mid", "Level 2: high"], gold=1,
+              state="eval state three separate unique words"),
     ]
     csha = _sha("clean-cal")
     cal_b = _bundle("cal", cal, sha=csha, manifest=_pass_manifest(csha))
@@ -189,7 +192,8 @@ def test_required_roles_task_minimum_duplicates_and_masked_counts():
     # too few eligible per task
     rep = g.audit_calibration_split(cal, forbidden, min_items_per_task=2)
     assert rep["passed"] is False
-    assert sum("need at least 2" in r for r in rep["reasons"]) == 3
+    assert sum("calibration split has" in r and "need at least 2" in r for r in rep["reasons"]) == 3
+    assert sum("eval split has" in r and "need at least 2" in r for r in rep["reasons"]) == 3
     # duplicate option text: excluded from eligible ids and listed
     cal_dup = cal["items"] + [
         _item("cdup", "choice", texts=["dup", "dup", "other"], gold=0,
@@ -315,6 +319,7 @@ def test_gate_cli_fail_closed_on_v2_style_and_pass_on_clean(tmp_path):
             "--cal-split", "val",
             "--eval-split", "val",
             "--train-split", "train",
+            "--assert-no-model-selection-split",
             "--out", str(out),
         ]
     )
@@ -342,6 +347,7 @@ def test_gate_cli_fail_closed_on_v2_style_and_pass_on_clean(tmp_path):
             "--cal-split", "calibration",
             "--eval-split", "val",
             "--train-split", "train",
+            "--assert-no-model-selection-split",
             "--out", str(out2),
         ]
     )

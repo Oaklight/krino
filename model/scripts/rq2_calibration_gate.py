@@ -23,7 +23,10 @@ gate against every forbidden split (training, model-selection, evaluation/test):
   (any other value is refused, never allowed to weaken the check); provenance
   always requires manifest ``leakage_gate == "PASS"``
   (``require_gate_pass=False`` is refused), ``required_tasks`` must cover all
-  three contract tasks, forbidden roles must have distinct split and
+  three contract tasks with a pinned coverage floor (callers may raise, never
+  lower), eval/test forbidden roles must also cover all three tasks after
+  duplicate-option exclusion, and CLIs require an explicit model-selection
+  plan or ``--assert-no-model-selection-split`` attestation; forbidden roles must have distinct split and
   role/source/split-independent canonical content digests (train cannot serve
   as eval even when relabelled/resent), forbidden roles are also audited
   against each other for id/state/near-duplicate/option overlap, eval/test
@@ -57,6 +60,7 @@ OPTION_MARK = "\nDoes this option correctly answer the question?"
 CALIBRATION_SPLIT_LABELS = frozenset({"calibration", "calib", "cal"})
 ROLE_OPTION_TEXTS = frozenset({"no", "yes", "true", "false"})
 NEAR_DUP_THRESHOLD = 0.8
+PREREG_MIN_ITEMS_PER_TASK = 1
 VALID_Q_TYPES = ("noul", "choice", "score")
 QUARANTINED_SOURCE_SHAS = frozenset(
     {
@@ -783,7 +787,7 @@ def audit_calibration_split(
     forbidden: Mapping[str, Mapping[str, Any]],
     *,
     near_dup_threshold: float = 0.8,
-    min_items_per_task: int = 1,
+    min_items_per_task: int = PREREG_MIN_ITEMS_PER_TASK,
     required_tasks: Sequence[str] = VALID_Q_TYPES,
     require_gate_pass: bool = True,
 ) -> dict[str, Any]:
@@ -812,11 +816,16 @@ def audit_calibration_split(
             f"{NEAR_DUP_THRESHOLD}, got {near_dup_threshold!r}"
         )
     effective_threshold = NEAR_DUP_THRESHOLD
-    if not isinstance(min_items_per_task, int) or isinstance(min_items_per_task, bool) or min_items_per_task < 1:
+    if (
+        not isinstance(min_items_per_task, int)
+        or isinstance(min_items_per_task, bool)
+        or min_items_per_task < PREREG_MIN_ITEMS_PER_TASK
+    ):
         reasons.append(
-            f"min_items_per_task must be an int >= 1, got {min_items_per_task!r}"
+            f"min_items_per_task must be an int >= {PREREG_MIN_ITEMS_PER_TASK} "
+            f"(prereg task coverage minimum cannot be lowered), got {min_items_per_task!r}"
         )
-        min_items_per_task = 1
+        min_items_per_task = PREREG_MIN_ITEMS_PER_TASK
     if not isinstance(required_tasks, (list, tuple, set, frozenset)) or set(
         map(str, required_tasks)
     ) != set(VALID_Q_TYPES):
@@ -901,6 +910,28 @@ def audit_calibration_split(
         for item in other_items:
             _validate_item(item, f"forbidden:{role}", local_reasons)
         _split_fields(other_items, role, local_reasons)
+        other_primary = []
+        for it in other_items:
+            if not isinstance(it, Mapping):
+                continue
+            other_texts = it.get("texts")
+            if isinstance(other_texts, list) and has_duplicate_option_texts(
+                other_texts
+            ):
+                continue
+            other_primary.append(it)
+        other_task_eligible = dict(
+            Counter(str(it.get("q_type")) for it in other_primary)
+        )
+        if role in ("eval", "test"):
+            for task in required_tasks:
+                if other_task_eligible.get(task, 0) < min_items_per_task:
+                    local_reasons.append(
+                        f"forbidden {role}: eval split has "
+                        f"{other_task_eligible.get(task, 0)} eligible {task} item(s), "
+                        f"need at least {min_items_per_task} per required task "
+                        "(prereg eval coverage)"
+                    )
         checks = _compare_cal_to_other(cal_items, other_items, effective_threshold)
         local_reasons.extend(_forbidden_failures(role, checks))
         forbidden_report[role] = {
@@ -912,6 +943,7 @@ def audit_calibration_split(
             "split_sha256": other_split_sha,
             "content_sha256": other_content_sha,
             "n_items": len(other_items),
+            "per_task_eligible": other_task_eligible,
             "manifest_leakage_gate": (bundle.get("manifest") or {}).get("leakage_gate")
             if isinstance(bundle.get("manifest"), Mapping)
             else None,
@@ -1005,6 +1037,9 @@ def audit_calibration_split(
             "required_forbidden_roles": ["train", "eval|test"],
             "required_tasks": list(required_tasks),
             "min_items_per_task": min_items_per_task,
+            "min_items_per_task_required": PREREG_MIN_ITEMS_PER_TASK,
+            "min_items_per_task_policy": "pinned floor >= prereg minimum; callers may raise, never lower",
+            "eval_forbidden_tasks_required": list(required_tasks),
             "duplicate_option_texts": "normalised (lowercase + whitespace collapse), flagged, excluded from fit-eligible ids, listed",
             "duplicate_option_text_normalization": "lowercase + whitespace collapse (norm_text)",
             "manifest_requires_leakage_gate": "PASS",
@@ -1081,10 +1116,26 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
     required_tasks = list(policy.get("required_tasks") or [])
     if not required_tasks:
         reasons.append("gate policy has no required tasks")
+    elif set(map(str, required_tasks)) != set(VALID_Q_TYPES):
+        reasons.append(
+            f"gate policy required_tasks must cover all contract tasks {list(VALID_Q_TYPES)}"
+        )
+    if policy.get("min_items_per_task_required") != PREREG_MIN_ITEMS_PER_TASK:
+        reasons.append(
+            "gate policy min_items_per_task_required is not the prereg minimum "
+            f"{PREREG_MIN_ITEMS_PER_TASK}"
+        )
     min_items = policy.get("min_items_per_task")
-    if not isinstance(min_items, int) or isinstance(min_items, bool) or min_items < 1:
-        reasons.append("gate policy min_items_per_task invalid")
-        min_items = 1
+    if (
+        not isinstance(min_items, int)
+        or isinstance(min_items, bool)
+        or min_items < PREREG_MIN_ITEMS_PER_TASK
+    ):
+        reasons.append(
+            "gate policy min_items_per_task invalid or below prereg minimum "
+            f"{PREREG_MIN_ITEMS_PER_TASK}"
+        )
+        min_items = PREREG_MIN_ITEMS_PER_TASK
     cal = report.get("calibration")
     if not isinstance(cal, Mapping):
         reasons.append("gate report calibration section missing")
@@ -1130,6 +1181,20 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
         reasons.append("PASS gate report lacks forbidden train role")
     if "eval" not in forbidden and "test" not in forbidden:
         reasons.append("PASS gate report lacks forbidden eval/test role")
+    for role in ("eval", "test"):
+        if role not in forbidden:
+            continue
+        entry = forbidden.get(role)
+        pte = entry.get("per_task_eligible") if isinstance(entry, Mapping) else None
+        if not isinstance(pte, Mapping):
+            reasons.append(f"PASS gate report forbidden {role} per_task_eligible missing")
+            continue
+        for task in required_tasks:
+            n = pte.get(task)
+            if not isinstance(n, int) or isinstance(n, bool) or n < int(min_items):
+                reasons.append(
+                    f"PASS gate report forbidden {role} has too few eligible {task} items"
+                )
     cal_split_sha = cal.get("split_sha256")
     cal_content_sha = cal.get("content_sha256")
     forbidden_split_roles: dict[str, list[str]] = defaultdict(list)
@@ -1271,7 +1336,7 @@ def assert_gate_passed(
         )
     policy = report.get("policy") or {}
     threshold = policy.get("near_dup_threshold", 0.8)
-    min_items = policy.get("min_items_per_task", 1)
+    min_items = policy.get("min_items_per_task", PREREG_MIN_ITEMS_PER_TASK)
     required_tasks = policy.get("required_tasks") or list(VALID_Q_TYPES)
     recomputed = audit_calibration_split(
         cal_bundle,
@@ -1299,18 +1364,42 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--train-plan", type=Path, required=True)
     p.add_argument("--eval-plan", type=Path, required=True)
     p.add_argument("--model-selection-plan", type=Path, default=None)
+    p.add_argument(
+        "--assert-no-model-selection-split",
+        action="store_true",
+        help="explicitly attest that no model-selection split exists to audit",
+    )
     p.add_argument("--cal-split", default="calibration")
     p.add_argument("--train-split", default="train")
     p.add_argument("--eval-split", default="val")
     p.add_argument("--model-selection-split", default="model_selection")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--near-dup-threshold", type=float, default=0.8)
-    p.add_argument("--min-items-per-task", type=int, default=1)
+    p.add_argument(
+        "--min-items-per-task", type=int, default=PREREG_MIN_ITEMS_PER_TASK
+    )
     return p.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     a = _parse_args(argv)
+    if a.model_selection_plan is None and not a.assert_no_model_selection_split:
+        print(
+            json.dumps(
+                {
+                    "status": "REFUSED",
+                    "passed": False,
+                    "reasons": [
+                        "model-selection split must be declared: pass "
+                        "--model-selection-plan or explicitly attest "
+                        "--assert-no-model-selection-split (prereg audited roles)"
+                    ],
+                },
+                indent=1,
+            )
+        )
+        return 2
+
     def _label(path: Path) -> str:
         return f"{path.parent.name}/{path.name}"
 
