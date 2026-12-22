@@ -170,6 +170,8 @@ def test_scan_has_no_calibration_label_and_no_literal_gate_pass():
             "results/calibration/r5_noul_choice_v3/manifests/train_manifest.json": "72031c0095c20fe8",
             "results/calibration/r5_shared_rubric_v3/manifests/model_selection_manifest.json": "455a7b8d50124faf",
             "results/calibration/r5_shared_rubric_v3/manifests/train_manifest.json": "72031c0095c20fe8",
+            "results/calibration/r5_shared_rubric_v3/manifests/calibration_manifest.json": "5c407647fb123871",
+            "results/calibration/r5_shared_rubric_v3/manifests/eval_manifest.json": "18f7419c28c4810a",
         }
         if rel in audited_pass_sha:
             import hashlib

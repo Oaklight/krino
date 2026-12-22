@@ -1,0 +1,22 @@
+RUN gpu=1 panel2_natural4_s42 val random 2026-12-22T09:02:37Z
+DONE gpu=1 panel2_natural4_s42 val random rc=0 2026-12-22T09:04:17Z
+RUN gpu=1 panel2_natural4_s42 test random 2026-12-22T09:04:17Z
+DONE gpu=1 panel2_natural4_s42 test random rc=0 2026-12-22T09:07:40Z
+RUN gpu=1 panel2_natural4_s42 test hard 2026-12-22T09:07:40Z
+DONE gpu=1 panel2_natural4_s42 test hard rc=0 2026-12-22T09:11:00Z
+WORKER_DONE gpu=1 panel2_natural4_s42
+RUN gpu=1 panel2_mixedK32_256_s42 val random 2026-12-22T09:11:00Z
+DONE gpu=1 panel2_mixedK32_256_s42 val random rc=0 2026-12-22T09:12:40Z
+RUN gpu=1 panel2_mixedK32_256_s42 test random 2026-12-22T09:12:40Z
+DONE gpu=1 panel2_mixedK32_256_s42 test random rc=0 2026-12-22T09:16:03Z
+RUN gpu=1 panel2_mixedK32_256_s42 test hard 2026-12-22T09:16:03Z
+DONE gpu=1 panel2_mixedK32_256_s42 test hard rc=0 2026-12-22T09:19:22Z
+WORKER_DONE gpu=1 panel2_mixedK32_256_s42
+RUN gpu=1 panel2_varK_s42 val random 2026-12-22T09:19:22Z
+DONE gpu=1 panel2_varK_s42 val random rc=0 2026-12-22T09:21:04Z
+RUN gpu=1 panel2_varK_s42 test random 2026-12-22T09:21:04Z
+DONE gpu=1 panel2_varK_s42 test random rc=0 2026-12-22T09:24:40Z
+RUN gpu=1 panel2_varK_s42 test hard 2026-12-22T09:24:40Z
+DONE gpu=1 panel2_varK_s42 test hard rc=0 2026-12-22T09:27:59Z
+WORKER_DONE gpu=1 panel2_varK_s42
+GPU1_EVAL_ALL_DONE

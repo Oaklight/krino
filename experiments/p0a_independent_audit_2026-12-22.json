@@ -1,0 +1,91 @@
+{
+ "artifacts_sha256": {
+  "results/p0a_curriculum_pilot/metrics/cells.json": "54c2cbd564084c0c696ed035c7dca2b083998cf6e253d995e7ea255a2cac244b",
+  "results/p0a_curriculum_pilot/metrics/manifest.json": "870cc5a1804871d2f107991744765ec841e1ed78b17b093ee2a24e8c40f8e218",
+  "results/p0a_curriculum_pilot/metrics/paired.json": "16744ea9bb5a3024caefb59fc4656e4481d783e9ae88e43d722e81393c171423",
+  "results/p0a_curriculum_pilot/metrics/per_item_metrics.jsonl": "6c1c28c3bd42dc9a4ac716526de5121f5830fc7d499dd5aa889dd257ec694a19",
+  "results/p0a_seed43_replication/exposure.json": "36c107e598cd81400ce3aeb139bc62e045cca52d2448fd405858e9455bc1cc24",
+  "results/p0a_seed43_replication/metrics/cells.json": "2e4ca04ebf316b3c124d9e3580781cb5fbd2559fb68287bb27dccbf3290b1e28",
+  "results/p0a_seed43_replication/metrics/manifest.json": "06b27f28aae786e80dce4fdd0fbb29ac2776ae556f6c409b9ff7507160275ffc",
+  "results/p0a_seed43_replication/metrics/paired.json": "e95c8c2add4226ac87a79580bc698000f2ce480537ad9b5d3dea23c4cecf7156",
+  "results/p0a_seed43_replication/metrics/per_item_metrics.jsonl": "50e09a1e29d0353db52d5c394cc3cd23197b11e4758855f6690406e988c4f6e3"
+ },
+ "commit": "c61c6b240c38024a987cbe0a80acbbb8e1e1bfdf",
+ "date": "2026-12-22",
+ "raw_recompute": {
+  "cell_metrics_exact": true,
+  "cells_json_byte_identical": true,
+  "manifest_byte_identical": true,
+  "orders_per_cell": 24,
+  "paired_bootstrap_resamples": 2000,
+  "paired_ci_exact": true,
+  "paired_deltas_exact": true,
+  "paired_json_byte_identical": true,
+  "paired_mismatches": 0,
+  "per_item_metrics_jsonl_byte_identical": true,
+  "primary_test_items": 100,
+  "seed42_cells": 64,
+  "seed42_paired": 80,
+  "seed43_cells": 40,
+  "seed43_paired": 20,
+  "tail_items": 39
+ },
+ "report_sha256": "b9e098d9fefe73f32af08427fb78e000db25be5b7946d7ecc9ebadeee01cce65",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from P0-A owner)",
+ "schema": "krino.p0a_independent_audit/1",
+ "scope": "Independent CPU-only recomputation of P0-A seed42/43 derived metrics and all paired contrasts from host-copy raw per-item probe logs; split/tail ID integrity, token exposure, artifact hashes; no GPU/training; exploratory only.",
+ "split_integrity": {
+  "seed42": {
+   "tail": 39,
+   "tail_is_remaining_39": true,
+   "test": 139,
+   "test_tail_id_overlap": 0,
+   "train": 263,
+   "train_tail_id_overlap": 0,
+   "train_test_id_overlap": 0,
+   "train_val_id_overlap": 0,
+   "val": 46,
+   "val_tail_id_overlap": 0,
+   "val_test_id_overlap": 0
+  },
+  "seed43": {
+   "tail": 39,
+   "tail_is_remaining_39": true,
+   "test": 139,
+   "test_tail_id_overlap": 0,
+   "train": 263,
+   "train_tail_id_overlap": 0,
+   "train_test_id_overlap": 0,
+   "train_val_id_overlap": 0,
+   "val": 46,
+   "val_tail_id_overlap": 0,
+   "val_test_id_overlap": 0
+  }
+ },
+ "token_exposure": {
+  "forward_sequences_varK": 1600,
+  "seed42_marker_natural_long": 3639922,
+  "seed42_marker_varK": 3674490,
+  "seed42_panel2_natural_long": 1641356,
+  "seed42_panel2_varK": 1649518,
+  "seed42_ratio": 0.991,
+  "seed42_ratio_panel2": 0.995,
+  "seed43_marker_natural_long": 3716394,
+  "seed43_marker_varK": 3649114,
+  "seed43_panel2_natural_long": 1647614,
+  "seed43_panel2_varK": 1624142,
+  "seed43_ratio": 1.018,
+  "seed43_ratio_panel2": 1.014,
+  "token_source": "tokenizer-level reconstruction with plan hash match to result.json"
+ },
+ "tradeoffs": {
+  "fixed_mixed": "fixed32/mixed not distinguishable from varK at 200 steps; no blind schedule sweep",
+  "marker": "varK beats natural-long at K32 and K256 both seeds; seed42 +0.188/+0.271, seed43 +0.180/+0.261; fresh tail +0.212/+0.341 seed42, +0.172/+0.306 seed43",
+  "panel2_k256": "seed42 +0.015 [-0.002,0.033] not separable; seed43 +0.023 [0.006,0.042]; tail +0.032/+0.047 both exclude 0; small ~2-5 pp effect, not a strong K256 claim",
+  "panel2_k32": "robust both seeds (+0.162/+0.172) and fresh tail (+0.228/+0.240)"
+ },
+ "verdict": {
+  "scope": "EXPLORATORY --smoke / manifest UNVERIFIED; train-only distractors; two seeds + fresh 39-row tail; no formal/gate/calibration claim. Full per-item logs and adapters host-only; artifact_manifest self-entry hash differs by construction (manifest lists its own old bytes), not an evidence mismatch.",
+  "verified": "Raw derived metrics, all 100 paired contrasts, 24-order/100-item and 39-tail IDs, disjoint splits, and token exposure verified."
+ }
+}

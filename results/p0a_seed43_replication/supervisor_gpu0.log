@@ -1,0 +1,15 @@
+RUN gpu=0 marker_causal_varK_s43 val random 2026-12-22T11:03:19Z
+DONE gpu=0 marker_causal_varK_s43 val random rc=0 2026-12-22T11:05:48Z
+RUN gpu=0 marker_causal_varK_s43 test random 2026-12-22T11:05:48Z
+DONE gpu=0 marker_causal_varK_s43 test random rc=0 2026-12-22T11:10:55Z
+RUN gpu=0 marker_causal_varK_s43 test hard 2026-12-22T11:10:55Z
+DONE gpu=0 marker_causal_varK_s43 test hard rc=0 2026-12-22T11:15:56Z
+WORKER_DONE gpu=0 marker_causal_varK_s43
+RUN gpu=0 marker_causal_natural4_long_s43 val random 2026-12-22T11:15:56Z
+DONE gpu=0 marker_causal_natural4_long_s43 val random rc=0 2026-12-22T11:18:24Z
+RUN gpu=0 marker_causal_natural4_long_s43 test random 2026-12-22T11:18:24Z
+DONE gpu=0 marker_causal_natural4_long_s43 test random rc=0 2026-12-22T11:23:31Z
+RUN gpu=0 marker_causal_natural4_long_s43 test hard 2026-12-22T11:23:31Z
+DONE gpu=0 marker_causal_natural4_long_s43 test hard rc=0 2026-12-22T11:28:37Z
+WORKER_DONE gpu=0 marker_causal_natural4_long_s43
+WORKER_DONE 2026-12-22T11:28:37Z gpu=0 arm=marker_causal

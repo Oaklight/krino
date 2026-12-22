@@ -1,0 +1,22 @@
+RUN gpu=0 marker_natural4_s42 val random 2026-12-22T09:02:22Z
+DONE gpu=0 marker_natural4_s42 val random rc=0 2026-12-22T09:04:50Z
+RUN gpu=0 marker_natural4_s42 test random 2026-12-22T09:04:50Z
+DONE gpu=0 marker_natural4_s42 test random rc=0 2026-12-22T09:09:56Z
+RUN gpu=0 marker_natural4_s42 test hard 2026-12-22T09:09:56Z
+DONE gpu=0 marker_natural4_s42 test hard rc=0 2026-12-22T09:15:02Z
+WORKER_DONE gpu=0 marker_natural4_s42
+RUN gpu=0 marker_fixed32_s42 val random 2026-12-22T09:15:02Z
+DONE gpu=0 marker_fixed32_s42 val random rc=0 2026-12-22T09:17:30Z
+RUN gpu=0 marker_fixed32_s42 test random 2026-12-22T09:17:30Z
+DONE gpu=0 marker_fixed32_s42 test random rc=0 2026-12-22T09:22:40Z
+RUN gpu=0 marker_fixed32_s42 test hard 2026-12-22T09:22:40Z
+DONE gpu=0 marker_fixed32_s42 test hard rc=0 2026-12-22T09:27:47Z
+WORKER_DONE gpu=0 marker_fixed32_s42
+RUN gpu=0 marker_varK_s42 val random 2026-12-22T09:27:47Z
+DONE gpu=0 marker_varK_s42 val random rc=0 2026-12-22T09:30:15Z
+RUN gpu=0 marker_varK_s42 test random 2026-12-22T09:30:15Z
+DONE gpu=0 marker_varK_s42 test random rc=0 2026-12-22T09:35:22Z
+RUN gpu=0 marker_varK_s42 test hard 2026-12-22T09:35:22Z
+DONE gpu=0 marker_varK_s42 test hard rc=0 2026-12-22T09:40:28Z
+WORKER_DONE gpu=0 marker_varK_s42
+GPU0_EVAL_ALL_DONE
