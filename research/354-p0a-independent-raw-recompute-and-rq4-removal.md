@@ -14,6 +14,18 @@ not from the earlier derived-only local copies. Raw roots contain 125
 logs, exposure files and metrics. SHA-256 and byte counts for all 202 files
 were recorded during the audit.
 
+The canonical raw inventory is the pair of `raw_per_item_manifest.json` files
+committed at `58c4c2c` (seed42 file `2235de4d...`, 32 files; seed43
+`fde90b6f...`, 20 files). The registry owner confirmed that no P0-A entry
+exists in the V3 registry inventory and that the canonical host roots are the
+ones used here. All 52 raw files match their manifest SHA-256/bytes. Every
+file maps to exactly one committed metric cell: 104/104 cells are covered,
+with 0 missing, 0 extra, 0 per-item SHA mismatches, 0 per-K row mismatches and
+0 adapter/config/rows/pool hash mismatches. Every K has
+`distinct_items * 24` rows; totals are 109,440 (seed42) and 62,208 (seed43)
+item rows. `tests/test_p0a_raw_manifests.py` pins the committed manifests and
+their cell mapping.
+
 - `experiments/rq2_scale_20261221/p0a_metrics.py` at the audited code hash
   `9e24e8ac...` was rerun on CPU with `--root` pointing at each raw directory.
 - Python 3.10 reproduces seed42 `cells.json`, `manifest.json`, `paired.json`

@@ -171,3 +171,24 @@ def test_pass_report_is_exact_field_diff_from_independently_reproduced_refusal()
     assert AUDIT.read_bytes() == (
         ROOT / "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json"
     ).read_bytes()
+
+
+def test_manifest_plan_stats_use_records_not_eligible_rows():
+    # plan_stats.q_type_prompts counts prompt records; eligible counts are rows.
+    cal = json.loads(CAL.read_text())
+    ev = json.loads(EVAL.read_text())
+    assert cal["plan_stats"]["q_type_prompts"] == {"choice": 9547, "noul": 7956}
+    assert cal["plan_rows"] == 10235
+    assert cal["plan_records"] == 17503
+    assert ev["plan_stats"]["q_type_prompts"] == {"choice": 9370, "noul": 7828}
+    assert ev["plan_rows"] == 10060
+    assert ev["plan_records"] == 17198
+    report = json.loads(REPORT.read_text())
+    assert report["calibration"]["per_task_eligible"] == {
+        "choice": 2279,
+        "noul": 7956,
+    }
+    assert report["forbidden"]["eval"]["per_task_eligible"] == {
+        "choice": 2232,
+        "noul": 7828,
+    }
