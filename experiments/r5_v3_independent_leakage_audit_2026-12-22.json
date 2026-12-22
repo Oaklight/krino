@@ -98,6 +98,18 @@
  "gate_verification": {
   "cross_role_all_pass": true,
   "forbidden_all_pass": true,
+  "independent_rerun": {
+   "byte_identical_to_committed_report": true,
+   "cross_role_all_pass": true,
+   "forbidden_all_pass": true,
+   "plan_sha256": {
+    "calibration": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d",
+    "eval": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2"
+   },
+   "report_file_sha256": "6297515c78a8f24fcd437b8c89b45df0eee9795349a1df28096964ca671b4685",
+   "report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+   "sole_reason": "calibration manifest leakage_gate must be PASS, got UNVERIFIED"
+  },
   "passed": false,
   "reasons": [
    "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
@@ -148,7 +160,7 @@
   "train_model_selection_manifests_byte_identical": true,
   "train_model_selection_plans_byte_identical": true
  },
- "report_sha256": "960f8da2bccc90b3139b4c4c671a02d4012d0e5ec52a3993502ef83b6b97a65f",
+ "report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715",
  "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and RQ2/RQ3 owners)",
  "schema": "krino.r5_v3_independent_leakage_audit/1",
  "scope": "Independent CPU-only read-only audit of R5 v3 full plans/manifests in commit a517558 and host-copy materialized plan bytes; source lineage, role/group assignment, option/near-duplicate checks, score scale counts, forbidden/cross-role isolation, train/model_selection byte identity, and gate refusal reason. No fit/apply/GPU/threshold lowering/pooling.",

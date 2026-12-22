@@ -42,8 +42,11 @@ modified; no score pooling or threshold lowering.
   in the gate report, matching independent checks. Train/model_selection
   plans and manifests are byte-identical to the old PASS role artifacts.
 - Gate status is `REFUSED` with exactly one reason: `calibration manifest
-  leakage_gate must be PASS, got 'UNVERIFIED'`. The gate report is not a
-  PASS artifact; the manifest must be bound and rerun.
+  leakage_gate must be PASS, got 'UNVERIFIED'`. A second independent gate
+  run on the exact final plan hashes reproduced the same report file sha
+  `6297515c...` and report digest `eb1dc8fa...` (forbidden/cross-role all
+  pass). The gate report is not a PASS artifact; the manifest must be bound
+  and rerun.
 - Noul/Choice-only probe (`r5_noul_choice_v3`) is leakage clean but the
   contract gate refuses missing Score/required_tasks; **not a contract PASS**.
 

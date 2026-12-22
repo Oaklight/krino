@@ -23,6 +23,16 @@ def test_v3_audit_and_binding_hashes():
     )
     assert d["gate_verification"]["sole_reason_is_manifest_unverified"] is True
     assert (
+        d["gate_verification"]["independent_rerun"][
+            "byte_identical_to_committed_report"
+        ]
+        is True
+    )
+    assert (
+        d["gate_verification"]["independent_rerun"]["report_sha256"]
+        == "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de"
+    )
+    assert (
         d["gate_verification"]["report_sha256"]
         == d["gate_verification"]["recomputed_report_sha256"]
     )
