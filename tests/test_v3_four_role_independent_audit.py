@@ -174,3 +174,50 @@ def test_bound_manifests_and_gate_pass_report():
     for role in ("train", "eval", "model_selection"):
         assert gate["forbidden"][role]["passed"] is True
     assert all(v["passed"] for v in gate["forbidden_cross_role"].values())
+
+
+def test_refreshed_manifests_and_rerun_gate_pass_report():
+    commit = "5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5"
+    expected_manifests = {
+        "calibration": "959adb3575ee9c4b73393194296566df638716731fe0a7788b46a4662fab1b68",
+        "eval": "c9bb163b8e51dad4141e1a5c4643f494d4aad876adaaf82650c176854b97516e",
+        "model_selection": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+        "train": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+    }
+    for role, expected in expected_manifests.items():
+        raw = _git(
+            "show",
+            f"{commit}:results/calibration/v3_four_role_manifests/{role}_manifest.json",
+        )
+        assert hashlib.sha256(raw).hexdigest() == expected
+        m = json.loads(raw)
+        assert m["gate_status"] == "PASS" and m["leakage_gate"] == "PASS"
+        assert m["independent_leakage_report"]["file_sha256"] == (
+            "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6"
+        )
+    raw = _git("show", f"{commit}:results/calibration/gate_v3_four_role_pass.json")
+    assert hashlib.sha256(raw).hexdigest() == (
+        "b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f"
+    )
+    report = json.loads(raw)
+    body = {k: v for k, v in report.items() if k != "report_sha256"}
+    digest = hashlib.sha256(
+        json.dumps(
+            body, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode()
+    ).hexdigest()
+    assert (
+        digest
+        == report["report_sha256"]
+        == ("0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258")
+    )
+    assert report["status"] == "PASS" and report["reasons"] == []
+    assert report["calibration"]["manifest_sha256"] == (
+        "b17cc6463d2ac5021ee7d21df2ce35df3d118ad980e5a3bd1c426507e9bd33fd"
+    )
+    assert all(v["passed"] for v in report["forbidden"].values())
+    assert all(v["passed"] for v in report["forbidden_cross_role"].values())
+    manifest = json.loads(
+        _git("show", f"{commit}:results/calibration/v3_four_role_plan_manifest.json")
+    )
+    assert manifest["gate_report"]["report_sha256"] == report["report_sha256"]

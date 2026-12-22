@@ -358,7 +358,8 @@
     "peer commit 4f3919b: results/calibration/clean_split_source_audit.json + independent source-byte/family audit",
     "peer commits 1ff2ac2 + 80d70ff: materialized four-role V3 plans and full gate audit (CPU-only)",
     "independent four-role leakage/provenance audit",
-    "peer commit 9d91003: bound independent audit into four manifests and reran gate PASS"
+    "peer commit 9d91003: bound independent audit into four manifests and reran gate PASS",
+    "peer commit 5a2da81: refreshed manifest gate_status/note and reran gate PASS"
    ],
    "raw_predictions": [
     "5fc9913:results/calibration/gate_v2_refused.json (current-code 2a328e3 refusal; file sha e13115d2..., report sha 82a255dd...)",
@@ -368,7 +369,9 @@
     "80d70ff:results/calibration/v3_four_role_plan_manifest.json",
     "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
     "9d91003:results/calibration/gate_v3_four_role_pass.json",
-    "9d91003:results/calibration/v3_four_role_independent_audit.json"
+    "9d91003:results/calibration/v3_four_role_independent_audit.json",
+    "5a2da81:results/calibration/gate_v3_four_role_pass.json",
+    "5a2da81:results/calibration/v3_four_role_plan_manifest.json"
    ],
    "configs": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -379,7 +382,8 @@
     "research/339-calibration-split-source-verification.md",
     "research/340-v3-four-role-independent-review.md",
     "tests/test_v3_four_role_independent_audit.py",
-    "research/342-v3-four-role-gate-pass-binding-verification.md"
+    "research/342-v3-four-role-gate-pass-binding-verification.md",
+    "research/343-v3-four-role-gate-pass-refresh-verification.md"
    ],
    "stats": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -392,7 +396,8 @@
     "research/338-calibration-split-provenance-audit.md: committed scan 1,538 tracked files; no calibration/calib/cal split label; no literal leakage_gate: PASS manifest; V2 refusal 13 reasons; V3 train/dev manifests no calibration label/no top-level leakage_gate PASS/uncommitted report bytes; clean_calibration_split_found=false",
     "4f3919b/independent audit: clean V3 62,421 rows sha a27205b9... (120,801,184 B) matches build manifest; denylist filter from frozen canonical V2 c4c078... reproduces exact hash byte-identically; original clean split has 61/1,792 groups straddling train/test (2,127 rows; all 73 test rows) and 71 normalized-state straddling keys/999 rows; proposed family-heldout candidate calibration 13,611 / eval 13,929 / train 34,881 rows with 0 cross-split group/domain/normalized-state overlap matches audit; not gate-ready (no plan files/manifest/leakage report)",
     "four-role V3 plans independently verified: source clean a27205b9..., role corpus 65e2e3ab..., plans calibration 2c72beef... / eval 8e4841d0... / model_selection 149fd178... / train af6cca9b..., manifest hashes and content match; 0 near-dup >=0.8 (max char5 0.115) and 0 non-role option overlap across all six pairs; peer gate report file sha 3d770ec8..., report digest 69380ace... verified, REFUSED with sole reason calibration manifest UNVERIFIED; independent audit report file sha 7d7a15db... body digest b8ad6537...",
-    "independent binding/gate PASS verification: copied audit sha 7d7a15db... and body digest b8ad6537... match; manifest hashes calibration e67372a6..., eval 9e8008d2..., model_selection a32af946..., train eb8f754c...; gate pass file sha 795f83a3..., report digest 8e0262a0..., PASS/reasons=[], eligible 13611; stale manifests gate_status not_run noted"
+    "independent binding/gate PASS verification: copied audit sha 7d7a15db... and body digest b8ad6537... match; manifest hashes calibration e67372a6..., eval 9e8008d2..., model_selection a32af946..., train eb8f754c...; gate pass file sha 795f83a3..., report digest 8e0262a0..., PASS/reasons=[], eligible 13611; stale manifests gate_status not_run noted",
+    "refreshed binding verification: manifests gate_status/leakage PASS, independent report binding unchanged, plan bytes unchanged; new manifest sha calibration 959adb35..., eval c9bb163b..., model_selection 455a7b8d..., train 72031c00...; rerun gate report file sha b89fe219..., digest 0aa65155..., PASS/reasons=[], calibration manifest canonical b17cc646..., eligible 13611; no fit/apply"
    ],
    "threats": [
     "No leakage-free calibration split verified; V2 plan gate REFUSED (current-code artifact file sha e13115d2..., report sha 82a255dd...); no calibration fitted/claimed; V2 quarantine FAIL persists",
@@ -492,6 +497,18 @@
     {
      "kind": "git",
      "target": "9d91003:results/calibration/v3_four_role_independent_audit.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/343-v3-four-role-gate-pass-refresh-verification.md"
+    },
+    {
+     "kind": "git",
+     "target": "5a2da81:results/calibration/gate_v3_four_role_pass.json"
+    },
+    {
+     "kind": "git",
+     "target": "5a2da81:results/calibration/v3_four_role_plan_manifest.json"
     }
    ]
   },
