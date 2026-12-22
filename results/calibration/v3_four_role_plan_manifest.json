@@ -1,0 +1,346 @@
+{
+ "code_commit": "4f3919b35e88b6a51cd09be458640f1019b7f63a",
+ "gate_code_commit": "1ff2ac20141e2049cc9d0b46490653506d1883bd",
+ "gate_report": {
+  "calibration_manifest_sha256": "b17cc6463d2ac5021ee7d21df2ce35df3d118ad980e5a3bd1c426507e9bd33fd",
+  "exit_code": 0,
+  "file_bytes": 879668,
+  "file_name": "gate_v3_four_role_pass.json",
+  "file_sha256": "b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f",
+  "leakage_checks": {
+   "all_forbidden_cross_role_checks_passed": true,
+   "all_forbidden_role_checks_passed": true,
+   "calibration_duplicate_option_text_ids": 0,
+   "calibration_masked_answerable_false": 0,
+   "calibration_per_task_eligible": {
+    "choice": 3870,
+    "noul": 7784,
+    "score": 1957
+   },
+   "canonical_id_overlap": 0,
+   "cross_role_pairs_passed": true,
+   "forbidden_eval_passed": true,
+   "forbidden_model_selection_passed": true,
+   "forbidden_train_passed": true,
+   "id_overlap": 0,
+   "max_token_5gram_jaccard": {
+    "calibration_vs_eval": 0.115,
+    "calibration_vs_model_selection": 0.0,
+    "calibration_vs_train": 0.072,
+    "eval_vs_model_selection": 0.0,
+    "train_vs_eval": 0.0874,
+    "train_vs_model_selection": 0.0495
+   },
+   "non_role_option_text_overlaps": 0,
+   "role_only_option_text_overlaps_per_pair": 2,
+   "score_rubric_text_overlaps": 0,
+   "state_key_overlap": 0,
+   "state_sha256_overlap": 0,
+   "token_5gram_near_duplicate_pairs_ge_0_8": 0
+  },
+  "note": "Gate rerun after refreshing stale pre-PASS manifest metadata (gate_status/note); independent audit PASS binding unchanged, plan bytes unchanged. PASS, exit 0, no refusal reasons. No calibration fit/apply or calibration metric was executed; R5 min_score_scale_items and operator key remain unverified.",
+  "passed": true,
+  "policy": {
+   "manifest_requires_leakage_gate": "PASS",
+   "min_items_per_task": 1,
+   "min_items_per_task_policy": "pinned floor >= prereg minimum; callers may raise, never lower",
+   "model_selection_declaration": "audited_role",
+   "near_dup_threshold_effective": 0.8,
+   "near_dup_threshold_required": 0.8,
+   "role_source_split_independent_content_digest": true
+  },
+  "reasons": [],
+  "report_sha256": "0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258",
+  "status": "PASS"
+ },
+ "independent_audit": {
+  "branch": "review/rq2-rq3-evidence-20261222",
+  "commit": "7fb9cc45ed13ded5b0134165ac65568dc1feaaba",
+  "file_bytes": 7965,
+  "file_sha256": "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6",
+  "peer_binding_verification": {
+   "branch": "review/rq2-rq3-evidence-20261222",
+   "commit": "d7c61b5",
+   "note": "Peer independently verified copied audit bytes/digest, bound manifests, canonical manifest digest, gate PASS report; noted stale pre-PASS metadata, which was refreshed and gate rerun.",
+   "report": "research/342-v3-four-role-gate-pass-binding-verification.md",
+   "verified_commit": "9d91003a554b116d378e492ec138670c219f9304"
+  },
+  "peer_path": "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
+  "repo_path": "results/calibration/v3_four_role_independent_audit.json",
+  "report_sha256": "b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f",
+  "reviewer_scope": "CPU-only read-only independent verification of source bytes, role corpus, four plans/manifests, near duplicates, option overlap, and peer REFUSED report",
+  "verdict": "PASS for exact plan hashes listed in audited contract; independent leakage/provenance audit"
+ },
+ "plans": {
+  "calibration": {
+   "gate_status": "PASS",
+   "leakage_gate": "PASS",
+   "manifest_name": "calibration_manifest.json",
+   "manifest_sha256": "959adb3575ee9c4b73393194296566df638716731fe0a7788b46a4662fab1b68",
+   "plan_bytes": 93111411,
+   "plan_name": "v3_calibration_plan.jsonl",
+   "plan_records": 34480,
+   "plan_rows": 13611,
+   "plan_sha256": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+   "plan_split": "calibration",
+   "plan_split_field": "split",
+   "pre_binding_manifest_sha256": "4c2f14711f9435be01498ae0ca7d06f7bacc534b8c7c877c9fd5cba7700f9ad7",
+   "pre_metadata_refresh_manifest_sha256": "e67372a6e7e5e16ff57066d013746a06b7f93e6a55525343f555f9b1142f7ba4",
+   "repo_manifest_path": "results/calibration/v3_four_role_manifests/calibration_manifest.json"
+  },
+  "eval": {
+   "gate_status": "PASS",
+   "leakage_gate": "PASS",
+   "manifest_name": "eval_manifest.json",
+   "manifest_sha256": "c9bb163b8e51dad4141e1a5c4643f494d4aad876adaaf82650c176854b97516e",
+   "plan_bytes": 142614564,
+   "plan_name": "v3_eval_plan.jsonl",
+   "plan_records": 34162,
+   "plan_rows": 13929,
+   "plan_sha256": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3",
+   "plan_split": "eval",
+   "plan_split_field": "split",
+   "pre_binding_manifest_sha256": "a41e6ac5a682de6561282b09f91c6ed132e7e070a13f8318aa6ae8fd2630acdd",
+   "pre_metadata_refresh_manifest_sha256": "9e8008d26bd0e8707b9f18db5dd1ababc05cfcffba640d9dd29a80e1693e0ce8",
+   "repo_manifest_path": "results/calibration/v3_four_role_manifests/eval_manifest.json"
+  },
+  "model_selection": {
+   "gate_status": "PASS",
+   "leakage_gate": "PASS",
+   "manifest_name": "model_selection_manifest.json",
+   "manifest_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+   "plan_bytes": 41505523,
+   "plan_name": "v3_model_selection_plan.jsonl",
+   "plan_records": 17904,
+   "plan_rows": 6985,
+   "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "plan_split": "model_selection",
+   "plan_split_field": "split",
+   "pre_binding_manifest_sha256": "cdf395722d05b55fc043ca0f7bfcbb5807cda4241a3fa5bd12e2be425c97c664",
+   "pre_metadata_refresh_manifest_sha256": "a32af946cc1c724298b46e9de1ccb2f76afa0e8de81d6adc980b173eec9526dc",
+   "repo_manifest_path": "results/calibration/v3_four_role_manifests/model_selection_manifest.json"
+  },
+  "train": {
+   "gate_status": "PASS",
+   "leakage_gate": "PASS",
+   "manifest_name": "train_manifest.json",
+   "manifest_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+   "plan_bytes": 224459644,
+   "plan_name": "v3_train_plan.jsonl",
+   "plan_records": 69495,
+   "plan_rows": 27896,
+   "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+   "plan_split": "train",
+   "plan_split_field": "split",
+   "pre_binding_manifest_sha256": "dc41372367344c44887057d949b9b3e6c6f6fe15a16b14be80f5cbfc0d95d4f1",
+   "pre_metadata_refresh_manifest_sha256": "eb8f754c6729356140d6061f55d1ea43957d038e0a0ecf0690df358f0ec596a9",
+   "repo_manifest_path": "results/calibration/v3_four_role_manifests/train_manifest.json"
+  }
+ },
+ "pre_binding_gate_report": {
+  "exit_code": 2,
+  "file_bytes": 879749,
+  "file_name": "gate_v3_four_role_refused.json",
+  "file_sha256": "3d770ec8296e9c2da209b0d2b9c6de84d0db27284d60eb6fd6c8a6ece034c558",
+  "leakage_checks": {
+   "all_forbidden_cross_role_checks_passed": true,
+   "all_forbidden_role_checks_passed": true,
+   "calibration_duplicate_option_text_ids": 0,
+   "calibration_masked_answerable_false": 0,
+   "calibration_per_task_eligible": {
+    "choice": 3870,
+    "noul": 7784,
+    "score": 1957
+   },
+   "canonical_id_overlap": 0,
+   "cross_role_pairs_passed": true,
+   "forbidden_eval_passed": true,
+   "forbidden_model_selection_passed": true,
+   "forbidden_train_passed": true,
+   "id_overlap": 0,
+   "max_token_5gram_jaccard": {
+    "calibration_vs_eval": 0.115,
+    "calibration_vs_model_selection": 0.0,
+    "calibration_vs_train": 0.072,
+    "eval_vs_model_selection": 0.0,
+    "train_vs_eval": 0.0874,
+    "train_vs_model_selection": 0.0495
+   },
+   "non_role_option_text_overlaps": 0,
+   "role_only_option_text_overlaps_per_pair": 2,
+   "score_rubric_text_overlaps": 0,
+   "state_key_overlap": 0,
+   "state_sha256_overlap": 0,
+   "token_5gram_near_duplicate_pairs_ge_0_8": 0
+  },
+  "note": "Full audit completed on the four materialized plan files; all cross-role and calibration-vs-forbidden leakage checks passed. Gate remains REFUSED only because the calibration manifest truthfully records leakage_gate UNVERIFIED; no PASS is claimed.",
+  "passed": false,
+  "reasons": [
+   "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
+  ],
+  "report_sha256": "69380acedfa7aff4fa97f78f1147f0b1c9beac58219a7d0c84ff2600beb9fa91",
+  "status": "REFUSED"
+ },
+ "pre_metadata_refresh_gate_report": {
+  "calibration_manifest_sha256": "b17cc6463d2ac5021ee7d21df2ce35df3d118ad980e5a3bd1c426507e9bd33fd",
+  "exit_code": 0,
+  "file_bytes": 879668,
+  "file_name": "gate_v3_four_role_pass.json",
+  "file_sha256": "b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f",
+  "leakage_checks": {
+   "all_forbidden_cross_role_checks_passed": true,
+   "all_forbidden_role_checks_passed": true,
+   "calibration_duplicate_option_text_ids": 0,
+   "calibration_masked_answerable_false": 0,
+   "calibration_per_task_eligible": {
+    "choice": 3870,
+    "noul": 7784,
+    "score": 1957
+   },
+   "canonical_id_overlap": 0,
+   "cross_role_pairs_passed": true,
+   "forbidden_eval_passed": true,
+   "forbidden_model_selection_passed": true,
+   "forbidden_train_passed": true,
+   "id_overlap": 0,
+   "max_token_5gram_jaccard": {
+    "calibration_vs_eval": 0.115,
+    "calibration_vs_model_selection": 0.0,
+    "calibration_vs_train": 0.072,
+    "eval_vs_model_selection": 0.0,
+    "train_vs_eval": 0.0874,
+    "train_vs_model_selection": 0.0495
+   },
+   "non_role_option_text_overlaps": 0,
+   "role_only_option_text_overlaps_per_pair": 2,
+   "score_rubric_text_overlaps": 0,
+   "state_key_overlap": 0,
+   "state_sha256_overlap": 0,
+   "token_5gram_near_duplicate_pairs_ge_0_8": 0
+  },
+  "note": "Gate rerun after refreshing stale pre-PASS manifest metadata (gate_status/note); independent audit PASS binding unchanged, plan bytes unchanged. PASS, exit 0, no refusal reasons. No calibration fit/apply or calibration metric was executed; R5 min_score_scale_items and operator key remain unverified.",
+  "passed": true,
+  "policy": {
+   "manifest_requires_leakage_gate": "PASS",
+   "min_items_per_task": 1,
+   "min_items_per_task_policy": "pinned floor >= prereg minimum; callers may raise, never lower",
+   "model_selection_declaration": "audited_role",
+   "near_dup_threshold_effective": 0.8,
+   "near_dup_threshold_required": 0.8,
+   "role_source_split_independent_content_digest": true
+  },
+  "reasons": [],
+  "report_sha256": "0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258",
+  "status": "PASS"
+ },
+ "provenance": {
+  "gate_pass_record": "gate_v3_four_role_pass.json",
+  "gate_runner_commit": "1ff2ac20141e2049cc9d0b46490653506d1883bd",
+  "independent_audit_commit": "7fb9cc45ed13ded5b0134165ac65568dc1feaaba",
+  "input_transform": "whole synthetic-domain family assignment to train/calibration/eval/model_selection; original clean-v3 train/test labels ignored",
+  "leakage_gate_asserted": true,
+  "leakage_gate_manifest_value": "PASS",
+  "materializer": "model/scripts/build_judgement_plan.py (worktree commit 4f3919b)",
+  "note": "Plans materialized from verified clean V3 source; independent CPU-only leakage/provenance audit PASS bound to exact plan hashes; four manifests bound to that report with gate_status/note refreshed after PASS; gate reran to PASS exit 0. Formal calibration fit/apply, R5 score-scale check, training, 900-step study and P2 remain unrun/unverified.",
+  "option_order": "deterministic per-row permutation by row_id (--permute-options)",
+  "plan_materializer_commit": "4f3919b35e88b6a51cd09be458640f1019b7f63a",
+  "source_bytes_read_only": true
+ },
+ "role_assignment": {
+  "assignment": {
+   "calibration": [
+    "education_assessment",
+    "game_strategy"
+   ],
+   "eval": [
+    "multi_agent_coordination",
+    "navigation_planning"
+   ],
+   "model_selection": [
+    "product_categorization"
+   ],
+   "train": [
+    "resource_management",
+    "safety_moderation",
+    "sequential_action",
+    "spatial_reasoning"
+   ]
+  },
+  "cross_role_group_overlap": {
+   "calibration|eval": 0,
+   "calibration|model_selection": 0,
+   "calibration|train": 0,
+   "eval|model_selection": 0,
+   "eval|train": 0,
+   "model_selection|train": 0
+  },
+  "cross_role_normalized_state_overlap": {
+   "calibration|eval": 0,
+   "calibration|model_selection": 0,
+   "calibration|train": 0,
+   "eval|model_selection": 0,
+   "eval|train": 0,
+   "model_selection|train": 0
+  },
+  "domain_role": {
+   "education_assessment": "calibration",
+   "game_strategy": "calibration",
+   "multi_agent_coordination": "eval",
+   "navigation_planning": "eval",
+   "product_categorization": "model_selection",
+   "resource_management": "train",
+   "safety_moderation": "train",
+   "sequential_action": "train",
+   "spatial_reasoning": "train"
+  },
+  "name": "role_assignment.json",
+  "role_corpus": {
+   "name": "v3_four_role_corpus.jsonl",
+   "sha256": "65e2e3abb239ecf6cef7c6dfec6e9bac3956af85e7ca2ef7d1e2f44b369d0092"
+  },
+  "role_counts": {
+   "calibration": 13611,
+   "eval": 13929,
+   "model_selection": 6985,
+   "train": 27896
+  },
+  "role_groups": {
+   "calibration": 392,
+   "eval": 400,
+   "model_selection": 200,
+   "train": 800
+  },
+  "role_qtypes": {
+   "calibration": {
+    "choice": 3870,
+    "noul": 7784,
+    "score": 1957
+   },
+   "eval": {
+    "choice": 3929,
+    "noul": 8000,
+    "score": 2000
+   },
+   "model_selection": {
+    "choice": 1985,
+    "noul": 4000,
+    "score": 1000
+   },
+   "train": {
+    "choice": 7909,
+    "noul": 15992,
+    "score": 3995
+   }
+  },
+  "sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5",
+  "source_original_split_ignored": true
+ },
+ "schema": "krino.v3_four_role_plan_manifest/1",
+ "source_corpus": {
+  "bytes": 120801184,
+  "name": "krino-canonical-v3-clean.jsonl",
+  "rows": 62421,
+  "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+ },
+ "source_corpus_build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef"
+}

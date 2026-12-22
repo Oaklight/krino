@@ -1,0 +1,116 @@
+{
+ "schema": "krino.r5_scale_counts_gate_to_fit/1",
+ "date": "2026-12-21",
+ "scope": "CPU-only independent read-only verification of R5 per-rubric-scale counts and gate-to-fit readiness on the four-role V3 materialized plans; no fit/apply, no GPU/training/push/merge",
+ "threshold": {
+  "name": "PREREG_MIN_SCORE_SCALE_ITEMS",
+  "value": 200,
+  "rubric_key": "score_rubric_id(texts): level count + normalized level-ordered rubric wording"
+ },
+ "source_evidence": {
+  "clean_v3_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "four_role_corpus_sha256": "65e2e3abb239ecf6cef7c6dfec6e9bac3956af85e7ca2ef7d1e2f44b369d0092",
+  "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5",
+  "plans": {
+   "calibration": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+   "eval": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3",
+   "model_selection": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "train": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  }
+ },
+ "gate_pass": {
+  "peer_commit": "5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5",
+  "status": "PASS",
+  "passed": true,
+  "reasons": [],
+  "report_file_sha256": "b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f",
+  "report_sha256": "0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258",
+  "calibration_manifest_file_sha256": "959adb3575ee9c4b73393194296566df638716731fe0a7788b46a4662fab1b68",
+  "calibration_eligible_ids": 13611,
+  "duplicate_option_text_ids": 0,
+  "masked_answerable_false": 0
+ },
+ "score_scale_counts": {
+  "calibration": {
+   "score_items": 1957,
+   "scales": 394,
+   "distribution": {
+    "1": 1,
+    "2": 391,
+    "580": 1,
+    "594": 1
+   },
+   "scales_ge_200": 2,
+   "scales_below_200": 392,
+   "rows_in_fitted_scales": 1174,
+   "rows_in_below_200_scales": 783,
+   "fitted_scales": [
+    {
+     "rubric_id": "L5-39107120257f",
+     "n": 594,
+     "level_count": 5
+    },
+    {
+     "rubric_id": "L5-876dd7c086d7",
+     "n": 580,
+     "level_count": 5
+    }
+   ]
+  },
+  "eval": {
+   "score_items": 2000,
+   "scales": 404,
+   "distribution": {
+    "2": 400,
+    "3": 2,
+    "594": 1,
+    "600": 1
+   },
+   "scales_ge_200": 2,
+   "scales_below_200": 402,
+   "scales_shared_with_calibration": 0,
+   "scales_shared_with_calibration_fitted": 0,
+   "rows_covered_by_fitted_calibration_scales": 0,
+   "scales_not_in_calibration": 404
+  },
+  "train": {
+   "score_items": 3995,
+   "scales": 803,
+   "distribution": {
+    "1": 2,
+    "2": 796,
+    "4": 1,
+    "599": 3,
+    "600": 1
+   },
+   "scales_shared_with_calibration_fitted": 0
+  },
+  "model_selection": {
+   "score_items": 1000,
+   "scales": 201,
+   "distribution": {
+    "2": 200,
+    "600": 1
+   },
+   "scales_shared_with_calibration_fitted": 0
+  }
+ },
+ "gate_to_fit_readiness": {
+  "gate_pass_prerequisites": "PASS: gate report PASS/reasons empty; manifests bound independent audit; plan hashes unchanged",
+  "ready": false,
+  "r5_scale_coverage_pass": false,
+  "blockers": [
+   "R5 per-scale minimum 200 fails coverage: calibration has 394 score rubric scales, only 2 scales (594 and 580 rows; 1,174 rows total) meet >=200, while 392 scales / 783 rows are below 200 (391 scales at n=2, 1 at n=1) and would go to not_fitted.",
+   "Eval has 404 score rubric scales (2,000 score rows) and 0 overlap with calibration's 394 scales (and 0 with the 2 fitted calibration scales). apply_calibrators requires every eval score rubric scale to have fitted calibration parameters, so every eval score scale fails closed; no score calibration can be applied under this role split.",
+   "No calibration/eval prediction JSONL files are present (plans exist; predictions not generated), so fit/evaluate cannot execute.",
+   "Operator-held KRINO_CALIBRATION_PROVENANCE_KEY is not set/confirmed for this fit/apply run; keyed HMAC sealing requires it.",
+   "No fit/apply has been run; no calibration artifact or evaluation metric exists."
+  ],
+  "required_next_evidence": [
+   "Redesign the family-heldout assignment (or score-rubric-family grouping) so calibration score rubric scales each have >=200 matched items and eval score rubric scales are present in calibration with fitted parameters; do not pool distinct rubric ids; rerun materialization and four-role gate PASS with bound manifests.",
+   "Provide calibration and eval prediction JSONL files matching gate-audited plan IDs; set operator-held KRINO_CALIBRATION_PROVENANCE_KEY.",
+   "Run fit_calibrators with min_score_scale_items=200 and apply/evaluate isolation; verify no eval score scale is missing/not_fitted and all HMAC seals verify."
+  ]
+ },
+ "report_sha256": "2152b8c44d8d4f36ddc7db91faa8d6db6df07c7378340f7cd03bcce6e2387dfb"
+}

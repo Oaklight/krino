@@ -1,0 +1,155 @@
+{
+ "blockers": [
+  "R5 rubric-scale mismatch on the current four-role plans blocks real calibration fit/apply and any calibrated metric claim.",
+  "Operator-held calibration provenance key is absent; required only for actual fit/apply.",
+  "Training has not been run and no GPU has been assigned; schedule outside RQ2/RQ3 reservations."
+ ],
+ "code_commit": "5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5",
+ "contract_validation": {
+  "cli_fixture_green_path": {
+   "exit_code": 0,
+   "file_sha256": "66a9cab0bdc8d7222264db3168cd4428355a144ae92ec8cf8b74157a753eb1d9",
+   "key_hmac_verified": true,
+   "note": "Synthetic 200-score-item fixture only; not clean V3 data and not a production calibration claim.",
+   "report": "results/calibration/contract_cli_fit_apply_cpu_fixture.json",
+   "secret_exposed": false,
+   "wrong_key_rejected": true
+  },
+  "real_plan_dry_run": {
+   "apply_error": "eval score rubric scale L5-e7e3f188b67b was not fitted (not_fitted=None)",
+   "apply_status": "REFUSED_CLOSED",
+   "artifact_retained": false,
+   "evaluation_status": "NOT_RUN",
+   "file_sha256": "292d5706a9314a84866def8e7199858963c779bc64c2516ffdd26ed2f78ad017",
+   "fit_status": "FIT_OK_DRY_RUN_ONLY",
+   "gate_report_sha256": "0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258",
+   "key_handling": {
+    "ephemeral_memory_key": true,
+    "hmac_verified": true,
+    "secret_exposed": false,
+    "secret_persisted": false,
+    "wrong_key_rejected": true
+   },
+   "predictions": "deterministic placeholder scores, not model predictions; no metrics",
+   "report": "results/calibration/v3_four_role_calibration_dry_run.json"
+  },
+  "targeted_tests": {
+   "exit_code": 0,
+   "failed": 0,
+   "passed": 52,
+   "scope": "output_semantics, calibration gate, post-calibration isolation, review regressions"
+  }
+ },
+ "operator_key": {
+  "env_var": "KRINO_CALIBRATION_PROVENANCE_KEY",
+  "handling": "Operator supplies through environment or temporary secret store at fit/apply time; never print, commit, or save long-term plaintext. Validation used ephemeral in-memory/test-only keys and confirmed keyed HMAC verification and wrong-key refusal. Training does not use this key.",
+  "persisted_in_repo_or_workspace": false,
+  "present_in_environment": false,
+  "required_min_bytes": 16
+ },
+ "purpose": "Clean-data training handoff for the judgement objective on the family-separated V3 train role; no training run, GPU allocation, or calibration claim.",
+ "r5_scale_audit": {
+  "calibration": {
+   "distinct_scales": 394,
+   "ge_200_items": 1174,
+   "ge_200_scales": 2,
+   "lt_200_items": 783,
+   "lt_200_scales": 392,
+   "score_eligible": 1957
+  },
+  "eval": {
+   "common_scale_ids_with_calibration": 0,
+   "common_with_calibration_fit_eligible": 0,
+   "distinct_scales": 404,
+   "items_on_missing_scales": 2000,
+   "score_eligible": 2000
+  },
+  "file_sha256": "5e23a6bcde472118a2d598fc36896648f9dc598c494ae2807c197a7811d5e9da",
+  "min_score_scale_items": 200,
+  "note": "Gate PASS is leakage/split provenance only. R5 fit/apply cannot pass on these plans: 392 of 394 calibration scales are below 200 and eval shares zero rubric scale ids with calibration. Do not pool distinct rubric ids; rubric-scale/family reassignment is required before calibration fit/apply.",
+  "readiness": "BLOCKED_SCALE_MISMATCH",
+  "report": "results/calibration/v3_four_role_r5_scale_counts.json",
+  "report_sha256": "ea60c5e1e6b392eca92a6d60b12ba10e03769f30159a3452f1b427f283364b0b"
+ },
+ "report_sha256": "00841d4f149eb5e5981a5eed4c87d3951dd26c05c6bf86fa8b3c6f02f4df618e",
+ "role_assignment": {
+  "cross_role_group_overlap": 0,
+  "cross_role_normalized_state_overlap": 0,
+  "manifest_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5",
+  "role_corpus_sha256": "65e2e3abb239ecf6cef7c6dfec6e9bac3956af85e7ca2ef7d1e2f44b369d0092",
+  "source_original_split_ignored": true,
+  "train_domains": [
+   "resource_management",
+   "safety_moderation",
+   "sequential_action",
+   "spatial_reasoning"
+  ],
+  "train_families": {
+   "resource_management": 6979,
+   "safety_moderation": 6980,
+   "sequential_action": 6978,
+   "spatial_reasoning": 6959
+  },
+  "train_groups": 800,
+  "train_rows": 27896
+ },
+ "schema": "krino.v3_clean_training_handoff/1",
+ "source": {
+  "build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+  "clean_v3_bytes": 120801184,
+  "clean_v3_rows": 62421,
+  "clean_v3_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "independent_audit_body_digest": "b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f",
+  "independent_audit_file_sha256": "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6"
+ },
+ "status": "prepared_not_started",
+ "train_plan": {
+  "all_rows_split_train": true,
+  "answerable_false_rows": 0,
+  "bytes": 224459644,
+  "file_label": "clean-calibration-20261221/four_role/plans/v3_train_plan.jsonl",
+  "gate_report_sha256": "0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258",
+  "manifest_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+  "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+  "q_type_rows": {
+   "choice": 7909,
+   "noul": 15992,
+   "score": 3995
+  },
+  "records": 69495,
+  "rows": 27896,
+  "split": "train"
+ },
+ "trainer_handoff": {
+  "backbone": "Qwen/Qwen3-Reranker-4B",
+  "command_template": [
+   "CUDA_VISIBLE_DEVICES=<operator-assigned-gpu>",
+   "python model/scripts/train_judgement.py",
+   "--plan <clean-workspace>/four_role/plans/v3_train_plan.jsonl",
+   "--config model/configs/judgement_reranker4b.yaml",
+   "--output <new-private-output-dir>",
+   "--code-commit 5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5",
+   "--corpus-sha256 a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+  ],
+  "config": "model/configs/judgement_reranker4b.yaml",
+  "dry_run_cpu_verified": true,
+  "dry_run_provenance_file": "results/calibration/v3_clean_train_dry_run_provenance.json",
+  "dry_run_provenance_sha256": "e98a57392a5eff7967b8c92f798a0b5f81048c35f9bb2e11ba168c82118e58ce",
+  "dry_run_split": {
+   "clusters": 0,
+   "groups": 798,
+   "groups_with_over_one_item": 798,
+   "items": 27896,
+   "train": 22248,
+   "val": 5648,
+   "val_fraction": 0.2
+  },
+  "dry_run_train_prompts": 55365,
+  "dry_run_train_selection_sha256": "cee46050e6df0f6dfd36348d87630f3bd514439d3ee0991a6feb46d779253511",
+  "entrypoint": "model/scripts/train_judgement.py",
+  "eval_rows": 0,
+  "gpu_policy": "No GPU was allocated or reserved. Do not schedule on RQ2/RQ3 GPU reservations; operator must assign a separate training GPU/time window.",
+  "masked_train_rows": 0,
+  "readout": "per-option yes/no margin"
+ }
+}

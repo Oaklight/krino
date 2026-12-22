@@ -26,7 +26,7 @@ Chance is 1/K (0.125 at K=8, 0.031 at K=32, 0.004 at K=256). Panel-2 is best at 
 ## 1. Scope and sources
 
 - Training plan: `plan_gold_only_teacher_rows`, sha256 `cbc3dbda…`, 2400 train items (choice 1256 / noul 264 / score 880 per the manifest; 11,166 train option rows). Six adapters trained in this lane (tree/chain/marker × seeds 42/43) with the e3 Panel-2 recipe: LoRA r16 a32 last 8 blocks q/k/v/o, lr 3e-5, wd 0.01, clip 1.0, batch 8, 3 epochs (900 steps), plan order, one-hot CE over K natural options. Panel-2 adapters are the existing e3_s42_ce / e3_s43_ce.
-- Natural-K full evaluation (path A): plan_indep val, 3000 items (choice 1427, noul 872, score 701), canonical and reversed order, one forward per item. Overlap with the 2400 training items: 0 by row_id, state_key, normalised state text and 5-gram Jaccard ≥ 0.8.
+- Natural-K full evaluation (path A): plan_indep val, 3000 items (choice 1427, noul 872, score 701), canonical and reversed order, one forward per item. Overlap with the 2400 training items: 0 by row_id, state_key and normalised state text; 0 by prefix(state+question) 5-gram Jaccard ≥ 0.8. Correction: the raw `state` field has 2 near-duplicate rows (section 9).
 - Probe battery (path B): the 100-item list drawn from the 2999 flat rows, grown to K=8/32/64/128/256 with random distractors from the option pool; battery of canonical, reverse, 4 rotations, 8 gold-slot-balanced and 10 random orders (24 orders at K ≥ 8; 12-13 at natural K). K=8 cells hold the first 36 items (12 per tier).
 - Latency matrix (path C): merged adapters, `bench_latency_matrix.py` commit `80ae69a`, ctx 1024/4096, 64 tokens per option, K=8/32/64/128/256, p50/p95 over repeated timed calls.
 
@@ -328,3 +328,10 @@ python model/scripts/rq2_merge_scaling.py --v2arch-root scratch/v2arch --v2bench
 - Two seeds; the same items; seeds are not independent evidence.
 - Latency path C Tree is timed under the list_score_tree layout; path A mixes two forward paths; path B wall time is host-load dependent. No RQ4 threshold is applied.
 
+
+## 9. Correction (2026-12-21): two state-field near-duplicates in plan_indep val
+
+An independent leakage audit (benchmark session) and my recheck find that the earlier "5-gram Jaccard ≥ 0.8 overlap 0" held for the `state+question` prefix text I had measured, not for the raw `state` field. On the raw `state` field (token 5-gram Jaccard, normalised whitespace/case): 2 of the 2999 plan_indep val items are near-duplicates of training item `tabfact-train-28433` (same 2008 US Open golf table state): `synthetic-financial_analysis-0054-cf-noul-consistency` and `synthetic-financial_analysis-0054-cf-choice-0`, Jaccard 0.8636 (char 5-gram 0.9549). With the question included, their token 5-gram Jaccard is 0.7217 and 0.7917.
+- The 100-item probe sample (`flat[::29][:100]`) used by every K=8..256 cell is unaffected: 0 pairs ≥ 0.8, max state token 5-gram Jaccard 0.0349 against the 2400 training items.
+- The natural-K full table (3000 items) includes those 2 items (0.07%): its numbers are not changed, and its scope remains V2-derived exploratory.
+- row_id, state_key and normalised-state sha256 overlaps remain 0; the earlier statement is corrected accordingly. `results/rq2_arch_scaling.json` carries this audit under `overlap_audit_state_field`.

@@ -1,0 +1,47 @@
+{
+ "committed_artifacts": {
+  "analysis_arms": 36,
+  "analysis_sha256": "0a75445425b02a8f8cc49577f899e46484881bc7f7545671b4eb63cc3e40b241",
+  "paired_item_contrasts": 702,
+  "paired_rows": 234,
+  "paired_sha256": "a3fca66207b1a7ca1d62b8eefe63b62113cc7731216c2e19c664b34a41f80f65"
+ },
+ "date": "2026-12-22",
+ "raw_input": {
+  "arms": 36,
+  "cross_k_subset_n": {
+   "2": 1426,
+   "3": 1426,
+   "4": 764
+  },
+  "file_sha256_verified_against_meta": true,
+  "meta_identity_digest_sha256": "71f54a313f90a6a43904c5b8223e8091d4b00cc175166531834e278ea4a98417",
+  "n_cross_k_rows_per_arm": 3616,
+  "n_items_per_order_file": 3000,
+  "orders": [
+   "canonical",
+   "reversed",
+   "rand0",
+   "rand1"
+  ],
+  "prediction_files": 180,
+  "primary_items_per_arm_excluding_duplicate_option_text": 2999
+ },
+ "recomputation": {
+  "analysis_max_abs_diff": 0.0,
+  "analysis_mismatches": 0,
+  "doc_discrepancy": "research/334 reports k_sub=4 n ~ 765; actual n is 764 for all 36 arms (1426+1426+764=3616), a 1-item documentation rounding error; paired JSON and all estimates use 764.",
+  "method": "Independent parser from raw prediction.<order>.jsonl and cross_k.jsonl: per-arm accuracy/TV/agreement/cross-K; paired item means with 4000-resample item bootstrap seed 0; across-seed mean/SD/min/max/positive and per-seed CIs.",
+  "paired_max_abs_diff": 0.0,
+  "paired_mismatches": 0,
+  "verified": true
+ },
+ "report_sha256": "bf0366708152f1b1dfcadfa1f8a781263397d7d460b07a45b71315e926e82353",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from RQ2/RQ3 owners)",
+ "schema": "krino.rq3_orders_k_independent_audit/1",
+ "scope": "Independent CPU-only recomputation of the RQ3 matched multi-order and cross-K summaries from the complete host-copy raw per-item prediction files (36 checkpoints x 4 orders + cross_k rows); no GPU/training/push/merge; source evidence preserved.",
+ "verdict": {
+  "effect_estimates_verified": true,
+  "scope_reminder": "V2-derived exploratory; not calibrated; no formal/P2/900-step claim; no further training launched per research/334."
+ }
+}

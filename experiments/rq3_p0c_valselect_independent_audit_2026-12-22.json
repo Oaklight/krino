@@ -1,0 +1,78 @@
+{
+ "artifacts_sha256": {
+  "results/p0c_isolated_set/rows_split4.jsonl": "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce",
+  "results/p0c_isolated_set/valselect/epoch_comparison.json": "ea7dfb773fde015d79214193e19c6e96c42d2601ec041bced68470985189a6b9",
+  "results/p0c_isolated_set/valselect/eval_s42_hard.json": "a4ba64d7fb45c8ceaa8af45b1a16b631040bac10b673d27f2321d8a1fe169097",
+  "results/p0c_isolated_set/valselect/eval_s42_random.json": "2b564625fc0a3759c515db355e484df7e43c74058e7f8aaeea9472ed11fa6eda",
+  "results/p0c_isolated_set/valselect/eval_s43_hard.json": "9b1bc0ded97f78dd3b134a87591fbf3ab9030005a7d03ce8ca48eb70801e24b7",
+  "results/p0c_isolated_set/valselect/eval_s43_random.json": "1e9f9a751cc4c97fbf56bb17b2bd8e337cccd8a1bba261202b4201efa6dc5e89",
+  "results/p0c_isolated_set/valselect/fp32_perm_parity.json": "c19ed8ededb8ee89426eafd99f9be768c63e8543950ee187f27fa22d49981767",
+  "results/p0c_isolated_set/valselect/parity_check.json": "3f6f71675e4964c8f645b25413e37cdbd2460d019f3f6748d5eb2279dc8e31a0"
+ },
+ "commits": {
+  "invalid_original": "0a6f6aa",
+  "val_correction": "7cffd56"
+ },
+ "date": "2026-12-22",
+ "parity": {
+  "bf16_exact": false,
+  "bf16_note": "shape-dependent kernels; tolerance-bound, not bit-exact; cache parity exact",
+  "cache_parity_exact": true,
+  "fp32_state_max_abs_range": [
+   6.4e-05,
+   0.00013
+  ]
+ },
+ "raw_recompute": {
+  "distractor_modes": [
+   "random",
+   "hard"
+  ],
+  "eval_files": 4,
+  "groups_total": 448,
+  "ks": [
+   "native",
+   "32",
+   "256"
+  ],
+  "mixed_split_groups": 0,
+  "paired_bootstrap_resamples": 2000,
+  "paired_ci_mismatches": 0,
+  "paired_metric_max_abs_diff": 0.0,
+  "per_item_accuracy_max_abs_diff": 0.0,
+  "per_item_range_and_id_checks": true,
+  "row_split_counts": {
+   "test": 139,
+   "train": 263,
+   "val": 46
+  },
+  "test_rows_per_file": 139,
+  "test_unique_ids": 139
+ },
+ "report_sha256": "04e9e4396dd05c9b785f69c35ab8e6303f63f93ab9e23b0ebd453adc87d9d8c4",
+ "result_scope": {
+  "high_k": "K32/K256 near chance (0.000\u20130.129), diagnostic only; hard and random both included",
+  "native_isolated_accuracy": "isolated improves order agreement but accuracy gain not established by paired CIs; no accuracy claim",
+  "validity": "val-only checkpoint selection is now demonstrated; results remain V2-derived exploratory/UNVERIFIED and are not formal P0/P2 evidence"
+ },
+ "reviewer": "independent evidence reviewer (CPU-only)",
+ "schema": "krino.p0c_valselect_independent_audit/1",
+ "scope": "Independent verification of P0-C val-only correction 7cffd56: val selection logs/epochs, exact per-item metrics and paired bootstrap for native/K32/K256 random+hard, split/group integrity, and parity artifacts. CPU-only; original test-selected artifacts preserved invalid.",
+ "selection_verification": {
+  "only_changed_epoch": "isolated_set_s42 2->3; test accuracy unchanged 0.294964",
+  "original_413_invalid_for_inference": true,
+  "test_nll_selection_in_corrected_code": false,
+  "train_logs": "train logs show selection_split=val, 46-row val NLL per epoch; final test evaluation only after reload; seed43 done logs on host confirm selection_split=val and final test n=139",
+  "val_epochs": {
+   "causal_scalar_s42": 5,
+   "causal_scalar_s43": 5,
+   "causal_set_s42": 4,
+   "causal_set_s43": 3,
+   "isolated_scalar_s42": 2,
+   "isolated_scalar_s43": 5,
+   "isolated_set_s42": 3,
+   "isolated_set_s43": 4
+  }
+ },
+ "verdict": "VALIDATED as a corrected exploratory diagnostic (val-only selection demonstrated; raw metrics and paired CIs exact). Not formal evidence; original 413 remains invalid and preserved."
+}
