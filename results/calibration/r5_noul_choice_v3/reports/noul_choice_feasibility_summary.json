@@ -1,0 +1,46 @@
+{
+  "contract_gate": {
+    "note": "Noul/Choice-only plan intentionally excludes Score; contract requires all three tasks, so this is NOT a contract PASS. Leakage checks are reported separately.",
+    "reasons": [
+      "required_tasks must include all contract tasks ['noul', 'choice', 'score'], got ('noul', 'choice')",
+      "calibration manifest required (leakage_gate PASS + content digest)",
+      "calibration split has 0 eligible score item(s), need at least 1",
+      "forbidden eval: eval split has 0 eligible score item(s), need at least 1 per required task (prereg eval coverage)"
+    ],
+    "status": "REFUSED"
+  },
+  "leakage_checks": {
+    "cross_role": {
+      "eval|model_selection": true,
+      "eval|train": true,
+      "model_selection|train": true
+    },
+    "forbidden_eval_passed": false,
+    "forbidden_model_selection_passed": true,
+    "forbidden_train_passed": true,
+    "id_overlap": 0,
+    "max_jaccard": 0.7801,
+    "near_dup_pairs_ge_0_8": 0,
+    "non_role_option_overlaps": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+  },
+  "materialized_plans": {
+    "calibration_q_types": {
+      "choice": 2279,
+      "noul": 7956
+    },
+    "calibration_rows": 10235,
+    "calibration_sha256": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df",
+    "eval_q_types": {
+      "choice": 2232,
+      "noul": 7828
+    },
+    "eval_rows": 10060,
+    "eval_sha256": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652",
+    "score_rows": "excluded"
+  },
+  "noul_choice_admission": "LEAKAGE_CLEAN_CONTRACT_SCOPE_BLOCKED",
+  "schema": "krino.r5_noul_choice_feasibility/1",
+  "updated_after_final_component_fix": true
+}

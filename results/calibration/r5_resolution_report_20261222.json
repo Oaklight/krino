@@ -1,5 +1,5 @@
 {
-  "bounded_work": "CPU-only, preserved failed artifacts, reported real PASS/FAIL, coordinated with architecture review agent, no GPU",
+  "bounded_work": "CPU-only materialization of v3 full and Noul/Choice-only plans; independent role/leakage checks run and failures preserved; no fake key; no GPU.",
   "builder_sha256": "8e48b73fc335163e9c2d8abf8f120f08164edc886a4896b50d0707160de444f4",
   "clean_training_handoff": {
     "handoff_file": "results/calibration/v3_clean_training_handoff.json",
@@ -46,6 +46,60 @@
       "choice": 3908,
       "noul": 7892
     },
+    "materialized": {
+      "calibration_manifest_sha256": "a21f555b010b2aadebeda362a4e5460de6bcdaf698c277d567872a94858d73bd",
+      "eval_manifest_sha256": "13c66164c770c2387a1d0358d3b43651c90c275c88893ed14db8c5cdcbb76842",
+      "final_leakage_checks": {
+        "cross_role": {
+          "eval|model_selection": true,
+          "eval|train": true,
+          "model_selection|train": true
+        },
+        "forbidden_eval_passed": false,
+        "forbidden_model_selection_passed": true,
+        "forbidden_train_passed": true,
+        "id_overlap": 0,
+        "max_jaccard": 0.7801,
+        "near_dup_pairs_ge_0_8": 0,
+        "non_role_option_overlaps": 0,
+        "state_key_overlap": 0,
+        "state_sha256_overlap": 0
+      },
+      "note": "Noul/Choice plans materialized with Score rows excluded. Standalone gate probe refuses for contract-level reasons (required_tasks must include all 3; zero score coverage) and any remaining leakage if present; noul/choice row counts and forbidden/cross-role checks are recorded explicitly, not reported as a contract PASS.",
+      "noul_choice_admission": "LEAKAGE_CLEAN_CONTRACT_SCOPE_BLOCKED",
+      "plans": {
+        "calibration": {
+          "bytes": 59867146,
+          "groups": 400,
+          "path": "plans/v3_calibration_plan.jsonl",
+          "q_type_rows": {
+            "choice": 2279,
+            "noul": 7956
+          },
+          "records": 17503,
+          "rows": 10235,
+          "score_scale_counts": {},
+          "sha256": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df"
+        },
+        "eval": {
+          "bytes": 59968272,
+          "groups": 392,
+          "path": "plans/v3_eval_plan.jsonl",
+          "q_type_rows": {
+            "choice": 2232,
+            "noul": 7828
+          },
+          "records": 17198,
+          "rows": 10060,
+          "score_scale_counts": {},
+          "sha256": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652"
+        }
+      },
+      "probe_report": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_required_tasks_probe.json",
+      "probe_sha256": "0fb06ba72594c2a6ffb9fafba771c7b5f30b231437bc63a524dd99bfd95577a1",
+      "probe_updated_after_final_component_fix": true,
+      "status": "PLAN_LEVEL_CHECKS_CLEAN_ADMISSION_BLOCKED_BY_CONTRACT"
+    },
     "note": "Noul 7892/7892 and Choice 3891/3908 per role; Score requires separate gate due to n>=200 per scale",
     "status": "READY_AT_PLAN_LEVEL_SEPARATE_ADMISSION_POSSIBLE"
   },
@@ -60,9 +114,11 @@
   ],
   "schema": "krino.r5_resolution_report/1",
   "score_blocked": {
-    "reason": "After filtering rare per-group score rubrics, 4 shared rubrics meet n>=200, but near-dup and option leakage block gate PASS",
-    "recommendation": "Freeze new split after both leakages resolved and independently verify all roles; distinguish rubric semantic identity (allowed) from family/near-duplicate leakage (blocked)",
-    "status": "BLOCKED_R5_SCALE_DESIGN"
+    "gate_report": "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json",
+    "gate_report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+    "next_step": "Independent audit must bind v3 plan/manifest hashes and issue leakage PASS before manifest can be set PASS and gate rerun. No fit/apply or calibrated metric until then.",
+    "reason": "v3 full-plan leakage checks pass (near-dup 0, non-role option 0, all forbidden/cross-role pass; max Jaccard 0.7801 < 0.8). Gate status remains REFUSED solely because manifest leakage_gate=UNVERIFIED. R5 score scales all >=200 (cal 299-300, eval 281-300).",
+    "status": "LEAKAGE_CLEAN_PROVENANCE_BINDING_PENDING"
   },
   "v1_real_status": {
     "gate": "FAIL",
@@ -126,5 +182,88 @@
       }
     },
     "status": "FROZEN_PENDING_GATE"
+  },
+  "v3_materialized": {
+    "blocker": "Gate refuses only because calibration manifest leakage_gate is UNVERIFIED; independent provenance binding is required before setting PASS. No fake key or PASS claim.",
+    "calibration_manifest_sha256": "9efbbbf7d92345c90be0cecc97ebb977d2ac5526470840fb6f9152d9fc343d69",
+    "conflict_option_texts": 47,
+    "dropped_option_rows": 3288,
+    "dropped_score_rows": 1589,
+    "eval_manifest_sha256": "3a72638b25988c158e2c2430773279c55ce89fa30b72376b18a154d0d4cfec43",
+    "family_counts": {
+      "calibration": 400,
+      "eval": 392
+    },
+    "gate": {
+      "calibration_per_task_eligible": {
+        "choice": 2279,
+        "noul": 7956,
+        "score": 1199
+      },
+      "passed": false,
+      "reasons": [
+        "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
+      ],
+      "report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+      "status": "REFUSED"
+    },
+    "leakage_checks": {
+      "calibration_eval_max_jaccard": 0.7801,
+      "calibration_eval_near_pairs": 0,
+      "calibration_eval_non_role_option": 0,
+      "calibration_eval_score_rubric_shared": 20,
+      "cross_role": {
+        "eval|model_selection": true,
+        "eval|train": true,
+        "model_selection|train": true
+      },
+      "forbidden_eval": true,
+      "forbidden_model_selection": true,
+      "forbidden_train": true
+    },
+    "note": "All known near-duplicate connected components co-located (game_strategy 6 components incl. 0179/0195, 0181/0197, 0191/0192/0199; education_assessment 0039/0125 and 0225/0226) and 47 non-role option-text conflicts filtered (3,288 choice rows removed).",
+    "plans": {
+      "calibration": {
+        "bytes": 80216065,
+        "groups": 400,
+        "path": "plans/v3_calibration_plan.jsonl",
+        "q_type_rows": {
+          "choice": 2279,
+          "noul": 7956,
+          "score": 1199
+        },
+        "records": 23498,
+        "rows": 11434,
+        "score_scale_counts": {
+          "L5-39107120257f": 300,
+          "L5-7fa5fdbe28ff": 300,
+          "L5-876dd7c086d7": 299,
+          "L5-e7e3f188b67b": 300
+        },
+        "sha256": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d"
+      },
+      "eval": {
+        "bytes": 80121500,
+        "groups": 392,
+        "path": "plans/v3_eval_plan.jsonl",
+        "q_type_rows": {
+          "choice": 2232,
+          "noul": 7828,
+          "score": 1169
+        },
+        "records": 23043,
+        "rows": 11229,
+        "score_scale_counts": {
+          "L5-39107120257f": 294,
+          "L5-7fa5fdbe28ff": 300,
+          "L5-876dd7c086d7": 281,
+          "L5-e7e3f188b67b": 294
+        },
+        "sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2"
+      }
+    },
+    "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0",
+    "score_scales_all_ge_200": true,
+    "status": "COMPLETED_CPU_ONLY"
   }
 }
