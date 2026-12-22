@@ -22,3 +22,5 @@ def test_moves_eval_side_clusters_to_train_and_keeps_totals(tmp_path):
     assert man["rows_moved"] == 1 and len(out_train) == 3 and len(out_dev) == 1
     assert {r["id"] for r in out_train} == {"t1", "t2", "d2"} and out_dev[0]["id"] == "d1"
     assert man["train"]["rows"] == 3 and man["dev"]["rows"] == 1
+    # canonical row-level split namespace is train/eval even though files are train/dev
+    assert all(r["split"] == "train" for r in out_train) and all(r["split"] == "eval" for r in out_dev)
