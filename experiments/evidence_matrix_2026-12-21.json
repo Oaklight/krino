@@ -245,28 +245,38 @@
     "model/scripts/p0c_train.py",
     "model/scripts/p0c_equiv_eval.py",
     "model/scripts/extract_p0c_states.py",
-    "tests/test_p0c_isolated_set.py"
+    "tests/test_p0c_isolated_set.py",
+    "research/414-p0c-val-selection-correction.md",
+    "results/p0c_isolated_set/verify_per_item.py"
    ],
    "raw_predictions": [
     "results/p0c_isolated_set/full_equiv_eval.json",
     "results/p0c_isolated_set/full_equiv_eval_s43.json",
     "results/p0c_isolated_set/summary_paired.json",
-    "experiments/rq3_p0c_independent_audit_2026-12-22.json"
+    "experiments/rq3_p0c_independent_audit_2026-12-22.json",
+    "results/p0c_isolated_set/valselect/eval_s42_hard.json",
+    "results/p0c_isolated_set/valselect/eval_s42_random.json",
+    "results/p0c_isolated_set/valselect/eval_s43_hard.json",
+    "results/p0c_isolated_set/valselect/eval_s43_random.json",
+    "results/p0c_isolated_set/valselect/epoch_comparison.json",
+    "results/p0c_isolated_set/rows_split4.jsonl"
    ],
    "configs": [
     "research/412-p0c-prereg-isolated-set.md",
     "experiments/rq3_p0c_independent_audit_2026-12-22.json",
-    "tests/test_rq3_p0c_independent_audit.py"
+    "tests/test_rq3_p0c_independent_audit.py",
+    "experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json",
+    "tests/test_rq3_p0c_valselect_independent_audit.py"
    ],
    "stats": [
-    "P0-C arithmetic independently verified from per-item rows: 139 group-split test rows, seeds 42/43, native K and K32/256; per-item accuracy and 2000-resample paired CIs match exactly (max diff 0.0); 8 CPU tests passed with CUDA_VISIBLE_DEVICES empty",
-    "diagnostic only: native isolated scalar/set accuracy 0.288/0.295 (seed42) vs causal 0.209/0.259; K32/256 near chance; isolated order agreement higher but no accuracy advantage; stop-rule reading says do not advance",
-    "critical validity blocker: p0c_train.py selects best epoch by test NLL (evaluate test each epoch) and reloads it; no train/val split or val-only checkpoint selection demonstrated; this is not a validated result and no P0-A/P0-C formal claim is made"
+    "P0-C correction 7cffd56: p0c_train.py now selects on val only (46 rows) and reads test once; 7/8 val epochs equal old test-selected epochs; isolated_set_s42 changes 2->3 with unchanged test accuracy 0.294964; original 0a6f6aa/413 artifacts preserved INVALID for inference",
+    "independent val-selected verification: train/val/test 263/46/139, 448 groups with 0 mixed split groups; 4 eval JSONs (seed42/43 x random/hard) 139 rows each; per-item accuracy and all paired CIs exact (max diff 0.0; 2000 resamples); 8 CPU tests pass",
+    "P0-C remains exploratory diagnostic: isolated states improve order agreement, no accuracy gain established; native K=4 only; K32/K256 near chance; V2-derived/UNVERIFIED; not formal/P2 evidence; original test-NLL results must not be cited"
    ],
    "threats": [
-    "test-set checkpoint selection leakage: all 5 epochs evaluated on test and min test NLL selected; val-only selection must be demonstrated before validating results",
-    "V2-derived 139-item diagnostic partition only; K32/256 grown from train-pool distractors near chance; seeds 42/43 only; not Noul/Score; no calibration/contamination claim",
-    "isolate state extraction semantics must be checked before causal vs isolated architecture claims; report is exploratory and CPU tests do not validate accuracy"
+    "original 0a6f6aa/413 selected epochs by test NLL and is invalid for inference; use valselect artifacts only",
+    "val-only selection now verified from code/logs (selection_split=val, val n=46) and test split read once; fp32 near-equivariant not bit-exact; bf16 shape-dependent tolerance; cache parity exact; K32/K256 diagnostic near chance",
+    "V2-derived 139 test rows, seeds 42/43 only; no Noul/Score widening, no calibration/contamination claim; not a clean-data or formal architecture result"
    ],
    "evidence_refs": [
     {
@@ -292,6 +302,26 @@
     {
      "kind": "path",
      "target": "tests/test_rq3_p0c_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0c_isolated_set/valselect/eval_s42_random.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0c_isolated_set/valselect/eval_s43_hard.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/414-p0c-val-selection-correction.md"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_rq3_p0c_valselect_independent_audit.py"
     }
    ]
   },
