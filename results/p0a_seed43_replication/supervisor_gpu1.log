@@ -1,0 +1,15 @@
+RUN gpu=1 panel2_varK_s43 val random 2026-12-22T10:53:51Z
+DONE gpu=1 panel2_varK_s43 val random rc=0 2026-12-22T10:55:32Z
+RUN gpu=1 panel2_varK_s43 test random 2026-12-22T10:55:32Z
+DONE gpu=1 panel2_varK_s43 test random rc=0 2026-12-22T10:58:56Z
+RUN gpu=1 panel2_varK_s43 test hard 2026-12-22T10:58:56Z
+DONE gpu=1 panel2_varK_s43 test hard rc=0 2026-12-22T11:02:16Z
+WORKER_DONE gpu=1 panel2_varK_s43
+RUN gpu=1 panel2_natural4_long_s43 val random 2026-12-22T11:02:16Z
+DONE gpu=1 panel2_natural4_long_s43 val random rc=0 2026-12-22T11:03:57Z
+RUN gpu=1 panel2_natural4_long_s43 test random 2026-12-22T11:03:57Z
+DONE gpu=1 panel2_natural4_long_s43 test random rc=0 2026-12-22T11:07:21Z
+RUN gpu=1 panel2_natural4_long_s43 test hard 2026-12-22T11:07:21Z
+DONE gpu=1 panel2_natural4_long_s43 test hard rc=0 2026-12-22T11:10:41Z
+WORKER_DONE gpu=1 panel2_natural4_long_s43
+WORKER_DONE 2026-12-22T11:10:41Z gpu=1 arm=panel2

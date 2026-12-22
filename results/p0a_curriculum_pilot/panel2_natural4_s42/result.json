@@ -1,0 +1,55 @@
+{
+ "arm": "panel2",
+ "plan_sha256": "53e6967dc2399e60a82f9e84ad4c15d2b92f8cfd61f0bf9e7848e0e5172dbf07",
+ "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+ "smoke": true,
+ "n_train": 263,
+ "n_val": 46,
+ "n_test_protected": 139,
+ "args": {
+  "arm": "panel2",
+  "rows": "<host>/scratch/pbtrain/ig/rows.jsonl",
+  "manifest": "<host>/scratch/pbtrain/ig/manifest.json",
+  "smoke": true,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "steps": 200,
+  "accum": 4,
+  "ks": "natural",
+  "lr": 0.0001,
+  "lam": 0.5,
+  "rank": 16,
+  "alpha": 32,
+  "lora_blocks": 8,
+  "seed": 42,
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "outdir": "<host>/scratch/rq2_scale_20261221/p0a_curriculum/panel2_natural4_s42",
+  "code_commit": "1d85dc7",
+  "plan_only": false
+ },
+ "val_sanity": {
+  "4": {
+   "n": 20,
+   "acc": 0.35,
+   "top1_agree_canon_vs_reverse": 0.55
+  }
+ },
+ "wall_s": 465.8,
+ "code_commit": "1d85dc7",
+ "final": {
+  "step": 199,
+  "loss": 1.5623030066490173,
+  "ce": 1.556176245212555,
+  "js": 0.012253522872924805,
+  "acc": 0.0,
+  "grad_norm": 6.650084495544434,
+  "k": [
+   4,
+   4,
+   4,
+   4
+  ],
+  "elapsed_s": 456.2,
+  "peak_gb": 1.35
+ }
+}

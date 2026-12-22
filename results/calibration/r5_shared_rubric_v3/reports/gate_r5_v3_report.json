@@ -11445,8 +11445,8 @@
   "manifest_digest_keys": {
    "plan_sha256": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d"
   },
-  "manifest_leakage_gate": "UNVERIFIED",
-  "manifest_sha256": "54cd7acc67771d5ddb048a8e5288d746c5d7c0ace3a7b0169335b78c9a1dad64",
+  "manifest_leakage_gate": "PASS",
+  "manifest_sha256": "4179bc3e18c63cd52b20cfe51c9cefa5e8c832d4b7252c0a6e7f0ba64df1c62c",
   "masked_answerable_false": 0,
   "masked_total_plan": 0,
   "n_eligible": 11434,
@@ -11781,7 +11781,7 @@
    ]
   }
  },
- "passed": false,
+ "passed": true,
  "policy": {
   "calibration_split_labels": [
    "cal",
@@ -11831,10 +11831,8 @@
   "role_source_split_independent_content_digest": true,
   "score_rubric_texts_exempt_from_option_overlap_failure": true
  },
- "reasons": [
-  "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
- ],
- "report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+ "reasons": [],
+ "report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
  "schema": "krino.calibration_split_gate/1",
- "status": "REFUSED"
+ "status": "PASS"
 }

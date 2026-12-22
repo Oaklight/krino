@@ -173,3 +173,15 @@ def test_dev_origin_rows_never_train_and_clusters_stay_together():
             if r.get("origin_split") != "dev":
                 where.setdefault(r["cluster"], set()).add(name)
     assert all(len(v) == 1 for v in where.values())
+
+
+def test_natural_k_uses_each_rows_own_candidate_count():
+    rows = _rows(20, base=4)
+    plan = tr.make_plan(rows, 3, 2, (32,), 5, natural_k=True)
+    assert {it["k"] for it in plan} == {4}
+    assert all(len(it["texts"]) == 4 for it in plan)
+    # The same seed still selects the same base row ids; only K changes.
+    fixed = tr.make_plan(rows, 3, 2, (32,), 5)
+    assert [it["id"] for it in plan] == [it["id"] for it in fixed]
+    with pytest.raises(ValueError, match="k=32"):
+        tr.make_plan(_rows(20, base=40), 1, 1, (32,), 0)

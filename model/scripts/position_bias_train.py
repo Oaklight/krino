@@ -30,14 +30,19 @@ ARMS = ("panel2", "list_score_chain", "marker_causal", "list_score_cand_tree")
 DEFAULT_KS = (8, 16, 32, 64)
 
 
-def make_plan(rows: list[dict[str, Any]], steps: int, accum: int, ks: tuple[int, ...], seed: int, n_perm: int = 2):
-    """Arm-independent training plan: ``steps*accum`` entries, a pure function of (rows, seed)."""
+def make_plan(rows: list[dict[str, Any]], steps: int, accum: int, ks: tuple[int, ...], seed: int,
+              n_perm: int = 2, natural_k: bool = False):
+    """Arm-independent training plan: ``steps*accum`` entries, a pure function of (rows, seed).
+
+    ``natural_k=True`` uses each row's own candidate count instead of the ``ks``
+    cycle; the rows must have a single natural K for the run to be well-defined.
+    """
     pool = pbd.option_pool(rows)
     plan = []
     for i in range(steps * accum):
         rng = random.Random(f"plan:{seed}:{i}")
         row = rows[rng.randrange(len(rows))]
-        k = ks[i % len(ks)]
+        k = len(row["texts"]) if natural_k else ks[i % len(ks)]
         base = list(row["texts"])
         if k < len(base):
             raise ValueError(f"k={k} < {len(base)} base candidates in {row['id']}")
@@ -167,11 +172,15 @@ def item_loss(trainee: Trainee, item: dict[str, Any], lam: float):
     return ce + lam * js, float(ce), float(js), int(s[0].argmax() == item["gold"])
 
 
-def evaluate(trainee: Trainee, rows, ks, n, seed):
-    """Quick sanity: accuracy and top-1 agreement across two orders on ``val``."""
+def evaluate(trainee: Trainee, rows, ks, n, seed, pool_rows=None):
+    """Quick sanity: accuracy and top-1 agreement across two orders on ``val``.
+
+    Distractors come from ``pool_rows`` when supplied (normally the train
+    split), never from the validation rows themselves.
+    """
     torch = trainee.torch
     out = {}
-    pool = pbd.option_pool(rows)
+    pool = pbd.option_pool(rows if pool_rows is None else pool_rows)
     for k in ks:
         acc = agree = tot = 0
         for r in rows[:n]:
@@ -202,7 +211,8 @@ def main(argv=None) -> int:
     p.add_argument("--model", default="Qwen/Qwen3-Reranker-0.6B")
     p.add_argument("--steps", type=int, default=200)
     p.add_argument("--accum", type=int, default=4)
-    p.add_argument("--ks", default=",".join(map(str, DEFAULT_KS)))
+    p.add_argument("--ks", default=",".join(map(str, DEFAULT_KS)),
+                   help="comma-separated K values, or 'natural' for each row's own K")
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--lam", type=float, default=0.5, help="consistency weight")
     p.add_argument("--rank", type=int, default=16)
@@ -218,8 +228,14 @@ def main(argv=None) -> int:
 
     loaded = pbd.load_rows(args.rows, args.manifest, smoke=args.smoke)
     parts = pbd.split_rows(loaded["rows"])
-    ks = tuple(int(x) for x in args.ks.split(","))
-    plan = make_plan(parts["train"], args.steps, args.accum, ks, args.seed)
+    raw_ks = [x for x in args.ks.split(",") if x]
+    natural_k = raw_ks == ["natural"]
+    if "natural" in raw_ks and not natural_k:
+        p.error("--ks natural cannot be combined with explicit K values")
+    ks = () if natural_k else tuple(int(x) for x in raw_ks)
+    if natural_k and len({len(r["texts"]) for r in parts["train"]}) != 1:
+        p.error("--ks natural requires one natural candidate count in the train split")
+    plan = make_plan(parts["train"], args.steps, args.accum, ks, args.seed, natural_k=natural_k)
     digest = plan_digest(plan)
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)
@@ -261,7 +277,9 @@ def main(argv=None) -> int:
         if step % 10 == 0:
             print(json.dumps(rec), flush=True)
     trainee.reader.model.eval()
-    val = evaluate(trainee, parts["val"] or parts["train"][:20], ks, 20, args.seed)
+    val_ks = ks or tuple(sorted({len(r["texts"]) for r in parts["train"]}))
+    val = evaluate(trainee, parts["val"] or parts["train"][:20], val_ks, 20, args.seed,
+                   pool_rows=parts["train"])
     save_adapter(trainee.reader.model, out / "adapter.pt", trainee.lora_cfg)
     meta.update({"val_sanity": val, "wall_s": round(time.time() - t0, 1), "code_commit": args.code_commit,
                  "final": rec})

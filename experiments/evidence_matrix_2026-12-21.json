@@ -442,6 +442,91 @@
    ]
   },
   {
+   "id": "rq2_p0a_curriculum",
+   "rq": "RQ2 P0-A natural-K vs variable-K curriculum (seed42 pilot + seed43 replication + fresh tail)",
+   "hypothesis": "Variable-K curriculum improves held-apart K32/256 accuracy/flip over natural-K and token-matched natural-long without a compute/exposure confound; fixed/mixed K schedules are compared only as controls.",
+   "runs": [
+    "research/329-rq2-p0a-natural-vs-variable-k-2026-12-22.md",
+    "experiments/rq2_scale_20261221/p0a_metrics.py",
+    "experiments/rq2_scale_20261221/p0a_token_accounting.py",
+    "experiments/rq2_scale_20261221/p0a_eval_worker.sh",
+    "experiments/rq2_scale_20261221/p0a_seed43_worker.sh",
+    "results/p0a_curriculum_pilot/metrics/manifest.json",
+    "results/p0a_seed43_replication/metrics/manifest.json"
+   ],
+   "raw_predictions": [
+    "results/p0a_curriculum_pilot/metrics/cells.json",
+    "results/p0a_curriculum_pilot/metrics/paired.json",
+    "results/p0a_curriculum_pilot/metrics/per_item_metrics.jsonl",
+    "results/p0a_curriculum_pilot/exposure.json",
+    "results/p0a_seed43_replication/metrics/cells.json",
+    "results/p0a_seed43_replication/metrics/paired.json",
+    "results/p0a_seed43_replication/metrics/per_item_metrics.jsonl",
+    "results/p0a_seed43_replication/exposure.json",
+    "experiments/p0a_independent_audit_2026-12-22.json"
+   ],
+   "configs": [
+    "research/329-rq2-p0a-natural-vs-variable-k-2026-12-22.md",
+    "results/p0a_curriculum_pilot/splits/train.jsonl",
+    "results/p0a_curriculum_pilot/splits/val.jsonl",
+    "results/p0a_curriculum_pilot/splits/test.jsonl",
+    "results/p0a_curriculum_pilot/splits/test_tail39.jsonl",
+    "results/p0a_seed43_replication/splits/train.jsonl",
+    "results/p0a_seed43_replication/splits/val.jsonl",
+    "results/p0a_seed43_replication/splits/test.jsonl",
+    "results/p0a_seed43_replication/splits/test_tail39.jsonl",
+    "experiments/rq2_scale_20261221/p0a_token_accounting.py",
+    "experiments/p0a_independent_audit_2026-12-22.json",
+    "tests/test_p0a_independent_audit.py"
+   ],
+   "stats": [
+    "P0-A raw-per-item recompute from host logs: seed42 64 cells/80 paired contrasts exact and seed43 40 cells/20 paired contrasts exact; per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; 100 primary test IDs or 39 tail IDs per cell; train/val/test/tail IDs disjoint from train/val and tail = remaining 39 (0 overlap with first 100); 0 mismatches",
+    "Token exposure verified: seed42 marker varK 3,674,490 vs natural-long 3,639,922 (ratio 0.991); panel2 varK 1,649,518 vs natural-long 1,641,356 (0.995); seed43 marker 3,649,114 vs 3,716,394 (1.018); panel2 1,624,142 vs 1,647,614 (1.014); plan hashes and result plan hashes match",
+    "Low-K tradeoff: Marker varK beats natural-long at K32/K256 both seeds (seed42 +0.188/+0.271, seed43 +0.180/+0.261); Panel-2 K32 robust (+0.162/+0.172) but K256 accuracy small/not separable at seed42 (+0.015 [-0.002,0.033]) and small positive seed43 (+0.023 [0.006,0.042]) and fresh tail (+0.032/+0.047); fixed32/mixed ≈ varK at 200 steps; no blind schedule sweep",
+    "P0-A independent audit: all 100 paired contrasts (80 seed42 +20 seed43) and derived cell metrics exactly reproduced from host per-item logs (mismatches 0); per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; IDs disjoint across train/val/test; tail is the remaining 39 test rows with 0 overlap with first 100; exposure plan hashes match result.json"
+   ],
+   "threats": [
+    "EXPLORATORY --smoke, V3-generator manifest UNVERIFIED; no V2 rows; no calibration/gate claim; held-apart val/test with train-only distractor pool; 100 primary test rows plus fresh 39 tail; 2 seeds only",
+    "Full per-item logs and adapters are host-only; committed derived metrics and SHA manifests are raw-verified here; artifact_manifest.json self-hash mismatch is expected because manifest includes itself; no per-process training rc for seed42 (established by results/adapters/probes); seed43 ledgers rc=0",
+    "Panel-2 K256 gain is small (~2-5 pp) and should not be overclaimed; natural-long Marker K256 collapse to 0.010 accuracy is a stability failure, not a useful baseline; next step is independent V3-only admission, not a sweep",
+    "artifact_manifest.json self-entry hash differs by construction (manifest contains itself), all other listed files match; full per-item logs/adapters host-only; seed42 wrapper has no per-process rc (final-step result/adapters/probes establish completion), seed43 ledgers rc=0"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/329-rq2-p0a-natural-vs-variable-k-2026-12-22.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0a_curriculum_pilot/metrics/paired.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0a_seed43_replication/metrics/paired.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0a_seed43_replication/exposure.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq2_scale_20261221/p0a_metrics.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq2_scale_20261221/p0a_token_accounting.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/p0a_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_p0a_independent_audit.py"
+    }
+   ]
+  },
+  {
    "id": "rq2_calibration_gate_contract",
    "rq": "RQ1/RQ2/RQ3 supporting: output-semantics contract v1.0 and post-SFT calibration split gate",
    "hypothesis": "NOUL/CHOICE/SCORE are distinct probability spaces; calibration must be fit on a separate leakage-free split, compared per task (temperature/ordinal/affine), and fail closed on forged or leaky provenance.",
@@ -684,32 +769,37 @@
    "runs": [
     "peer commits 03403d4/27f47ca/a517558 (v1/v2/v3 builders and materialized manifests)",
     "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json",
-    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json"
+    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+    "peer commit b791601 (bind audit + manifest PASS), 32d6f00 (full gate PASS)"
    ],
    "raw_predictions": [
     "results/calibration/r5_shared_rubric_v3/manifests/calibration_manifest.json",
     "results/calibration/r5_shared_rubric_v3/manifests/eval_manifest.json",
     "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json",
     "results/calibration/r5_noul_choice_v3/reports/noul_choice_feasibility_summary.json",
-    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json"
+    "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+    "experiments/r5_v3_final_gate_audit_2026-12-22.json",
+    "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json (final PASS)"
    ],
    "configs": [
     "research/351-r5-v3-independent-binding.md",
     "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md",
     "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
     "tests/test_r5_v3_independent_audit.py",
-    "tests/test_r5_redesign_independent_audit.py"
+    "tests/test_r5_redesign_independent_audit.py",
+    "experiments/r5_v3_final_gate_audit_2026-12-22.json",
+    "tests/test_r5_v3_final_gate_audit.py"
    ],
    "stats": [
-    "R5 v1 FAILED and preserved: 47 non-role option overlaps + 240 token-5 near-duplicates >=0.80 (max 0.929), all four domain families in both roles; v2/v3 co-locate near-dup components and filter 3,288 option-conflict choice + 1,589 non-shared score rows",
-    "R5 v3 exact-plan audit PASS for binding: 792 groups, cal 400 / eval 392; cal 11,434 rows (2,279/7,956/1,199 choice/noul/score), eval 11,229 (2,232/7,828/1,169); 0 cross-role groups/ids/state_key/state_sha; 0 non-role option overlap; independent token-5 0 pairs (max 0.7302) and full-gate char5 fallback 0 pairs (max 0.7801); all forbidden/cross-role pass; train/model_selection byte-identical",
-    "Score scales all >=200: cal 300/300/299/300, eval 294/300/281/294; eval scales present in calibration; score rubric text overlap (20) is intentional/exempt; no pooling/threshold lowering; duplicate option ids 0, masked answerable false 0",
-    "Gate report eb1dc8fa... REFUSED solely because calibration manifest leakage_gate=UNVERIFIED; independent audit c46117ba... binds exact plan/manifest hashes and report digest; manifests unchanged; independent rerun of gate on exact final plan hashes reproduced the same report file sha 6297515c / report digest eb1dc8fa with only the UNVERIFIED reason; owner may bind audit, set PASS, rerun gate; Noul/Choice-only probe is leakage clean but contract REFUSED (score required); no fit/apply/calibrated metric"
+    "R5 v1 FAILED and preserved (47 option overlaps + 240 token-5 near-duplicates); v2/v3 co-locate near-dup components and filter 3,288 option-conflict choice + 1,589 non-shared score rows",
+    "R5 v3 exact-plan leakage audit PASS for binding (409a60c3 file / e61e110c report), then manifest PASS and full contract gate PASS at 32d6f00: cal 11,434 / eval 11,229; all forbidden/cross-role pass; gate report file cd2a5b1c..., report digest fdee29d6... independently recomputed; calibration duplicate option ids 0, masked answerable false 0",
+    "Score scales all >=200: cal 300/300/299/300, eval 294/300/281/294; all eval scales present in calibration; 0 cross-role groups/ids/state_key/state_sha, 0 non-role option overlap, token5 0 pairs and char5 fallback 0 pairs/0.7801; train/model_selection byte-identical; audit binds exact plan/manifest hashes",
+    "Final gate PASS is contract/leakage PASS only: no fit/apply, no operator key, no calibrated metric; NC-only plans remain contract-scope blocked (score required); any plan change invalidates binding"
    ],
    "threats": [
-    "R5 v3 independent PASS is a leakage/provenance verdict for exact plan hashes, not a calibration gate PASS; gate rerun required after owner binding; formal calibration remains 阻塞 until rerun PASS plus operator key",
-    "new split is group-disjoint but not whole-domain family-heldout: all 4 families appear in both cal/eval; near-dup components were co-located, not removed by split alone; any later row/plan change invalidates the bound audit; non-ASCII states require the char5 fallback check, which is 0/0.7801 only on the exact final plan hashes",
-    "Noul/Choice-only plans are leakage clean but fail required all-task contract and zero score coverage; no separate contract PASS; failed v1 preserved for provenance; no calibration fit/apply/operator key/calibrated metric"
+    "R5 v3 gate PASS is for exact plan/manifest hashes at a6d82521/25ea167c with manifests 5c407647/18f7419c; any row/plan change invalidates PASS and requires re-audit/rerun; formal calibration remains 阻塞 until fit/apply with keyed provenance",
+    "new split is group-disjoint but not whole-domain family-heldout: all 4 families appear in both cal/eval; near-dup components were co-located; char5 fallback check required for non-ASCII states; NC-only plans fail all-task contract; failed v1 preserved",
+    "No calibration artifact/fit/apply/operator key/metric exists; do not claim calibrated performance. Score rubric text overlap (20) is intentional/exempt; no pooling/threshold lowering"
    ],
    "evidence_refs": [
     {
@@ -739,6 +829,14 @@
     {
      "kind": "path",
      "target": "tests/test_r5_v3_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/r5_v3_final_gate_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_r5_v3_final_gate_audit.py"
     }
    ]
   },

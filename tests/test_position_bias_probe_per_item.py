@@ -210,3 +210,27 @@ def test_cli_rejects_both_row_sources(tmp_path):
     )
     assert res.returncode == 2
     assert "mutually exclusive" in res.stderr
+
+
+def test_pool_file_is_recorded_without_changing_eval_rows(tmp_path):
+    eval_rows = [
+        {"id": "eval-a", "state": "s", "instr": "pick",
+         "texts": ["a", "b", "c", "d"], "gold": 0},
+    ]
+    pool_rows = [
+        {"id": f"train-{i}", "state": "s", "instr": "pick",
+         "texts": [f"t{i}-{j}" for j in range(4)], "gold": 0}
+        for i in range(3)
+    ]
+    eval_path = _write_rows(tmp_path, eval_rows, "eval.jsonl")
+    pool_path = _write_rows(tmp_path, pool_rows, "train_pool.jsonl")
+    assert probe.load_exploratory_rows(eval_path)["rows"] == eval_rows
+    assert probe.load_exploratory_rows(pool_path)["rows"] == pool_rows
+    # Path args are excluded from the digest so the same eval content hashes
+    # identically whether the distractor pool is supplied separately or not.
+    base = dict(model="m", seed=0, n_random=10, output="/tmp/o", per_item_output="/tmp/p",
+                adapter=None, items_file=None, manifest=None, exploratory_rows=str(eval_path),
+                pool_file=str(pool_path), dev_path="dev", code_commit="c")
+    ns = argparse.Namespace(**base)
+    meta = probe.build_per_item_meta(ns, model_revision="r", data={"rows_sha256": "x"}, adapter_sha256=None)
+    assert "pool_file" not in meta["args_digest"]

@@ -1,0 +1,116 @@
+{
+ "binding": {
+  "all_manifests_pass": true,
+  "audit_file": "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+  "audit_file_sha256": "409a60c3bf5f621244f54d8bb96652a27999bddfd10b98fcd495b11143472312",
+  "audit_report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715",
+  "bound_commit": "b791601724c5a451d707a2f916f358646c4e4746",
+  "bound_manifests": {
+   "calibration": {
+    "bound_status": "PASS after independent audit binding (pre-existing final gate PASS)",
+    "file_sha256": "5c407647fb123871c80c0db3019f7f74044a951d43038a4433c80d107b06317d",
+    "independent_leakage_report": {
+     "audit_commit": "901454d56b17bfd02ba89f948def4c35e0d89fef",
+     "audit_file": "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+     "file_sha256": "409a60c3bf5f621244f54d8bb96652a27999bddfd10b98fcd495b11143472312",
+     "report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715",
+     "verdict": "PASS for exact v3 plan/manifest hashes listed in this audit (independent source-byte, group/option/token5 checks and full-gate char5 fallback)"
+    },
+    "plan_bytes": 80216065,
+    "plan_records": 23498,
+    "plan_rows": 11434,
+    "plan_sha256": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d",
+    "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0"
+   },
+   "eval": {
+    "bound_status": "PASS after independent audit binding (pre-existing final gate PASS)",
+    "file_sha256": "18f7419c28c4810ae139e3be17f885234c68534223c1d0866758b826c2787dcb",
+    "independent_leakage_report": {
+     "audit_commit": "901454d56b17bfd02ba89f948def4c35e0d89fef",
+     "audit_file": "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+     "file_sha256": "409a60c3bf5f621244f54d8bb96652a27999bddfd10b98fcd495b11143472312",
+     "report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715",
+     "verdict": "PASS for exact v3 plan/manifest hashes listed in this audit (independent source-byte, group/option/token5 checks and full-gate char5 fallback)"
+    },
+    "plan_bytes": 80121500,
+    "plan_records": 23043,
+    "plan_rows": 11229,
+    "plan_sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+    "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0"
+   },
+   "model_selection": {
+    "bound_status": "PASS after independent audit binding (pre-existing final gate PASS)",
+    "file_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+    "independent_leakage_report": {
+     "branch": "review/rq2-rq3-evidence-20261222",
+     "commit": "7fb9cc45ed13ded5b0134165ac65568dc1feaaba",
+     "file_sha256": "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6",
+     "path": "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
+     "report_sha256": "b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f",
+     "verdict": "PASS for exact plan hashes listed in audited contract; independent leakage/provenance audit"
+    },
+    "plan_bytes": 41505523,
+    "plan_records": 17904,
+    "plan_rows": 6985,
+    "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+    "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
+   },
+   "train": {
+    "bound_status": "PASS after independent audit binding (pre-existing final gate PASS)",
+    "file_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+    "independent_leakage_report": {
+     "branch": "review/rq2-rq3-evidence-20261222",
+     "commit": "7fb9cc45ed13ded5b0134165ac65568dc1feaaba",
+     "file_sha256": "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6",
+     "path": "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
+     "report_sha256": "b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f",
+     "verdict": "PASS for exact plan hashes listed in audited contract; independent leakage/provenance audit"
+    },
+    "plan_bytes": 224459644,
+    "plan_records": 69495,
+    "plan_rows": 27896,
+    "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+    "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
+   }
+  }
+ },
+ "commits": {
+  "audit": "901454d56b17bfd02ba89f948def4c35e0d89fef",
+  "bound": "b791601724c5a451d707a2f916f358646c4e4746",
+  "final_report": "32d6f00b0c8bb3681f181852918bb9351f5afd5a",
+  "materialized": "a5175585fe2a92e3088e15b1710cfc1d3faefc58"
+ },
+ "date": "2026-12-22",
+ "final_report": {
+  "calibration_duplicate_option_ids": [],
+  "calibration_masked_answerable_false": 0,
+  "calibration_per_task_eligible": {
+   "choice": 2279,
+   "noul": 7956,
+   "score": 1199
+  },
+  "cross_role_all_pass": true,
+  "file_sha256": "cd2a5b1ce7e7da44ebbff54caedf69af8d9c6a02c6f3623e9f40d751b2d57e72",
+  "forbidden_all_pass": true,
+  "passed": true,
+  "reasons": [],
+  "recomputed_report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
+  "report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
+  "status": "PASS"
+ },
+ "plan_hashes": {
+  "calibration": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d",
+  "eval": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+  "model_selection": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+  "train": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+ },
+ "report_sha256": "fc21ceeb5b7a182bc5e8534384d2f9d5d731ad96a6dccb99c5e7c853bf85d97e",
+ "reviewer": "independent evidence reviewer (CPU-only)",
+ "schema": "krino.r5_v3_final_gate_audit/1",
+ "scope": "Final R5 v3 gate PASS verification: bound independent audit, PASS manifests, exact plan hashes and independent rerun of full gate.",
+ "verdict": {
+  "notes": "Manifest PASS is bound to exact plan hashes; any later plan change invalidates this result. Formal calibration remains blocked until fit/apply with keyed provenance.",
+  "scope": "contract gate PASS only; no calibration fit/apply, no operator key, no calibrated metric; Noul/Choice-only remains contract-scope blocked",
+  "status": "FINAL PASS verified for exact v3 plan/manifest hashes"
+ }
+}
