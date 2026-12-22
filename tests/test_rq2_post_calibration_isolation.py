@@ -691,3 +691,43 @@ def test_evaluate_calibrated_rejects_tampered_and_rehashed_applied_scores():
     tampered["applied_sha256"] = pc._applied_digest(tampered)
     with pytest.raises(pc.CalibrationIsolationError):
         pc.evaluate_calibrated(art, tampered, case["eval_preds"], case["eval_bundle"])
+
+
+def test_task_scoped_gate_report_cannot_reach_fit_apply():
+    """A Noul/Choice task-scoped PASS is not full-contract fit/apply evidence."""
+    case = _make_case()
+    cal = case["cal_bundle"]
+    nc_items = [i for i in cal["items"] if i["q_type"] != "score"]
+    nc_cal = {**cal, "items": nc_items}
+    nc_forbidden = {
+        role: {
+            **bundle,
+            "items": [i for i in bundle["items"] if i["q_type"] != "score"],
+        }
+        for role, bundle in case["forbidden"].items()
+    }
+    report = gate.audit_task_scoped_split(
+        nc_cal,
+        nc_forbidden,
+        task_scope=("noul", "choice"),
+        scope_reason="Noul/Choice-only fit/apply isolation regression",
+        model_selection_absent_attested=True,
+    )
+    assert report["passed"] is True, report["reasons"]
+    assert report["policy"]["gate_scope"] == "task_scoped"
+    # Full gate rejects task-scoped reports even with matching bundles.
+    with pytest.raises(gate.CalibrationGateError, match="task-scoped"):
+        gate.assert_gate_passed(
+            report,
+            cal_bundle=nc_cal,
+            forbidden=nc_forbidden,
+            model_selection_absent_attested=True,
+        )
+    # Fit/apply fails closed before any calibrator is produced.
+    with pytest.raises(gate.CalibrationGateError, match="task-scoped"):
+        pc.fit_calibrators(
+            case["cal_preds"],
+            nc_cal,
+            gate_report=report,
+            forbidden=nc_forbidden,
+        )
