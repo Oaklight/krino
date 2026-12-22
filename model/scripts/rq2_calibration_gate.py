@@ -186,6 +186,40 @@ def _sequence_ratio(a: str, b: str) -> float:
     ).ratio()
 
 
+def _prefix_grams(
+    grams: set[Any],
+    inv: Mapping[Any, Sequence[str]],
+    threshold: float,
+) -> list[Any]:
+    """Exact rare-prefix candidate filter for a Jaccard threshold.
+
+    For a query set A of size ``la``, Jaccard >= t implies an integer overlap
+    of at least ``ceil(t * la)``, so a candidate B can miss at most
+    ``la - ceil(t * la) <= la - floor(t * la)`` members of A.  Any subset of A
+    larger than that miss budget must intersect B at least once.  Choosing the
+    lowest-document-frequency subset keeps posting-list work small while
+    remaining an exact necessary condition (the caller still computes the
+    exact Jaccard for every returned candidate).
+    """
+    if not grams or not inv:
+        return []
+    total = len(grams)
+    floor_need = math.floor(threshold * total)
+    allowed_missing = total - floor_need
+    entries: list[tuple[int, Any]] = []
+    missing = 0
+    for gram in grams:
+        ids = inv.get(gram)
+        freq = len(ids) if ids else 0
+        if freq == 0:
+            missing += 1
+        entries.append((freq, gram))
+    if missing > allowed_missing:
+        return []
+    entries.sort(key=lambda item: item[0])
+    return [gram for _, gram in entries[: min(total, allowed_missing + 1)]]
+
+
 def _char_candidates(
     ac5: set[str],
     invchar: Mapping[str, Sequence[str]],
@@ -195,9 +229,9 @@ def _char_candidates(
     """Candidates whose char-5-gram overlap can reach Jaccard ``threshold``.
 
     For sets A (this state) and B, Jaccard >= t implies
-    ``|A & B| >= t * |A|`` and ``t * |A| <= |B| <= |A| / t``; both necessary
-    bounds are applied before the exact similarity check, so the candidate
-    generation stays exact for the char-5-gram test.
+    ``|A & B| >= t * |A|`` and ``t * |A| <= |B| <= |A| / t``; the rare-prefix
+    filter and both necessary length bounds are applied before the exact
+    similarity check, so candidate generation stays exact for the char-5 test.
     """
     if not ac5 or not invchar:
         return set()
@@ -205,8 +239,8 @@ def _char_candidates(
     need = threshold * la
     lo = need - 1e-9
     hi = la / threshold + 1e-9 if threshold > 0 else float("inf")
-    counts: dict[str, int] = {}
-    for gram in ac5:
+    candidates: set[str] = set()
+    for gram in _prefix_grams(ac5, invchar, threshold):
         ids = invchar.get(gram)
         if not ids:
             continue
@@ -214,8 +248,8 @@ def _char_candidates(
             lb = b_clen[bid]
             if lb < lo or lb > hi:
                 continue
-            counts[bid] = counts.get(bid, 0) + 1
-    return {bid for bid, c in counts.items() if c + 1e-9 >= need}
+            candidates.add(bid)
+    return candidates
 
 
 def near_duplicate_pairs(
@@ -290,7 +324,7 @@ def near_duplicate_pairs(
     empty_invchar: Mapping[str, Sequence[str]] = {}
     for aid, (na, atoks, an, ash5, ac5, anon_ascii) in a_meta.items():
         candidates: set[str] = set()
-        for gram in ash5:
+        for gram in _prefix_grams(ash5, inv5, t):
             candidates.update(inv5.get(gram, ()))
         if an < 5:
             for tok in set(atoks):
