@@ -7232,5 +7232,27 @@
   "flat_rows": "v2bench/data/v2_plan_indep_val_planorder_flat.jsonl (sha256 a88428125cf40d86e97cfd7b387f85e6bd08ce711038131988e385de359c80b7)",
   "raw_per_item_logs": "v2bench/runs/v2archplan/<arm>_s<seed>/k{natural,8,32,64,128,256}/probe_k*.per_item.jsonl (48 cells)",
   "natural_predictions": "v2arch/eval/<panel2|marker|chain|tree>_s<seed>/predictions.jsonl (8 arms x 3000 items)"
+ },
+ "overlap_audit_state_field": {
+  "measure": "token 5-gram Jaccard on normalised raw state field, plan_indep val vs 2400 gold-plan train items",
+  "pairs_ge_0.8": 2,
+  "pairs": [
+   {
+    "val_id": "corpus:synthetic-financial_analysis-0054-cf-noul-consistency",
+    "train_id": "corpus:tabfact-train-28433",
+    "token5_jaccard": 0.8636,
+    "char5_jaccard": 0.9549
+   },
+   {
+    "val_id": "corpus:synthetic-financial_analysis-0054-cf-choice-0",
+    "train_id": "corpus:tabfact-train-28433",
+    "token5_jaccard": 0.8636,
+    "char5_jaccard": 0.9549
+   }
+  ],
+  "prefix_state_plus_question_pairs_ge_0.8": 0,
+  "probe_sample_100_pairs_ge_0.8": 0,
+  "probe_sample_100_max_state_token5_jaccard": 0.0349,
+  "note": "earlier 321 text stated 0 overlap; that held for state+question prefix text only; corrected in note section 9"
  }
 }

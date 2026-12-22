@@ -7,8 +7,17 @@ is why a test importing ``scripts.make_eval_variants`` failed there while
 passing locally under ``python -m pytest`` (that form adds the cwd).
 """
 
+import os
 import sys
 from pathlib import Path
+
+# Test-only deterministic HMAC key for sealed calibration artifacts.  Operators
+# must set their own secret in KRINO_CALIBRATION_PROVENANCE_KEY; never reuse
+# this placeholder outside the test suite.
+os.environ.setdefault(
+    "KRINO_CALIBRATION_PROVENANCE_KEY",
+    "krino-test-only-calibration-provenance-key-0123456789abcdef",
+)
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:

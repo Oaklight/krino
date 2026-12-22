@@ -18,6 +18,7 @@ option indices.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import math
 from collections import defaultdict
@@ -75,29 +76,42 @@ def task_item_metrics(
         task = rec["q_type"]
         gold = int(rec["gold"])
         per_order_acc = []
-        per_order_nll = []
+        per_order_option_nll = []
+        per_order_level_nll = []
+        levels = parse_score_levels(item["texts"]) if task == "score" else None
+        gold_level = levels[gold] if levels is not None else None
         for order in ORDERS:
             scores = [float(x) for x in by_order[order][iid]["scores"]]
-            probs = softmax(scores)
+            option_probs = softmax(scores)
+            per_order_option_nll.append(-math.log(max(option_probs[gold], 1e-12)))
+            if levels is not None:
+                level_probs = level_distribution(scores, levels)
+                per_order_level_nll.append(
+                    -math.log(max(level_probs[gold_level], 1e-12))
+                )
             per_order_acc.append(
                 float(int(max(range(len(scores)), key=scores.__getitem__)) == gold)
             )
-            per_order_nll.append(-math.log(max(probs[gold], 1e-12)))
         entry = {
             "order_acc_mean": float(np.mean(per_order_acc)),
-            "order_nll_mean": float(np.mean(per_order_nll)),
+            # Option-index and level NLL are mathematically identical under a
+            # softmax permutation.  Both are computed explicitly; the
+            # contract's score metric is the level form below.
+            "order_option_nll_mean": float(np.mean(per_order_option_nll)),
             "canonical_acc": per_order_acc[0],
-            "canonical_nll": per_order_nll[0],
+            "canonical_option_nll": per_order_option_nll[0],
+            "order_nll_mean": float(np.mean(per_order_option_nll)),
+            "canonical_nll": per_order_option_nll[0],
         }
         if task == "score":
-            levels = parse_score_levels(item["texts"])
-            gold_level = levels[gold]
             canon_probs = level_distribution(
                 by_order["canonical"][iid]["scores"], levels
             )
             pred_level = max(range(len(canon_probs)), key=canon_probs.__getitem__)
             entry.update(
                 {
+                    "order_level_nll_mean": float(np.mean(per_order_level_nll)),
+                    "canonical_level_nll": per_order_level_nll[0],
                     "rps": rps_level(canon_probs, gold_level),
                     "level_mae": level_mae(canon_probs, gold_level),
                     "level_top1_acc": float(pred_level == gold_level),
@@ -452,12 +466,18 @@ def discover_native_dirs(
 ) -> tuple[dict[str, Path], list[str]]:
     """Map native tag -> directory from meta, not from directory names.
 
-    A tag that appears in two directories is a provenance error: the analysis
-    must not silently pick one of two runs.  The caller records the conflict.
+    ``pattern`` is matched against the directory path relative to
+    ``native_root`` at any depth, so ``full_*`` finds both a top-level
+    ``full_<tag>`` and a nested ``controls/full_<tag>``.  A tag that appears
+    in two directories is a provenance error: the analysis must not silently
+    pick one of two runs.
     """
     out: dict[str, Path] = {}
     problems: list[str] = []
-    for meta_path in sorted(native_root.glob(f"{pattern}/meta.json")):
+    for meta_path in sorted(native_root.rglob("meta.json")):
+        rel = meta_path.parent.relative_to(native_root).as_posix()
+        if not (fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(rel, f"*/{pattern}")):
+            continue
         meta = json.loads(meta_path.read_text())
         tag = meta.get("tag")
         if not tag:
@@ -587,7 +607,13 @@ def build_analysis(
                     "canonical_nll",
                 ]
                 if task == "score":
-                    metrics += ["rps", "level_mae", "level_top1_acc"]
+                    metrics += [
+                        "order_level_nll_mean",
+                        "canonical_level_nll",
+                        "rps",
+                        "level_mae",
+                        "level_top1_acc",
+                    ]
                 for metric in metrics:
                     contrasts.append(
                         {
@@ -656,6 +682,13 @@ def build_analysis(
                         "order_nll_mean",
                         "canonical_acc",
                         "canonical_nll",
+                    ) + (
+                        (
+                            "order_level_nll_mean",
+                            "canonical_level_nll",
+                        )
+                        if task == "score"
+                        else ()
                     ):
                         contrasts.append(
                             {

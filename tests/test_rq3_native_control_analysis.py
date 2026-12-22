@@ -25,6 +25,12 @@ ORDERS = ("canonical", "reversed", "rand0", "rand1")
 def _arm_dir(tmp_path, name="native_marker_causal_s42", n=4, duplicate=False):
     d = tmp_path / name
     d.mkdir()
+    readout = "panel2" if "panel2" in name else "marker_causal"
+    source_tag = (
+        name.replace("native_", "")
+        .replace("_s42", "_frozen_head_s42")
+        .replace("_s43", "_frozen_head_s43")
+    )
     plan = {
         "c1": _item("c1", "choice", ["a", "b", "c"], 1),
         "n1": _item("n1", "noul", ["no", "yes"], 1),
@@ -93,7 +99,7 @@ def _arm_dir(tmp_path, name="native_marker_causal_s42", n=4, duplicate=False):
         "tag": name,
         "arm": {
             "tag": name,
-            "readout": "marker_causal",
+            "readout": readout,
             "strategy": "native_pretrained",
             "seed": 42,
             "budget": 0,
@@ -110,7 +116,7 @@ def _arm_dir(tmp_path, name="native_marker_causal_s42", n=4, duplicate=False):
         },
         "control_init": {"kind": "pretrained_native_lm_head"},
         "source_arm": {
-            "tag": "marker_causal_frozen_head_s42",
+            "tag": source_tag,
             "strategy": "frozen_head",
         },
     }
@@ -183,14 +189,17 @@ def test_discover_native_dirs_reports_duplicate_tags(tmp_path):
 
 
 def test_discover_native_dirs_glob_separates_repro_from_full(tmp_path):
-    full = tmp_path / "full_marker_causal_frozen_head_s42"
+    full = tmp_path / "controls" / "full_marker_causal_frozen_head_s42"
     repro = tmp_path / "repro_marker_causal"
     for d in (full, repro):
-        d.mkdir()
+        d.mkdir(parents=True)
         (d / "meta.json").write_text(json.dumps({"tag": "native_marker_causal_s42"}))
     found, problems = nc.discover_native_dirs(tmp_path, "full_*")
     assert found == {"native_marker_causal_s42": full}
     assert problems == []
+    found_nested, problems_nested = nc.discover_native_dirs(tmp_path, "controls/full_*")
+    assert found_nested == {"native_marker_causal_s42": full}
+    assert problems_nested == []
     _found_all, problems_all = nc.discover_native_dirs(tmp_path, "*")
     assert problems_all and "duplicate native tag" in problems_all[0]
 
@@ -213,3 +222,67 @@ def test_native_pretrained_is_not_pointwise_native_doc():
     source = Path(nc.__file__).read_text()
     assert "native LM-head readout" in source
     assert "no head, no LoRA state" in source
+
+
+def test_score_level_nll_is_not_option_index_nll(tmp_path):
+    """A permuted score rubric must use level NLL, not option-index NLL."""
+    arm_dir, _plan = _arm_dir(tmp_path)
+    # Gold is option 0 = Level 2.  Put the highest score on option 1 = Level 0
+    # so option-index NLL and level NLL differ by construction.
+    scores = [1.0, 0.0, 3.0]
+    for order in ORDERS:
+        path = arm_dir / f"predictions.{order}.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for rec in rows:
+            if rec["id"] == "s1":
+                rec["scores"] = scores
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    meta = json.loads((arm_dir / "meta.json").read_text())
+    for name in list(meta["file_sha256"]):
+        meta["file_sha256"][name] = nc.sha256_file(arm_dir / name)
+    (arm_dir / "meta.json").write_text(json.dumps(meta))
+    metrics, _ = nc.task_item_metrics(arm_dir, _plan)
+    score = metrics["score"]["s1"]
+    levels = common.parse_score_levels(_plan["s1"]["texts"])
+    level_probs = common.level_distribution(scores, levels)
+    option_probs = common.softmax(scores)
+    gold_level = levels[_plan["s1"]["gold"]]
+    assert score["canonical_level_nll"] == pytest.approx(
+        -__import__("math").log(max(level_probs[gold_level], 1e-12))
+    )
+    assert score["canonical_option_nll"] == pytest.approx(
+        -__import__("math").log(max(option_probs[_plan["s1"]["gold"]], 1e-12))
+    )
+    # Softmax NLL is invariant under the option->level permutation.  The
+    # ordinal metrics that must use parsed levels are RPS and expected-level
+    # MAE, not NLL.
+    assert score["canonical_level_nll"] == pytest.approx(score["canonical_option_nll"])
+    assert score["order_level_nll_mean"] == pytest.approx(score["canonical_level_nll"])
+
+
+def test_task_metric_keys_keep_option_nll_explicitly_named(tmp_path):
+    arm_dir, plan = _arm_dir(tmp_path)
+    metrics, _ = nc.task_item_metrics(arm_dir, plan)
+    assert "canonical_option_nll" in metrics["score"]["s1"]
+    assert "canonical_level_nll" in metrics["score"]["s1"]
+    assert "canonical_option_nll" in metrics["choice"]["c1"]
+    assert "canonical_level_nll" not in metrics["choice"]["c1"]
+
+
+def test_score_level_and_option_nll_are_equal_under_permutation(tmp_path):
+    """Softmax NLL is invariant under the option->level permutation."""
+    arm_dir, _plan = _arm_dir(tmp_path)
+    scores = [1.0, 0.0, 3.0]
+    for order in ORDERS:
+        path = arm_dir / f"predictions.{order}.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for rec in rows:
+            if rec["id"] == "s1":
+                rec["scores"] = scores
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    metrics, _ = nc.task_item_metrics(arm_dir, _plan)
+    score = metrics["score"]["s1"]
+    assert score["order_level_nll_mean"] == pytest.approx(
+        score["order_option_nll_mean"]
+    )
+    assert score["canonical_level_nll"] == pytest.approx(score["canonical_option_nll"])

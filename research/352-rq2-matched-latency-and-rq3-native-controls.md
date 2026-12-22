@@ -1,4 +1,4 @@
-# 350: RQ2 matched four-arm latency and RQ3 native-readout controls
+# 352: RQ2 matched four-arm latency and RQ3 native-readout controls
 
 Status: `已完成` and `已验证` for the two runs in this note. RQ2 primary: one H100, one harness, four trained arms, and the actual candidate-wise Tree layout. RQ3 complementary: pretrained native-readout controls on the existing 3,000-item four-order/cross-K instrument. V2-derived exploratory evidence only. No new training, no new sample, no test-set tuning, no calibration or leakage-gate claim, and no 100 ms target.
 
@@ -7,6 +7,8 @@ Evidence directory: `results/matched_controls_20261222/`. Code: `model/evaluatio
 ## 1. RQ2: matched candidate-wise Tree timing
 
 The existing timing does not close the gap. `results/v2_exploratory/latency_raw.json` has four arms, but its Tree row is `list_score_tree`, not the trained `list_score_cand_tree`. The separate `candtree_timing.json` has candidate-wise Tree but no matched Panel-2/Marker/Chain rows. This run measures all four trained arms in one harness.
+
+Timing readout: LoRA adapters are merged into the frozen backbone and scored through the LM-head readout (`lmhead_pilot.arm_panel2` / `arm_marker`). This is not the RQ3 `frozen_head` or `joint` learned-head path. The candidate-wise Tree uses the `cand_tree` layout. Sweep order was seed 42 then 43, with arm order panel2, marker_causal, list_score_chain, list_score_cand_tree, and K order 8,16,32,64,128,256. No cross-arm drift correction is applied.
 
 Latency is a resource metric; no 100 ms target is used.
 
@@ -55,7 +57,7 @@ Design:
 - Same `plan_indep` val plan sha `86dae18a…`, same four orders, same cross-K subset selection and seeds as the existing 36-checkpoint instrument.
 - Fresh frozen-head control: existing 900-step `frozen_head` arm, same readout/seed. No new training or sample.
 - Native control: pretrained LM-head readout with no trained head, no LoRA branch, no checkpoint state. The named frozen-head checkpoint is only a provenance pair.
-- Score RPS/MAE use parsed level order. A test fails if level mapping is removed.
+- Score RPS/MAE use parsed level order. Softmax NLL is invariant under an option-to-level permutation, so NLL is the same under option-index and level orderings; the contract score NLL is reported as `nll_level`, while `order_option_nll_mean`/`canonical_option_nll` name the option-index form explicitly. The analysis computes both forms separately, tests their equality, and reports 16 score level-NLL contrasts per arm pair in addition to the 240 original contrasts.
 - Native is deterministic across seed labels because it has no seed-dependent state. Seeds 42/43 identify the paired control arms; they are not independent native runs.
 
 Reproduction:
@@ -107,9 +109,11 @@ Artifacts: `results/matched_controls_20261222/rq3_native_control/` includes cont
 - `python3 -m pytest tests/ -q` → `2680 passed, 64 skipped in 173.41s`.
 - `ruff check` on all added files → `All checks passed!`.
 - RQ2: `matched_latency_summary.json` `ok: true`, 48 cells.
-- RQ3: `native_control_analysis.json` `ok: true`, 16 arms, 240 contrasts.
+- RQ3: `native_control_analysis.json` `ok: true`, 16 arms, 272 contrasts (240 original + 32 explicit score level-NLL contrasts).
 - Recomputed frozen-head contract metrics match stored eval summaries exactly on compared fields.
+- Review corrections at the merged head: `nll_level` is labeled as the contract metric; the analysis command uses `rq3_native_control/controls`; the timing validator checks model/dtype/code commit/attention/adapter provenance and duplicate cells; the manifest reuses existing families instead of adding an archive ref that the archive head does not contain.
 - No `/home/` or `/Users/` paths in `results/matched_controls_20261222`.
+- Main merge: `origin/main` after PR #417, archive test fixed by keeping the new artifacts inside existing manifest families; CI retains `fetch-depth: 0`.
 
 未验证:
 - No 4B timing.

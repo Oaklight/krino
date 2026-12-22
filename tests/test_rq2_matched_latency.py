@@ -7,7 +7,14 @@ import json
 from model.scripts import rq2_matched_latency as ml
 
 
-def _meta(arm="panel2", adapter="a" * 64):
+def _meta(arm="panel2", adapter=None):
+    if adapter is None:
+        adapter = {
+            "panel2": "a" * 64,
+            "marker_causal": "b" * 64,
+            "list_score_chain": "c" * 64,
+            "list_score_cand_tree": "d" * 64,
+        }[arm]
     return {
         "meta": True,
         "model": "Qwen/Qwen3-Reranker-0.6B",
@@ -43,7 +50,9 @@ def _complete_files(root, bad_tree=False):
         for arm in ml.ARMS:
             cells = [_cell(arm, k, p50=10 + k, p95=11 + k) for k in ml.KS]
             name = f"matched_{arm}_s{seed}.jsonl"
-            _write(root / name, _meta(arm), cells)
+            meta = _meta(arm)
+            meta["adapter_sha256"] = f"{seed:02d}" + meta["adapter_sha256"][2:]
+            _write(root / name, meta, cells)
     if bad_tree:
         cells = [_cell("list_score_tree", k) for k in ml.KS]
         _write(
@@ -74,13 +83,20 @@ def test_summarise_file_uses_wall_percentiles(tmp_path):
     assert rows[0]["peak_vram_gib"] == 1.5
 
 
+def _rows_with_seeds(root):
+    rows = []
+    for path in sorted(root.glob("matched_*.jsonl")):
+        _, file_rows = ml.summarise_file(path)
+        seed = int(path.stem.rsplit("_s", 1)[1])
+        for row in file_rows:
+            row["seed"] = seed
+        rows.extend(file_rows)
+    return rows
+
+
 def test_validate_grid_complete_is_ok(tmp_path):
     _complete_files(tmp_path)
-    rows = []
-    for path in sorted(tmp_path.glob("matched_*.jsonl")):
-        _, file_rows = ml.summarise_file(path)
-        rows.extend(file_rows)
-    assert ml.validate_grid(rows) == []
+    assert ml.validate_grid(_rows_with_seeds(tmp_path)) == []
 
 
 def test_validate_grid_rejects_slot_only_tree(tmp_path):
@@ -93,11 +109,7 @@ def test_validate_grid_rejects_slot_only_tree(tmp_path):
         _meta("list_score_cand_tree"),
         cells,
     )
-    rows = []
-    for path in tmp_path.glob("matched_*.jsonl"):
-        _, file_rows = ml.summarise_file(path)
-        rows.extend(file_rows)
-    problems = ml.validate_grid(rows)
+    problems = ml.validate_grid(_rows_with_seeds(tmp_path))
     assert any("slot-only list_score_tree" in p for p in problems)
 
 
@@ -108,11 +120,7 @@ def test_validate_grid_rejects_short_repetitions(tmp_path):
             for k in ml.KS
         ]
         _write(tmp_path / f"matched_{arm}_s42.jsonl", _meta(arm), cells)
-    rows = []
-    for path in tmp_path.glob("matched_*.jsonl"):
-        _, file_rows = ml.summarise_file(path)
-        rows.extend(file_rows)
-    problems = ml.validate_grid(rows)
+    problems = ml.validate_grid(_rows_with_seeds(tmp_path))
     assert any("too few repetitions" in p for p in problems)
 
 
@@ -164,13 +172,44 @@ def test_build_summary_end_to_end_and_mutation_check(tmp_path):
 
 def test_ratios_are_computed_per_seed_and_k(tmp_path):
     _complete_files(tmp_path)
-    rows = []
-    for path in tmp_path.glob("matched_*.jsonl"):
-        _, file_rows = ml.summarise_file(path)
-        seed = int(path.stem.rsplit("_s", 1)[1])
-        for row in file_rows:
-            row["seed"] = seed
-        rows.extend(file_rows)
-    ratios = ml.ratios_to_chain(rows)
+    ratios = ml.ratios_to_chain(_rows_with_seeds(tmp_path))
     assert len(ratios) == len(ml.SEEDS) * len(ml.KS)
     assert all(r["p50_ratio"] > 0 for r in ratios)
+
+
+def test_validate_grid_rejects_duplicate_cells_and_bad_provenance(tmp_path):
+    rows = []
+    for arm in ml.ARMS:
+        for seed in ml.SEEDS:
+            meta = _meta(arm)
+            meta["adapter_sha256"] = f"{seed}" + "b" * 63
+            cells = [_cell(arm, k) for k in ml.KS]
+            path = tmp_path / f"matched_{arm}_s{seed}.jsonl"
+            _write(path, meta, cells)
+            _, file_rows = ml.summarise_file(path)
+            for row in file_rows:
+                row["seed"] = seed
+            rows.extend(file_rows)
+    assert ml.validate_grid(rows) == []
+
+    duplicate = rows + [dict(rows[0])]
+    assert any("duplicate cell" in p for p in ml.validate_grid(duplicate))
+
+    bad = [dict(r) for r in rows]
+    bad[0]["model"] = "other/model"
+    assert any("model mismatch" in p for p in ml.validate_grid(bad))
+
+    bad = [dict(r) for r in rows]
+    bad[0]["code_commit"] = "different"
+    assert any("code commit mismatch" in p for p in ml.validate_grid(bad))
+
+    bad = [dict(r) for r in rows]
+    bad[0]["dtype"] = "float32"
+    assert any("dtype mismatch" in p for p in ml.validate_grid(bad))
+
+    bad = [dict(r) for r in rows]
+    bad[0]["attn_implementation"] = "eager"
+    assert any("attention mismatch" in p for p in ml.validate_grid(bad))
+
+    bad = [dict(r) for r in rows if not (r["arm"] == "panel2" and r["seed"] == 42)]
+    assert any("adapter provenance for panel2" in p for p in ml.validate_grid(bad))

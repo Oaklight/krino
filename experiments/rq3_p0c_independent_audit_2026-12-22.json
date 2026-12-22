@@ -1,0 +1,49 @@
+{
+ "artifact_sha256": {
+  "results/p0c_isolated_set/full_equiv_eval.json": "2b564625fc0a3759c515db355e484df7e43c74058e7f8aaeea9472ed11fa6eda",
+  "results/p0c_isolated_set/full_equiv_eval_s43.json": "1e9f9a751cc4c97fbf56bb17b2bd8e337cccd8a1bba261202b4201efa6dc5e89",
+  "results/p0c_isolated_set/summary_paired.json": "bf9a1638efaa1dc077f43bc22bc81e63300ebbf42874c6cd3e9d31ec935f76b6"
+ },
+ "checkpoint_selection_validity": {
+  "disposition": "not validated as a result until val-only checkpoint selection is demonstrated; metrics are arithmetic-only exploratory diagnostics; author investigating per supervisor.",
+  "finding": "model/scripts/p0c_train.py loads only train and test groups; evaluate(test) runs every epoch; best epoch is selected by test NLL and reloaded before final test evaluation. This is test-set checkpoint selection.",
+  "val_only_checkpoint_selection_demonstrated": false,
+  "validation_split_present": false
+ },
+ "commit": "0a6f6aa",
+ "date": "2026-12-22",
+ "diagnostic_observations_not_validated_claims": {
+  "native_accuracy_seed42": {
+   "causal_scalar": 0.2086,
+   "causal_set": 0.259,
+   "isolated_scalar": 0.2878,
+   "isolated_set": 0.295
+  },
+  "order_agreement": "isolated arms higher than causal in report; K32/256 near chance; no accuracy advantage established",
+  "p0a": "no new P0-A result artifact available; not claimed"
+ },
+ "raw_recompute": {
+  "cpu_tests": "8 passed in 1.48s (CUDA_VISIBLE_DEVICES empty on CPU-capable host)",
+  "ks": [
+   "native",
+   "32",
+   "256"
+  ],
+  "paired_bootstrap_resamples": 2000,
+  "paired_ci_mismatches": 0,
+  "paired_metric_max_abs_diff": 0.0,
+  "paired_n": 139,
+  "per_item_accuracy_max_abs_diff": 0.0,
+  "seeds": [
+   42,
+   43
+  ],
+  "test_rows": 139,
+  "test_unique_ids": 139
+ },
+ "report_sha256": "72751065e27142ad20e412a02d8054b21163c4702e4ca437f9e7515a2b9c643f",
+ "reviewer": "independent evidence reviewer (CPU-only)",
+ "schema": "krino.p0c_independent_audit/1",
+ "scope": "Independent arithmetic/raw-row verification of P0-C factorial result 0a6f6aa plus checkpoint-selection validity review; CPU-only; does not validate test-NLL-selected checkpoints.",
+ "verdict": "Arithmetic verified; scientific validity blocked by test-NLL checkpoint selection. Do not merge/cite P0-C as a verified result; keep prereg/diagnostic status. Raw artifacts preserved."
+}

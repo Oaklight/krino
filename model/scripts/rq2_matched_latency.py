@@ -83,12 +83,40 @@ def summarise_file(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
 
 def validate_grid(rows: Sequence[dict[str, Any]]) -> list[str]:
     problems = []
-    seen = {(r["arm"], r["k"], r["ctx"], r["option_tokens"]) for r in rows}
+    seen: set[tuple[Any, Any, Any, Any, Any]] = set()
+    for row in rows:
+        key = (row["arm"], row.get("seed"), row["k"], row["ctx"], row["option_tokens"])
+        if key in seen:
+            problems.append(f"duplicate cell: {key}")
+        seen.add(key)
     for arm in ARMS:
-        for k in KS:
-            key = (arm, k, CTX, OPTION_TOKENS)
-            if key not in seen:
-                problems.append(f"missing cell: {key}")
+        for seed in SEEDS:
+            for k in KS:
+                key = (arm, seed, k, CTX, OPTION_TOKENS)
+                if key not in seen:
+                    problems.append(f"missing cell: {key}")
+    models = {r.get("model") for r in rows}
+    dtypes = {r.get("dtype") for r in rows}
+    commits = {r.get("code_commit") for r in rows}
+    attns = {r.get("attn_implementation") for r in rows}
+    if len(models) != 1 or None in models:
+        problems.append(f"model mismatch: {sorted(map(str, models))}")
+    if dtypes != {"bfloat16"}:
+        problems.append(f"dtype mismatch: {sorted(map(str, dtypes))}")
+    if len(commits) != 1 or None in commits:
+        problems.append(f"code commit mismatch: {sorted(map(str, commits))}")
+    if attns != {"sdpa"}:
+        problems.append(f"attention mismatch: {sorted(map(str, attns))}")
+    for arm in ARMS:
+        adapters = {
+            r.get("adapter_sha256")
+            for r in rows
+            if r["arm"] == arm and r.get("seed") in SEEDS
+        }
+        if len(adapters) != len(SEEDS) or None in adapters:
+            problems.append(
+                f"adapter provenance for {arm}: expected one per seed, got {sorted(map(str, adapters))}"
+            )
     for row in rows:
         if row["arm"] not in ARMS:
             problems.append(f"unexpected arm: {row['arm']}")

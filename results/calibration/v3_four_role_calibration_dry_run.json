@@ -1,0 +1,44 @@
+{
+ "apply": {
+  "error_type": "CalibrationIsolationError",
+  "message": "eval score rubric scale L5-e7e3f188b67b was not fitted (not_fitted=None)",
+  "reached_evaluate": false,
+  "status": "REFUSED_CLOSED"
+ },
+ "code_commit": "5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5",
+ "evaluation": {
+  "reason": "apply refused closed; no calibrated metric claimed",
+  "status": "NOT_RUN"
+ },
+ "fit": {
+  "artifact_sha256": "6e96931c695c304a5dfe47a5d88a210e0b558e36f03b567f3aaac4319ddaf16c",
+  "elapsed_s": 272.62,
+  "fit_ids_sha256": "1324acfab16b8a829ec0c06155d65eb683d5938a9f2d2e1ed9b1de612e24a2dd",
+  "hmac_present": true,
+  "min_score_scale_items": 200,
+  "n_fit_items": 13611,
+  "score_fitted_items": 1174,
+  "score_fitted_scales": 2,
+  "score_not_fitted_items": 783,
+  "score_not_fitted_scales": 392,
+  "status": "FIT_OK",
+  "task_counts": {
+   "choice": 3870,
+   "noul": 7784,
+   "score": 1957
+  }
+ },
+ "gate_report_sha256": "0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258",
+ "key_handling": {
+  "artifact_hmac_len": 64,
+  "artifact_hmac_verified": true,
+  "key_length_checked": true,
+  "secret_exposed": false,
+  "secret_persisted": false,
+  "source": "ephemeral random 32-byte key held in memory for validation only",
+  "verified_with_key": true,
+  "wrong_key_rejected": true
+ },
+ "predictions": "deterministic placeholder scores derived from item ids; not model predictions; no evaluation metric computed; artifact retained only in memory then discarded",
+ "schema": "krino.v3_four_role_calibration_dry_run/1"
+}

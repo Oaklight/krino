@@ -46,13 +46,18 @@
       "status": "exploratory, V2-derived; 321 merged report verified",
       "reports": [
         "research/321-rq2-architecture-scaling.md",
-        "research/322-rq2-k-sweep-8-64-128.md"
+        "research/322-rq2-k-sweep-8-64-128.md",
+        "research/352-rq2-matched-latency-and-rq3-native-controls.md"
       ],
       "artifacts": [
         "results/rq2_arch_scaling.json",
         "results/v2_exploratory",
         "model/scripts/rq2_merge_scaling.py",
-        "model/scripts/rq2_verify_scaling.py"
+        "model/scripts/rq2_verify_scaling.py",
+        "results/matched_controls_20261222/rq3_native_control/native_control_analysis.json",
+        "model/scripts/rq2_matched_latency.py",
+        "model/scripts/rq3_native_control.py",
+        "model/scripts/rq3_native_control_analysis.py"
       ],
       "archive_refs": [
         "experiment/position-bias-hard-gates@36efeef",
@@ -82,12 +87,14 @@
         "research/316-0p6b-lm-head-readout-pilot.md",
         "research/322-rq2-k-sweep-8-64-128.md",
         "research/13-throughput-levers.md",
-        "research/14-efficiency.md"
+        "research/14-efficiency.md",
+        "research/352-rq2-matched-latency-and-rq3-native-controls.md"
       ],
       "artifacts": [
         "results/lmhead",
         "results/latency",
-        "results/v2_exploratory/latency_raw.json"
+        "results/v2_exploratory/latency_raw.json",
+        "results/matched_controls_20261222/rq2_latency/matched_latency_summary.json"
       ],
       "archive_refs": [
         "experiment/latency-length-matrix@8e373fa",
@@ -149,24 +156,6 @@
       "archive_refs": [
         "experiment/v3-lambda10-production@6d748c0",
         "feat/v3-batch-registry@fcb7c63"
-      ]
-    },
-    {
-      "id": "rq2_rq3_matched_controls_20261222",
-      "status": "exploratory, V2-derived; matched RQ2 latency and RQ3 native controls verified",
-      "reports": [
-        "research/350-rq2-matched-latency-and-rq3-native-controls.md"
-      ],
-      "artifacts": [
-        "results/matched_controls_20261222/rq2_latency/matched_latency_summary.json",
-        "results/matched_controls_20261222/rq3_native_control/native_control_analysis.json",
-        "model/scripts/rq2_matched_latency.py",
-        "model/scripts/rq3_native_control.py",
-        "model/scripts/rq3_native_control_analysis.py"
-      ],
-      "archive_refs": [
-        "experiment/latency-length-matrix@80ae69a",
-        "experiment/rq3-learning-full@97c7357"
       ]
     }
   ]

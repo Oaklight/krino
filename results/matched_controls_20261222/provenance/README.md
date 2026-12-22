@@ -2,7 +2,10 @@
 
 Run dates: 2026-12-22 (UTC). Host names are redacted as `<host>` in committed artifacts. Raw paths remain in the scratch output tree `~/scratch/krino_matched_controls_20261222` on the GPU host.
 
-## Code and model
+## Timing readout path
+
+RQ2 times LoRA adapters merged into the frozen backbone and scored through each arm's LM-head readout (`lmhead_pilot.arm_panel2` / `arm_marker`), not the RQ3 `frozen_head` or `joint` learned-head paths. The candidate-wise Tree uses the `cand_tree` layout in `model/scripts/position_bias_probe.py`. Per arm/seed the sweep order was seed 42 then 43, and arm order was panel2, marker_causal, list_score_chain, list_score_cand_tree. The K order was 8,16,32,64,128,256. Two complete K-inclusive runs were made; their ratio agreed within about 1%. The final artifact directory is the latest run. No drift correction across arms is applied, so the reader should treat the ordering as a disclosed limitation.
+
 
 - Worktree branch: `test/rq2-rq3-matched-controls`, base `53b002a7a690eb1416e63056782e062f8ba4f0ff`.
 - Model: `Qwen/Qwen3-Reranker-0.6B`, revision `e61197ed45024b0ed8a2d74b80b4d909f1255473`.
@@ -53,6 +56,9 @@ python -m model.scripts.rq2_matched_latency --latency-dir rq2_latency \
   --inventory-candtree <host>/scratch/v2bench/export/candtree_timing.json
 
 python -m model.scripts.rq3_native_control_analysis \
+  # Host layout: full_* under the run root.  In the committed tree the same
+  # directories live under rq3_native_control/controls/, so use
+  # --native-root results/matched_controls_20261222/rq3_native_control --native-glob 'full_*'.
   --native-root rq3_native_control --native-glob 'full_*' \
   --orders-root <host>/scratch/rq3_study/eval_orders_k \
   --runs-root <host>/scratch/rq3_study/runs \

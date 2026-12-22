@@ -1,0 +1,258 @@
+{
+ "schema": "krino.independent_v3_four_role_leakage_audit/1",
+ "date": "2026-12-21",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and RQ2/RQ3 owners)",
+ "scope": "Read-only independent verification on shared CPU host of materialized four-role V3 plans, manifests, source bytes, family split, near duplicates, option overlap, and peer REFUSED gate report; no GPU/training/push/merge",
+ "source_bytes": {
+  "clean_v3_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "bytes": 120801184,
+  "rows": 62421,
+  "build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+  "frozen_canonical_v2_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+  "denylist_sha256": "e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7",
+  "independent_filter_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "independent_filter_rows": 62421,
+  "byte_identical": true
+ },
+ "four_role_split": {
+  "corpus_sha256": "65e2e3abb239ecf6cef7c6dfec6e9bac3956af85e7ca2ef7d1e2f44b369d0092",
+  "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5",
+  "corpus_rows": 62421,
+  "source_clean_identical_except_split": true,
+  "original_split_ignored": true,
+  "roles": {
+   "calibration": {
+    "domains": [
+     "education_assessment",
+     "game_strategy"
+    ],
+    "rows": 13611,
+    "groups": 392,
+    "normalized_states": 1174,
+    "q_types": {
+     "choice": 3870,
+     "noul": 7784,
+     "score": 1957
+    }
+   },
+   "eval": {
+    "domains": [
+     "multi_agent_coordination",
+     "navigation_planning"
+    ],
+    "rows": 13929,
+    "groups": 400,
+    "normalized_states": 1199,
+    "q_types": {
+     "choice": 3929,
+     "noul": 8000,
+     "score": 2000
+    }
+   },
+   "model_selection": {
+    "domains": [
+     "product_categorization"
+    ],
+    "rows": 6985,
+    "groups": 200,
+    "normalized_states": 600,
+    "q_types": {
+     "choice": 1985,
+     "noul": 4000,
+     "score": 1000
+    }
+   },
+   "train": {
+    "domains": [
+     "resource_management",
+     "safety_moderation",
+     "sequential_action",
+     "spatial_reasoning"
+    ],
+    "rows": 27896,
+    "groups": 800,
+    "normalized_states": 2392,
+    "q_types": {
+     "choice": 7909,
+     "noul": 15992,
+     "score": 3995
+    }
+   }
+  },
+  "cross_role_overlaps": {
+   "calibration|eval": {
+    "ids": 0,
+    "groups": 0,
+    "norm_states": 0
+   },
+   "calibration|model_selection": {
+    "ids": 0,
+    "groups": 0,
+    "norm_states": 0
+   },
+   "calibration|train": {
+    "ids": 0,
+    "groups": 0,
+    "norm_states": 0
+   },
+   "eval|model_selection": {
+    "ids": 0,
+    "groups": 0,
+    "norm_states": 0
+   },
+   "eval|train": {
+    "ids": 0,
+    "groups": 0,
+    "norm_states": 0
+   },
+   "model_selection|train": {
+    "ids": 0,
+    "groups": 0,
+    "norm_states": 0
+   }
+  }
+ },
+ "plans": {
+  "calibration": {
+   "plan_sha256": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+   "bytes": 93111411,
+   "records": 34480,
+   "rows": 13611,
+   "manifest_sha256": "4c2f14711f9435be01498ae0ca7d06f7bacc534b8c7c877c9fd5cba7700f9ad7",
+   "manifest_leakage_gate": "UNVERIFIED",
+   "duplicate_option_ids": 0,
+   "masked_answerable_false": 0
+  },
+  "eval": {
+   "plan_sha256": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3",
+   "bytes": 142614564,
+   "records": 34162,
+   "rows": 13929,
+   "manifest_sha256": "a41e6ac5a682de6561282b09f91c6ed132e7e070a13f8318aa6ae8fd2630acdd",
+   "manifest_leakage_gate": "UNVERIFIED",
+   "duplicate_option_ids": 0,
+   "masked_answerable_false": 0
+  },
+  "model_selection": {
+   "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "bytes": 41505523,
+   "records": 17904,
+   "rows": 6985,
+   "manifest_sha256": "cdf395722d05b55fc043ca0f7bfcbb5807cda4241a3fa5bd12e2be425c97c664",
+   "manifest_leakage_gate": "UNVERIFIED",
+   "duplicate_option_ids": 0,
+   "masked_answerable_false": 0
+  },
+  "train": {
+   "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+   "bytes": 224459644,
+   "records": 69495,
+   "rows": 27896,
+   "manifest_sha256": "dc41372367344c44887057d949b9b3e6c6f6fe15a16b14be80f5cbfc0d95d4f1",
+   "manifest_leakage_gate": "UNVERIFIED",
+   "duplicate_option_ids": 0,
+   "masked_answerable_false": 0
+  },
+  "plan_all": {
+   "sha256": "a22e6affa02dedbb312493ef2d5181d5bbded9528e97bd7ad38b50d3e92d67cd",
+   "bytes": 501691142,
+   "lines": 156041
+  },
+  "content_matches_four_role_corpus": true,
+  "plan_parse_and_content_mismatches": 0
+ },
+ "near_duplicates": {
+  "method": "Independent exact rare-prefix candidate filter (sound for Jaccard threshold 0.8) plus exact set-Jaccard verification; token-5-gram and char-5-gram for non-ASCII/short fallback; all states length >=212 tokens/chars so sequence fallback not applicable",
+  "results": {
+   "calibration|eval": {
+    "token5_hits_ge_0_8": 0,
+    "char5_hits_ge_0_8": 0,
+    "max_char5_jaccard": 0.11499760421657883
+   },
+   "calibration|model_selection": {
+    "token5_hits_ge_0_8": 0,
+    "char5_hits_ge_0_8": 0,
+    "max_char5_jaccard": 0.0
+   },
+   "calibration|train": {
+    "token5_hits_ge_0_8": 0,
+    "char5_hits_ge_0_8": 0,
+    "max_char5_jaccard": 0.07199055861526357
+   },
+   "eval|model_selection": {
+    "token5_hits_ge_0_8": 0,
+    "char5_hits_ge_0_8": 0,
+    "max_char5_jaccard": 0.0
+   },
+   "eval|train": {
+    "token5_hits_ge_0_8": 0,
+    "char5_hits_ge_0_8": 0,
+    "max_char5_jaccard": 0.08743169398907104
+   },
+   "model_selection|train": {
+    "token5_hits_ge_0_8": 0,
+    "char5_hits_ge_0_8": 0,
+    "max_char5_jaccard": 0.049523809523809526
+   }
+  },
+  "max_char5_matches_peer_gate_report": true
+ },
+ "option_overlap": {
+  "method": "gate _option_overlap semantics on parsed materialized plans: choice/noul option texts normalized, role words no/yes/true/false exempt, score rubric texts reported separately",
+  "results": {
+   "calibration|eval": {
+    "non_role_overlaps": 0,
+    "role_only_overlaps": 2,
+    "score_rubric_overlaps": 0
+   },
+   "calibration|model_selection": {
+    "non_role_overlaps": 0,
+    "role_only_overlaps": 2,
+    "score_rubric_overlaps": 0
+   },
+   "calibration|train": {
+    "non_role_overlaps": 0,
+    "role_only_overlaps": 2,
+    "score_rubric_overlaps": 0
+   },
+   "eval|model_selection": {
+    "non_role_overlaps": 0,
+    "role_only_overlaps": 2,
+    "score_rubric_overlaps": 0
+   },
+   "eval|train": {
+    "non_role_overlaps": 0,
+    "role_only_overlaps": 2,
+    "score_rubric_overlaps": 0
+   },
+   "model_selection|train": {
+    "non_role_overlaps": 0,
+    "role_only_overlaps": 2,
+    "score_rubric_overlaps": 0
+   }
+  }
+ },
+ "peer_gate_report_verification": {
+  "commit": "80d70fffbc16125957d3381eeb29e65e86fa3319",
+  "file_sha256": "3d770ec8296e9c2da209b0d2b9c6de84d0db27284d60eb6fd6c8a6ece034c558",
+  "file_bytes": 879749,
+  "report_sha256": "69380acedfa7aff4fa97f78f1147f0b1c9beac58219a7d0c84ff2600beb9fa91",
+  "report_digest_verified": true,
+  "status": "REFUSED",
+  "passed": false,
+  "reasons": [
+   "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
+  ],
+  "all_forbidden_checks_passed": true,
+  "all_cross_role_checks_passed": true,
+  "calibration_eligible_ids": 13611
+ },
+ "verdict": {
+  "independent_leakage_verification": "PASS for exact plan hashes listed above",
+  "manifest_leakage_gate_remaining": "UNVERIFIED (deliberate; not changed by independent reviewer)",
+  "gate_rerun_required_after_manifest_binding": true,
+  "required_next_step": "owner/materializer may bind this independent report and set calibration manifest leakage_gate: PASS bound via plan_sha256/rows_sha256/sha256 to 2c72beef...; rerun gate to PASS, then prereg R5/score-scale checks and fit/apply; no calibration fit/apply has run",
+  "formal_calibration_status": "阻塞"
+ },
+ "report_sha256": "b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f"
+}

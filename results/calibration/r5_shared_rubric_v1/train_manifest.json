@@ -1,0 +1,58 @@
+{
+ "gate_status": "PASS",
+ "independent_leakage_report": {
+  "branch": "review/rq2-rq3-evidence-20261222",
+  "commit": "7fb9cc45ed13ded5b0134165ac65568dc1feaaba",
+  "file_sha256": "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6",
+  "path": "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
+  "report_sha256": "b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f",
+  "verdict": "PASS for exact plan hashes listed in audited contract; independent leakage/provenance audit"
+ },
+ "leakage_gate": "PASS",
+ "note": "Four-role family-held-out split. Independent leakage/provenance audit verdict PASS bound to exact plan hashes; calibration gate PASS verified on these unchanged plans. No calibration fit/apply or calibration metric has run; R5 min_score_scale_items and operator key remain unchecked.",
+ "plan_bytes": 224459644,
+ "plan_file": "v3_train_plan.jsonl",
+ "plan_records": 69495,
+ "plan_rows": 27896,
+ "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+ "plan_split": "train",
+ "plan_split_field": "split",
+ "plan_stats": {
+  "q_type_prompts": {
+   "choice": 34924,
+   "noul": 15992,
+   "score": 18579
+  },
+  "splits": {
+   "train": 69495
+  }
+ },
+ "provenance": {
+  "builder": "model/scripts/build_judgement_plan.py",
+  "code_commit": "4f3919b35e88b6a51cd09be458640f1019b7f63a",
+  "option_order": "deterministic per-row permutation by row_id",
+  "source_bytes_hash": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "source_original_split_ignored": true
+ },
+ "role": "train",
+ "role_assignment": {
+  "domains": [
+   "resource_management",
+   "safety_moderation",
+   "sequential_action",
+   "spatial_reasoning"
+  ],
+  "groups": 800,
+  "name": "role_assignment.json",
+  "rows": 27896,
+  "sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
+ },
+ "schema": "krino.calibration_role_manifest/1",
+ "source_corpus": {
+  "build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+  "bytes": 120801184,
+  "name": "krino-canonical-v3-clean.jsonl",
+  "rows": 62421,
+  "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+ }
+}

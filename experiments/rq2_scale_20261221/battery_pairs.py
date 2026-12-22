@@ -7,6 +7,7 @@ canonical-order exact McNemar.  `length_*` cells are the long-factor-4
 condition; other cells are the long-factor-1 condition.  All cells are
 EXPLORATORY.
 """
+
 import argparse
 import json
 import math
@@ -23,7 +24,7 @@ def exact_mcnemar(b, c):
     n = b + c
     if n == 0:
         return 1.0
-    tail = sum(math.comb(n, i) for i in range(0, min(b, c) + 1)) / (2 ** n)
+    tail = sum(math.comb(n, i) for i in range(0, min(b, c) + 1)) / (2**n)
     return min(1.0, 2.0 * tail)
 
 
@@ -41,6 +42,8 @@ def parse_cell(cell):
         cond = "lf4"
     elif seed_s.startswith("order_s1_"):
         cond = "order_s1"
+    elif seed_s.startswith("codeshuf_"):
+        cond = "codeshuf"
     else:
         cond = "lf1"
     return int(m.group(1)), arm, k_s.lstrip("k"), cond
@@ -69,8 +72,10 @@ def compare(a, b, ids, rng, n_boot):
         "battery_flip_b": sum(b[i]["item_top1_flip"] for i in ids) / n,
         "battery_delta_flip": sum(diffs_flip) / n,
         "battery_delta_flip_ci95": ci(boot_flip),
-        "canonical_both_correct": both, "canonical_a_only": a_only,
-        "canonical_b_only": b_only, "canonical_neither": neither,
+        "canonical_both_correct": both,
+        "canonical_a_only": a_only,
+        "canonical_b_only": b_only,
+        "canonical_neither": neither,
         "canonical_delta_acc": (a_only - b_only) / n,
         "canonical_mcnemar_p": exact_mcnemar(a_only, b_only),
     }
@@ -101,14 +106,22 @@ def main():
             ids = sorted(set(a) & set(b))
             if not ids:
                 continue
-            rec = {"contrast": "arm_within_condition", "seed": int(seed), "k": k,
-                   "condition": cond, "a": a_name, "b": b_name}
+            rec = {
+                "contrast": "arm_within_condition",
+                "seed": int(seed),
+                "k": k,
+                "condition": cond,
+                "a": a_name,
+                "b": b_name,
+            }
             rec.update(compare(a, b, ids, rng, args.n_boot))
             out.append(rec)
     # Length intervention (lf4 - lf1) and order-battery intervention
     # (order seed 1 - seed 0), same seed, K, arm, items.
-    for cond_a, contrast in (("lf4", "length_lf4_minus_lf1"),
-                             ("order_s1", "order_seed1_minus_seed0")):
+    for cond_a, contrast in (
+        ("lf4", "length_lf4_minus_lf1"),
+        ("order_s1", "order_seed1_minus_seed0"),
+    ):
         for (seed, k, cond), arms in sorted(groups.items()):
             if cond != "lf1":
                 continue
@@ -118,10 +131,39 @@ def main():
                 ids = sorted(set(a) & set(b))
                 if not ids:
                     continue
-                rec = {"contrast": contrast, "seed": int(seed), "k": k,
-                       "condition_a": cond_a, "condition_b": "lf1", "arm": arm}
+                rec = {
+                    "contrast": contrast,
+                    "seed": int(seed),
+                    "k": k,
+                    "condition_a": cond_a,
+                    "condition_b": "lf1",
+                    "arm": arm,
+                }
                 rec.update(compare(a, b, ids, rng, args.n_boot))
                 out.append(rec)
+    # Panel-2 code-shuffle intervention (same display orders, shuffled
+    # code-to-slot map): compare to its panel2 baseline at the same K.
+    for (seed, k, cond), arms in sorted(groups.items()):
+        if cond != "codeshuf" or "panel2_codeshuf" not in arms:
+            continue
+        base = groups.get((seed, k, "lf1"), {})
+        if "panel2" not in base:
+            continue
+        a, b = arms["panel2_codeshuf"], base["panel2"]
+        ids = sorted(set(a) & set(b))
+        if not ids:
+            continue
+        rec = {
+            "contrast": "codeshuf_minus_lf1",
+            "seed": int(seed),
+            "k": k,
+            "condition_a": "codeshuf",
+            "condition_b": "lf1",
+            "arm": "panel2_codeshuf",
+            "baseline_arm": "panel2",
+        }
+        rec.update(compare(a, b, ids, rng, args.n_boot))
+        out.append(rec)
     payload = {
         "schema": "krino.rq2_battery_pairs/1",
         "study_status": EXPLORATORY,
