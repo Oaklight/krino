@@ -1,34 +1,37 @@
 # 341 — Independent CPU-only recomputation of RQ2/RQ3 evidence statistics
 
 Status: recomputation `已完成` / `已验证` for committed raw/summary artifacts;
-GPU/host-only raw RQ3 per-item predictions are not committed, so those exact
-bootstrap CIs/raw prediction hashes are `未验证` from repository alone. Script:
+RQ3 order/cross-K raw per-item predictions are host-only and were additionally
+recomputed from a host copy (0 mismatches; record
+`experiments/rq3_orders_k_independent_audit_2026-12-22.json`). Script:
 `scripts/recompute_rq2_rq3_evidence.py`; machine output:
-`experiments/rq2_rq3_raw_recompute_2026-12-21.json`; test:
-`tests/test_rq2_rq3_raw_recompute.py`.
+`experiments/rq2_rq3_raw_recompute_2026-12-21.json`; tests:
+`tests/test_rq2_rq3_raw_recompute.py`, `tests/test_rq3_orders_k_independent_audit.py`.
 
 ## 1. RQ2 high-K / repeat / length study (`results/rq2_highk_20261221`)
 
 Recomputed from the committed compact per-item rows
-(`per_item_canonical.jsonl`, 4,563 rows) independently, not via the collector:
-- 50 cells: 44 `ok`, 4 capacity refused, 2 budget; 44 compact cells; manifest
-  counts match; all 44 ok cells `exploratory=true`, raw smoke=true, gate status
+(`per_item_canonical.jsonl`, 6,563 rows, after the round-2 merge) independently,
+not via the collector:
+- 70 cells: 64 `ok`, 4 capacity refused, 2 budget; 64 compact cells; manifest
+  counts match; all 64 ok cells `exploratory=true`, raw smoke=true, gate status
   FAIL.
 - For every ok cell, independent means of `item_mean_acc`, `item_top1_flip`
   and canonical `correct` match `cells.json` point accuracy/top1_flip/canonical
-  accuracy to <1e-9 (44/44).
-- Rebuilt all **68 paired-battery contrasts** (including lf4-vs-lf1 length
-  pairs) from compact rows with exact delta/canonical McNemar and item-bootstrap
-  CIs (seed 0, 2000 resamples): 68/68 match `paired_battery.json`, including CI
-  endpoints.
+  accuracy to <1e-9 (64/64).
+- Rebuilt all **114 paired-battery contrasts** (86 arm-within, 16 lf4-vs-lf1
+  length pairs, 12 order seed-1 minus seed-0 pairs) from compact rows with
+  exact delta/canonical McNemar and item-bootstrap CIs (seed 0, 2000
+  resamples): 114/114 match `paired_battery.json`, including CI endpoints.
 - Rebuilt all **28 paired-canonical cells and 122 comparisons** from compact
   rows: cell accuracy/flip and comparison acc/delta/flip/delta/only counts/
   McNemar p match 122/122.
-- `runs.tsv`: 58 rows, all rc=0; `trains.json`: 8 records, all ok/smoke=true.
-- Artifact hashes match research/328 and commit records: cells `4d960788...`,
-  manifest `42f32ad3...`, paired_battery `7955ce58...`, paired_canonical
-  `8c36d123...`, per_item_canonical `9e651697...`, runs `132fd52e...`, trains
-  `5d094273...`.
+- `runs.tsv`: 87 rows = 83 completed `rc=0` + 4 `RUNNING` K=304 jobs matching
+  `manifest.round3_running.active_pids`; `trains.json`: 8 records, all
+  ok/smoke=true.
+- Artifact hashes match the merged artifacts: cells `80935492...`, manifest
+  `3cc3ca6d...`, paired_battery `9a98d4b3...`, paired_canonical `8c36d123...`,
+  per_item_canonical `f84da3d7...`, runs `86c9fc1e...`, trains `5d094273...`.
 
 ## 2. RQ2 architecture scaling (321/322)
 
@@ -84,6 +87,20 @@ arms, alt 24/36 ckpt):
   are verified. Raw prediction sha256 `predictions_sha_matches_summary=true` is
   an evidence-index claim, not rehashed here without host bytes.
 
+## 5. RQ3 matched order / cross-K evaluation (2026-12-22)
+
+The committed analysis (`results/rq3_orders_k_analysis.json`, sha
+`0a754454...`) and paired effects (`results/rq3_orders_k_paired.json`, sha
+`a3fca662...`) were independently recomputed from the complete host-copy raw
+per-item files: 36 arms, 180 files whose sha256s match `meta.json`, 3,000 rows
+per order, 3,616 cross-K rows, 2,999 primary rows per arm, 702 item contrasts
+and 234 across-seed rows. Max abs difference 0.0; 0 mismatches. Cross-K n is
+1,426/1,426/**764** (research/334's "765" is a 1-item typo). Raw record:
+`experiments/rq3_orders_k_independent_audit_2026-12-22.json`. The recompute
+script now also validates committed order/cross-K schemas, arm/contrast
+coverage and internal aggregate identities (raw per-item files remain
+host-only in the repository).
+
 ## Reproduction
 
 - `python3 scripts/recompute_rq2_rq3_evidence.py --out experiments/rq2_rq3_raw_recompute_2026-12-21.json`
@@ -91,4 +108,4 @@ arms, alt 24/36 ckpt):
 - `ruff check scripts/recompute_rq2_rq3_evidence.py tests/test_rq2_rq3_raw_recompute.py tests/test_v3_four_role_independent_audit.py` → exit 0.
 - `python3 -m pytest tests/test_rq2_rq3_raw_recompute.py tests/test_v3_four_role_independent_audit.py -q -rx` → 4 passed, exit 0.
 - Combined evidence/matrix audit tests → 26 passed, exit 0.
-- `python3 -m pytest tests/ -q -rx` → 2754 passed, 66 skipped, exit 0.
+- `python3 -m pytest tests/ -q -rx` → full-suite result is recorded in the commit/PR report.

@@ -29,36 +29,38 @@
  },
  "rq2_highk": {
   "artifact_hashes": {
-   "cells.json": "4d9607880a6b196c248b4969d19ad6bc47fe4da6ff12a11bd1a2db154e79c536",
-   "manifest.json": "42f32ad37e8200919dce2f25911d847b6e858f9d5b6f2b2efde77928edc6ddb0",
-   "paired_battery.json": "7955ce58c5976d9ceac4dbcae32f874a91e60de12e7a5a81ef6cadc836bb4247",
+   "cells.json": "80935492e12058c1413e69ebe57e8befe8536295545a71316d21cabea4f396ed",
+   "manifest.json": "3cc3ca6dcc45911083cce44f98c6a8c6450d464ea0a1648f74fe83852d6e20ed",
+   "paired_battery.json": "9a98d4b38b8d720e0285c7cc8a569b31896912c5efd0190f93e964eca458294f",
    "paired_canonical.json": "8c36d1230a4f0361ee0125d82a35ea439af5e273e45761fc6e1239830854ccbe",
-   "per_item_canonical.jsonl": "9e651697d8160c91bae64d9e9d95cf9ef65abb82896fc5e1c01c5e3ea218fa4b",
-   "runs.tsv": "132fd52ea2eb4d21a8864f10fc0f27cdd93b71e21de2485bd14c4f670e1907bf",
+   "per_item_canonical.jsonl": "f84da3d76cead49c1d8e1b7cfcaed320b6adab598a563c53ce0b52754a6948e4",
+   "runs.tsv": "86c9fc1ea962e69f714467029c2a619e3af86783f24a16d9b2fb25e8bf0c81a0",
    "trains.json": "5d094273a44c9aabe549e82be2315b3f60760f7a46420c0f116285b040a725a8"
   },
   "cells": {
-   "accuracy_flip_checked": 44,
-   "compact_cells": 44,
-   "compact_rows": 4563,
+   "accuracy_flip_checked": 64,
+   "compact_cells": 64,
+   "compact_rows": 6563,
    "status_counts": {
     "budget": 2,
-    "ok": 44,
+    "ok": 64,
     "refused": 4
    },
-   "total": 50
+   "total": 70
   },
   "mismatches": [],
   "paired_battery": {
-   "pairs_checked": 68
+   "pairs_checked": 114
   },
   "paired_canonical": {
    "cells_checked": 28,
    "comparisons_checked": 122
   },
   "runs": {
-   "all_rc0": true,
-   "rows": 58
+   "all_completed_rc0": true,
+   "completed": 83,
+   "rows": 87,
+   "running": 4
   },
   "trains": {
    "all_ok_smoke": true,
@@ -111,6 +113,31 @@
   },
   "mismatches": [],
   "note": "RQ3 learning per-item predictions are host-only; summary arithmetic, paired count/mcnemar identities, gate/hypothesis fields, evidence-index/checkpoint linkages, and independent paired-effects internal aggregates are recomputed; bootstrap CIs for alt heldout and raw prediction hashes cannot be independently recomputed from committed bytes.",
+  "raw_item_predictions_committed": false,
+  "verified": true
+ },
+ "rq3_orders_k": {
+  "analysis_sha256": "0a75445425b02a8f8cc49577f899e46484881bc7f7545671b4eb63cc3e40b241",
+  "arms": 36,
+  "cross_k_n_by_subset": {
+   "2": [
+    1426
+   ],
+   "3": [
+    1426
+   ],
+   "4": [
+    764
+   ]
+  },
+  "mismatches": [],
+  "note": "Committed summary/paired JSON validated for schema, 36-arm coverage, internal means/SD/CI/finite bounds and 234-key/702-contrast coverage; raw per-item order/cross-K predictions are host-only and were recomputed separately on the host copy (experiments/rq3_orders_k_independent_audit_2026-12-22.json).",
+  "paired_contrasts": 702,
+  "paired_rows": 234,
+  "paired_sha256": "a3fca66207b1a7ca1d62b8eefe63b62113cc7731216c2e19c664b34a41f80f65",
+  "primary_items_per_arm": [
+   2999
+  ],
   "raw_item_predictions_committed": false,
   "verified": true
  },

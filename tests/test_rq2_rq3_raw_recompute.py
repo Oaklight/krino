@@ -26,8 +26,21 @@ def test_recompute_script_matches_committed_record(tmp_path):
     recorded = json.loads(RECORD.read_text())
     assert fresh == recorded
     assert fresh["all_verified"] is True
-    assert fresh["rq2_highk"]["paired_battery"]["pairs_checked"] == 68
+    assert fresh["rq2_highk"]["cells"]["total"] == 70
+    assert fresh["rq2_highk"]["cells"]["status_counts"] == {
+        "ok": 64,
+        "refused": 4,
+        "budget": 2,
+    }
+    assert fresh["rq2_highk"]["cells"]["compact_rows"] == 6563
+    assert fresh["rq2_highk"]["paired_battery"]["pairs_checked"] == 114
     assert fresh["rq2_highk"]["paired_canonical"]["comparisons_checked"] == 122
+    assert fresh["rq2_highk"]["runs"] == {
+        "rows": 87,
+        "completed": 83,
+        "all_completed_rc0": True,
+        "running": 4,
+    }
     assert fresh["rq2_arch_scaling"]["cells"]["cells_v2archplan.json"]["checked"] == 48
     assert fresh["rq3_position_bias_and_lmhead"]["trained_gated"]["checked"] == 32
     assert fresh["rq3_position_bias_and_lmhead"]["hardgate"]["checked"] == 24
@@ -42,4 +55,14 @@ def test_recompute_script_matches_committed_record(tmp_path):
         "alt24_arms": 24,
     }
     assert fresh["rq3_learning_strategy"]["raw_item_predictions_committed"] is False
+    assert fresh["rq3_orders_k"]["verified"] is True
+    assert fresh["rq3_orders_k"]["arms"] == 36
+    assert fresh["rq3_orders_k"]["paired_rows"] == 234
+    assert fresh["rq3_orders_k"]["paired_contrasts"] == 702
+    assert fresh["rq3_orders_k"]["cross_k_n_by_subset"] == {
+        "2": [1426],
+        "3": [1426],
+        "4": [764],
+    }
+    assert fresh["rq3_orders_k"]["raw_item_predictions_committed"] is False
     assert (ROOT / "research" / "341-rq2-rq3-raw-recompute.md").exists()

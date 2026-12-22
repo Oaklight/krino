@@ -121,7 +121,19 @@ def recompute_rq2_highk(root: Path) -> dict:
         mismatches.append("ok cells exploratory/gate status")
     if any(c.get("raw_smoke") is not True for c in cells if c["status"] == "ok"):
         mismatches.append("ok cells raw smoke")
-    if len(runs) != manifest["ledger_rows"] or any(r["rc"] != "0" for r in runs):
+    expected_ledger = manifest.get(
+        "ledger_rows", (manifest.get("round2") or {}).get("ledger_rows_total")
+    )
+    running = [r for r in runs if r["rc"] == "" and r["end_utc"] == "RUNNING"]
+    completed = [r for r in runs if r not in running]
+    expected_running = len(
+        (manifest.get("round3_running") or {}).get("active_pids") or []
+    )
+    if (
+        len(runs) != expected_ledger
+        or any(r["rc"] != "0" for r in completed)
+        or len(running) != expected_running
+    ):
         mismatches.append("runs.tsv ledger/rc")
     if len(trains) != 8 or any(
         t.get("status") != "ok" or t.get("smoke") is not True for t in trains
@@ -134,7 +146,12 @@ def recompute_rq2_highk(root: Path) -> dict:
         m = re.search(r"s(\d+)$", seed_s)
         if not m:
             raise ValueError(cell)
-        cond = "lf4" if seed_s.startswith("length_") else "lf1"
+        if seed_s.startswith("length_"):
+            cond = "lf4"
+        elif seed_s.startswith("order_s1_"):
+            cond = "order_s1"
+        else:
+            cond = "lf1"
         return int(m.group(1)), arm, k_s.lstrip("k"), cond
 
     groups = defaultdict(dict)
@@ -183,8 +200,13 @@ def recompute_rq2_highk(root: Path) -> dict:
                 p["a"],
                 p["b"],
             )
-        else:
+        elif p["contrast"] == "length_lf4_minus_lf1":
             key = ("length_lf4_minus_lf1", p["seed"], p["k"], p["arm"])
+        elif p["contrast"] == "order_seed1_minus_seed0":
+            key = ("order_seed1_minus_seed0", p["seed"], p["k"], p["arm"])
+        else:
+            mismatches.append(f"unknown paired battery contrast {p['contrast']}")
+            continue
         pb_map[key] = p
     rng = random.Random(0)
     battery_checked = 0
@@ -217,30 +239,34 @@ def recompute_rq2_highk(root: Path) -> dict:
                     )
                     break
             battery_checked += 1
-    for (seed, k, cond), arms in sorted(groups.items()):
-        if cond != "lf1":
-            continue
-        long_arms = groups.get((seed, k, "lf4"), {})
-        for arm in sorted(set(arms) & set(long_arms)):
-            a, b = long_arms[arm], arms[arm]
-            ids = sorted(set(a) & set(b))
-            rec = compare(a, b, ids, rng)
-            expected = pb_map.get(("length_lf4_minus_lf1", int(seed), k, arm))
-            if expected is None:
-                mismatches.append(f"missing length pair {seed}/{k}/{arm}")
+    for cond_a, contrast in (
+        ("lf4", "length_lf4_minus_lf1"),
+        ("order_s1", "order_seed1_minus_seed0"),
+    ):
+        for (seed, k, cond), arms in sorted(groups.items()):
+            if cond != "lf1":
                 continue
-            for field, value in rec.items():
-                e = expected.get(field)
-                if isinstance(value, list):
-                    if len(value) != len(e or []) or any(
-                        not _approx(x, y) for x, y in zip(value, e)
-                    ):
-                        mismatches.append(f"length pair {field} {seed}/{k}/{arm}")
+            treated_arms = groups.get((seed, k, cond_a), {})
+            for arm in sorted(set(arms) & set(treated_arms)):
+                a, b = treated_arms[arm], arms[arm]
+                ids = sorted(set(a) & set(b))
+                rec = compare(a, b, ids, rng)
+                expected = pb_map.get((contrast, int(seed), k, arm))
+                if expected is None:
+                    mismatches.append(f"missing {contrast} pair {seed}/{k}/{arm}")
+                    continue
+                for field, value in rec.items():
+                    e = expected.get(field)
+                    if isinstance(value, list):
+                        if len(value) != len(e or []) or any(
+                            not _approx(x, y) for x, y in zip(value, e)
+                        ):
+                            mismatches.append(f"{contrast} {field} {seed}/{k}/{arm}")
+                            break
+                    elif not _approx(value, e):
+                        mismatches.append(f"{contrast} {field} {seed}/{k}/{arm}")
                         break
-                elif not _approx(value, e):
-                    mismatches.append(f"length pair {field} {seed}/{k}/{arm}")
-                    break
-            battery_checked += 1
+                battery_checked += 1
     if battery_checked != len(paired_battery["pairs"]):
         mismatches.append("paired battery coverage")
 
@@ -341,7 +367,12 @@ def recompute_rq2_highk(root: Path) -> dict:
             "cells_checked": len(pc_infos),
             "comparisons_checked": pc_comp_checked,
         },
-        "runs": {"rows": len(runs), "all_rc0": all(r["rc"] == "0" for r in runs)},
+        "runs": {
+            "rows": len(runs),
+            "completed": len(completed),
+            "all_completed_rc0": all(r["rc"] == "0" for r in completed),
+            "running": len(running),
+        },
         "trains": {
             "records": len(trains),
             "all_ok_smoke": all(
@@ -880,6 +911,197 @@ def recompute_rq3_learning(root: Path) -> dict:
     }
 
 
+def recompute_rq3_orders_k(root: Path) -> dict:
+    """Validate committed RQ3 matched-order/cross-K summaries and paired effects.
+
+    Raw per-item order/cross-K predictions are host-only; the committed JSON
+    must satisfy internal identities and key coverage. An independent host-copy
+    raw recomputation is recorded separately in
+    experiments/rq3_orders_k_independent_audit_2026-12-22.json.
+    """
+    mismatches: list[str] = []
+    analysis_path = root / "results/rq3_orders_k_analysis.json"
+    paired_path = root / "results/rq3_orders_k_paired.json"
+    analysis = json.loads(analysis_path.read_text())
+    paired = json.loads(paired_path.read_text())
+    if analysis.get("schema") != "krino.rq3_orders_k_analysis/v1":
+        mismatches.append("analysis schema")
+    if analysis.get("scope") != "V2-derived exploratory; not calibrated":
+        mismatches.append("analysis scope")
+    expected_tags = {
+        f"{'ext1800_' if budget == 1800 else ''}{ro}_{st}_s{seed}"
+        for seed in (42, 43, 44)
+        for budget in (900, 1800)
+        for ro in ("marker_causal", "panel2")
+        for st in ("frozen_head", "joint", "lora")
+    }
+    arms = analysis.get("arms") or {}
+    if set(arms) != expected_tags or len(arms) != 36:
+        mismatches.append("analysis arm coverage")
+    for tag in sorted(set(arms) & expected_tags):
+        arm = arms[tag]
+        ext = tag.startswith("ext1800_")
+        core = tag[len("ext1800_") :] if ext else tag
+        base, seed_s = core.rsplit("_s", 1)
+        ro = "panel2" if base.startswith("panel2_") else "marker_causal"
+        st = base[len(ro) + 1 :]
+        expected_meta = {
+            "tag": tag,
+            "readout": ro,
+            "strategy": st,
+            "seed": int(seed_s),
+            "budget": 1800 if ext else 900,
+        }
+        if arm.get("meta") != expected_meta:
+            mismatches.append(f"analysis meta {tag}")
+        if arm.get("n_items") != 3000 or arm.get("n_primary") != 2999:
+            mismatches.append(f"analysis counts {tag}")
+        if arm.get("orders") != ["canonical", "reversed", "rand0", "rand1"]:
+            mismatches.append(f"analysis orders {tag}")
+        acc_by = arm.get("acc_by_order") or {}
+        if set(acc_by) != {"canonical", "reversed", "rand0", "rand1"} or not _approx(
+            sum(acc_by.values()) / len(acc_by), arm.get("acc_mean_across_orders")
+        ):
+            mismatches.append(f"analysis acc mean {tag}")
+        tasks = arm.get("task_acc_by_order") or {}
+        if set(tasks) != {"canonical", "reversed", "rand0", "rand1"}:
+            mismatches.append(f"analysis task orders {tag}")
+        for order in tasks:
+            if set(tasks[order]) != {"choice", "noul", "score"}:
+                mismatches.append(f"analysis task keys {tag}/{order}")
+        if not (0.0 <= arm.get("order_prediction_agreement", -1) <= 1.0):
+            mismatches.append(f"analysis agreement {tag}")
+        if arm.get("order_tv_mean") is None or arm["order_tv_mean"] < 0:
+            mismatches.append(f"analysis order tv {tag}")
+        ck = arm.get("cross_k") or {}
+        if set(ck) != {"2", "3", "4"}:
+            mismatches.append(f"analysis cross_k keys {tag}")
+        for k_sub, expected_n in (("2", 1426), ("3", 1426), ("4", 764)):
+            row = ck.get(k_sub) or {}
+            if row.get("n") != expected_n:
+                mismatches.append(f"analysis cross_k n {tag}/{k_sub}")
+            for field in ("mean_tv", "acc_subset", "acc_full_restricted"):
+                v = row.get(field)
+                if not isinstance(v, (int, float)) or not 0.0 <= float(v) <= 1.0:
+                    mismatches.append(f"analysis cross_k {field} {tag}/{k_sub}")
+    if paired.get("schema") != "krino.rq3_orders_k_paired/v1":
+        mismatches.append("paired schema")
+    if paired.get("scope") != "V2-derived exploratory; not calibrated":
+        mismatches.append("paired scope")
+    rows = paired.get("across_seeds") or []
+    expected_keys = set()
+    for seed in ("42", "43", "44"):
+        for budget in (900, 1800):
+            for ro in ("marker_causal", "panel2"):
+                for a, b in (
+                    ("joint", "frozen_head"),
+                    ("lora", "frozen_head"),
+                    ("joint", "lora"),
+                ):
+                    for metric in (
+                        "order_acc_mean",
+                        "order_tv_mean",
+                        "order_agreement",
+                        "canonical_acc",
+                    ):
+                        expected_keys.add(
+                            ("strategy", budget, ro, None, a, b, metric, None)
+                        )
+                    for k_sub in ("2", "3", "4"):
+                        for metric in (
+                            "cross_k_tv",
+                            "cross_k_acc_subset",
+                            "cross_k_acc_full_restricted",
+                        ):
+                            expected_keys.add(
+                                ("strategy", budget, ro, None, a, b, metric, k_sub)
+                            )
+        for ro in ("marker_causal", "panel2"):
+            for st in ("frozen_head", "joint", "lora"):
+                for metric in (
+                    "order_acc_mean",
+                    "order_tv_mean",
+                    "order_agreement",
+                    "canonical_acc",
+                ):
+                    expected_keys.add(("budget", None, ro, st, 1800, 900, metric, None))
+                for k_sub in ("2", "3", "4"):
+                    for metric in (
+                        "cross_k_tv",
+                        "cross_k_acc_subset",
+                        "cross_k_acc_full_restricted",
+                    ):
+                        expected_keys.add(
+                            ("budget", None, ro, st, 1800, 900, metric, k_sub)
+                        )
+    got_keys = set()
+    contrast_count = 0
+    for r in rows:
+        key = (
+            r["kind"],
+            r["budget"],
+            r["readout"],
+            r["strategy"],
+            r["a"],
+            r["b"],
+            r["metric"],
+            r["k_sub"],
+        )
+        if key in got_keys:
+            mismatches.append(f"paired duplicate key {key}")
+        got_keys.add(key)
+        ps = r.get("per_seed") or {}
+        if set(ps) != {"42", "43", "44"} or r.get("n_seeds") != 3:
+            mismatches.append(f"paired seeds {key}")
+            continue
+        vals = [ps[s]["delta"] for s in sorted(ps)]
+        contrast_count += len(vals)
+        mean = sum(vals) / 3
+        sd = (sum((v - mean) ** 2 for v in vals) / 2) ** 0.5
+        checks = (
+            (r["n_seeds_positive"], sum(v > 0 for v in vals)),
+            (round(r["mean_delta"], 9), round(mean, 9)),
+            (round(r["sd_delta"], 9), round(sd, 9)),
+            (round(r["min_delta"], 9), round(min(vals), 9)),
+            (round(r["max_delta"], 9), round(max(vals), 9)),
+        )
+        if any(a != b for a, b in checks):
+            mismatches.append(f"paired aggregate {key}")
+        for s, entry in ps.items():
+            if "ci95" not in entry or len(entry["ci95"]) != 2:
+                mismatches.append(f"paired ci {key}/{s}")
+            expected_n = (
+                {"2": 1426, "3": 1426, "4": 764}.get(r["k_sub"])
+                if str(r["metric"]).startswith("cross_k_")
+                else 2999
+            )
+            if entry.get("n") != expected_n:
+                mismatches.append(f"paired n {key}/{s}")
+    if got_keys != expected_keys:
+        mismatches.append(
+            f"paired key coverage missing={sorted(expected_keys - got_keys)[:5]} "
+            f"extra={sorted(got_keys - expected_keys)[:5]}"
+        )
+    if contrast_count != 702 or len(rows) != 234:
+        mismatches.append("paired contrast count")
+    return {
+        "analysis_sha256": sha256_file(analysis_path),
+        "paired_sha256": sha256_file(paired_path),
+        "arms": len(arms),
+        "primary_items_per_arm": sorted({a["n_primary"] for a in arms.values()}),
+        "cross_k_n_by_subset": {
+            k: sorted({a["cross_k"][k]["n"] for a in arms.values()})
+            for k in ("2", "3", "4")
+        },
+        "paired_rows": len(rows),
+        "paired_contrasts": contrast_count,
+        "raw_item_predictions_committed": False,
+        "note": "Committed summary/paired JSON validated for schema, 36-arm coverage, internal means/SD/CI/finite bounds and 234-key/702-contrast coverage; raw per-item order/cross-K predictions are host-only and were recomputed separately on the host copy (experiments/rq3_orders_k_independent_audit_2026-12-22.json).",
+        "mismatches": mismatches,
+        "verified": not mismatches,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=None)
@@ -891,6 +1113,7 @@ def main() -> int:
         "rq2_arch_scaling": recompute_rq2_arch(ROOT),
         "rq3_position_bias_and_lmhead": recompute_rq3_position(ROOT),
         "rq3_learning_strategy": recompute_rq3_learning(ROOT),
+        "rq3_orders_k": recompute_rq3_orders_k(ROOT),
     }
     out["all_verified"] = all(
         out[k]["verified"]
@@ -899,6 +1122,7 @@ def main() -> int:
             "rq2_arch_scaling",
             "rq3_position_bias_and_lmhead",
             "rq3_learning_strategy",
+            "rq3_orders_k",
         )
     )
     text = json.dumps(out, indent=1, sort_keys=True) + "\n"

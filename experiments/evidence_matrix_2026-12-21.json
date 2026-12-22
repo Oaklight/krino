@@ -307,14 +307,15 @@
    ],
    "stats": [
     "research/328-rq2-highk-repeat-order-2026-12-21.md",
-    "recompute RQ2 highK: 50 cells (44 ok / 4 capacity-refused / 2 budget), 4,563 compact rows, 44/44 cell point stats, 68/68 paired-battery deltas+exact CIs, 28 paired-canonical cells/122 comparisons, 58 runs all rc0, 8 trains all ok/smoke; 44 ok cells all gate FAIL",
-    "artifact hashes: cells 4d960788..., manifest 42f32ad3..., paired_battery 7955ce58..., paired_canonical 8c36d123..., per_item 9e651697..., runs 132fd52e..., trains 5d094273...",
-    "commit 4760cbc: 44/44 status=ok cells fail G1_flip (G2_primacy 32, G4_logit_bias 31, S1-S3 32 each; Tree fails only G1 in 10/12); round-2 order-battery seed 1 and K=256 lf4 jobs launched (20 jobs, study_config running_round2 status RUNNING; no completed round-2 result files in repo)"
+    "recompute RQ2 highK after round-2 merge: 70 cells (64 ok / 4 capacity-refused / 2 budget), 6,563 compact rows, 64/64 cell point stats, 114/114 paired-battery deltas+exact CIs (86 arm-within, 16 length lf4-lf1, 12 order seed1-seed0), 28 paired-canonical cells/122 comparisons, 87 runs = 83 completed rc0 + 4 RUNNING K=304, 8 trains all ok/smoke; 64 ok cells all gate FAIL",
+    "artifact hashes: cells 80935492..., manifest 3cc3ca6d..., paired_battery 9a98d4b3..., paired_canonical 8c36d123..., per_item f84da3d7..., runs 86c9fc1e..., trains 5d094273...",
+    "research/328 §12: 20/20 round-2 jobs rc0 (12 order seed-1 cells, 8 lf4 K=256 cells), all 20 status ok / 2,401 lines / actual k=256 or 512 / gate FAIL; round-3 K=304 launched (4 active lf1 jobs; 8 lf4 refused pool_exhausted); no completed round-3 result committed",
+    "research/346 §1 independent review: paired length Tree K=256 flip +0.124 seed44 / +0.068 seed45 and order seed-1 delta ranges match paired_battery.json; no round-3 result claimed"
    ],
    "threats": [
     "EXPLORATORY only: matched rows manifest UNVERIFIED; all probes --smoke; no leakage PASS; 100 items; raw full per-item logs host-only, compact per-item rows committed",
     "Panel-2 K=512 capacity refusal (304 codes); tree seeds 42/43 budget partial archived, full tree reruns complete; canonical-order paired tests slot-sensitive; no formal/P2/V3 claim",
-    "round-2 order/length probes are launched/running per research/328 §11 and study_config; no completed round-2 raw artifact is committed, so no round-2 statistic is claimed here"
+    "round-2 result artifacts are exploratory and all gate FAIL; round-3 K=304 jobs are RUNNING (4 rows in runs.tsv, active PIDs per manifest) and have no committed result; lf4 K=304 refused on distractor-pool exhaustion, not a measurement"
    ],
    "evidence_refs": [
     {
@@ -344,6 +345,10 @@
     {
      "kind": "path",
      "target": "research/341-rq2-rq3-raw-recompute.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md"
     }
    ]
   },
@@ -362,7 +367,8 @@
     "independent four-role leakage/provenance audit",
     "peer commit 9d91003: bound independent audit into four manifests and reran gate PASS",
     "peer commit 5a2da81: refreshed manifest gate_status/note and reran gate PASS",
-    "peer commit 58fda62: R5 scale counts, keyed CPU fit/apply dry-run, contract CLI fixture, clean training handoff"
+    "peer commit 58fda62: R5 scale counts, keyed CPU fit/apply dry-run, contract CLI fixture, clean training handoff",
+    "peer uncommitted R5 shared-rubric v1 candidate (r5_shared_rubric_v1); independent audit only, no peer commit"
    ],
    "raw_predictions": [
     "5fc9913:results/calibration/gate_v2_refused.json (current-code 2a328e3 refusal; file sha e13115d2..., report sha 82a255dd...)",
@@ -381,7 +387,8 @@
     "58fda62:results/calibration/v3_four_role_calibration_dry_run.json",
     "58fda62:results/calibration/contract_cli_fit_apply_cpu_fixture.json",
     "58fda62:results/calibration/v3_clean_training_handoff.json",
-    "58fda62:results/calibration/v3_clean_train_dry_run_provenance.json"
+    "58fda62:results/calibration/v3_clean_train_dry_run_provenance.json",
+    "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json"
    ],
    "configs": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -396,7 +403,9 @@
     "research/343-v3-four-role-gate-pass-refresh-verification.md",
     "research/344-r5-scale-counts-and-gate-to-fit-readiness.md",
     "tests/test_r5_scale_counts_gate_to_fit.py",
-    "research/345-r5-dry-run-and-clean-training-handoff-review.md"
+    "research/345-r5-dry-run-and-clean-training-handoff-review.md",
+    "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md",
+    "tests/test_r5_redesign_independent_audit.py"
    ],
    "stats": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -412,7 +421,8 @@
     "independent binding/gate PASS verification: copied audit sha 7d7a15db... and body digest b8ad6537... match; manifest hashes calibration e67372a6..., eval 9e8008d2..., model_selection a32af946..., train eb8f754c...; gate pass file sha 795f83a3..., report digest 8e0262a0..., PASS/reasons=[], eligible 13611; stale manifests gate_status not_run noted",
     "refreshed binding verification: manifests gate_status/leakage PASS, independent report binding unchanged, plan bytes unchanged; new manifest sha calibration 959adb35..., eval c9bb163b..., model_selection 455a7b8d..., train 72031c00...; rerun gate report file sha b89fe219..., digest 0aa65155..., PASS/reasons=[], calibration manifest canonical b17cc646..., eligible 13611; no fit/apply",
     "R5 per-scale independent count on four-role plans (research/344): calibration score 1,957 rows / 394 scales; only 2 scales >=200 (594, 580 = 1,174 rows); 392 scales/783 rows below 200 would be not_fitted; eval 2,000 rows / 404 scales with 0 overlap with calibration scales/fitted scales; gate PASS at 5a2da817 verified (report digest 0aa65155..., file b89fe219...)",
-    "58fda62 verification: R5 counts file sha 5e23a6bc/body ea60c5e1 match independent 344 (cal 2/394 scales >=200, 392/783 not_fitted; eval 0 common scales); dry-run sha 292d5706 uses placeholder scores + ephemeral key, fit 13,611 / 2 scales 1174 fitted / 392 scales 783 not_fitted / HMAC verified wrong-key rejected / apply refused at L5-e7e3f188b67b / evaluate NOT_RUN / no artifact retained; CLI fixture sha 66a9cab0 green path synthetic 200-row only, no key leaked; handoff sha 656fe406 prepared_not_started train plan af6cca9b 27,896 rows/800 groups, CPU dry-run 22248/5648/0 rows 798 groups 55365 prompts/masked 0; operator key absent env/repo"
+    "58fda62 verification: R5 counts file sha 5e23a6bc/body ea60c5e1 match independent 344 (cal 2/394 scales >=200, 392/783 not_fitted; eval 0 common scales); dry-run sha 292d5706 uses placeholder scores + ephemeral key, fit 13,611 / 2 scales 1174 fitted / 392 scales 783 not_fitted / HMAC verified wrong-key rejected / apply refused at L5-e7e3f188b67b / evaluate NOT_RUN / no artifact retained; CLI fixture sha 66a9cab0 green path synthetic 200-row only, no key leaked; handoff sha 656fe406 prepared_not_started train plan af6cca9b 27,896 rows/800 groups, CPU dry-run 22248/5648/0 rows 798 groups 55365 prompts/masked 0; operator key absent env/repo",
+    "R5 shared-rubric v1 independent audit: new cal 12,970 rows / eval 12,981 rows (old union 27,540; 1,589 score rows dropped); 4 shared score scales each role (cal 297/300/290/300; eval 297/300/290/294), all >=200 and eval covered; manifests UNVERIFIED/no report; leakage FAIL: 240 token-5 near-duplicates >=0.80 (max 0.929) and 47 non-role choice option overlaps between cal/eval; all 4 domain families in both roles (whole-domain family-heldout lost)"
    ],
    "threats": [
     "No leakage-free calibration split verified; V2 plan gate REFUSED (current-code artifact file sha e13115d2..., report sha 82a255dd...); no calibration fitted/claimed; V2 quarantine FAIL persists",
@@ -424,7 +434,8 @@
     "four-role plans verified for leakage but calibration manifest still UNVERIFIED; independent report issued, gate must be rerun to PASS after owner binds manifest leakage_gate PASS to plan_sha256 2c72beef...; formal calibration/900-step/P2 remain 阻塞; no calibration fit/apply yet",
     "four-role gate PASS is now recorded with independent audit bound; no fit/apply artifact or calibration metric exists; R5 min_score_scale_items and operator provenance key remain pending; formal calibration/900-step/P2 not claimed",
     "gate-to-fit readiness FALSE despite four-role gate PASS: R5 score-scale coverage fails (392/394 calibration scales <200; eval 0 calibrated scales), cal/eval prediction JSONL absent, operator KRINO_CALIBRATION_PROVENANCE_KEY pending; no fit/apply artifact/metric; formal calibration remains blocked",
-    "58fda62 confirms R5 BLOCKED_SCALE_MISMATCH even with gate PASS: dry-run placeholder scores are not model predictions and no calibration metric/artifact persists; CLI fixture is synthetic contract validation only; clean training handoff is prepared only (no GPU/training), do not reuse train plan if rubric-scale reassignment changes roles; operator KRINO_CALIBRATION_PROVENANCE_KEY absent"
+    "58fda62 confirms R5 BLOCKED_SCALE_MISMATCH even with gate PASS: dry-run placeholder scores are not model predictions and no calibration metric/artifact persists; CLI fixture is synthetic contract validation only; clean training handoff is prepared only (no GPU/training), do not reuse train plan if rubric-scale reassignment changes roles; operator KRINO_CALIBRATION_PROVENANCE_KEY absent",
+    "R5 v1 candidate is not gate-ready: gate refuses on 240 near-duplicate pairs (game_strategy groups 0182|0198, 0192|0191) and 47 option overlaps; proposed v2 choice-option exclusion leaves 175/240 near-dup pairs including 135 pure noul/score pairs; no PASS, no fit/apply; old four-role PASS applies only to old plan hashes"
    ],
    "evidence_refs": [
     {
@@ -562,6 +573,67 @@
     {
      "kind": "git",
      "target": "58fda62:results/calibration/v3_clean_train_dry_run_provenance.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_r5_redesign_independent_audit.py"
+    }
+   ]
+  },
+  {
+   "id": "rq2_r5_shared_rubric_redesign",
+   "rq": "RQ1/RQ2 supporting: R5 shared-rubric calibration/eval candidate (v1)",
+   "hypothesis": "A group-level calibration/eval reassignment within the four dev domains using only domain-shared score rubrics can meet the R5 >=200 per-scale floor and eval coverage while preserving leakage isolation.",
+   "runs": [
+    "peer uncommitted R5 shared-rubric v1 candidate workspace (read-only audit; no peer commit)",
+    "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json"
+   ],
+   "raw_predictions": [
+    "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json (host-copy plan/manifest hashes: cal 6b92712b..., eval 9a078606..., role assignment 945b01a8...)"
+   ],
+   "configs": [
+    "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md",
+    "tests/test_r5_redesign_independent_audit.py"
+   ],
+   "stats": [
+    "R5 v1 structure: old cal+eval union 27,540 rows -> new 25,951; 1,589 dropped rows all score; 0 retained-content changes; group allocation matches per-family SHA-256 rank ceil/floor; train/model_selection plans/manifests byte-identical; cal 12,970 / eval 12,981 rows",
+    "R5 scale counts: 4 shared score rubrics in calibration (297/300/290/300) and eval (297/300/290/294), all >=200 and all eval scales present in calibration; manifests leakage_gate UNVERIFIED / not_run / no report; no fit/apply",
+    "Independent leakage verdict FAIL: 240 token-5-gram near-duplicate pairs >=0.80 (max 0.929; game_strategy groups 0182|0198 150, 0192|0191 90); 47 non-role choice option overlaps (education 25, navigation 10, multi-agent 6, game 6); all 4 domain families in both roles; groups/ids/state_key/normalized-state overlaps 0",
+    "v2 implication: excluding shared-option choice rows leaves 175/240 near-dup pairs incl. 135 pure noul/score pairs; near-dup group pairs must be merged/co-located or one group dropped before gate PASS"
+   ],
+   "threats": [
+    "candidate is uncommitted peer workspace; no gate PASS, no independent report bound, no calibration artifact or fit/apply; R5 scale issue fixed on paper only",
+    "new split loses whole-domain family-heldout (all 4 families in both cal/eval); gate refuses on near-duplicate and option-overlap failures; old verified four-role PASS applies only to old plan hashes and is preserved",
+    "do not pool distinct rubric ids or lower the 200-item floor to work around the original mismatch; any repair needs a new independent leakage audit and renewed gate"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/344-r5-scale-counts-and-gate-to-fit-readiness.md"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/r5_scale_counts_gate_to_fit_2026-12-21.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_r5_redesign_independent_audit.py"
     }
    ]
   },
@@ -776,7 +848,9 @@
     "results/rq3_alt_heldout_evidence_index.json",
     "results/rq3_alt_heldout_summary_36ckpt.json",
     "results/rq3_alt_heldout_evidence_index_36ckpt.json",
-    "results/rq3_independent_paired_effects.json"
+    "results/rq3_independent_paired_effects.json",
+    "results/rq3_orders_k_analysis.json",
+    "results/rq3_orders_k_paired.json"
    ],
    "configs": [
     "research/323-rq2-marker-panel2-learning-strategy.md",
@@ -785,19 +859,24 @@
     "model/scripts/rq3_alt_heldout_summary.py",
     "model/scripts/rq3_paired_analysis.py",
     "model/scripts/rq3_orders_k_analysis.py",
-    "model/scripts/rq3_eval_orders_k.py"
+    "model/scripts/rq3_eval_orders_k.py",
+    "model/scripts/rq3_orders_k_paired.py"
    ],
    "stats": [
     "research/334-rq3-learning-strategy-full-study.md",
     "recompute RQ3 learning summaries: 42 full/ext arm records weighted pooled acc match; 168 full/ext paired rows delta/count identity/McNemar match; gate/H-LS fields match; alt 24/36 arms pooled acc and 132 paired deltas match; alt checkpoint linkage to 900/1800 evidence indices 36/36 match",
     "full 18 arms (3 seeds x 6), ext1800 seed42 6 arms, ext1800 3-seed 18 arms, alt 24/36 ckpt; summary hashes match research/334",
-    "new RQ3 artifact results/rq3_independent_paired_effects.json (sha256 64faf035...; 72 arms, 432 contrasts, 144 across-seed rows): recompute verified 144/144 across-seed mean/sd/min/max/positive/per-seed identities; alt arm acc exact vs 36ckpt summary; plan_indep arm acc max diff 0.000216 vs primary summary due duplicate-option row; derived from host-only per-item predictions"
+    "new RQ3 artifact results/rq3_independent_paired_effects.json (sha256 64faf035...; 72 arms, 432 contrasts, 144 across-seed rows): recompute verified 144/144 across-seed mean/sd/min/max/positive/per-seed identities; alt arm acc exact vs 36ckpt summary; plan_indep arm acc max diff 0.000216 vs primary summary due duplicate-option row; derived from host-only per-item predictions",
+    "new RQ3 matched order/cross-K (research/334, results/rq3_orders_k_analysis.json sha 0a754454..., paired sha a3fca662...): independent raw recompute from host copy 36 arms / 180 files meta sha verified / 3,000 rows per order / 3,616 cross-K rows / 2,999 primary / 702 item contrasts / 234 across-seed rows; max abs diff 0.0, 0 mismatches; cross-K n 1,426/1,426/764 (research/334 \"765\" is a 1-item typo)",
+    "RQ3 order/cross-K effect estimates verified exact for order accuracy/TV/agreement, cross-K TV/subset/full-restricted accuracies, 900/1800 budget deltas, and item-bootstrap CIs; independent audit experiments/rq3_orders_k_independent_audit_2026-12-22.json"
    ],
    "threats": [
     "V2-derived exploratory rows; not an independent benchmark; not calibrated; no formal/P2 claim",
     "RQ3 learning per-item predictions, checkpoints, logs are host-only; committed summaries/evidence indices cannot independently recompute bootstrap CIs or alt McNemar p (a_only/b_only absent); prediction hashes are evidence-index claims",
     "seed44/43 panel2 frozen_head loss-drop gate failures reported; ext1800 summarizer hard-codes 900 steps so steps_ok false (documented); summary arithmetic verified but raw item checks not",
-    "independent paired-effects JSON is derived from host-only per-item predictions; its internal aggregates and arm accuracies are recomputed, but raw prediction rows and bootstrap CI sampling cannot be independently regenerated from committed bytes"
+    "independent paired-effects JSON is derived from host-only per-item predictions; its internal aggregates and arm accuracies are recomputed, but raw prediction rows and bootstrap CI sampling cannot be independently regenerated from committed bytes",
+    "RQ3 order/cross-K raw per-item predictions are host-only; committed JSON internally recomputed and host-copy raw recomputation verified separately (meta file sha digests recorded), but raw files are not in the repository",
+    "RQ3 matched order/cross-K is V2-derived exploratory and uncalibrated; no further training was launched per research/334"
    ],
    "evidence_refs": [
     {
@@ -823,6 +902,22 @@
     {
      "kind": "path",
      "target": "research/341-rq2-rq3-raw-recompute.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq3_orders_k_analysis.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq3_orders_k_paired.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq3_orders_k_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md"
     }
    ]
   },

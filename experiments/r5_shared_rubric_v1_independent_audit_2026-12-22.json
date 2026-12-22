@@ -1,0 +1,335 @@
+{
+ "candidate": {
+  "build_manifest_sha256": "83123282a931165dd9f64686cbfe3f98ba45fa7d860c07721568106ccdac8b34",
+  "builder_path_hint": "scripts/build_r5_shared_rubric_split.py (peer worktree, uncommitted)",
+  "builder_sha256": "8e48b73fc335163e9c2d8abf8f120f08164edc886a4896b50d0707160de444f4",
+  "manifests": {
+   "calibration": {
+    "gate_status": "not_run",
+    "leakage_gate": "UNVERIFIED",
+    "plan_bytes": 105028132,
+    "plan_records": 30984,
+    "plan_rows": 12970,
+    "plan_sha256": "6b92712bacc1341ba06335298acdeb713da61b1cff269ab61b083a931177462f",
+    "sha256": "b0574c0664ab133d520b1a03007d80d6db9002139ed639e7d950f452bcb9bf45"
+   },
+   "eval": {
+    "gate_status": "not_run",
+    "leakage_gate": "UNVERIFIED",
+    "plan_bytes": 106972269,
+    "plan_records": 31063,
+    "plan_rows": 12981,
+    "plan_sha256": "9a078606e71c7931d3bba7b85de73bc6b1c031aba70051ee5c753748526278d6",
+    "sha256": "392a0695c7869f681b319e0e54d03a123fb9f14cd82e4c77f95fdf491058a740"
+   },
+   "model_selection": {
+    "gate_status": "PASS",
+    "leakage_gate": "PASS",
+    "plan_bytes": 41505523,
+    "plan_records": 17904,
+    "plan_rows": 6985,
+    "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+    "sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8"
+   },
+   "train": {
+    "gate_status": "PASS",
+    "leakage_gate": "PASS",
+    "plan_bytes": 224459644,
+    "plan_records": 69495,
+    "plan_rows": 27896,
+    "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+    "sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988"
+   }
+  },
+  "plans": {
+   "calibration": {
+    "families": {
+     "education_assessment": 3251,
+     "game_strategy": 3161,
+     "multi_agent_coordination": 3270,
+     "navigation_planning": 3288
+    },
+    "groups": 396,
+    "plan_bytes": 105028132,
+    "plan_sha256": "6b92712bacc1341ba06335298acdeb713da61b1cff269ab61b083a931177462f",
+    "q_type_rows": {
+     "choice": 3891,
+     "noul": 7892,
+     "score": 1187
+    },
+    "records": 30984,
+    "rows": 12970,
+    "scale_by_family": {
+     "education_assessment": "L5-39107120257f",
+     "game_strategy": "L5-876dd7c086d7",
+     "multi_agent_coordination": "L5-e7e3f188b67b",
+     "navigation_planning": "L5-7fa5fdbe28ff"
+    },
+    "score_scale_counts": {
+     "L5-39107120257f": 297,
+     "L5-7fa5fdbe28ff": 300,
+     "L5-876dd7c086d7": 290,
+     "L5-e7e3f188b67b": 300
+    },
+    "split_values": [
+     "calibration"
+    ]
+   },
+   "eval": {
+    "families": {
+     "education_assessment": 3252,
+     "game_strategy": 3164,
+     "multi_agent_coordination": 3281,
+     "navigation_planning": 3284
+    },
+    "groups": 396,
+    "plan_bytes": 106972269,
+    "plan_sha256": "9a078606e71c7931d3bba7b85de73bc6b1c031aba70051ee5c753748526278d6",
+    "q_type_rows": {
+     "choice": 3908,
+     "noul": 7892,
+     "score": 1181
+    },
+    "records": 31063,
+    "rows": 12981,
+    "scale_by_family": {
+     "education_assessment": "L5-39107120257f",
+     "game_strategy": "L5-876dd7c086d7",
+     "multi_agent_coordination": "L5-e7e3f188b67b",
+     "navigation_planning": "L5-7fa5fdbe28ff"
+    },
+    "score_scale_counts": {
+     "L5-39107120257f": 297,
+     "L5-7fa5fdbe28ff": 300,
+     "L5-876dd7c086d7": 290,
+     "L5-e7e3f188b67b": 294
+    },
+    "split_values": [
+     "eval"
+    ]
+   }
+  },
+  "role_assignment_sha256": "945b01a8c7a7646804c1312c3ef00a5354ce5a5c0ced12e44591601f69cd4b96"
+ },
+ "date": "2026-12-22",
+ "leakage_and_gate_findings": {
+  "choice_noul_non_role_option_overlap_by_family": {
+   "education_assessment": 25,
+   "game_strategy": 6,
+   "multi_agent_coordination": 6,
+   "navigation_planning": 10
+  },
+  "choice_noul_non_role_option_overlap_count": 47,
+  "choice_noul_non_role_option_overlap_examples": [
+   {
+    "cal_group": "synthetic-multi_agent_coordination-0161",
+    "eval_group": "synthetic-multi_agent_coordination-0154",
+    "family": "multi_agent_coordination",
+    "text": "act alone on a subtask that contributes to the objective"
+   },
+   {
+    "cal_group": "synthetic-education_assessment-0125",
+    "eval_group": "synthetic-education_assessment-0202",
+    "family": "education_assessment",
+    "text": "answer does not address the question asked"
+   },
+   {
+    "cal_group": "synthetic-education_assessment-0125",
+    "eval_group": "synthetic-education_assessment-0202",
+    "family": "education_assessment",
+    "text": "answer is fully correct with sound reasoning"
+   },
+   {
+    "cal_group": "synthetic-education_assessment-0076",
+    "eval_group": "synthetic-education_assessment-0097",
+    "family": "education_assessment",
+    "text": "applied the quadratic formula directly"
+   },
+   {
+    "cal_group": "synthetic-multi_agent_coordination-0161",
+    "eval_group": "synthetic-multi_agent_coordination-0154",
+    "family": "multi_agent_coordination",
+    "text": "assist another agent's ongoing action"
+   },
+   {
+    "cal_group": "synthetic-navigation_planning-0119",
+    "eval_group": "synthetic-navigation_planning-0102",
+    "family": "navigation_planning",
+    "text": "avoid known hazards even if longer"
+   },
+   {
+    "cal_group": "synthetic-game_strategy-0147",
+    "eval_group": "synthetic-game_strategy-0126",
+    "family": "game_strategy",
+    "text": "conservative move that minimizes potential loss"
+   },
+   {
+    "cal_group": "synthetic-education_assessment-0119",
+    "eval_group": "synthetic-education_assessment-0081",
+    "family": "education_assessment",
+    "text": "error occurred when moving constant terms to the other side"
+   },
+   {
+    "cal_group": "synthetic-education_assessment-0007",
+    "eval_group": "synthetic-education_assessment-0215",
+    "family": "education_assessment",
+    "text": "explanation reflects a fundamental misunderstanding of the phenomenon"
+   },
+   {
+    "cal_group": "synthetic-education_assessment-0125",
+    "eval_group": "synthetic-education_assessment-0202",
+    "family": "education_assessment",
+    "text": "fundamental misunderstanding of the concept"
+   }
+  ],
+  "cross_role_families": [
+   "education_assessment",
+   "game_strategy",
+   "multi_agent_coordination",
+   "navigation_planning"
+  ],
+  "cross_role_groups": [],
+  "cross_role_ids": [],
+  "cross_role_normalized_state_overlap": 0,
+  "cross_role_state_key_overlap": 0,
+  "duplicate_option_text_ids": {
+   "calibration": 0,
+   "eval": 0
+  },
+  "family_heldout_lost": true,
+  "family_overlap_count": 4,
+  "gate_expected_refusal_reasons": [
+   "240 token-5-gram near-duplicate pairs >=0.80 between calibration and eval (max 0.929)",
+   "47 non-role choice option-text overlaps between calibration and eval (all within same domain/family)",
+   "cross-role family/domain overlap: all 4 families in both calibration and eval; old whole-domain family-heldout property lost"
+  ],
+  "near_duplicate_token5": {
+   "hits_examples": [
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-choice-0",
+     "b": "corpus:synthetic-game_strategy-0198-cf-choice-0",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-choice-0",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-classification",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-choice-0",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-comparison",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-choice-0",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-fact_verification",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-choice-0",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-sufficiency",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-choice-0",
+     "b": "corpus:synthetic-game_strategy-0198-cf-score-0",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-noul-causal",
+     "b": "corpus:synthetic-game_strategy-0198-cf-choice-0",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-noul-causal",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-classification",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-noul-causal",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-comparison",
+     "jaccard": 0.929
+    },
+    {
+     "a": "corpus:synthetic-game_strategy-0182-cf-noul-causal",
+     "b": "corpus:synthetic-game_strategy-0198-cf-noul-fact_verification",
+     "jaccard": 0.929
+    }
+   ],
+   "max_jaccard": 0.929,
+   "max_pair": [
+    "corpus:synthetic-game_strategy-0182-cf-choice-0",
+    "corpus:synthetic-game_strategy-0198-cf-noul-comparison"
+   ],
+   "method": "independent exact token-5-gram Jaccard with rare-prefix candidate filter; token-5 hits >=0.8 block the gate regardless of char-5 fallback",
+   "n_pairs_ge_0.8": 240
+  },
+  "near_duplicate_token5_group_pairs": {
+   "synthetic-game_strategy-0182|synthetic-game_strategy-0198": 150,
+   "synthetic-game_strategy-0192|synthetic-game_strategy-0191": 90
+  },
+  "score_rubric_overlap": [
+   "L5-39107120257f",
+   "L5-7fa5fdbe28ff",
+   "L5-876dd7c086d7",
+   "L5-e7e3f188b67b"
+  ],
+  "score_rubric_overlap_count": 4
+ },
+ "old_four_role": {
+  "calibration_plan_sha256": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+  "calibration_rows": 13611,
+  "eval_plan_sha256": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3",
+  "eval_rows": 13929,
+  "union_rows": 27540
+ },
+ "r5_readiness": {
+  "all_calibration_score_scales_ge_200": true,
+  "all_eval_score_scales_present_in_calibration": true,
+  "calibration_scales": 4,
+  "calibration_score_rows": 1187,
+  "eval_scales": 4,
+  "eval_score_rows": 1181,
+  "fit_apply_ran": false,
+  "verdict": "R5 scale-count mismatch is resolved on the candidate (4 shared rubric scales, 290-300 rows each in calibration and eval); the candidate is not gate-ready due to 240 token-5 near-duplicate pairs, 47 non-role choice option overlaps, and loss of whole-domain family-heldout; manifests remain UNVERIFIED with no independent report bound."
+ },
+ "reconstruction": {
+  "changed_retained_rows": 0,
+  "dropped_by_old_role": {
+   "calibration": 783,
+   "eval": 806
+  },
+  "dropped_score_rows": 1589,
+  "group_role_assignment_sha_rank_verified": true,
+  "new_rows": 25951,
+  "train_and_model_selection_plans_byte_identical": true
+ },
+ "report_sha256": "5ffa4f5162499e07d2a0473ad6018d69a2e91c14d810e8524ce000428db454dd",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and RQ2/RQ3 owners)",
+ "schema": "krino.r5_shared_rubric_redesign_independent_audit/1",
+ "scope": "Read-only independent verification on shared CPU host of the uncommitted R5 shared-rubric v1 candidate (derived from the verified clean-V3 four-role plans); source/group allocation, plan parsing/content, score-scale counts, near duplicates, option overlap, family isolation and manifest state; no GPU/training/push/merge, no PASS assertion, no candidate modification.",
+ "structural_checks_verified": true,
+ "v2_implication": {
+  "conclusion": "The proposed v2 choice-option exclusion alone cannot clear the token-5 near-duplicate gate; the two near-duplicate group pairs (0182|0198, 0192|0191) must be merged/co-located or one group of each pair dropped.",
+  "near_duplicate_pairs_after_removing_shared_option_choice_rows": 175,
+  "near_duplicate_pairs_total": 240,
+  "proposed_change": "exclude choice rows whose non-role option texts occur in multiple candidate groups",
+  "pure_noul_score_surviving": 135,
+  "surviving_by_qtype_pair": {
+   "choice|noul": 16,
+   "choice|score": 4,
+   "noul|choice": 16,
+   "noul|noul": 96,
+   "noul|score": 20,
+   "score|choice": 4,
+   "score|noul": 16,
+   "score|score": 3
+  }
+ },
+ "verdict": {
+  "formal_calibration_status": "\u963b\u585e",
+  "independent_leakage_verdict": "FAIL/NOT PASS for v1 candidate: 240 token-5 near-duplicate pairs >=0.80 (max 0.929, game_strategy groups 0182|0198 and 0192|0191) and 47 non-role choice option-text overlaps between calibration and eval; all four domain families appear in both roles (whole-domain family-heldout lost).",
+  "manifest_state": "Manifests remain leakage_gate UNVERIFIED, gate_status not_run, independent_leakage_report null (truthful); reviewer did not set PASS.",
+  "r5_scale_counts": "Candidate fixes scale mismatch on paper: 4 shared score rubrics in calibration (297/300/290/300 rows, all >=200) and eval (297/300/290/294), all eval scales present in calibration. No fit/apply ran."
+ }
+}
