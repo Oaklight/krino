@@ -1,0 +1,78 @@
+{
+ "policy": "gen-stage/v1",
+ "seed": 20261220,
+ "prompts": 2400,
+ "gate_passed": 726,
+ "balanced_pool": 645,
+ "selected": 645,
+ "selected_by_type": {
+  "choice": 213,
+  "noul": 297,
+  "score": 135
+ },
+ "rejected": 1678,
+ "rejected_by_reason": {
+  "field_name_leak": 265,
+  "schema:no_json_object": 275,
+  "hedged_question": 397,
+  "check_failed": 167,
+  "solver_unparsed": 51,
+  "gold_strictly_longest": 10,
+  "gold_in_question": 338,
+  "solver_disagrees": 35,
+  "score_near_level_boundary": 48,
+  "near_duplicate_question": 85,
+  "gold_not_verified": 3,
+  "corpus_near_duplicate": 4
+ },
+ "generated_by_model": {
+  "inkling-2-small": 204,
+  "ergo": 170,
+  "nemochonk-flash": 170,
+  "nemochonk-nano": 101
+ },
+ "noul_true_fraction": 0.495,
+ "choice_gold_position": {
+  "a": 53,
+  "c": 53,
+  "d": 54,
+  "b": 53
+ },
+ "corpus_dedup": {
+  "corpus_files": [
+   "krino-canonical-234285.jsonl",
+   "rows.jsonl",
+   "rows.jsonl"
+  ],
+  "corpus_rows": 235383,
+  "checked": 649,
+  "rejected": 4
+ },
+ "ngram_leakage_scan": {
+  "reference_files": 6,
+  "reference_ngrams": 168891,
+  "rows_with_hit": 0,
+  "rows": 645,
+  "checked": true
+ },
+ "rows_sha256": "f326bc342f8febafc12e647c14b27bf464d1a0e9221adf07ad62c9ab3a88f1b1",
+ "bakeoff_routing_weights": {
+  "choice": {
+   "inkling-2-small": 0.3697,
+   "ergo": 0.3151,
+   "nemochonk-flash": 0.3151
+  },
+  "noul": {
+   "inkling-2-small": 0.2588,
+   "ergo": 0.2695,
+   "nemochonk-flash": 0.248,
+   "nemochonk-nano": 0.2237
+  },
+  "score": {
+   "inkling-2-small": 0.2918,
+   "ergo": 0.2523,
+   "nemochonk-flash": 0.2158,
+   "nemochonk-nano": 0.2401
+  }
+ }
+}

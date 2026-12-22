@@ -1,0 +1,32 @@
+{
+ "schema": "krino.v3.clean_salvage_audit/v1",
+ "v2_status": "FAIL (unchanged)",
+ "v2_corpus_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+ "clean": {
+  "eligible": 0,
+  "eligible_pending_license": 16693,
+  "batch_written": false,
+  "accepted": false,
+  "manifest_sha256": "ae1c715ed8fcbcbda8814c497d9775aac8823f51037d67fb4613ea153880aa48",
+  "ledger_sha256": "2a4570b60a3bc46d9fcf624a372f323546550a3a8963abf903a3aaed73251cfc"
+ },
+ "provisional": {
+  "eligible": 8907,
+  "eligible_pending_license": 7786,
+  "provisional_assumption": {
+   "_generator_terms": "permissive"
+  },
+  "accepted": false,
+  "manifest_sha256": "adbf8d76c70c69673434b2e0870f72f0681aff8ed15f1352c64ffdc9ed0a94a8",
+  "ledger_sha256": "0d0858ecd050054bc1f4a6fce7270dc636f45a61397ff165fe47d4f7eec8652e"
+ },
+ "provisional_eligible_rows": 8907,
+ "provisional_eligible_under_clean_policy": {
+  "eligible_pending_license": 8907
+ },
+ "provisional_eligible_clean_reasons": {
+  "license_unresolved:_generator_terms": 8907
+ },
+ "non_eligible_mismatch_rows": 0,
+ "unchanged_pending_rows": 7786
+}

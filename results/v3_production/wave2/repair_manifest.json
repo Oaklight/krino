@@ -1,0 +1,29 @@
+{
+ "schema": "krino.v3.split_repair/v1",
+ "source": "integrated_v3wave2",
+ "gate_report": "gate_v3wave2.json",
+ "near_duplicate_pairs": 3,
+ "moved_eval_rows": [
+  "v3gen-choice-unicode-1f8baedbcd2d",
+  "v3gen-choice-zone-520064f65e6f",
+  "v3gen-noul-unicode-86294412428f"
+ ],
+ "moved_clusters": [
+  "g:3df815a7cfb2812f",
+  "g:6192a28874b5627b",
+  "g:e5d774ebbc3dd3f3"
+ ],
+ "rows_moved": 3,
+ "train": {
+  "file": "train.jsonl",
+  "rows": 1675,
+  "sha256": "aa9c4190b64e2927a7140a8cea1e6f4fe6362d744cf1fb0079c5dad548c8bab4"
+ },
+ "dev": {
+  "file": "dev.jsonl",
+  "rows": 68,
+  "sha256": "ebf0dc3536510afc5dd32436df1aeb31ca3c1c1df75a0956c4a85c5cb4969e30"
+ },
+ "source_gate_report_sha256": "1f95d3f18e71b79b6e9ba5ec9f13c3bf42afcf17aeb7839d5a9c98c229333765",
+ "manifest_sha256": "9f9e6b189b8dd90a1dbfcb3d37fe5778ed9459a49ceda7d2a90ea5f1a9604fdb"
+}

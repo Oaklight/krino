@@ -1,0 +1,130 @@
+{
+ "schema": "krino.v3.wave2_generation/v1",
+ "prompts": 2400,
+ "prompts_total": 2400,
+ "shards": 8,
+ "workers_per_shard": 8,
+ "per_model_max_concurrency": 16,
+ "elapsed_s_max": 859.3,
+ "requests_total": 5200,
+ "aggregate_requests_per_s": 6.694,
+ "gold_verified_items": 1955,
+ "models": {
+  "ergo": {
+   "requests_ok": 1438,
+   "requests_failed": 20,
+   "retries": 20,
+   "peak_inflight": 8,
+   "breaker_trips": 0,
+   "latency_p50_s": 10.981,
+   "latency_p95_s": 26.414,
+   "error_rate": 0.0137
+  },
+  "inkling-2-small": {
+   "requests_ok": 1456,
+   "requests_failed": 0,
+   "retries": 0,
+   "peak_inflight": 8,
+   "breaker_trips": 0,
+   "latency_p50_s": 4.678,
+   "latency_p95_s": 9.834,
+   "error_rate": 0.0
+  },
+  "nemochonk-flash": {
+   "requests_ok": 1269,
+   "requests_failed": 7,
+   "retries": 7,
+   "peak_inflight": 8,
+   "breaker_trips": 0,
+   "latency_p50_s": 9.216,
+   "latency_p95_s": 31.77,
+   "error_rate": 0.0055
+  },
+  "nemochonk-nano": {
+   "requests_ok": 1010,
+   "requests_failed": 0,
+   "retries": 0,
+   "peak_inflight": 8,
+   "breaker_trips": 0,
+   "latency_p50_s": 3.209,
+   "latency_p95_s": 12.144,
+   "error_rate": 0.0
+  }
+ },
+ "errors_total": 27,
+ "error_rate": 0.0052,
+ "shard_status": {
+  "shard-000-of-008": {
+   "sha256": "1a1e1ec06dca830acd869776b824265242ad602f7fd95046863a6dc6ddac8b3e",
+   "prompts_done": 286,
+   "prompts_total": 286,
+   "requests_total": 630,
+   "elapsed_s": 734.0,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-001-of-008": {
+   "sha256": "30000347591112559cbe6155c9f5961cd98e32e93912f1924271a9bacfe9fadb",
+   "prompts_done": 309,
+   "prompts_total": 309,
+   "requests_total": 664,
+   "elapsed_s": 791.9,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-002-of-008": {
+   "sha256": "abeefcd119a12ba21951faa6da28f10d958ba01b6e5660216595d45205aefa91",
+   "prompts_done": 287,
+   "prompts_total": 287,
+   "requests_total": 638,
+   "elapsed_s": 859.3,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-003-of-008": {
+   "sha256": "84591a67539b45bfa3c02bc3016e0233ac16fa15c58fa1a5414e9128a4606478",
+   "prompts_done": 306,
+   "prompts_total": 306,
+   "requests_total": 653,
+   "elapsed_s": 757.4,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-004-of-008": {
+   "sha256": "ff1505488a21d473b330b845247cb57a537183c6c8b21d7b77015d2c7d1399ec",
+   "prompts_done": 306,
+   "prompts_total": 306,
+   "requests_total": 666,
+   "elapsed_s": 776.7,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-005-of-008": {
+   "sha256": "8630cbe57777f6c9b46539cde72e415ac24ae37406fff2fa4f540b7f7f19293c",
+   "prompts_done": 304,
+   "prompts_total": 304,
+   "requests_total": 654,
+   "elapsed_s": 748.2,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-006-of-008": {
+   "sha256": "8d021ed9bebc8fa5c2f481c28d1d9fbdc7d21aab954e298f45b4cb0d0b323d3b",
+   "prompts_done": 314,
+   "prompts_total": 314,
+   "requests_total": 672,
+   "elapsed_s": 779.5,
+   "finished": true,
+   "fatal": null
+  },
+  "shard-007-of-008": {
+   "sha256": "b334b13318bcfe1f6ca50d662f63d4d9e507587c1e4dab556cd538602f5319a4",
+   "prompts_done": 288,
+   "prompts_total": 288,
+   "requests_total": 623,
+   "elapsed_s": 778.2,
+   "finished": true,
+   "fatal": null
+  }
+ }
+}
