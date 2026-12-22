@@ -1,0 +1,41 @@
+{
+ "schema": "krino.rq3.native_control_runner/1",
+ "arms": [
+  {
+   "tag": "marker_causal_frozen_head_s42",
+   "source_tag": "marker_causal_frozen_head_s42",
+   "readout": "marker_causal",
+   "strategy": "frozen_head",
+   "seed": 42,
+   "budget": 900,
+   "checkpoint": "<host>/scratch/rq3_study/runs/marker_causal_frozen_head_s42/checkpoint.pt"
+  },
+  {
+   "tag": "marker_causal_frozen_head_s43",
+   "source_tag": "marker_causal_frozen_head_s43",
+   "readout": "marker_causal",
+   "strategy": "frozen_head",
+   "seed": 43,
+   "budget": 900,
+   "checkpoint": "<host>/scratch/rq3_study/runs/marker_causal_frozen_head_s43/checkpoint.pt"
+  },
+  {
+   "tag": "panel2_frozen_head_s42",
+   "source_tag": "panel2_frozen_head_s42",
+   "readout": "panel2",
+   "strategy": "frozen_head",
+   "seed": 42,
+   "budget": 900,
+   "checkpoint": "<host>/scratch/rq3_study/runs/panel2_frozen_head_s42/checkpoint.pt"
+  },
+  {
+   "tag": "panel2_frozen_head_s43",
+   "source_tag": "panel2_frozen_head_s43",
+   "readout": "panel2",
+   "strategy": "frozen_head",
+   "seed": 43,
+   "budget": 900,
+   "checkpoint": "<host>/scratch/rq3_study/runs/panel2_frozen_head_s43/checkpoint.pt"
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "schema": "krino.rq3_native_control/v1",
+ "tag": "native_marker_causal_s43",
+ "arm": {
+  "tag": "native_marker_causal_s43",
+  "readout": "marker_causal",
+  "strategy": "native_pretrained",
+  "seed": 43,
+  "budget": 0,
+  "checkpoint": "<host>/scratch/rq3_study/runs/marker_causal_frozen_head_s43/checkpoint.pt"
+ },
+ "checkpoint_sha256": "ef94e90e16b50f1f8a0b8ccb687c97abf20a106b3d24468b6e24a6c9d95044b4",
+ "eval_plan": "<host>/gold-arm-data/plan_indep/plan.jsonl",
+ "eval_plan_sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+ "orders": [
+  "canonical",
+  "reversed",
+  "rand0",
+  "rand1"
+ ],
+ "cross_k_subsets": [
+  2,
+  3,
+  4
+ ],
+ "subset_seed": 0,
+ "n_items": 3000,
+ "n_cross_k_rows": 3616,
+ "order_counts": {
+  "canonical": 3000,
+  "reversed": 3000,
+  "rand0": 3000,
+  "rand1": 3000
+ },
+ "file_sha256": {
+  "predictions.canonical.jsonl": "6c468fae7d54ffe167444b4ba345c413bc3ebbff0e6eb4b4eb1185ef6e2fd3ae",
+  "predictions.reversed.jsonl": "7fbd4c462602091218ec534fd5b2a89c6640cefd744d98a361df3de066c122de",
+  "predictions.rand0.jsonl": "b105f17aef8983c7f40a54e1f0924cb75ca181210446ca2cb2ee2e9d93c35efb",
+  "predictions.rand1.jsonl": "dc97cd5d331ad560395a157b7b4742cdbcc8c61fba87a48fc1c61611cda17866",
+  "cross_k.jsonl": "8b2db1a571dbc434bb45612cb7aea2708fcf53fe55190e529d45d1389d7cee03"
+ },
+ "wall_s": 364.3,
+ "device_count": 1,
+ "scope": "V2-derived exploratory; not calibrated",
+ "control_init": {
+  "kind": "pretrained_native_lm_head",
+  "seed": 43,
+  "source_strategy": "frozen_head",
+  "source_checkpoint": "<host>/scratch/rq3_study/runs/marker_causal_frozen_head_s43/checkpoint.pt",
+  "source_checkpoint_sha256": "ef94e90e16b50f1f8a0b8ccb687c97abf20a106b3d24468b6e24a6c9d95044b4"
+ },
+ "source_arm": {
+  "tag": "marker_causal_frozen_head_s43",
+  "readout": "marker_causal",
+  "strategy": "frozen_head",
+  "seed": 43,
+  "budget": 900,
+  "checkpoint": "<host>/scratch/rq3_study/runs/marker_causal_frozen_head_s43/checkpoint.pt"
+ }
+}

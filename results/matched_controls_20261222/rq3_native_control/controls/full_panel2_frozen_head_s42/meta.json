@@ -1,0 +1,60 @@
+{
+ "schema": "krino.rq3_native_control/v1",
+ "tag": "native_panel2_s42",
+ "arm": {
+  "tag": "native_panel2_s42",
+  "readout": "panel2",
+  "strategy": "native_pretrained",
+  "seed": 42,
+  "budget": 0,
+  "checkpoint": "<host>/scratch/rq3_study/runs/panel2_frozen_head_s42/checkpoint.pt"
+ },
+ "checkpoint_sha256": "dfe1171d53c80c1335396fb25993c4331ed6821e52fe1ca73979f510f58e0913",
+ "eval_plan": "<host>/gold-arm-data/plan_indep/plan.jsonl",
+ "eval_plan_sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+ "orders": [
+  "canonical",
+  "reversed",
+  "rand0",
+  "rand1"
+ ],
+ "cross_k_subsets": [
+  2,
+  3,
+  4
+ ],
+ "subset_seed": 0,
+ "n_items": 3000,
+ "n_cross_k_rows": 3616,
+ "order_counts": {
+  "canonical": 3000,
+  "reversed": 3000,
+  "rand0": 3000,
+  "rand1": 3000
+ },
+ "file_sha256": {
+  "predictions.canonical.jsonl": "3c99028c6a54fe18aa88584c6d10ab06919f1ddc052c64d02ad017b5d21e3b16",
+  "predictions.reversed.jsonl": "27e6db3f066033f9bc1a1813545171123cca9a0631e21e018a689188acb648f6",
+  "predictions.rand0.jsonl": "9520637f49c27482865dbf4b3bff464a14042db7d3a20c5f3bb8d71a2481765b",
+  "predictions.rand1.jsonl": "9de184a0b2c2a345fbb83b01f7dd79256a01f9d044f1b5bf4e9a569d0c4e3114",
+  "cross_k.jsonl": "509bc1e079a4a0f581e64e9d0b878af8ca14e23f2bca6fec5b67e0a4dab88438"
+ },
+ "wall_s": 357.5,
+ "device_count": 1,
+ "scope": "V2-derived exploratory; not calibrated",
+ "control_init": {
+  "kind": "pretrained_native_lm_head",
+  "seed": 42,
+  "source_strategy": "frozen_head",
+  "source_checkpoint": "<host>/scratch/rq3_study/runs/panel2_frozen_head_s42/checkpoint.pt",
+  "source_checkpoint_sha256": "dfe1171d53c80c1335396fb25993c4331ed6821e52fe1ca73979f510f58e0913"
+ },
+ "source_arm": {
+  "tag": "panel2_frozen_head_s42",
+  "readout": "panel2",
+  "strategy": "frozen_head",
+  "seed": 42,
+  "budget": 900,
+  "checkpoint": "<host>/scratch/rq3_study/runs/panel2_frozen_head_s42/checkpoint.pt"
+ }
+}

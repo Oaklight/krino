@@ -1,6 +1,6 @@
 {
   "schema": "krino.experiment_index/1",
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "policy": "No code, artifact or report paths move in this pass. This directory is the modular index layer over code (model/, data/, probing/, scripts/), experiment artifacts (results/, model/experiments/), reports (research/, paper/) and the archive branch (archive/experiments-2026-12-20). Paths in the arrays are repo-relative and verified by tests/test_experiment_index.py.",
   "families": [
     {
@@ -149,6 +149,24 @@
       "archive_refs": [
         "experiment/v3-lambda10-production@6d748c0",
         "feat/v3-batch-registry@fcb7c63"
+      ]
+    },
+    {
+      "id": "rq2_rq3_matched_controls_20261222",
+      "status": "exploratory, V2-derived; matched RQ2 latency and RQ3 native controls verified",
+      "reports": [
+        "research/350-rq2-matched-latency-and-rq3-native-controls.md"
+      ],
+      "artifacts": [
+        "results/matched_controls_20261222/rq2_latency/matched_latency_summary.json",
+        "results/matched_controls_20261222/rq3_native_control/native_control_analysis.json",
+        "model/scripts/rq2_matched_latency.py",
+        "model/scripts/rq3_native_control.py",
+        "model/scripts/rq3_native_control_analysis.py"
+      ],
+      "archive_refs": [
+        "experiment/latency-length-matrix@80ae69a",
+        "experiment/rq3-learning-full@97c7357"
       ]
     }
   ]
