@@ -141,6 +141,10 @@ def main():
     for seed in (42, 43, 44, 45):
         specs.append((f"tree_full_s{seed}/list_score_cand_tree_k512", "tree_full", seed,
                       f"tree_full_s{seed}/list_score_cand_tree/k512", 512))
+    for seed in (44, 45):
+        for arm in ARMS:
+            specs.append((f"length_k64_lf4_s{seed}/{arm}", "length_k64_lf4", seed,
+                          f"length_k64_lf4_s{seed}/{arm}/k64", 64))
     for rel, set_name, seed, tag, k in specs:
         base = root / rel
         js = base / f"gate_k{k}.json"

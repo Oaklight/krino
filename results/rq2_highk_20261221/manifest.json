@@ -2,32 +2,9 @@
  "code_commit": "cb2267a",
  "exploratory_reason": "matched rows manifest leakage_gate=UNVERIFIED; all probe runs --smoke; not formal evidence",
  "full_per_item_logs": "host-only; sha256 recorded per cell in cells.json",
- "ledger_rows": 42,
+ "ledger_rows": 58,
  "ledger_running": 0,
- "manifest_leakage_gate": "UNVERIFIED",
- "missing": [
-  "repeat:s44/list_score_cand_tree/k512",
-  "repeat:s45/list_score_cand_tree/k512"
- ],
- "missing_note": "old planned repeat-tree K512 paths; superseded by the four completed tree_full K512 cells",
- "model": "Qwen/Qwen3-Reranker-0.6B",
- "n_budget_cells": 2,
- "n_collected": 34,
- "n_compact_rows": 2963,
- "n_expected": 36,
- "n_ok_cells": 28,
- "n_refused_cells": 4,
- "paired_canonical_cells": 28,
- "paired_canonical_comparisons": 122,
- "panel2_k512": {
-  "cells": 4,
-  "item_rows": 0,
-  "not_a_measurement": true,
-  "per_item_bytes": 1103,
-  "reason": "tokenizer offers only 304 single-token codes in form 'space'; 512 requested",
-  "status": "refused"
- },
- "repeat_k256": {
+ "length_k64_lf4": {
   "all_rc0": true,
   "arms": [
    "panel2",
@@ -36,28 +13,55 @@
    "list_score_cand_tree"
   ],
   "cells": 8,
-  "finished_utc": "2026-12-22T01:47:50Z",
+  "finished_utc": "2026-12-22T02:18:55Z",
   "gate_status": "FAIL",
+  "long_factor": 4,
   "n_items": 100,
   "rows_per_cell": 2400,
   "seeds": [
    44,
    45
   ],
-  "started_utc": "2026-12-22T01:22:37Z",
+  "started_utc": "2026-12-22T02:05:15Z",
+  "status": "ok"
+ },
+ "manifest_leakage_gate": "UNVERIFIED",
+ "missing": [
+  "repeat:s44/list_score_cand_tree/k512(old-planned-path)",
+  "repeat:s45/list_score_cand_tree/k512(old-planned-path)"
+ ],
+ "missing_note": "old planned repeat-tree K512 paths; superseded by the four completed tree_full K512 cells",
+ "model": "Qwen/Qwen3-Reranker-0.6B",
+ "n_budget_cells": 2,
+ "n_collected": 50,
+ "n_compact_rows": 4563,
+ "n_expected": 52,
+ "n_missing": 2,
+ "n_ok_cells": 44,
+ "n_refused_cells": 4,
+ "paired_battery_pairs": 68,
+ "paired_canonical_cells": 28,
+ "paired_canonical_comparisons": 122,
+ "repeat_k64": {
+  "arms": [
+   "panel2",
+   "marker_causal",
+   "list_score_chain",
+   "list_score_cand_tree"
+  ],
+  "cells": 8,
+  "gate_status": "FAIL",
+  "long_factor": 1,
+  "n_items": 100,
+  "rows_per_cell": 2400,
+  "seeds": [
+   44,
+   45
+  ],
   "status": "ok"
  },
  "rows_manifest_sha256": "64f7815c95c753b681694ab7cf149c39e34912f75b14e9da80cb4ba6f2770070",
  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
  "schema": "krino.rq2.highk_study/1",
- "study_status": "EXPLORATORY",
- "tree_full": {
-  "cells": 4,
-  "effective_k": 512,
-  "gate_status": "FAIL",
-  "n_items": 100,
-  "outputs": "runs/tree_full_s42..s45/list_score_cand_tree_k512",
-  "rows_per_cell": 2400,
-  "status": "ok"
- }
+ "study_status": "EXPLORATORY"
 }

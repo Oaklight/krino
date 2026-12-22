@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Paired item-level battery contrasts for the RQ2 high-K study.
+"""Paired item-level battery contrasts for the RQ2 high-K/length study.
 
-Reads the compact canonical per-item JSONL (item_mean_acc/top1_flip over the
-24-order battery) and computes paired differences with an item bootstrap,
-plus canonical-order exact McNemar.  All cells are EXPLORATORY.
+Reads the compact per-item JSONL (item_mean_acc/top1_flip over the 24-order
+battery) and computes paired differences with an item bootstrap, plus
+canonical-order exact McNemar.  `length_*` cells are the long-factor-4
+condition; other cells are the long-factor-1 condition.  All cells are
+EXPLORATORY.
 """
 import argparse
 import json
@@ -35,7 +37,38 @@ def parse_cell(cell):
     m = re.search(r"s(\d+)$", seed_s)
     if not m:
         raise ValueError(f"no seed in cell {cell!r}")
-    return int(m.group(1)), arm, k_s.lstrip("k")
+    cond = "lf4" if seed_s.startswith("length_") else "lf1"
+    return int(m.group(1)), arm, k_s.lstrip("k"), cond
+
+
+def compare(a, b, ids, rng, n_boot):
+    diffs_acc = [a[i]["item_mean_acc"] - b[i]["item_mean_acc"] for i in ids]
+    diffs_flip = [a[i]["item_top1_flip"] - b[i]["item_top1_flip"] for i in ids]
+    boot_acc, boot_flip = [], []
+    n = len(ids)
+    for _ in range(n_boot):
+        idx = [rng.randrange(n) for _ in range(n)]
+        boot_acc.append(sum(diffs_acc[j] for j in idx) / n)
+        boot_flip.append(sum(diffs_flip[j] for j in idx) / n)
+    both = sum(a[i]["correct"] and b[i]["correct"] for i in ids)
+    a_only = sum(a[i]["correct"] and not b[i]["correct"] for i in ids)
+    b_only = sum((not a[i]["correct"]) and b[i]["correct"] for i in ids)
+    neither = n - both - a_only - b_only
+    return {
+        "n_items": n,
+        "battery_acc_a": sum(a[i]["item_mean_acc"] for i in ids) / n,
+        "battery_acc_b": sum(b[i]["item_mean_acc"] for i in ids) / n,
+        "battery_delta_acc": sum(diffs_acc) / n,
+        "battery_delta_acc_ci95": ci(boot_acc),
+        "battery_flip_a": sum(a[i]["item_top1_flip"] for i in ids) / n,
+        "battery_flip_b": sum(b[i]["item_top1_flip"] for i in ids) / n,
+        "battery_delta_flip": sum(diffs_flip) / n,
+        "battery_delta_flip_ci95": ci(boot_flip),
+        "canonical_both_correct": both, "canonical_a_only": a_only,
+        "canonical_b_only": b_only, "canonical_neither": neither,
+        "canonical_delta_acc": (a_only - b_only) / n,
+        "canonical_mcnemar_p": exact_mcnemar(a_only, b_only),
+    }
 
 
 def main():
@@ -52,43 +85,35 @@ def main():
         by_cell[r["cell"]][r["sample_id"]] = r
     groups = defaultdict(dict)
     for cell, rows in by_cell.items():
-        seed, arm, k = parse_cell(cell)
-        groups[(seed, k)][arm] = rows
+        seed, arm, k, cond = parse_cell(cell)
+        groups[(seed, k, cond)][arm] = rows
     out = []
     rng = random.Random(0)
-    for (seed, k), arms in sorted(groups.items()):
+    # Within-condition arm contrasts (e.g. tree vs marker, chain vs panel2).
+    for (seed, k, cond), arms in sorted(groups.items()):
         for a_name, b_name in combinations(sorted(arms), 2):
             a, b = arms[a_name], arms[b_name]
             ids = sorted(set(a) & set(b))
             if not ids:
                 continue
-            diffs_acc = [a[i]["item_mean_acc"] - b[i]["item_mean_acc"] for i in ids]
-            diffs_flip = [a[i]["item_top1_flip"] - b[i]["item_top1_flip"] for i in ids]
-            boot_acc, boot_flip = [], []
-            n = len(ids)
-            for _ in range(args.n_boot):
-                idx = [rng.randrange(n) for _ in range(n)]
-                boot_acc.append(sum(diffs_acc[j] for j in idx) / n)
-                boot_flip.append(sum(diffs_flip[j] for j in idx) / n)
-            both = sum(a[i]["correct"] and b[i]["correct"] for i in ids)
-            a_only = sum(a[i]["correct"] and not b[i]["correct"] for i in ids)
-            b_only = sum((not a[i]["correct"]) and b[i]["correct"] for i in ids)
-            neither = n - both - a_only - b_only
-            out.append({
-                "seed": seed, "k": k, "a": a_name, "b": b_name, "n_items": n,
-                "battery_acc_a": sum(a[i]["item_mean_acc"] for i in ids) / n,
-                "battery_acc_b": sum(b[i]["item_mean_acc"] for i in ids) / n,
-                "battery_delta_acc": sum(diffs_acc) / n,
-                "battery_delta_acc_ci95": ci(boot_acc),
-                "battery_flip_a": sum(a[i]["item_top1_flip"] for i in ids) / n,
-                "battery_flip_b": sum(b[i]["item_top1_flip"] for i in ids) / n,
-                "battery_delta_flip": sum(diffs_flip) / n,
-                "battery_delta_flip_ci95": ci(boot_flip),
-                "canonical_both_correct": both, "canonical_a_only": a_only,
-                "canonical_b_only": b_only, "canonical_neither": neither,
-                "canonical_delta_acc": (a_only - b_only) / n,
-                "canonical_mcnemar_p": exact_mcnemar(a_only, b_only),
-            })
+            rec = {"contrast": "arm_within_condition", "seed": int(seed), "k": k,
+                   "condition": cond, "a": a_name, "b": b_name}
+            rec.update(compare(a, b, ids, rng, args.n_boot))
+            out.append(rec)
+    # Length intervention: lf4 minus lf1 for the same seed, K, arm, items.
+    for (seed, k, cond), arms in sorted(groups.items()):
+        if cond != "lf1":
+            continue
+        long_arms = groups.get((seed, k, "lf4"), {})
+        for arm in sorted(set(arms) & set(long_arms)):
+            a, b = long_arms[arm], arms[arm]
+            ids = sorted(set(a) & set(b))
+            if not ids:
+                continue
+            rec = {"contrast": "length_lf4_minus_lf1", "seed": int(seed), "k": k,
+                   "condition_a": "lf4", "condition_b": "lf1", "arm": arm}
+            rec.update(compare(a, b, ids, rng, args.n_boot))
+            out.append(rec)
     payload = {
         "schema": "krino.rq2_battery_pairs/1",
         "study_status": EXPLORATORY,

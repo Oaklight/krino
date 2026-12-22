@@ -26,10 +26,12 @@
   "highk_budget_partial": 2,
   "highk_ok": 4,
   "highk_refused": 2,
+  "length_k64_lf4_ok": 8,
   "repeat_k128_ok": 8,
   "repeat_k256_ok": 8,
   "repeat_k512_ok": 4,
   "repeat_k512_refused": 2,
+  "repeat_k64_ok": 8,
   "tree_full_k512_ok": 4
  },
  "continuing_runs": {
@@ -66,6 +68,31 @@
   "smoke": true
  },
  "exploratory_reason": "Matched rows manifest has leakage_gate=UNVERIFIED; all probe and training runs used --smoke; no PASS leakage_report exists; not held-out/formal evidence.",
+ "length_intervention": {
+  "all_rc0": true,
+  "arms": [
+   "panel2",
+   "marker_causal",
+   "list_score_chain",
+   "list_score_cand_tree"
+  ],
+  "baseline_long_factor": 1,
+  "cells_expected": 16,
+  "cells_ok": 16,
+  "distractors": "random",
+  "finished_utc": "2026-12-22T02:18:55Z",
+  "gate_status": "all FAIL",
+  "k": 64,
+  "long_factor_lf4": 4,
+  "n_items": 100,
+  "orders": 24,
+  "result": "lf4 does not repair failed gates; tree flip unchanged, marker flip worse by +0.050/+0.058",
+  "seeds": [
+   44,
+   45
+  ],
+  "started_utc": "2026-12-22T02:05:15Z"
+ },
  "limits": [
   "all EXPLORATORY; not formal evidence",
   "panel2 K512 refused by 304 single-token code capacity",

@@ -2,12 +2,13 @@
 
 Status: **EXPLORATORY**, not formal evidence. `已完成` for the requested
 continuation: high-K marker/chain, full-100 tree K=512 (seeds 42-45), repeat
-training, repeat K=128/K=512 cells, and the next matched K=256 repeat-seed
-probes (all four arms, seeds 44/45, 8/8 rc=0) are complete; per-item summaries
-are `已验证`. Panel-2 K=512 is a verified capacity refusal (304 single-token
-codes), not a measurement. All completed gated cells (28 `status=ok`) FAIL the
-hard position-bias gate. No calibration gate was required for this study, and
-no leakage gate was waived. V2 remains `FAIL`.
+training, K=64/128/256/512 repeat cells, and the matched K=64 length
+intervention (long_factor 4 vs 1, all four arms, seeds 44/45, 16/16 rc=0) are
+complete; per-item summaries are `已验证`. Panel-2 K=512 is a verified
+capacity refusal (304 single-token codes), not a measurement. All completed
+gated cells (44 `status=ok`) FAIL the hard position-bias gate. No calibration
+gate was required for this study, and no leakage gate was waived. V2 remains
+`FAIL`.
 
 ## 1. What was run and why
 
@@ -142,17 +143,17 @@ bootstrap, seed 0) and canonical exact McNemar from the compact per-item rows.
 complete per-item logs (28 cells, 3 strata, 122 arm comparisons; every
 `stored_check.matched=true`, max abs diff 1.7549e-9). Key battery contrasts:
 
-- K=512 chain minus marker: seed 42 -0.061 (CI [-0.105, -0.016]); seed 43
-  -0.014 (CI [-0.054, +0.025]); repeat seed 44 -0.035 (CI [-0.079, +0.005]);
-  seed 45 -0.029 (CI [-0.075, +0.013]). Flip increases by 0.129 to 0.240 in
+- K=512 chain minus marker: seed 42 -0.061 (CI [-0.107, -0.015]); seed 43
+  -0.014 (CI [-0.055, +0.022]); repeat seed 44 -0.035 (CI [-0.080, +0.003]);
+  seed 45 -0.029 (CI [-0.073, +0.015]). Flip increases by 0.129 to 0.240 in
   every seed (CIs exclude 0).
-- K=128 chain minus marker: seed 44 -0.065 (CI [-0.104, -0.025]); seed 45
-  -0.082 (CI [-0.128, -0.038]); flip difference +0.126/+0.134 (CIs exclude 0).
-- K=128 tree vs marker accuracy is not separated (deltas -0.035 CI [-0.115,
-  +0.051] and -0.043 CI [-0.132, +0.046]); tree flip is lower by 0.409 and
+- K=128 chain minus marker: seed 44 -0.065 (CI [-0.105, -0.022]); seed 45
+  -0.082 (CI [-0.128, -0.041]); flip difference +0.126/+0.134 (CIs exclude 0).
+- K=128 tree vs marker accuracy is not separated (deltas -0.035 CI [-0.114,
+  +0.048] and -0.043 CI [-0.126, +0.046]); tree flip is lower by 0.409 and
   0.374 (CIs exclude 0). Tree vs panel-2 accuracy is higher (+0.141/+0.122)
   with much lower flip (-0.745/-0.756).
-- All 20 complete `status=ok` gated cells (16 earlier + 4 full tree K=512)
+- All 44 complete `status=ok` gated cells (including the K=64/length set)
   record `gate.status=FAIL`; none passes the hard position-bias gate. This
   study is not a gate waiver and not formal evidence.
 
@@ -172,20 +173,20 @@ complete per-item logs (28 cells, 3 strata, 122 arm comparisons; every
 
 ## 7. Artifacts and verification
 
-- `results/rq2_highk_20261221/cells.json` (34 collected cells: 28 ok, 4 refused,
+- `results/rq2_highk_20261221/cells.json` (50 collected cells: 44 ok, 4 refused,
   2 budget; all `exploratory=true`), `manifest.json`, `trains.json`,
-  `per_item_canonical.jsonl` (2,963 rows), `paired_canonical.json` (28 cells,
-  122 comparisons), `paired_battery.json` (36 pairs), `runs.tsv` (42 rows, all
-  completed).
+  `per_item_canonical.jsonl` (4,563 rows), `paired_canonical.json` (28 cells
+  through K=256, 122 comparisons), `paired_battery.json` (68 pairs including
+  lf4-vs-lf1), `runs.tsv` (58 rows, all completed).
 - Config/scripts: `experiments/rq2_scale_20261221/study_config.json`,
   `make_jobs.py`, `run_jobs.py`, `collect.py`, `battery_pairs.py`.
-- Committed artifact hashes after this continuation: cells `977799e3...`,
-  manifest `44bd4e58...`, trains `5d094273...`, per-item canonical
-  `67118cb8...`, paired canonical `8c36d123...`, paired battery `05215d7c...`,
-  runs `7ddafdaa...`.
+- Committed artifact hashes after this continuation: cells `4d960788...`,
+  manifest `42f32ad3...`, trains `5d094273...`, per-item canonical
+  `9e651697...`, paired canonical `8c36d123...`, paired battery `7955ce58...`,
+  runs `132fd52e...`.
 - Checks: per-item compact rows recompute stored summaries; `paired_canonical`
   `stored_check.matched` true for all 16 cells (max abs diff 1.75e-9); row/log
-  counts in `cells.json`; `runs.tsv` has 42 worker rows (0 running) and no absolute paths.
+  counts in `cells.json`; `runs.tsv` has 58 worker rows (0 running) and no absolute paths.
 
 ## 8. Continuation check and next matched high-K launch (2026-12-22 00:05 UTC)
 
@@ -233,9 +234,9 @@ K=512 four-seed means: Tree 0.229 (range 0.183-0.279), Marker 0.217
 (0.205-0.231), Chain 0.183 (0.170-0.197); flip means Tree 0.246, Marker 0.591,
 Chain 0.769; spread means Tree 0.030, Marker 0.115, Chain 0.179. Paired battery
 Tree vs Marker deltas: -0.001 [-0.086,+0.080], -0.028 [-0.095,+0.042], +0.002
-[-0.080,+0.082], +0.073 [-0.015,+0.163] (no CI excludes 0). Tree vs Chain:
-+0.060 [-0.008,+0.131], -0.013 [-0.072,+0.045], +0.037 [-0.034,+0.110], +0.102
-[+0.021,+0.185]; Tree flip is lower by 0.322-0.368 vs Marker and 0.457-0.562
+[-0.077,+0.084], +0.073 [-0.012,+0.161] (no CI excludes 0). Tree vs Chain:
++0.060 [-0.008,+0.131], -0.013 [-0.072,+0.045], +0.037 [-0.032,+0.110], +0.102
+[+0.014,+0.190]; Tree flip is lower by 0.322-0.368 vs Marker and 0.457-0.562
 vs Chain in every seed (CIs exclude 0).
 
 ### 9.2 Panel-2 K=512 1103-byte outputs: explicit capacity refusal
@@ -274,3 +275,65 @@ variation. Tree has the lowest flip/spread; marker has the highest accuracy;
 Panel-2 is far below the other three at feasible K=256. Logs:
 `runs/repeat_s44|s45/<arm>_k256/probe.log`; results `gate_k256.json`. All
 remain EXPLORATORY; GPUs 4-7 were untouched.
+
+## 10. Failure-cause inspection and matched K=64 length intervention (long_factor 4 vs 1)
+
+### 10.1 What the gate failures are
+
+At K=512, `list_score_cand_tree` fails only `G1_flip` in all four seeds
+(0.225-0.272 against the <=0.10 threshold); `G2_primacy` (-0.013 to +0.045),
+`G2b_gold_bins`, `G3_slot_tv`, `G4_logit_bias`, `G5_family`, `G7`, `G8` and
+all soft gates pass or hold. Marker/Chain fail `G1_flip`, `G2_primacy`
+(negative: -0.135 to -0.256), `G4_logit_bias`, `G5_family`, and often
+`G2b_gold_bins`/`G3_slot_tv` plus S1-S3; Panel-2 fails nearly every gate
+(flip 0.829-0.966, slot TV 0.68-0.74, logit bias 1.57-1.65) and collapses in
+accuracy. For Tree K=512 seed 42, 71/100 items show at least one top-1 flip;
+canonical top1-top2 margins are small (median 0.125, 50/100 <0.125, 3 exact
+ties, 77/100 <0.25), so the remaining G1 failure is near-tie/order sensitivity,
+not only exact ties.
+
+### 10.2 Matched controlled length intervention (new cells, no repeats)
+
+Design: same clean rows (`rows_sha256 d1244b21...`), same 100 items, seed 44/45
+adapters, all four arms, K=64, random distractors, 24-order battery, probe seed
+0, `--smoke`; compare `--long-factor 4` (joins four pool texts per candidate)
+against matched `--long-factor 1` baseline on the same seed/arm/items. This is
+not a repeat: seeds 44/45 at K=64 and all lf4 cells were previously unrun
+(317b used K=32 lf3 on seeds 42/43). Started 02:05:15 UTC on GPUs 0-3, done
+02:18:55 UTC (`ALL DONE n=16 failures=0`); 16/16 `status=ok`, 100 items each,
+2,400 rows each, actual K=64, all gate FAIL. Long4 cells use `--budget-min 90`;
+baseline uses 60.
+
+Table: seed, arm, lf1 acc/flip, lf4 acc/flip, paired battery delta acc (95% CI),
+delta flip (95% CI).
+
+| seed | arm | lf1 acc | lf4 acc | lf1 flip | lf4 flip | delta acc [CI] | delta flip [CI] |
+|---:|---|---:|---:|---:|---:|---|---|
+| 44 | panel2 | 0.195 | 0.177 | 0.836 | 0.842 | -0.017 [-0.041, +0.007] | +0.006 [-0.016, +0.030] |
+| 44 | marker_causal | 0.278 | 0.287 | 0.603 | 0.660 | +0.010 [-0.018, +0.037] | +0.058 [+0.035, +0.081] |
+| 44 | list_score_chain | 0.242 | 0.224 | 0.729 | 0.717 | -0.018 [-0.042, +0.010] | -0.012 [-0.027, +0.003] |
+| 44 | list_score_cand_tree | 0.242 | 0.251 | 0.211 | 0.207 | +0.009 [-0.092, +0.110] | -0.004 [-0.062, +0.056] |
+| 45 | panel2 | 0.205 | 0.182 | 0.829 | 0.844 | -0.022 [-0.044, +0.001] | +0.015 [-0.007, +0.038] |
+| 45 | marker_causal | 0.260 | 0.281 | 0.552 | 0.602 | +0.021 [-0.005, +0.047] | +0.050 [+0.025, +0.074] |
+| 45 | list_score_chain | 0.230 | 0.223 | 0.682 | 0.655 | -0.007 [-0.029, +0.016] | -0.027 [-0.045, -0.010] |
+| 45 | list_score_cand_tree | 0.183 | 0.178 | 0.192 | 0.191 | -0.005 [-0.088, +0.072] | -0.001 [-0.056, +0.050] |
+
+Reading: 4x candidate length does not repair any failed gate. Tree flip is
+unchanged (deltas ~0), Chain flip moves slightly down, Panel-2 remains
+collapsed, and Marker flip becomes worse by +0.050/+0.058 (CIs exclude 0).
+Accuracy is unchanged within noise for all arms. This rules out simple
+candidate-length dilution as the cause of the remaining G1/G2 failures.
+
+### 10.3 Actual PIDs/logs (new 16-job job list)
+
+GPU 0-3, process PIDs (all rc=0):
+- lf1 K64 baseline: s44 panel2 2314346 (gpu1), marker 2314348 (gpu2), chain
+  2316512 (gpu1), tree 2316690 (gpu2); s45 panel2 2316511 (gpu0), marker
+  2316691 (gpu3), chain 2319528 (gpu0), tree 2320041 (gpu3).
+- lf4 K64: s44 panel2 2323778 (gpu2), marker 2327527 (gpu2), chain 2327746
+  (gpu3), tree 2327526 (gpu0); s45 panel2 2343301 (gpu3), marker 2345831
+  (gpu3), chain 2343302 (gpu2), tree 2345722 (gpu1).
+Logs: `runs/repeat_s44|s45/<arm>_k64/probe.log` and
+`runs/length_k64_lf4_s44|s45/<arm>/probe.log`. `runs.tsv` now has 58 rows
+(0 running); manifest/cells/paired_battery updated. These are EXPLORATORY; GPUs
+4-7 were not touched.

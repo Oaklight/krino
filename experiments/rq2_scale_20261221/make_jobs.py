@@ -25,7 +25,7 @@ def sha256(path):
     return h.hexdigest()
 
 
-def probe_job(name, gpu, arm, seed, adapter, rows, manifest, out_dir, result_stem, ks, code_commit, budget_min=60):
+def probe_job(name, gpu, arm, seed, adapter, rows, manifest, out_dir, result_stem, ks, code_commit, budget_min=60, long_factor=1):
     out = Path(out_dir)
     return {
         "name": name, "module": "model.scripts.position_bias_probe", "gpu": gpu,
@@ -35,7 +35,7 @@ def probe_job(name, gpu, arm, seed, adapter, rows, manifest, out_dir, result_ste
             "--run", "--heads", "retained", "--arms", arm, "--ks", str(ks),
             "--items-file", str(rows), "--manifest", str(manifest), "--smoke",
             "--adapter", str(adapter), "--null-ks", ",", "--distractors", "random",
-            "--long-factor", "1", "--n-items", "100", "--n-random", "10",
+            "--long-factor", str(long_factor), "--n-items", "100", "--n-random", "10",
             "--n-boot", "200", "--budget-min", str(budget_min), "--code-commit", code_commit,
             "--per-item-output", str(out / f"{result_stem}.per_item.jsonl"),
             "--output", str(out / f"{result_stem}.json"),
@@ -76,6 +76,7 @@ def main():
     ap.add_argument("--probe-seeds", default="44,45")
     ap.add_argument("--probe-arms", default=",".join(ARMS))
     ap.add_argument("--probe-budget-min", type=float, default=60.0)
+    ap.add_argument("--long-factor", type=int, default=1)
     args = ap.parse_args()
     gpus = [int(x) for x in args.gpus.split(",")]
     assert sha256(args.rows) == DATA_SHA, "rows sha mismatch"
@@ -117,10 +118,16 @@ def main():
                 for k in [int(x) for x in args.repeat_ks.split(",")]:
                     if k == args.repeat_highk and arm not in repeat_highk_arms:
                         continue
-                    out = Path(args.study_dir) / "runs" / f"repeat_s{seed}" / f"{arm}_k{k}"
-                    jobs.append(probe_job(f"repeat_s{seed}_{arm}_k{k}", gpus[i % len(gpus)], arm, seed,
+                    if args.long_factor == 1:
+                        out = Path(args.study_dir) / "runs" / f"repeat_s{seed}" / f"{arm}_k{k}"
+                        name = f"repeat_s{seed}_{arm}_k{k}"
+                    else:
+                        out = Path(args.study_dir) / "runs" / f"length_k{k}_lf{args.long_factor}_s{seed}" / arm
+                        name = f"length_k{k}_lf{args.long_factor}_s{seed}_{arm}"
+                    jobs.append(probe_job(name, gpus[i % len(gpus)], arm, seed,
                                           adapter, args.rows, args.manifest, out, f"gate_k{k}",
-                                          k, args.code_commit))
+                                          k, args.code_commit, budget_min=args.probe_budget_min,
+                                          long_factor=args.long_factor))
                     i += 1
     Path(args.out).write_text(json.dumps(jobs, indent=2) + "\n")
     print(f"wrote {len(jobs)} jobs to {args.out}")
