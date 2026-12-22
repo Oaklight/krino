@@ -1,0 +1,206 @@
+{
+ "code_commit": "4f3919b35e88b6a51cd09be458640f1019b7f63a",
+ "gate_code_commit": "1ff2ac20141e2049cc9d0b46490653506d1883bd",
+ "gate_report": {
+  "exit_code": 2,
+  "file_bytes": 879749,
+  "file_name": "gate_v3_four_role_refused.json",
+  "file_sha256": "3d770ec8296e9c2da209b0d2b9c6de84d0db27284d60eb6fd6c8a6ece034c558",
+  "leakage_checks": {
+   "all_forbidden_cross_role_checks_passed": true,
+   "all_forbidden_role_checks_passed": true,
+   "calibration_duplicate_option_text_ids": 0,
+   "calibration_masked_answerable_false": 0,
+   "calibration_per_task_eligible": {
+    "choice": 3870,
+    "noul": 7784,
+    "score": 1957
+   },
+   "canonical_id_overlap": 0,
+   "cross_role_pairs_passed": true,
+   "forbidden_eval_passed": true,
+   "forbidden_model_selection_passed": true,
+   "forbidden_train_passed": true,
+   "id_overlap": 0,
+   "max_token_5gram_jaccard": {
+    "calibration_vs_eval": 0.115,
+    "calibration_vs_model_selection": 0.0,
+    "calibration_vs_train": 0.072,
+    "eval_vs_model_selection": 0.0,
+    "train_vs_eval": 0.0874,
+    "train_vs_model_selection": 0.0495
+   },
+   "non_role_option_text_overlaps": 0,
+   "role_only_option_text_overlaps_per_pair": 2,
+   "score_rubric_text_overlaps": 0,
+   "state_key_overlap": 0,
+   "state_sha256_overlap": 0,
+   "token_5gram_near_duplicate_pairs_ge_0_8": 0
+  },
+  "note": "Full audit completed on the four materialized plan files; all cross-role and calibration-vs-forbidden leakage checks passed. Gate remains REFUSED only because the calibration manifest truthfully records leakage_gate UNVERIFIED; no PASS is claimed.",
+  "passed": false,
+  "reasons": [
+   "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
+  ],
+  "report_sha256": "69380acedfa7aff4fa97f78f1147f0b1c9beac58219a7d0c84ff2600beb9fa91",
+  "status": "REFUSED"
+ },
+ "plans": {
+  "calibration": {
+   "leakage_gate": "UNVERIFIED",
+   "manifest_name": "calibration_manifest.json",
+   "manifest_sha256": "4c2f14711f9435be01498ae0ca7d06f7bacc534b8c7c877c9fd5cba7700f9ad7",
+   "plan_bytes": 93111411,
+   "plan_name": "v3_calibration_plan.jsonl",
+   "plan_records": 34480,
+   "plan_rows": 13611,
+   "plan_sha256": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+   "plan_split": "calibration",
+   "plan_split_field": "split"
+  },
+  "eval": {
+   "leakage_gate": "UNVERIFIED",
+   "manifest_name": "eval_manifest.json",
+   "manifest_sha256": "a41e6ac5a682de6561282b09f91c6ed132e7e070a13f8318aa6ae8fd2630acdd",
+   "plan_bytes": 142614564,
+   "plan_name": "v3_eval_plan.jsonl",
+   "plan_records": 34162,
+   "plan_rows": 13929,
+   "plan_sha256": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3",
+   "plan_split": "eval",
+   "plan_split_field": "split"
+  },
+  "model_selection": {
+   "leakage_gate": "UNVERIFIED",
+   "manifest_name": "model_selection_manifest.json",
+   "manifest_sha256": "cdf395722d05b55fc043ca0f7bfcbb5807cda4241a3fa5bd12e2be425c97c664",
+   "plan_bytes": 41505523,
+   "plan_name": "v3_model_selection_plan.jsonl",
+   "plan_records": 17904,
+   "plan_rows": 6985,
+   "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "plan_split": "model_selection",
+   "plan_split_field": "split"
+  },
+  "train": {
+   "leakage_gate": "UNVERIFIED",
+   "manifest_name": "train_manifest.json",
+   "manifest_sha256": "dc41372367344c44887057d949b9b3e6c6f6fe15a16b14be80f5cbfc0d95d4f1",
+   "plan_bytes": 224459644,
+   "plan_name": "v3_train_plan.jsonl",
+   "plan_records": 69495,
+   "plan_rows": 27896,
+   "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+   "plan_split": "train",
+   "plan_split_field": "split"
+  }
+ },
+ "provenance": {
+  "gate_runner_commit": "1ff2ac20141e2049cc9d0b46490653506d1883bd",
+  "input_transform": "whole synthetic-domain family assignment to train/calibration/eval/model_selection; original clean-v3 train/test labels ignored",
+  "leakage_gate_asserted": false,
+  "leakage_gate_manifest_value": "UNVERIFIED",
+  "materializer": "model/scripts/build_judgement_plan.py (worktree commit 4f3919b)",
+  "note": "Plans materialized from verified clean V3 source; calibration manifest deliberately UNVERIFIED; full gate audit REFUSED only for manifest UNVERIFIED while leakage checks passed; independent leakage/provenance PASS remains required before fit.",
+  "option_order": "deterministic per-row permutation by row_id (--permute-options)",
+  "plan_materializer_commit": "4f3919b35e88b6a51cd09be458640f1019b7f63a",
+  "source_bytes_read_only": true
+ },
+ "role_assignment": {
+  "assignment": {
+   "calibration": [
+    "education_assessment",
+    "game_strategy"
+   ],
+   "eval": [
+    "multi_agent_coordination",
+    "navigation_planning"
+   ],
+   "model_selection": [
+    "product_categorization"
+   ],
+   "train": [
+    "resource_management",
+    "safety_moderation",
+    "sequential_action",
+    "spatial_reasoning"
+   ]
+  },
+  "cross_role_group_overlap": {
+   "calibration|eval": 0,
+   "calibration|model_selection": 0,
+   "calibration|train": 0,
+   "eval|model_selection": 0,
+   "eval|train": 0,
+   "model_selection|train": 0
+  },
+  "cross_role_normalized_state_overlap": {
+   "calibration|eval": 0,
+   "calibration|model_selection": 0,
+   "calibration|train": 0,
+   "eval|model_selection": 0,
+   "eval|train": 0,
+   "model_selection|train": 0
+  },
+  "domain_role": {
+   "education_assessment": "calibration",
+   "game_strategy": "calibration",
+   "multi_agent_coordination": "eval",
+   "navigation_planning": "eval",
+   "product_categorization": "model_selection",
+   "resource_management": "train",
+   "safety_moderation": "train",
+   "sequential_action": "train",
+   "spatial_reasoning": "train"
+  },
+  "name": "role_assignment.json",
+  "role_corpus": {
+   "name": "v3_four_role_corpus.jsonl",
+   "sha256": "65e2e3abb239ecf6cef7c6dfec6e9bac3956af85e7ca2ef7d1e2f44b369d0092"
+  },
+  "role_counts": {
+   "calibration": 13611,
+   "eval": 13929,
+   "model_selection": 6985,
+   "train": 27896
+  },
+  "role_groups": {
+   "calibration": 392,
+   "eval": 400,
+   "model_selection": 200,
+   "train": 800
+  },
+  "role_qtypes": {
+   "calibration": {
+    "choice": 3870,
+    "noul": 7784,
+    "score": 1957
+   },
+   "eval": {
+    "choice": 3929,
+    "noul": 8000,
+    "score": 2000
+   },
+   "model_selection": {
+    "choice": 1985,
+    "noul": 4000,
+    "score": 1000
+   },
+   "train": {
+    "choice": 7909,
+    "noul": 15992,
+    "score": 3995
+   }
+  },
+  "sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5",
+  "source_original_split_ignored": true
+ },
+ "schema": "krino.v3_four_role_plan_manifest/1",
+ "source_corpus": {
+  "bytes": 120801184,
+  "name": "krino-canonical-v3-clean.jsonl",
+  "rows": 62421,
+  "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+ },
+ "source_corpus_build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef"
+}

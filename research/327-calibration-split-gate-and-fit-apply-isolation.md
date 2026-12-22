@@ -294,3 +294,108 @@ RQ2/RQ3 job, data artifact, training, GPU, push, or merge was touched.
   only after that audit; then run the calibration gate and fit/apply isolation.
 - Formal calibration, 900-step study and P2 remain `阻塞` until an independently
   accepted clean calibration split exists.
+
+## 16. Four-role V3 plan materialization and actual gate result
+
+This step materialized contract plan files for four disjoint roles from the
+verified clean-V3 source bytes, then ran the full calibration gate audit on the
+materialized files. All work was CPU-only. No RQ2/RQ3 job, artifact, or
+worktree was touched; no training, GPU, push, or merge occurred.
+
+### 16.1 Provenance and four-role materialization
+
+- Clean-V3 source: rebuilt bytes SHA-256
+  `a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf`
+  (120,801,184 B, 62,421 rows; build manifest
+  `5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef`).
+  Source-byte rebuild was independently reproduced by the evidence reviewer.
+- Whole synthetic-domain assignment, ignoring the leaky original clean-V3
+  train/test labels:
+  - `calibration`: `education_assessment`, `game_strategy` (13,611 rows, 392
+    groups)
+  - `eval`: `multi_agent_coordination`, `navigation_planning` (13,929 rows,
+    400 groups)
+  - `model_selection`: `product_categorization` (6,985 rows, 200 groups)
+  - `train`: `resource_management`, `safety_moderation`, `sequential_action`,
+    `spatial_reasoning` (27,896 rows, 800 groups)
+- Role-assigned corpus SHA-256
+  `65e2e3abb239ecf6cef7c6dfec6e9bac3956af85e7ca2ef7d1e2f44b369d0092`;
+  role assignment manifest SHA-256
+  `58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5`.
+  Cross-role group overlap and normalized-state overlap are 0 for all six
+  pairs. Original clean-V3 split labels were ignored and replaced by role
+  labels.
+- Contract plans were built with `model/scripts/build_judgement_plan.py
+  --permute-options` at commit
+  `4f3919b35e88b6a51cd09be458640f1019b7f63a`. Each plan file, all manifests,
+  and the full gate report are in the private CPU-host workspace; the sanitized
+  summary is `results/calibration/v3_four_role_plan_manifest.json` (SHA-256
+  `1b6cad2b22762c0a1e756ac090d93117cc30c9f0de45d625dba14b631375d656`).
+
+| role | plan rows | plan records | bytes | plan SHA-256 | manifest SHA-256 | manifest leakage_gate |
+|---|---:|---:|---:|---|---|---|
+| calibration | 13,611 | 34,480 | 93,111,411 | `2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689` | `4c2f14711f9435be01498ae0ca7d06f7bacc534b8c7c877c9fd5cba7700f9ad7` | `UNVERIFIED` |
+| train | 27,896 | 69,495 | 224,459,644 | `af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139` | `dc41372367344c44887057d949b9b3e6c6f6fe15a16b14be80f5cbfc0d95d4f1` | `UNVERIFIED` |
+| eval | 13,929 | 34,162 | 142,614,564 | `8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3` | `a41e6ac5a682de6561282b09f91c6ed132e7e070a13f8318aa6ae8fd2630acdd` | `UNVERIFIED` |
+| model_selection | 6,985 | 17,904 | 41,505,523 | `149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b` | `cdf395722d05b55fc043ca0f7bfcbb5807cda4241a3fa5bd12e2be425c97c664` | `UNVERIFIED` |
+
+The calibration manifest deliberately records `leakage_gate: UNVERIFIED`, no
+`independent_leakage_report`, and no operator self-assertion of PASS.
+
+### 16.2 Full gate result (actual, not PASS)
+
+To complete the audit without asserting PASS, the gate was run with all four
+plan paths and all role declarations (`--cal-split calibration --train-split
+train --eval-split eval --model-selection-split model_selection`). The near-duplicate
+candidate generator was first made exact and faster at commit
+`1ff2ac20141e2049cc9d0b46490653506d1883bd` (rare-prefix necessary condition;
+all candidate pairs still receive the exact Jaccard check). Run time was
+4m52s CPU; exit code 2.
+
+| field | value |
+|---|---|
+| gate status | `REFUSED` (`passed: false`) |
+| exit code | `2` |
+| refusal reason (sole) | `calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'` |
+| report digest `report_sha256` | `69380acedfa7aff4fa97f78f1147f0b1c9beac58219a7d0c84ff2600beb9fa91` |
+| report file | `results/calibration/gate_v3_four_role_refused.json` |
+| report file SHA-256 / bytes | `3d770ec8296e9c2da209b0d2b9c6de84d0db27284d60eb6fd6c8a6ece034c558` / 879,749 |
+
+Leakage checks actually executed on the materialized plans and recorded in the
+report:
+
+- calibration vs train, calibration vs eval, and calibration vs
+  model_selection: all passed (`id`, canonical id, `state_key`, normalized
+  state SHA-256 overlaps all 0; token-5gram near-duplicate pairs `>= 0.8` all 0;
+  max Jaccard 0.072 / 0.115 / 0.0; non-role option-text overlaps all 0;
+  role-only option-text overlap 2 per pair; score rubric overlaps 0).
+- forbidden cross-role pairs (`train|eval`, `train|model_selection`,
+  `eval|model_selection`): all passed (same zero overlaps; max Jaccard 0.0874 /
+  0.0495 / 0.0).
+- calibration plan: 13,611 eligible items; per-task eligible choice 3,870 /
+  noul 7,784 / score 1,957; duplicate option-text excluded ids 0; masked
+  `answerable=false` 0; split field `split`; source SHA matches plan SHA.
+- eval plan: per-task eligible choice 3,929 / noul 8,000 / score 2,000;
+  train and model_selection also carry all three tasks.
+
+Interpretation: the materialized four-role plans passed every leakage check
+that the gate ran. The gate itself did **not** pass: it returned `REFUSED`
+solely because the calibration manifest remains `UNVERIFIED`. The manifest
+cannot be changed to PASS by the operator without an independent provenance
+and leakage audit bound to these exact plan hashes. Formal calibration,
+900-step study and P2 remain `阻塞`; no calibration fit/apply or metric was
+run. R5 (`min_score_scale_items=200`) was not exercised because the gate did
+not pass; it remains a separate check before any fit.
+
+### 16.3 Validation and next action
+
+- `CUDA_VISIBLE_DEVICES= python3 -m pytest tests/ -q --disable-warnings` →
+  2118 passed, 65 skipped, exit 0.
+- `ruff check model/scripts/rq2_calibration_gate.py` → All checks passed,
+  exit 0. (`tests/test_rq2_calibration_gate.py:267` has a pre-existing unused
+  `kwargs` assignment reported by `ruff check tests/test_rq2_calibration_gate.py`.)
+- Independent evidence reviewer (not RQ2/RQ3 owners) is asked to verify the
+  four role plans/manifests and the clean-V3 reconstruction, including
+  near-duplicates and option overlap, and to issue the bound independent
+  leakage report. Only after that may the manifest record `leakage_gate: PASS`
+  bound to these hashes and the gate be rerun.
