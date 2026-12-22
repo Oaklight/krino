@@ -4,7 +4,7 @@ Status: bounded CPU-only investigation; `accepted: false` everywhere. No generat
 
 ## Gateway identity evidence (not terms)
 
-A read-only listing (`data/v3/evidence/forensics/gateway_models.py`, output `results/v3_production/wave2/gateway_models.json`, sha256 `4c79873c75033a2a1d5a3c0c98304ef1340577ee08574e4fab6b831cfa0881bd`) reports 50 models. For the five generators used in wave2:
+A read-only listing (`data/v3/evidence/forensics/gateway_models.py`, output `results/v3_production/wave2/gateway_models.json` (filtered to the six owner-approved ids; the full listing had 50 models and other routing/account labels are omitted for public-repo hygiene), sha256 `742724ad633cd179911f93d368c59ab9aea8613f193107f136c0073180cd696f`) reports 50 models. For the five generators used in wave2:
 
 | model | gateway `owned_by` | role |
 |---|---|---|
