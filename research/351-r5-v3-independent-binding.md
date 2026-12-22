@@ -28,9 +28,12 @@ modified; no score pooling or threshold lowering.
   0182/0198, 0192/0191, 0179/0195, 0181/0197, 0191/0192/0199;
   education-assessment 0039/0125, 0225/0226).
 - Independent exact token-5-gram/near-duplicate check (rare-prefix candidate
-  filter, exact Jaccard): **0 pairs >=0.80**, max token-5 0.7302. Full gate
-  fallback reports max 0.7801. Cross-role id, canonical id, state_key,
-  state_sha256 and non-role choice/Noul option-text overlaps all **0**.
+  filter, exact Jaccard): **0 pairs >=0.80**, max token-5 0.7302. Because
+  states contain non-ASCII text, the gate also applies char-5/token/sequence
+  fallbacks; the full gate on the same plan hashes reports **0 fallback pairs
+  >=0.80**, max 0.7801. Both must be 0 for binding. Cross-role id, canonical
+  id, state_key, state_sha256 and non-role choice/Noul option-text overlaps
+  are all **0**.
 - Score rubric text overlap is intentional/exempt (20 texts). All four
   score scales meet R5 floor in both roles: cal 300/300/299/300, eval
   294/300/281/294; eval scales are present in calibration. Duplicate option

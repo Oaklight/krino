@@ -25,22 +25,20 @@
    },
    "model_selection": {
     "file_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
-    "gate_status": "PASS",
-    "leakage_gate": "PASS",
     "plan_bytes": 41505523,
     "plan_records": 17904,
     "plan_rows": 6985,
     "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+    "preserved_old_role_status": "unchanged old verified role manifest; pre-existing PASS binding, not a new R5 v3 gate status",
     "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
    },
    "train": {
     "file_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
-    "gate_status": "PASS",
-    "leakage_gate": "PASS",
     "plan_bytes": 224459644,
     "plan_records": 69495,
     "plan_rows": 27896,
     "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+    "preserved_old_role_status": "unchanged old verified role manifest; pre-existing PASS binding, not a new R5 v3 gate status",
     "role_assignment_sha256": "58e6af26e45e7cd4c4964c73cb5e41a7a724ee395b9735cf4cb6e1fa3b93cec5"
    }
   },
@@ -135,6 +133,12 @@
   "forbidden_roles_all_pass": true,
   "full_gate_fallback_max_jaccard": 0.7801,
   "group_assignment": "792 groups, 0 cross-role groups; calibration 400 / eval 392; near-dup components all co-located in calibration (0182/0198, 0192/0191, plus 0179/0195, 0181/0197, 0191/0192/0199, 0039/0125, 0225/0226)",
+  "near_duplicate_char5_fallback_from_gate": {
+   "max_jaccard": 0.7801,
+   "n_pairs_ge_0.8": 0,
+   "scope": "required for non-ASCII states; verified by the full calibration gate run on the exact plan hashes (the independent token5 filter alone does not cover the char5 fallback)"
+  },
+  "near_duplicate_note": "Independent exact token5 check gives 0 pairs max 0.7302; the full gate char5 fallback for non-ASCII states gives 0 pairs max 0.7801 on the same plan hashes. Both must be 0 for binding; neither is waived.",
   "near_duplicate_token5_independent": {
    "max_jaccard_token5": 0.7302,
    "n_pairs_ge_0.8": 0
@@ -144,7 +148,7 @@
   "train_model_selection_manifests_byte_identical": true,
   "train_model_selection_plans_byte_identical": true
  },
- "report_sha256": "477cad296e625c7380a488fece1325ff582d36dfe0fde23d74e21830a6287060",
+ "report_sha256": "960f8da2bccc90b3139b4c4c671a02d4012d0e5ec52a3993502ef83b6b97a65f",
  "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and RQ2/RQ3 owners)",
  "schema": "krino.r5_v3_independent_leakage_audit/1",
  "scope": "Independent CPU-only read-only audit of R5 v3 full plans/manifests in commit a517558 and host-copy materialized plan bytes; source lineage, role/group assignment, option/near-duplicate checks, score scale counts, forbidden/cross-role isolation, train/model_selection byte identity, and gate refusal reason. No fit/apply/GPU/threshold lowering/pooling.",
@@ -161,7 +165,7 @@
  "verdict": {
   "binding_instructions": "Owner may bind this audit file_sha256 and report_sha256 for the exact v3 plan hashes, set calibration/eval manifests to PASS, and rerun the gate. Re-run is required; this audit is not a gate PASS artifact.",
   "formal_calibration_status": "\u963b\u585e (no fit/apply/operator key/calibrated metric)",
-  "independent_leakage_verification": "PASS for exact v3 plan/manifest hashes listed in this audit (independent source-byte, group/option/near-duplicate/cross-role checks); noul_choice_only plans are NOT a contract PASS because score is excluded",
+  "independent_leakage_verification": "PASS for exact v3 plan/manifest hashes listed in this audit (independent source-byte, group/option/token5 checks and full-gate char5 fallback); noul_choice_only plans are NOT a contract PASS because score is excluded",
   "manifest_leakage_gate_remaining": "UNVERIFIED in candidate manifests; reviewer did not modify them"
  }
 }
