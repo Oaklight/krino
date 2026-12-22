@@ -1,0 +1,303 @@
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 311/311 [00:00<00:00, 8329.90it/s]
+/home/pding/scratch/p0c_isolated_set/code/model/scripts/p0c_equiv_eval.py:88: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  per[name]["nll"]=per[name].get("nll",0.0)+float(-torch.log_softmax(base,dim=-1)[gold])
+{
+  "native": {
+    "scalar_causal": {
+      "correct": 29,
+      "n": 139,
+      "pairs": 278,
+      "same": 100,
+      "nll": 1.466200229075315,
+      "brier": 0.7908799416727299,
+      "margin": 0.2791848735843631,
+      "accuracy": 0.20863309352517986,
+      "top1_agreement": 0.3597122302158273,
+      "max_logit_diff_mean": 0.4286137745588375
+    },
+    "set_causal": {
+      "correct": 36,
+      "n": 139,
+      "pairs": 278,
+      "same": 100,
+      "nll": 1.3944339100405467,
+      "brier": 0.7540741288404671,
+      "margin": 0.1533788505593221,
+      "accuracy": 0.2589928057553957,
+      "top1_agreement": 0.3597122302158273,
+      "max_logit_diff_mean": 0.38731135878202727
+    },
+    "scalar_isolated": {
+      "correct": 40,
+      "n": 139,
+      "pairs": 278,
+      "same": 173,
+      "nll": 1.3890661468608774,
+      "brier": 0.7503038490418907,
+      "margin": 0.10354230708355526,
+      "accuracy": 0.28776978417266186,
+      "top1_agreement": 0.6223021582733813,
+      "max_logit_diff_mean": 0.12653421648114704
+    },
+    "set_isolated": {
+      "correct": 41,
+      "n": 139,
+      "pairs": 278,
+      "same": 190,
+      "nll": 1.396515927297606,
+      "brier": 0.7537821173239098,
+      "margin": 0.18127218381964044,
+      "accuracy": 0.2949640287769784,
+      "top1_agreement": 0.6834532374100719,
+      "max_logit_diff_mean": 0.20039801160208612
+    },
+    "paired_scalar_causal_minus_set_causal": {
+      "delta": -0.050359712230215826,
+      "ci95": [
+        -0.1366906474820144,
+        0.03597122302158273
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_scalar_isolated": {
+      "delta": -0.07913669064748201,
+      "ci95": [
+        -0.16546762589928057,
+        0.007194244604316547
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_set_isolated": {
+      "delta": -0.08633093525179857,
+      "ci95": [
+        -0.17985611510791366,
+        0.0
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_scalar_isolated": {
+      "delta": -0.02877697841726619,
+      "ci95": [
+        -0.1223021582733813,
+        0.06474820143884892
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_set_isolated": {
+      "delta": -0.03597122302158273,
+      "ci95": [
+        -0.12949640287769784,
+        0.05755395683453238
+      ],
+      "n": 139
+    },
+    "paired_scalar_isolated_minus_set_isolated": {
+      "delta": -0.007194244604316547,
+      "ci95": [
+        -0.07913669064748201,
+        0.06474820143884892
+      ],
+      "n": 139
+    }
+  },
+  "32": {
+    "scalar_causal": {
+      "correct": 1,
+      "n": 139,
+      "pairs": 278,
+      "same": 94,
+      "nll": 3.5945405171071885,
+      "brier": 0.9764099669971055,
+      "margin": 0.06113116947009409,
+      "accuracy": 0.007194244604316547,
+      "top1_agreement": 0.3381294964028777,
+      "max_logit_diff_mean": 0.4264016681009059
+    },
+    "set_causal": {
+      "correct": 11,
+      "n": 139,
+      "pairs": 278,
+      "same": 26,
+      "nll": 3.402932590717892,
+      "brier": 0.9641382201112432,
+      "margin": 0.0547855978014229,
+      "accuracy": 0.07913669064748201,
+      "top1_agreement": 0.09352517985611511,
+      "max_logit_diff_mean": 0.6196851977984682
+    },
+    "scalar_isolated": {
+      "correct": 0,
+      "n": 139,
+      "pairs": 278,
+      "same": 122,
+      "nll": 3.664957055084997,
+      "brier": 0.9800973954818232,
+      "margin": 0.04760189450902047,
+      "accuracy": 0.0,
+      "top1_agreement": 0.43884892086330934,
+      "max_logit_diff_mean": 0.16320319800711364
+    },
+    "set_isolated": {
+      "correct": 1,
+      "n": 139,
+      "pairs": 278,
+      "same": 128,
+      "nll": 3.712227706428912,
+      "brier": 0.9830086801549514,
+      "margin": 0.09667744503604422,
+      "accuracy": 0.007194244604316547,
+      "top1_agreement": 0.460431654676259,
+      "max_logit_diff_mean": 0.27272698840649007
+    },
+    "paired_scalar_causal_minus_set_causal": {
+      "delta": -0.07194244604316546,
+      "ci95": [
+        -0.1223021582733813,
+        -0.02877697841726619
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_scalar_isolated": {
+      "delta": 0.007194244604316547,
+      "ci95": [
+        0.0,
+        0.02158273381294964
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_set_isolated": {
+      "delta": 0.0,
+      "ci95": [
+        -0.02158273381294964,
+        0.02158273381294964
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_scalar_isolated": {
+      "delta": 0.07913669064748201,
+      "ci95": [
+        0.03597122302158273,
+        0.12949640287769784
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_set_isolated": {
+      "delta": 0.07194244604316546,
+      "ci95": [
+        0.02877697841726619,
+        0.1223021582733813
+      ],
+      "n": 139
+    },
+    "paired_scalar_isolated_minus_set_isolated": {
+      "delta": -0.007194244604316547,
+      "ci95": [
+        -0.02158273381294964,
+        0.0
+      ],
+      "n": 139
+    }
+  },
+  "256": {
+    "scalar_causal": {
+      "correct": 1,
+      "n": 139,
+      "pairs": 278,
+      "same": 24,
+      "nll": 5.704836546945915,
+      "brier": 0.997246183937402,
+      "margin": 0.02589125984864269,
+      "accuracy": 0.007194244604316547,
+      "top1_agreement": 0.08633093525179857,
+      "max_logit_diff_mean": 0.6449868363870991
+    },
+    "set_causal": {
+      "correct": 8,
+      "n": 139,
+      "pairs": 278,
+      "same": 6,
+      "nll": 5.38877700215621,
+      "brier": 0.9947165203609055,
+      "margin": 0.045087314364935856,
+      "accuracy": 0.05755395683453238,
+      "top1_agreement": 0.02158273381294964,
+      "max_logit_diff_mean": 0.8357972832892439
+    },
+    "scalar_isolated": {
+      "correct": 0,
+      "n": 139,
+      "pairs": 278,
+      "same": 36,
+      "nll": 5.568189717025208,
+      "brier": 0.9962714121496077,
+      "margin": 0.0120676348535277,
+      "accuracy": 0.0,
+      "top1_agreement": 0.12949640287769784,
+      "max_logit_diff_mean": 0.10141831229058959
+    },
+    "set_isolated": {
+      "correct": 0,
+      "n": 139,
+      "pairs": 278,
+      "same": 54,
+      "nll": 5.528210876656951,
+      "brier": 0.9959553600215226,
+      "margin": 0.02302169113708057,
+      "accuracy": 0.0,
+      "top1_agreement": 0.19424460431654678,
+      "max_logit_diff_mean": 0.15600839107156658
+    },
+    "paired_scalar_causal_minus_set_causal": {
+      "delta": -0.050359712230215826,
+      "ci95": [
+        -0.09352517985611511,
+        -0.014388489208633094
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_scalar_isolated": {
+      "delta": 0.007194244604316547,
+      "ci95": [
+        0.0,
+        0.02158273381294964
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_set_isolated": {
+      "delta": 0.007194244604316547,
+      "ci95": [
+        0.0,
+        0.02158273381294964
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_scalar_isolated": {
+      "delta": 0.05755395683453238,
+      "ci95": [
+        0.02158273381294964,
+        0.10071942446043165
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_set_isolated": {
+      "delta": 0.05755395683453238,
+      "ci95": [
+        0.02158273381294964,
+        0.10071942446043165
+      ],
+      "n": 139
+    },
+    "paired_scalar_isolated_minus_set_isolated": {
+      "delta": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "n": 139
+    }
+  }
+}
+EXIT:0

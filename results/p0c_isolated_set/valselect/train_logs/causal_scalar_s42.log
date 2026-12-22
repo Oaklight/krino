@@ -1,0 +1,9 @@
+/home/pding/scratch/p0c_isolated_set/code/model/scripts/p0c_train.py:88: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  run += float(loss)*len(y); seen += len(y)
+{"epoch": 1, "train_nll": 1.6097995999194823, "selection_split": "val", "nll": 1.3240279322085173, "accuracy": 0.391304347826087, "n": 46}
+{"epoch": 2, "train_nll": 1.3778799844785334, "selection_split": "val", "nll": 1.2591637321140454, "accuracy": 0.41304347826086957, "n": 46}
+{"epoch": 3, "train_nll": 1.260542813815998, "selection_split": "val", "nll": 1.1976407092550527, "accuracy": 0.5, "n": 46}
+{"epoch": 4, "train_nll": 1.1679384499901602, "selection_split": "val", "nll": 1.167834240457286, "accuracy": 0.5434782608695652, "n": 46}
+{"epoch": 5, "train_nll": 1.1086469489811945, "selection_split": "val", "nll": 1.1636292830757473, "accuracy": 0.5217391304347826, "n": 46}
+DONE /home/pding/scratch/p0c_isolated_set/valselect/runs/causal_scalar_s42.pt {'nll': 1.2931064633156757, 'accuracy': 0.37410071942446044, 'n': 139}
