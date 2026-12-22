@@ -770,7 +770,11 @@
     "peer commits 03403d4/27f47ca/a517558 (v1/v2/v3 builders and materialized manifests)",
     "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json",
     "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
-    "peer commit b791601 (bind audit + manifest PASS), 32d6f00 (full gate PASS)"
+    "peer commit b791601 (bind audit + manifest PASS), 32d6f00 (full gate PASS)",
+    "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json",
+    "tests/test_r5_noul_choice_task_scoped_independent_audit.py",
+    "research/353-r5-noul-choice-task-scoped-binding.md",
+    "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json"
    ],
    "raw_predictions": [
     "results/calibration/r5_shared_rubric_v3/manifests/calibration_manifest.json",
@@ -779,7 +783,9 @@
     "results/calibration/r5_noul_choice_v3/reports/noul_choice_feasibility_summary.json",
     "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
     "experiments/r5_v3_final_gate_audit_2026-12-22.json",
-    "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json (final PASS)"
+    "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json (final PASS)",
+    "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json",
+    "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json"
    ],
    "configs": [
     "research/351-r5-v3-independent-binding.md",
@@ -788,18 +794,24 @@
     "tests/test_r5_v3_independent_audit.py",
     "tests/test_r5_redesign_independent_audit.py",
     "experiments/r5_v3_final_gate_audit_2026-12-22.json",
-    "tests/test_r5_v3_final_gate_audit.py"
+    "tests/test_r5_v3_final_gate_audit.py",
+    "research/353-r5-noul-choice-task-scoped-binding.md",
+    "tests/test_r5_noul_choice_task_scoped_independent_audit.py"
    ],
    "stats": [
     "R5 v1 FAILED and preserved (47 option overlaps + 240 token-5 near-duplicates); v2/v3 co-locate near-dup components and filter 3,288 option-conflict choice + 1,589 non-shared score rows",
     "R5 v3 exact-plan leakage audit PASS for binding (409a60c3 file / e61e110c report), then manifest PASS and full contract gate PASS at 32d6f00: cal 11,434 / eval 11,229; all forbidden/cross-role pass; gate report file cd2a5b1c..., report digest fdee29d6... independently recomputed; calibration duplicate option ids 0, masked answerable false 0",
     "Score scales all >=200: cal 300/300/299/300, eval 294/300/281/294; all eval scales present in calibration; 0 cross-role groups/ids/state_key/state_sha, 0 non-role option overlap, token5 0 pairs and char5 fallback 0 pairs/0.7801; train/model_selection byte-identical; audit binds exact plan/manifest hashes",
-    "Final gate PASS is contract/leakage PASS only: no fit/apply, no operator key, no calibrated metric; NC-only plans remain contract-scope blocked (score required); any plan change invalidates binding"
+    "Final gate PASS is contract/leakage PASS only: no fit/apply, no operator key, no calibrated metric; NC-only plans remain contract-scope blocked (score required); any plan change invalidates binding",
+    "Noul/Choice-only task-scoped independent audit: NC plans equal full v3 bytes minus score records (cal 10,235 rows/17,503 records, eval 10,060/17,198); exact plan/manifest hashes bound (cal 0ca64258..., eval 6c1297b9..., manifests a21f555b.../13c66164...), independent token5 0 pairs/max 0.7302 and full-gate char5 fallback 0 pairs/max 0.7801; all forbidden/cross-role checks pass; independent task-scoped gate rerun byte-identical (file 9931efbd..., report a522d434...), REFUSED only for manifest UNVERIFIED; policy gate_scope=task_scoped, required_tasks noul/choice, full_contract_required_tasks noul/choice/score",
+    "NC task-scoped audit is binding evidence only, not a PASS: owner must bind audit, set NC manifests PASS and rerun task-scoped gate. Full three-task R5 v3 PASS at 32d6f00 remains separate; full gate and post-calibration reject task-scoped reports; no fit/apply/operator key/calibrated metric"
    ],
    "threats": [
     "R5 v3 gate PASS is for exact plan/manifest hashes at a6d82521/25ea167c with manifests 5c407647/18f7419c; any row/plan change invalidates PASS and requires re-audit/rerun; formal calibration remains 阻塞 until fit/apply with keyed provenance",
     "new split is group-disjoint but not whole-domain family-heldout: all 4 families appear in both cal/eval; near-dup components were co-located; char5 fallback check required for non-ASCII states; NC-only plans fail all-task contract; failed v1 preserved",
-    "No calibration artifact/fit/apply/operator key/metric exists; do not claim calibrated performance. Score rubric text overlap (20) is intentional/exempt; no pooling/threshold lowering"
+    "No calibration artifact/fit/apply/operator key/metric exists; do not claim calibrated performance. Score rubric text overlap (20) is intentional/exempt; no pooling/threshold lowering",
+    "NC task-scoped admission must not be substituted for the full three-task contract: Score is excluded by design, full gate rejects narrowed required_tasks, and task-scoped gate reports are refused by assert_gate_passed/post-calibration; the full R5 v3 PASS at 32d6f00 is a separate artifact/scope",
+    "NC task-scoped audit binds exact plan hashes 0ca64258/6c1297b9 and manifest hashes a21f555b/13c66164; any plan change invalidates binding; char5/token/sequence fallbacks are required for non-ASCII states, token5-only is not sole evidence"
    ],
    "evidence_refs": [
     {
@@ -837,6 +849,22 @@
     {
      "kind": "path",
      "target": "tests/test_r5_v3_final_gate_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/353-r5-noul-choice-task-scoped-binding.md"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_r5_noul_choice_task_scoped_independent_audit.py"
     }
    ]
   },

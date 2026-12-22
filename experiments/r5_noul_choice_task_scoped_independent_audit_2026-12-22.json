@@ -1,0 +1,341 @@
+{
+ "date": "2026-12-22",
+ "gate_code": {
+  "builder_commit": "a5175585fe2a92e3088e15b1710cfc1d3faefc58",
+  "builder_sha256": "378d31f9f6f60dc851ccff793764045cc2f8fb8ee3556d63affff330ff927f65",
+  "cli": "--task-scope noul,choice --scope-reason \"R5 Noul/Choice independent admission; Score excluded due R5 scale design\"",
+  "commit": "86962ca6d608f2cf51e37ba2222b455b5ce06031",
+  "file": "model/scripts/rq2_calibration_gate.py",
+  "file_sha256": "17eea9ff97dff9c7b2299aaab7ceedadc44cfbed69b68219f2a7b1b358a192dd",
+  "role_assignment_sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0",
+  "task_scoped_api": "audit_task_scoped_split / assert_task_scoped_gate_passed"
+ },
+ "independent_checks": {
+  "duplicate_option_ids": {
+   "calibration": [],
+   "eval": []
+  },
+  "forbidden_checks": {
+   "eval": {
+    "canonical_id_overlap": 0,
+    "id_overlap": 0,
+    "near_dup_pairs": 0,
+    "near_max_jaccard": 0.7801,
+    "non_role_option_overlap": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+   },
+   "model_selection": {
+    "canonical_id_overlap": 0,
+    "id_overlap": 0,
+    "near_dup_pairs": 0,
+    "near_max_jaccard": 0.0,
+    "non_role_option_overlap": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+   },
+   "train": {
+    "canonical_id_overlap": 0,
+    "id_overlap": 0,
+    "near_dup_pairs": 0,
+    "near_max_jaccard": 0.0848,
+    "non_role_option_overlap": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+   }
+  },
+  "forbidden_cross_role_all_pass": true,
+  "forbidden_cross_role_checks": {
+   "eval|model_selection": {
+    "canonical_id_overlap": 0,
+    "id_overlap": 0,
+    "near_dup_pairs": 0,
+    "near_max_jaccard": 0.0,
+    "non_role_option_overlap": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+   },
+   "eval|train": {
+    "canonical_id_overlap": 0,
+    "id_overlap": 0,
+    "near_dup_pairs": 0,
+    "near_max_jaccard": 0.0874,
+    "non_role_option_overlap": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+   },
+   "model_selection|train": {
+    "canonical_id_overlap": 0,
+    "id_overlap": 0,
+    "near_dup_pairs": 0,
+    "near_max_jaccard": 0.0495,
+    "non_role_option_overlap": 0,
+    "state_key_overlap": 0,
+    "state_sha256_overlap": 0
+   }
+  },
+  "forbidden_roles_all_pass": true,
+  "mismatches": [],
+  "near_duplicate_full_gate_fallback": {
+   "max_jaccard": 0.7801,
+   "n_pairs_ge_0.8": 0,
+   "note": "The independent full-gate rerun includes the char5/token/sequence fallbacks for all forbidden and cross-role pairs. The separate exact token5-only check is not used as sole binding evidence.",
+   "verified_by": "independent task-scoped gate rerun on exact NC plan bytes (byte-identical report); gate implementation applies short/non-ASCII char5/token/sequence fallbacks"
+  },
+  "near_duplicate_full_gate_fallback_note": "The independent task-scoped gate rerun on exact plan bytes reports 0 pairs and max 0.7801 with char5/token/sequence fallbacks; see task_scoped_gate_verification. A separate standalone fallback-only rerun was stopped as redundant after the complete independent gate rerun matched byte-for-byte.",
+  "near_duplicate_token5_independent": {
+   "examples": [],
+   "max_jaccard": 0.7302,
+   "max_pair": [
+    "corpus:synthetic-education_assessment-0067-cf-noul-causal",
+    "corpus:synthetic-education_assessment-0146-cf-noul-comparison"
+   ],
+   "method": "independent exact token-5-gram Jaccard with global rare-prefix candidate filter",
+   "n_pairs_ge_0.8": 0
+  },
+  "option_overlap": {
+   "examples": [],
+   "non_role_n": 0
+  },
+  "r5_score_scale_floor_applies_to_this_scope": false,
+  "role_assignment": {
+   "group_role_verified": true,
+   "sha256": "9626db090142b627c8d56202fd518664b5095f4c2253862e175e981de0d194d0"
+  },
+  "score_exclusion": {
+   "calibration": {
+    "full_rows": 11434,
+    "full_score_records": 5995,
+    "nc_rows": 10235,
+    "retained_records_byte_identical": true,
+    "score_rows_excluded": 1199
+   },
+   "eval": {
+    "full_rows": 11229,
+    "full_score_records": 5845,
+    "nc_rows": 10060,
+    "retained_records_byte_identical": true,
+    "score_rows_excluded": 1169
+   },
+   "nc_plans_equal_full_plans_minus_score_lines": true,
+   "note": "NC plan bytes equal the full v3 plan bytes with score records removed; full plan hashes a6d82521.../25ea167c..."
+  },
+  "score_rows_present_in_nc_plans": false,
+  "structural": {
+   "cross_role_families": [
+    "education_assessment",
+    "game_strategy",
+    "multi_agent_coordination",
+    "navigation_planning"
+   ],
+   "cross_role_groups": 0,
+   "cross_role_ids": 0,
+   "cross_role_state_key": 0,
+   "cross_role_state_sha256": 0
+  },
+  "train_model_selection_manifests_byte_identical_to_old_pass_roles": true,
+  "train_model_selection_plans_byte_identical_to_old_pass_roles": true,
+  "verified": true
+ },
+ "manifests": {
+  "calibration": {
+   "file_sha256": "a21f555b010b2aadebeda362a4e5460de6bcdaf698c277d567872a94858d73bd",
+   "gate_status": "not_run",
+   "leakage_gate": "UNVERIFIED",
+   "plan_bytes": 59867146,
+   "plan_records": 17503,
+   "plan_rows": 10235,
+   "plan_sha256": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df"
+  },
+  "eval": {
+   "file_sha256": "13c66164c770c2387a1d0358d3b43651c90c275c88893ed14db8c5cdcbb76842",
+   "gate_status": "not_run",
+   "leakage_gate": "UNVERIFIED",
+   "plan_bytes": 59968272,
+   "plan_records": 17198,
+   "plan_rows": 10060,
+   "plan_sha256": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652"
+  },
+  "model_selection": {
+   "file_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+   "gate_status": "PASS",
+   "plan_bytes": 41505523,
+   "plan_records": 17904,
+   "plan_rows": 6985,
+   "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "preserved_old_role_status": "unchanged old verified role manifest; pre-existing PASS binding, not a new R5 v3 task-scoped gate status"
+  },
+  "train": {
+   "file_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+   "gate_status": "PASS",
+   "plan_bytes": 224459644,
+   "plan_records": 69495,
+   "plan_rows": 27896,
+   "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+   "preserved_old_role_status": "unchanged old verified role manifest; pre-existing PASS binding, not a new R5 v3 task-scoped gate status"
+  }
+ },
+ "plans": {
+  "calibration": {
+   "bytes": 59867146,
+   "content_sha256": "232e3d1307538b2fb871276091c6fe62121afadfc279bbefd77bf12d89cb9db6",
+   "groups": 400,
+   "q_type_rows": {
+    "choice": 2279,
+    "noul": 7956
+   },
+   "records": 17503,
+   "rows": 10235,
+   "sha256": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df",
+   "split_sha256": "f45088c53c458dd46cffb98088f66924a231d340883ca8858d3116f82c10586f"
+  },
+  "eval": {
+   "bytes": 59968272,
+   "content_sha256": "e10af6acf9964acba3a165e3faa7fce566919760bbe0ec8d14a94cb78776dc48",
+   "groups": 392,
+   "q_type_rows": {
+    "choice": 2232,
+    "noul": 7828
+   },
+   "records": 17198,
+   "rows": 10060,
+   "sha256": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652",
+   "split_sha256": "f579ebc245abd9467c9c7f41352b76cdaa944d2dfc180c694c08bc0fd18dfb0e"
+  },
+  "model_selection": {
+   "bytes": 41505523,
+   "content_sha256": "1206ed25ee8b55ba5f957b7ed7e5b7074c6efa334cc33b58f7c22058dbb1c3e5",
+   "preserved_old_role": true,
+   "records": 17904,
+   "rows": 6985,
+   "sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "split_sha256": "4b5e5c7f4796b0691798593cb1348335c19b144c15fb28c712f5a6694e72eed7"
+  },
+  "train": {
+   "bytes": 224459644,
+   "content_sha256": "b06c5c3ad2df121a05f763db52171124a2aaa6e6b848b1384322b99e070b007c",
+   "preserved_old_role": true,
+   "records": 69495,
+   "rows": 27896,
+   "sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+   "split_sha256": "19df1616294eeab5f5d4c8470681c10da735f0640bc9b052e31ab34db4a375b2"
+  }
+ },
+ "report_sha256": "9ead829e48cbf9e568cc5590ed790bb4e275dedbdd6b766ef03c74326be97b50",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and R5 owner)",
+ "schema": "krino.r5_noul_choice_task_scoped_independent_audit/1",
+ "scope": "Independent CPU-only read-only audit of the R5 Noul/Choice-only task-scoped plans/manifests. Verifies exact plan and manifest bytes, score exclusion, role/group assignment, source lineage, independent token5 and full-gate char5 fallback near-duplicate checks, option/id/state isolation, and task-scoped gate policy. This is task-scoped admission evidence only; it is not a full three-task contract PASS and not a calibration fit/apply result.",
+ "task_scoped_gate_verification": {
+  "byte_identical_to_committed_report": true,
+  "calibration": {
+   "content_sha256": "232e3d1307538b2fb871276091c6fe62121afadfc279bbefd77bf12d89cb9db6",
+   "duplicate_option_text_ids": [],
+   "manifest_leakage_gate": "UNVERIFIED",
+   "manifest_sha256": "1a3ce1ffa9ec51a7260aa362db2f6ad947f52d17e7c9886a1fbe092eb0293f80",
+   "masked_answerable_false": 0,
+   "n_eligible": 10235,
+   "n_items": 10235,
+   "per_task_counts": {
+    "choice": 2279,
+    "noul": 7956
+   },
+   "per_task_eligible": {
+    "choice": 2279,
+    "noul": 7956
+   },
+   "source_sha256": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df",
+   "split_sha256": "f45088c53c458dd46cffb98088f66924a231d340883ca8858d3116f82c10586f"
+  },
+  "code_sha256": "17eea9ff97dff9c7b2299aaab7ceedadc44cfbed69b68219f2a7b1b358a192dd",
+  "full_contract_required_tasks": [
+   "noul",
+   "choice",
+   "score"
+  ],
+  "full_gate_rejection": "assert_gate_passed and post-calibration fit/apply require full contract gate; task-scoped report is marked gate_scope=task_scoped and required_tasks=[noul,choice]",
+  "full_gate_rejects_task_scoped_report": true,
+  "independent_report_file_sha256": "9931efbd005f05dbd131d37f7d7429e1464935abee030ee32c915ad3dff014eb",
+  "independent_rerun": true,
+  "note": "Current candidate manifests are UNVERIFIED, so the task-scoped gate is REFUSED only for manifest status; every leakage/isolation check passes. Binding permits the owner to set the exact NC manifests PASS and rerun the task-scoped gate; this audit is not itself a PASS artifact.",
+  "passed": false,
+  "policy": {
+   "calibration_split_labels": [
+    "cal",
+    "calib",
+    "calibration"
+   ],
+   "duplicate_option_text_normalization": "lowercase + whitespace collapse (norm_text)",
+   "duplicate_option_texts": "normalised (lowercase + whitespace collapse), flagged, excluded from fit-eligible ids, listed",
+   "eval_forbidden_tasks_required": [
+    "noul",
+    "choice"
+   ],
+   "forbidden_cross_role_checks_required": true,
+   "full_contract_required_tasks": [
+    "noul",
+    "choice",
+    "score"
+   ],
+   "gate_scope": "task_scoped",
+   "manifest_requires_leakage_gate": "PASS",
+   "min_items_per_task": 1,
+   "min_items_per_task_policy": "pinned floor >= prereg minimum; callers may raise, never lower",
+   "min_items_per_task_required": 1,
+   "model_selection_declaration": "audited_role",
+   "model_selection_required_declaration": true,
+   "near_dup_threshold": 0.8,
+   "near_dup_threshold_bounds": [
+    0.8,
+    0.8
+   ],
+   "near_dup_threshold_effective": 0.8,
+   "near_dup_threshold_required": 0.8,
+   "quarantined_source_shas": [
+    "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+    "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7"
+   ],
+   "required_forbidden_roles": [
+    "train",
+    "eval|test"
+   ],
+   "required_tasks": [
+    "noul",
+    "choice"
+   ],
+   "role_option_texts_exempt_from_option_overlap_failure": [
+    "false",
+    "no",
+    "true",
+    "yes"
+   ],
+   "role_source_split_independent_content_digest": true,
+   "score_rubric_texts_exempt_from_option_overlap_failure": true,
+   "task_scope": [
+    "noul",
+    "choice"
+   ],
+   "task_scope_reason": "R5 Noul/Choice independent admission; Score excluded due R5 scale design"
+  },
+  "reasons": [
+   "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
+  ],
+  "report_file": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json",
+  "report_file_sha256": "9931efbd005f05dbd131d37f7d7429e1464935abee030ee32c915ad3dff014eb",
+  "report_sha256": "a522d434869629f99baf1508d2ed4df70c0dce3f880afa15d193c4a5b483c6ba",
+  "scope_reason": "R5 Noul/Choice independent admission; Score excluded due R5 scale design",
+  "scope_required_tasks": [
+   "noul",
+   "choice"
+  ],
+  "sole_reason_is_manifest_unverified": true,
+  "status": "REFUSED"
+ },
+ "verdict": {
+  "binding_instructions": "Owner may bind this audit file_sha256 and report_sha256 for the exact NC plan hashes, set the NC calibration/eval manifests to PASS bound to this audit, and rerun the task-scoped gate with the same --task-scope noul,choice --scope-reason. Re-run is required; do not substitute the full three-task gate or claim fit/apply.",
+  "formal_calibration_status": "\u963b\u585e (no fit/apply/operator key/calibrated metric)",
+  "full_r5_v3_gate": "Separate full three-task PASS remains at 32d6f00 (report fdee29d6...); this task-scoped audit does not alter it",
+  "full_three_task_contract": "NOT CLAIMED; Score excluded by design and the full gate still refuses NC-only required_tasks",
+  "independent_leakage_verification": "PASS for exact Noul/Choice-only plan/manifest hashes listed here; task-scoped admission only",
+  "manifest_leakage_gate_remaining": "UNVERIFIED in candidate manifests; reviewer did not modify them"
+ }
+}

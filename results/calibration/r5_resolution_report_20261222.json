@@ -1,5 +1,5 @@
 {
-  "bounded_work": "CPU-only materialization and full gate PASS after independent binding; Noul/Choice-only contract scope explicitly REFUSED (zero score coverage); failures preserved; no fake key; no GPU; no fit/apply/calibrated metric.",
+  "bounded_work": "CPU-only materialization and full gate PASS after independent binding; Noul/Choice task-scoped leakage/provenance independently audited PASS for binding only (owner manifest binding/rerun pending); full three-task contract not substituted; failures preserved; no fake key; no GPU; no fit/apply/calibrated metric.",
   "builder_sha256": "8e48b73fc335163e9c2d8abf8f120f08164edc886a4896b50d0707160de444f4",
   "clean_training_handoff": {
     "handoff_file": "results/calibration/v3_clean_training_handoff.json",
@@ -31,6 +31,33 @@
     "score_counts": "4 shared L5 rubrics each ~290-300 per role after v1 filtering; n>=200 satisfied at plan level",
     "v2_option_filter_note": "Independent review: filtering shared-option choice rows alone leaves 175 near-dup pairs (96 noul-noul, 20 noul-score, 16 score-noul, 3 score-score)"
   },
+  "independent_unverified_reconciliation": {
+    "explanation": "Independent audit verified the UNVERIFIED candidate manifests and their REFUSED gate report, then authorized binding. Owner changed manifests to PASS bound to the same audit hashes and reran the gate on the same plans. Final PASS is not a contradiction; the earlier REFUSED file is retained as evidence and not overwritten.",
+    "final_pass_binding": {
+      "calibration_manifest_file_sha256": "5c407647fb123871c80c0db3019f7f74044a951d43038a4433c80d107b06317d",
+      "eval_manifest_file_sha256": "18f7419c28c4810ae139e3be17f885234c68534223c1d0866758b826c2787dcb",
+      "gate_report": "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json",
+      "gate_report_file_sha256": "cd2a5b1ce7e7da44ebbff54caedf69af8d9c6a02c6f3623e9f40d751b2d57e72",
+      "gate_report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
+      "status": "PASS"
+    },
+    "independent_audit": {
+      "audited_gate_report": {
+        "file": "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_unverified_refused_report.json",
+        "file_sha256": "6297515c78a8f24fcd437b8c89b45df0eee9795349a1df28096964ca671b4685",
+        "report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
+        "status": "REFUSED (only manifest UNVERIFIED)"
+      },
+      "audited_manifests": {
+        "calibration": "9efbbbf7d92345c90be0cecc97ebb977d2ac5526470840fb6f9152d9fc343d69 (UNVERIFIED)",
+        "eval": "3a72638b25988c158e2c2430773279c55ce89fa30b72376b18a154d0d4cfec43 (UNVERIFIED)"
+      },
+      "file": "results/calibration/r5_shared_rubric_v3/reports/r5_v3_independent_leakage_audit.json",
+      "file_sha256": "409a60c3bf5f621244f54d8bb96652a27999bddfd10b98fcd495b11143472312",
+      "report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715"
+    },
+    "status": "RECONCILED_WITH_FINAL_PASS_BOUND_TO_NEW_MANIFESTS"
+  },
   "model_selection_isolation": {
     "check": "No family overlap per role_assignment; cross-role group/normalized_state overlaps remain 0 in prior verified gate; no near-dup option overlap with calibration/eval expected",
     "model_selection_manifest_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
@@ -39,12 +66,12 @@
   },
   "noul_choice_independent": {
     "calibration": {
-      "choice": 3891,
-      "noul": 7892
+      "choice": 2279,
+      "noul": 7956
     },
     "eval": {
-      "choice": 3908,
-      "noul": 7892
+      "choice": 2232,
+      "noul": 7828
     },
     "materialized": {
       "calibration_manifest_sha256": "a21f555b010b2aadebeda362a4e5460de6bcdaf698c277d567872a94858d73bd",
@@ -66,8 +93,30 @@
         "state_sha256_overlap": 0
       },
       "full_v3_gate_status": "PASS (noul/choice covered as required contract tasks in full plan)",
+      "independent_task_scoped_audit": {
+        "binding_instructions": "Owner may bind this audit for exact NC plan/manifest hashes, set NC manifests PASS, rerun task-scoped gate. Full three-task gate must not be substituted.",
+        "file": "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json",
+        "file_sha256": "cc67e8ff1109aeb78938092e1461c11f930e5c7b21f2b6160696c2a6703c474e",
+        "full_gate_char5_fallback": {
+          "max_jaccard": 0.7801,
+          "n_pairs_ge_0.8": 0
+        },
+        "independent_token5": {
+          "max_jaccard": 0.7302,
+          "n_pairs_ge_0.8": 0
+        },
+        "report_sha256": "9ead829e48cbf9e568cc5590ed790bb4e275dedbdd6b766ef03c74326be97b50",
+        "task_scoped_gate_rerun": {
+          "byte_identical": true,
+          "file_sha256": "9931efbd005f05dbd131d37f7d7429e1464935abee030ee32c915ad3dff014eb",
+          "report_sha256": "a522d434869629f99baf1508d2ed4df70c0dce3f880afa15d193c4a5b483c6ba",
+          "sole_reason": "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'",
+          "status": "REFUSED"
+        },
+        "verdict": "PASS for exact NC plan/manifest hashes; task-scoped admission only"
+      },
       "note": "Noul/Choice plans materialized with Score rows excluded. Standalone gate probe refuses for contract-level reasons (required_tasks must include all 3; zero score coverage) and any remaining leakage if present; noul/choice row counts and forbidden/cross-role checks are recorded explicitly, not reported as a contract PASS.",
-      "noul_choice_admission": "LEAKAGE_CLEAN; contract-scope standalone REFUSED; covered by full v3 gate PASS",
+      "noul_choice_admission": "TASK_SCOPED_LEAKAGE_CLEAN_BINDING_READY; manifest PASS/rerun pending; full contract separate",
       "plans": {
         "calibration": {
           "bytes": 59867146,
@@ -101,8 +150,9 @@
       "probe_updated_after_final_component_fix": true,
       "status": "PLAN_LEVEL_CHECKS_CLEAN_ADMISSION_BLOCKED_BY_CONTRACT"
     },
-    "note": "Noul 7892/7892 and Choice 3891/3908 per role; Score requires separate gate due to n>=200 per scale",
-    "status": "READY_AT_PLAN_LEVEL_SEPARATE_ADMISSION_POSSIBLE"
+    "note": "Noul/Choice-only plans are independently audited for exact plan/manifest hashes: score records excluded, role/group/option/token5/full-gate fallback checks pass. Task-scoped gate is REFUSED only because the candidate manifests remain UNVERIFIED. Full three-task contract is not claimed and cannot be substituted by the task-scoped report.",
+    "row_count_note": "NC-only plan rows (Score excluded), not the pre-filter source-pool Noul/Choice counts; see materialized.plans and the independent audit.",
+    "status": "TASK_SCOPED_INDEPENDENT_AUDIT_PASS_FOR_BINDING_ONLY"
   },
   "operator_key": {
     "note": "No KRINO_CALIBRATION_PROVENANCE_KEY in env; no fake key used; real calibrated metric not claimed",
@@ -120,6 +170,31 @@
     "next_step": "If authorized, generate model predictions on cal/eval and run fit/apply with operator-held key; no fake key used.",
     "reason": "Independent audit bound, manifests set PASS, gate rerun PASS. R5 score scales all >=200 (cal 300/300/299/300; eval 294/300/281/294). Fit/apply not started; no calibrated metric claimed.",
     "status": "GATE_PASS_FIT_APPLY_NOT_STARTED"
+  },
+  "task_scoped_gate": {
+    "api": "audit_task_scoped_split / assert_task_scoped_gate_passed in model/scripts/rq2_calibration_gate.py",
+    "cli": "--task-scope noul,choice --scope-reason \"...\"",
+    "independent_nc_audit": {
+      "file": "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json",
+      "file_sha256": "cc67e8ff1109aeb78938092e1461c11f930e5c7b21f2b6160696c2a6703c474e",
+      "note": "Exact NC plan/manifest hashes independently verified; task-scoped gate rerun byte-identical, REFUSED only for manifest UNVERIFIED; full contract gate and fit/apply reject task-scoped reports",
+      "report_sha256": "9ead829e48cbf9e568cc5590ed790bb4e275dedbdd6b766ef03c74326be97b50"
+    },
+    "noul_choice_probe_report": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json (created on CPU host; copy into repo after completion)",
+    "rules": [
+      "task-scoped report marked gate_scope=task_scoped and carries scope_reason",
+      "requires manifest leakage_gate PASS bound to plan hash",
+      "requires model-selection declaration",
+      "keeps near-dup/option/family leakage checks",
+      "requires only scoped task coverage",
+      "assert_gate_passed and post-calibration reject task-scoped reports; full contract gate unchanged"
+    ],
+    "status": "IMPLEMENTED_AND_TESTED_CPU_ONLY; INDEPENDENT_NC_AUDIT_PASS_FOR_BINDING_ONLY",
+    "tests": [
+      "tests/test_rq2_calibration_gate.py::test_task_scoped_noul_choice_gate_is_real_and_not_full_contract",
+      "tests/test_r5_noul_choice_task_scoped_independent_audit.py",
+      "tests/test_rq2_post_calibration_isolation.py::test_task_scoped_gate_report_cannot_reach_fit_apply"
+    ]
   },
   "v1_real_status": {
     "gate": "FAIL",
