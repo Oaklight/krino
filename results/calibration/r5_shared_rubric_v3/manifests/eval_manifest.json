@@ -1,8 +1,14 @@
 {
-  "gate_status": "not_run",
-  "independent_leakage_report": null,
-  "leakage_gate": "UNVERIFIED",
-  "note": "R5 v3 candidate with near-dup co-location and non-role option filtering; independent audit required before PASS",
+  "gate_status": "PASS",
+  "independent_leakage_report": {
+    "audit_commit": "901454d56b17bfd02ba89f948def4c35e0d89fef",
+    "audit_file": "experiments/r5_v3_independent_leakage_audit_2026-12-22.json",
+    "file_sha256": "409a60c3bf5f621244f54d8bb96652a27999bddfd10b98fcd495b11143472312",
+    "report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715",
+    "verdict": "PASS for exact v3 plan/manifest hashes listed in this audit (independent source-byte, group/option/token5 checks and full-gate char5 fallback)"
+  },
+  "leakage_gate": "PASS",
+  "note": "R5 v3 independent leakage/provenance audit PASS bound to exact plan hashes; contract gate run against this manifest (result in results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json); no calibration fit/apply/operator key used.",
   "plan_bytes": 80121500,
   "plan_file": "v3_eval_plan.jsonl",
   "plan_records": 23043,
