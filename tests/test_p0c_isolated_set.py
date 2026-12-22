@@ -1,6 +1,8 @@
 """P0-C unit tests: equivariance, masks, padding, variable K/length, fp32/bf16 ties."""
 import math, random
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
 from model.src.set_head import SetHead
 from model.src.isolated_scalar_head import ScalarHead
 from model.evaluation.position_bias import attention_spec

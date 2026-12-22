@@ -19,7 +19,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: pip install --no-deps -e . && pip install pytest pytest-asyncio
+        run: pip install --no-deps -e . && pip install numpy pytest pytest-asyncio
 
       # A syntax error is invisible to the tests below when the file is only
       # imported behind pytest.importorskip("torch"): the skip happens before
