@@ -37,20 +37,16 @@ def repair(src: Path, gate_report: Path, out: Path) -> dict:
     if not clusters:
         raise SystemExit("no eval-side near-duplicate rows found; nothing to repair")
     moved = []
-    for sp in ("train", "dev"):
-        keep = []
-        for r in rows[sp]:
-            if r["cluster_id"] in clusters:
-                r["split"] = "train"
-                moved.append({"id": r["id"], "from": sp, "cluster_id": r["cluster_id"]})
-                keep.append(r)
-            else:
-                keep.append(r)
-        rows[sp] = keep
+    for r in rows["dev"]:
+        if r["cluster_id"] in clusters:
+            r["split"] = "train"
+            moved.append({"id": r["id"], "from": "dev", "cluster_id": r["cluster_id"]})
+    all_rows = rows["train"] + rows["dev"]
     out.mkdir(parents=True, exist_ok=True)
-    train = [r for r in rows["train"]]
-    dev = [r for r in rows["dev"] if r["cluster_id"] not in clusters]
-    # the train list already includes moved eval rows; make sure cluster disjointness holds
+    train = [r for r in all_rows if r["split"] == "train"]
+    dev = [r for r in all_rows if r["split"] == "eval"]
+    # moved eval rows are now in train, so the split is cluster-disjoint and total rows are preserved
+    assert len(train) + len(dev) == len(all_rows)
     assert all(r["split"] == "train" for r in train)
     assert all(r["split"] == "eval" for r in dev)
     assert not ({r["cluster_id"] for r in train} & {r["cluster_id"] for r in dev})
