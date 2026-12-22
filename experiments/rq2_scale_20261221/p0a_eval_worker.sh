@@ -3,7 +3,7 @@
 GPU=$1; ARM=$2; COND=$3; WAIT_FILE=$4
 CODE=$HOME/scratch/rq2_scale_20261221/code
 PY=/home/pding/miniforge3/envs/jev-ladder/bin/python
-BASE=$HOME/scratch/rq2_scale_20261221/p0a_curriculum
+BASE=$(dirname "$(dirname "$WAIT_FILE")")
 while [ ! -f "$WAIT_FILE" ]; do sleep 15; done
 for SPEC in "val random" "test random" "test hard"; do
   set -- $SPEC; SPLIT=$1; MODE=$2

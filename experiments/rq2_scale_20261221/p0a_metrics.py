@@ -24,6 +24,10 @@ CONDS = {
     "panel2_natural4_s42": ("panel2", "natural4"),
     "marker_natural4_long_s42": ("marker_causal", "natural4_long"),
     "panel2_natural4_long_s42": ("panel2", "natural4_long"),
+    "marker_causal_varK_s43": ("marker_causal", "varK_8_256"),
+    "marker_causal_natural4_long_s43": ("marker_causal", "natural4_long"),
+    "panel2_varK_s43": ("panel2", "varK_8_256"),
+    "panel2_natural4_long_s43": ("panel2", "natural4_long"),
 }
 
 
@@ -194,7 +198,8 @@ def main():
         "exploratory": True,
         "reason": "V3-generator manifest UNVERIFIED; --smoke; held-apart val/test rows; train-only distractor pool",
         "n_cells": len(cells), "n_paired": len(pairs),
-        "expected_cells": 8 * 3 * 2,
+        "n_conditions": len({c["condition"] for c in cells}),
+        "expected_cells": 6 * len({c["condition"] for c in cells}),
         "source": "full per-item logs host-only; sha256 in cells.json; derived per-item metrics committed",
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")

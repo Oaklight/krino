@@ -27,6 +27,10 @@ CONDS = {
     "panel2_natural4_s42": ("panel2", (), True),
     "marker_natural4_long_s42": ("marker_causal", (), True, 948),
     "panel2_natural4_long_s42": ("panel2", (), True, 483),
+    "marker_causal_varK_s43": ("marker_causal", (8, 16, 32, 64, 128, 256), False, 200, 43),
+    "marker_causal_natural4_long_s43": ("marker_causal", (), True, 974, 43),
+    "panel2_varK_s43": ("panel2", (8, 16, 32, 64, 128, 256), False, 200, 43),
+    "panel2_natural4_long_s43": ("panel2", (), True, 495, 43),
 }
 
 
@@ -56,14 +60,15 @@ def main():
     for cond, spec in CONDS.items():
         arm, ks, natural_k = spec[:3]
         steps = spec[3] if len(spec) > 3 else args.steps
-        plan = tr.make_plan(parts["train"], steps, args.accum, ks, args.seed, natural_k=natural_k)
+        seed = spec[4] if len(spec) > 4 else args.seed
+        plan = tr.make_plan(parts["train"], steps, args.accum, ks, seed, natural_k=natural_k)
         digest = tr.plan_digest(plan)
         result_path = Path(args.root) / cond / "result.json"
         result = json.loads(result_path.read_text()) if result_path.exists() else None
         # Reconstruct hard/random choices (same RNG prefix as make_plan).
         modes = []
         for i in range(steps * args.accum):
-            rng = random.Random(f"plan:{args.seed}:{i}")
+            rng = random.Random(f"plan:{seed}:{i}")
             row = parts["train"][rng.randrange(len(parts["train"]))]
             rng.random()
             modes.append("hard" if rng.random() < 0.5 else "random")
