@@ -5,7 +5,7 @@ K=256 length comparisons are `已完成` (20/20 rc=0; 64 `status=ok` cells, all
 gate FAIL). Round-3 K=304 matched probes are `已完成` (16/16 rc=0: 8 lf1
 `status=ok`, 2,400 item rows each, actual K=304, all gate FAIL; 8 lf4 refused
 `pool_exhausted` with 0 item rows). Round-4 matched K=304 order-seed-1 probes
-and Panel-2 code-shuffle mitigation are `进行中` on GPUs 0-3 (12 jobs).
+and Panel-2 code-shuffle mitigation are `已完成` (12/12 rc=0, all gate FAIL; 8 K304 order-seed-1 ok, 4 panel2_codeshuf ok).
 Panel-2 K=512 is a verified capacity refusal (304 single-token codes), not a
 measurement. No calibration gate was required; no leakage gate was waived.
 V2 remains `FAIL`.
@@ -500,3 +500,13 @@ verified active worker PIDs at launch/06:05 UTC:
   ledger and START/END rows into the central ledger. Both contain the actual
   PIDs/commands; round-4 rows will be merged into the sanitized `runs.tsv`
   after completion. GPUs 4-7 (RQ3) were not touched.
+
+## 14. Round-4 completion: K304 order-seed-1 and Panel-2 code-shuffle (2026-12-22 06:45 UTC)
+
+Runner PID 3026899 finished `ALL DONE n=12 failures=0`; both ledgers show `rc=0` for all 12 END rows (06:45:34/54 last). GPUs 0/1 now idle (nvidia-smi 0% / 4 MiB). No rerun of completed cells. New verified cells (host):
+
+- **K304 order battery seed 1 (8/8 `status=ok`, gate FAIL)**: every row 2,401 lines, actual `k=item_k=scores=304`. Acc/flip: s44 panel2 0.080/0.973, marker 0.259/0.621, chain 0.208/0.799, tree 0.227/0.265; s45 panel2 0.084/0.974, marker 0.254/0.589, chain 0.201/0.799, tree 0.198/0.166. All fail G1; order-seed-1 effect is indistinguishable from seed 0 (paired deltas within bootstrap CI, consistent with round-2 order result).
+- **Panel-2 code-shuffle (`panel2_codeshuf`, 4/4 `status=ok`, gate FAIL)**: K304 acc 0.031/0.032 flip 0.992/0.992, wall 752/761 s; K256 acc 0.035/0.036 flip 0.988/0.987, wall 751/760 s (per-item 2,401 lines, actual K 304/256). Compared to aligned Panel-2 (s44 0.080/0.973, s45 0.084/0.974 at K304; 0.088/0.965 at K256), code-shuffle worsens accuracy by 0.05 and increases flip, not a mitigation. Per-item files are host-only; sha256 recorded in `cells.json`.
+- Collect now 94 cells (80 ok, 12 refused/pool_exhausted, 2 budget), 8,163 compact rows; `paired_battery.json` 126 pairs recomputed. Ledger fix: round-4 wrote central-format rows into `ledger.tsv` and START/END rows into `gpu_ledger_rbh101.tsv`; merged into sanitized `runs.tsv` (106 rows, 0 running, ledger PIDs preserved).
+
+GPUs 2/3 are now released for the isolated-set prototype; P0-A curriculum pilot starts on GPU0/1 only.

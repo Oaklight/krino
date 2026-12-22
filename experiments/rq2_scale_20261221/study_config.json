@@ -23,6 +23,7 @@
   }
  },
  "completed_cells": {
+  "codeshuf_panel2_ok": 4,
   "highk_budget_partial": 2,
   "highk_ok": 4,
   "highk_refused": 2,
@@ -30,6 +31,7 @@
   "length_k304_lf4_pool_exhausted": 8,
   "length_k64_lf4_ok": 8,
   "order_k256_ok": 8,
+  "order_k304_ok": 8,
   "order_k512_ok": 4,
   "repeat_k128_ok": 8,
   "repeat_k256_ok": 8,
@@ -106,7 +108,7 @@
   "repeat seeds evaluated at K=128 (all arms) and K=512 (marker/chain/panel2 only); baseline seeds42/43 supply K=8..256",
   "matched rows manifest leakage_gate UNVERIFIED; no PASS manifest found on host; non-smoke refused",
   "legacy 321/322 choice cells also have exploratory=false despite UNVERIFIED manifest; treat as exploratory",
-  "round-4 launch swapped the two ledger arguments; both host ledgers retain actual PIDs/commands and will be merged into runs.tsv after completion"
+  "round-4 ledger args swapped; merged into runs.tsv, both host ledgers retained"
  ],
  "model": {
   "id": "Qwen/Qwen3-Reranker-0.6B",
@@ -131,7 +133,7 @@
   "battery_orders": 24,
   "budget_min": 60,
   "distractors": "random",
-  "gpu_assignment": "RQ2 used GPUs 0-3; peer RQ3 used GPUs 4-7 concurrently",
+  "gpu_assignment": "RQ2 finished round4 on GPUs 0-3; GPU0-1 retained for P0-A, GPU2-3 released",
   "ks_highk": [
    512
   ],
@@ -221,6 +223,49 @@
   "orders": 24,
   "per_item_rows_per_cell": 2400
  },
+ "round4_results": {
+  "active_at_launch": {
+   "gpu0": {
+    "name": "order_s1_k304_s44_list_score_cand_tree",
+    "pid": 3026904
+   },
+   "gpu1": {
+    "name": "order_s1_k304_s45_list_score_cand_tree",
+    "pid": 3026905
+   },
+   "gpu2": {
+    "name": "order_s1_k304_s44_list_score_chain",
+    "pid": 3026906
+   },
+   "gpu3": {
+    "name": "order_s1_k304_s44_panel2",
+    "pid": 3026907
+   }
+  },
+  "all_rc0": true,
+  "codeshuf_arms": [
+   "panel2_codeshuf"
+  ],
+  "codeshuf_jobs": 4,
+  "codeshuf_ks": [
+   256,
+   304
+  ],
+  "finished_utc": "2026-12-22T06:45:54Z",
+  "gate_fail": 12,
+  "gpus": "0-3",
+  "k": [
+   256,
+   304
+  ],
+  "ledger_note": "launch wrote central-format rows to study ledger and START/END rows to central ledger; merge after completion",
+  "n_jobs": 12,
+  "order_seed1_k304_jobs": 8,
+  "panel2_codeshuf_result": "no mitigation: acc .031/.032 flip .992/.992 vs panel2 .080/.084 flip .973/.974 at K304",
+  "runner_pid": 3026899,
+  "started_utc": "2026-12-22T06:00:20Z",
+  "status": "completed"
+ },
  "running_round2": {
   "active": [
    {
@@ -287,44 +332,6 @@
   "runner_pid": 2814702,
   "started_utc": "2026-12-22T04:06:51Z",
   "status": "RUNNING"
- },
- "running_round4": {
-  "active_at_launch": {
-   "gpu0": {
-    "name": "order_s1_k304_s44_list_score_cand_tree",
-    "pid": 3026904
-   },
-   "gpu1": {
-    "name": "order_s1_k304_s45_list_score_cand_tree",
-    "pid": 3026905
-   },
-   "gpu2": {
-    "name": "order_s1_k304_s44_list_score_chain",
-    "pid": 3026906
-   },
-   "gpu3": {
-    "name": "order_s1_k304_s44_panel2",
-    "pid": 3026907
-   }
-  },
-  "codeshuf_arms": [
-   "panel2_codeshuf"
-  ],
-  "codeshuf_jobs": 4,
-  "codeshuf_ks": [
-   256,
-   304
-  ],
-  "gpus": "0-3",
-  "k": [
-   256,
-   304
-  ],
-  "ledger_note": "launch wrote central-format rows to study ledger and START/END rows to central ledger; merge after completion",
-  "n_jobs": 12,
-  "order_seed1_k304_jobs": 8,
-  "runner_pid": 3026899,
-  "started_utc": "2026-12-22T06:00:20Z"
  },
  "schema": "krino.rq2.study_config/1",
  "study_id": "rq2_highk_repeat_2026-12-21",
