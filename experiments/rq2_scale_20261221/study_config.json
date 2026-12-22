@@ -1,0 +1,189 @@
+{
+ "arms": [
+  "panel2",
+  "marker_causal",
+  "list_score_chain",
+  "list_score_cand_tree"
+ ],
+ "artifacts": {
+  "cells": "results/rq2_highk_20261221/cells.json",
+  "manifest": "results/rq2_highk_20261221/manifest.json",
+  "paired_battery": "results/rq2_highk_20261221/paired_battery.json",
+  "paired_canonical": "results/rq2_highk_20261221/paired_canonical.json",
+  "per_item_canonical": "results/rq2_highk_20261221/per_item_canonical.jsonl",
+  "runs_ledger": "results/rq2_highk_20261221/runs.tsv",
+  "trains": "results/rq2_highk_20261221/trains.json"
+ },
+ "code": {
+  "commit": "cb2267a",
+  "sha256": {
+   "model/evaluation/lmhead_readout.py": "a473a6cdc1e757d3043c6c4e25ffd78e224655532496c0121f18529a0b92e6be",
+   "model/evaluation/position_bias.py": "655f75df224e2b12f940f298d1d8eaf3853408cbaf6810faa4a483dbe89bd235",
+   "model/scripts/position_bias_probe.py": "2affede9506b02f6d8f586b011562c1f8203a9526097f767bb392594201e1ee9"
+  }
+ },
+ "completed_cells": {
+  "highk_budget_partial": 2,
+  "highk_ok": 4,
+  "highk_refused": 2,
+  "length_k64_lf4_ok": 8,
+  "repeat_k128_ok": 8,
+  "repeat_k256_ok": 8,
+  "repeat_k512_ok": 4,
+  "repeat_k512_refused": 2,
+  "repeat_k64_ok": 8,
+  "tree_full_k512_ok": 4
+ },
+ "continuing_runs": {
+  "all_rc0": true,
+  "arms": [
+   "panel2",
+   "marker_causal",
+   "list_score_chain",
+   "list_score_cand_tree"
+  ],
+  "completed": 8,
+  "finished_utc": "2026-12-22T01:47:50Z",
+  "k": 256,
+  "phase": "repeat_k256",
+  "seeds": [
+   44,
+   45
+  ],
+  "started_utc": "2026-12-22T01:22:37Z",
+  "status": "completed"
+ },
+ "data": {
+  "manifest_leakage_gate": "UNVERIFIED",
+  "manifest_rel": "ig/manifest.json",
+  "manifest_sha256": "64f7815c95c753b681694ab7cf149c39e34912f75b14e9da80cb4ba6f2770070",
+  "n_pool": 1014,
+  "n_rows": 448,
+  "n_test_protected": 139,
+  "probe_n_items": 100,
+  "producer_gate": "passed (producer-side implementation, not independent)",
+  "reported_gate_result": "PASS",
+  "rows_rel": "ig/rows.jsonl",
+  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+  "smoke": true
+ },
+ "exploratory_reason": "Matched rows manifest has leakage_gate=UNVERIFIED; all probe and training runs used --smoke; no PASS leakage_report exists; not held-out/formal evidence.",
+ "length_intervention": {
+  "all_rc0": true,
+  "arms": [
+   "panel2",
+   "marker_causal",
+   "list_score_chain",
+   "list_score_cand_tree"
+  ],
+  "baseline_long_factor": 1,
+  "cells_expected": 16,
+  "cells_ok": 16,
+  "distractors": "random",
+  "finished_utc": "2026-12-22T02:18:55Z",
+  "gate_status": "all FAIL",
+  "k": 64,
+  "long_factor_lf4": 4,
+  "n_items": 100,
+  "orders": 24,
+  "result": "lf4 does not repair failed gates; tree flip unchanged, marker flip worse by +0.050/+0.058",
+  "seeds": [
+   44,
+   45
+  ],
+  "started_utc": "2026-12-22T02:05:15Z"
+ },
+ "limits": [
+  "all EXPLORATORY; not formal evidence",
+  "panel2 K512 refused by 304 single-token code capacity",
+  "tree K512 s42 hit 60-min budget for 100 items; status budget n_items=81, not gated",
+  "tree K512 seeds 42/43 budget-partial (81/82 items); aligned full-100 reruns launched 00:05:51 UTC and running",
+  "repeat seeds evaluated at K=128 (all arms) and K=512 (marker/chain/panel2 only); baseline seeds42/43 supply K=8..256",
+  "matched rows manifest leakage_gate UNVERIFIED; no PASS manifest found on host; non-smoke refused",
+  "legacy 321/322 choice cells also have exploratory=false despite UNVERIFIED manifest; treat as exploratory"
+ ],
+ "model": {
+  "id": "Qwen/Qwen3-Reranker-0.6B",
+  "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+ },
+ "panel2_k512_capacity": {
+  "cells": 4,
+  "item_rows": 0,
+  "max_single_token_codes_space": 304,
+  "note": "capacity refusal; no matched Panel-2 K=512 measurement; K=256 repeat probes include Panel-2 at feasible K",
+  "per_item_bytes": 1103,
+  "requested_k": 512,
+  "status": "refused"
+ },
+ "probe": {
+  "battery_meta": {
+   "n_balanced": 8,
+   "n_random": 10,
+   "n_rotations": 4,
+   "plus": "canonical and reverse"
+  },
+  "battery_orders": 24,
+  "budget_min": 60,
+  "distractors": "random",
+  "gpu_assignment": "RQ2 used GPUs 0-3; peer RQ3 used GPUs 4-7 concurrently",
+  "ks_highk": [
+   512
+  ],
+  "ks_repeat": [
+   128,
+   512
+  ],
+  "long_factor": 1,
+  "n_boot": 200,
+  "n_items": 100,
+  "n_random": 10,
+  "per_item_output": true,
+  "per_item_schema": "krino.position_bias.per_item/1"
+ },
+ "schema": "krino.rq2.study_config/1",
+ "study_id": "rq2_highk_repeat_2026-12-21",
+ "study_status": "EXPLORATORY",
+ "training": {
+  "baseline_adapters": {
+   "note": "existing adapters from earlier training, reused only for new probes",
+   "seeds": [
+    42,
+    43
+   ]
+  },
+  "new_training": {
+   "arms": [
+    "panel2",
+    "marker_causal",
+    "list_score_chain",
+    "list_score_cand_tree"
+   ],
+   "n": 8,
+   "seeds": [
+    44,
+    45
+   ],
+   "status": "completed; see trains.json"
+  },
+  "recipe": {
+   "accum": 4,
+   "alpha": 32,
+   "dtype": "bfloat16",
+   "ks": [
+    8,
+    16,
+    32,
+    64
+   ],
+   "lam": 0.5,
+   "lora_blocks": 8,
+   "lr": 0.0001,
+   "n_test_protected": 139,
+   "n_train": 263,
+   "n_val": 46,
+   "rank": 16,
+   "smoke": true,
+   "steps": 200
+  }
+ }
+}
