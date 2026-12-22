@@ -90,5 +90,5 @@ arms, alt 24/36 ckpt):
   → `all_verified: true`, exit 0.
 - `ruff check scripts/recompute_rq2_rq3_evidence.py tests/test_rq2_rq3_raw_recompute.py tests/test_v3_four_role_independent_audit.py` → exit 0.
 - `python3 -m pytest tests/test_rq2_rq3_raw_recompute.py tests/test_v3_four_role_independent_audit.py -q -rx` → 4 passed, exit 0.
-- Combined evidence/matrix audit tests → 22 passed, exit 0.
-- `python3 -m pytest tests/ -q -rx` → 2745 passed, 65 skipped, exit 0.
+- Combined evidence/matrix audit tests → 26 passed, exit 0.
+- `python3 -m pytest tests/ -q -rx` → 2754 passed, 66 skipped, exit 0.

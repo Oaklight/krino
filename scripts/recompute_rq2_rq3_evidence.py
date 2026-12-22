@@ -762,9 +762,111 @@ def recompute_rq3_learning(root: Path) -> dict:
         ):
             mismatches.append(f"alt index linkage {name}")
 
+    # New independent paired-effects JSON (derived from host-only per-item predictions):
+    # verify all internal aggregate identities and cross-check arm accuracies.
+    effects_info = {}
+    effects_path = root / "results/rq3_independent_paired_effects.json"
+    if effects_path.exists():
+        eff = json.loads(effects_path.read_text())
+        groups = defaultdict(list)
+        for c in eff["contrasts"]:
+            key = (
+                c["kind"],
+                c["dataset"],
+                c.get("budget"),
+                c["readout"],
+                c.get("strategy"),
+                str(c["a"]),
+                str(c["b"]),
+                c["task"],
+            )
+            groups[key].append(c)
+        across_map = {
+            (
+                r["kind"],
+                r["dataset"],
+                r["budget"],
+                r["readout"],
+                r["strategy"],
+                r["a"],
+                r["b"],
+                r["task"],
+            ): r
+            for r in eff["across_seeds"]
+        }
+        if len(across_map) != len(eff["across_seeds"]) or set(across_map) != set(
+            groups
+        ):
+            mismatches.append("rq3 paired effects across_seeds key coverage")
+        for key, cs in groups.items():
+            r = across_map.get(key)
+            if r is None:
+                mismatches.append(f"rq3 paired effects missing across {key}")
+                continue
+            vals = [c["delta_acc_pp"] for c in cs]
+            mean = sum(vals) / len(vals)
+            sd = (
+                (sum((x - mean) ** 2 for x in vals) / (len(vals) - 1)) ** 0.5
+                if len(vals) > 1
+                else 0.0
+            )
+            checks = (
+                (r["n_seeds"], len(cs)),
+                (r["n_seeds_positive"], sum(x > 0 for x in vals)),
+                (round(r["mean_delta_acc_pp"], 9), round(mean, 9)),
+                (round(r["min_delta_acc_pp"], 9), round(min(vals), 9)),
+                (round(r["max_delta_acc_pp"], 9), round(max(vals), 9)),
+                (round(r["sd_delta_acc_pp"], 9), round(sd, 9)),
+            )
+            if any(a != b for a, b in checks):
+                mismatches.append(f"rq3 paired effects across mismatch {key}")
+            for seed, ps in r["per_seed"].items():
+                cs_seed = [c for c in cs if str(c["seed"]) == seed]
+                if len(cs_seed) != 1 or not _approx(
+                    ps["delta_acc_pp"], cs_seed[0]["delta_acc_pp"]
+                ):
+                    mismatches.append(
+                        f"rq3 paired effects per_seed mismatch {key}/{seed}"
+                    )
+        full_data = json.loads(
+            (root / "results/rq3_learning_full_s42_s43_s44.json").read_text()
+        )
+        ext_data = json.loads(
+            (root / "results/rq3_learning_ext1800_s42_s43_s44_summary.json").read_text()
+        )
+        alt_data = json.loads(
+            (root / "results/rq3_alt_heldout_summary_36ckpt.json").read_text()
+        )
+        max_plan_diff = 0.0
+        for key, arm in eff["arms"].items():
+            if arm["dataset"] == "plan_indep":
+                src = full_data if arm["budget"] == 900 else ext_data
+                sname = f"{arm['readout']}_{arm['strategy']}_s{arm['seed']}"
+                ref = src["seeds"][str(arm["seed"])]["arms"].get(sname)
+                if ref is None:
+                    mismatches.append(f"rq3 paired effects arm missing {key}")
+                else:
+                    max_plan_diff = max(max_plan_diff, abs(arm["acc"] - ref["acc"]))
+            elif arm["dataset"] == "alt_val":
+                prefix = "ext1800_" if arm["budget"] == 1800 else ""
+                tag = f"{prefix}{arm['readout']}_{arm['strategy']}_s{arm['seed']}"
+                ref = alt_data["arms"].get(tag)
+                if ref is None or not _approx(arm["acc"], ref["acc"], 1e-12):
+                    mismatches.append(f"rq3 paired effects alt arm mismatch {key}")
+        if max_plan_diff > 1e-3:
+            mismatches.append("rq3 paired effects plan_indep arm accuracy drift")
+        effects_info = {
+            "arms": len(eff["arms"]),
+            "contrasts": len(eff["contrasts"]),
+            "across_seeds": len(eff["across_seeds"]),
+            "plan_indep_arm_acc_max_diff_vs_summary": max_plan_diff,
+            "sha256": sha256_file(effects_path),
+        }
+
     return {
         "learning_summaries": files,
         "alternate_heldout": alt_info,
+        "independent_paired_effects": effects_info,
         "evidence_index": {
             "full_arms": len(full_idx),
             "ext_arms": len(ext_idx),
@@ -772,7 +874,7 @@ def recompute_rq3_learning(root: Path) -> dict:
             "alt24_arms": len(alt_idx24),
         },
         "raw_item_predictions_committed": False,
-        "note": "RQ3 learning per-item predictions are host-only; summary arithmetic, paired count/mcnemar identities, gate/hypothesis fields, and evidence-index/checkpoint linkages are recomputed; bootstrap CIs for alt heldout and raw prediction hashes cannot be independently recomputed from committed bytes.",
+        "note": "RQ3 learning per-item predictions are host-only; summary arithmetic, paired count/mcnemar identities, gate/hypothesis fields, evidence-index/checkpoint linkages, and independent paired-effects internal aggregates are recomputed; bootstrap CIs for alt heldout and raw prediction hashes cannot be independently recomputed from committed bytes.",
         "mismatches": mismatches,
         "verified": not mismatches,
     }

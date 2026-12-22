@@ -85,6 +85,13 @@
    "ext_arms": 18,
    "full_arms": 18
   },
+  "independent_paired_effects": {
+   "across_seeds": 144,
+   "arms": 72,
+   "contrasts": 432,
+   "plan_indep_arm_acc_max_diff_vs_summary": 0.00021551628320554128,
+   "sha256": "64faf03503b5337a903308772ff61ae74a79383070cd10e3753f8a21ff212ece"
+  },
   "learning_summaries": {
    "results/rq3_learning_ext1800_s42_s43_s44_summary.json": {
     "arms_checked": 18,
@@ -103,7 +110,7 @@
    }
   },
   "mismatches": [],
-  "note": "RQ3 learning per-item predictions are host-only; summary arithmetic, paired count/mcnemar identities, gate/hypothesis fields, and evidence-index/checkpoint linkages are recomputed; bootstrap CIs for alt heldout and raw prediction hashes cannot be independently recomputed from committed bytes.",
+  "note": "RQ3 learning per-item predictions are host-only; summary arithmetic, paired count/mcnemar identities, gate/hypothesis fields, evidence-index/checkpoint linkages, and independent paired-effects internal aggregates are recomputed; bootstrap CIs for alt heldout and raw prediction hashes cannot be independently recomputed from committed bytes.",
   "raw_item_predictions_committed": false,
   "verified": true
  },
