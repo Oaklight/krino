@@ -168,3 +168,14 @@ Panel-2 `frozen_head` is the most order-fragile arm (order TV 0.36–0.44, agree
 **Targeted-learning decision**: no further training was launched. The evidence does not justify it under matched conditions: the best arm (Panel-2 lora) gains <1 pp order-averaged accuracy and no cross-K TV improvement from the second 900 steps, Marker joint/lora lose calibration and order/K robustness with budget, and the only arm showing consistent gain (Panel-2 joint, still behind Panel-2 lora) would need a matched multi-seed test rather than a confident extension. The learning curves explain this: joint/LoRA train loss keeps falling to step 1,800 while held-out gains are ≤3 pp (overfit gap).
 
 Exploratory and uncalibrated; no issue triage.
+
+## Targeted exploration: permutation augmentation vs unchanged control (seed 45, 2026-12-22, provisional/exploratory)
+
+The 36-checkpoint order/cross-K evaluation showed order fragility in Panel-2 (and, less, Marker) and residual cross-K TV in the best arms. The targeted learning intervention tested is **permutation augmentation at training time**: the unchanged control keeps the pre-registered `n_perm=2` display orders per item per step (one gold-slot order plus one random order); the augmented arm uses `n_perm=6` (one gold-slot order plus five distinct seeded random orders). Everything else is matched: seed 45 (new seed, not used in seeds 42–44), 900 steps, batch 8 rows, `lam=0.5`, same train plan (`cbc3dbda…`) and eval plan (`86dae18a…`, all 3,000 val items), same code `981ccdd`, and the same four arms: `marker_causal`/`panel2` × `joint`/`lora` (the two adapted strategies; `frozen_head` is not retrained because its probe does not converge). Cost asymmetry: the augmented arm does 3× the item-order forwards per step (48 vs 16); wall time and peak memory are reported, not hidden. Not a 3,600-step extension.
+
+Exploratory hypotheses (directional, single seed 45):
+- P1: `aug6` lowers order TV and raises cross-order top-1 agreement relative to `control` for the same arm.
+- P2: `aug6` lowers cross-K TV (k_sub 2/3/4) relative to `control` for the same arm.
+- P3: `aug6` changes canonical / order-averaged accuracy; no sign is pre-committed, reported with paired item-bootstrap CIs.
+- P4: choice flip (canonical vs reversed) is lower under `aug6`.
+No calibration or confirmatory claim; V2-derived rows only.
