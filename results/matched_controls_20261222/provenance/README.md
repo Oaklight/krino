@@ -56,14 +56,13 @@ python -m model.scripts.rq2_matched_latency --latency-dir rq2_latency \
   --inventory-candtree <host>/scratch/v2bench/export/candtree_timing.json
 
 python -m model.scripts.rq3_native_control_analysis \
-  # Host layout: full_* under the run root.  In the committed tree the same
-  # directories live under rq3_native_control/controls/, so use
-  # --native-root results/matched_controls_20261222/rq3_native_control --native-glob 'full_*'.
-  --native-root rq3_native_control --native-glob 'full_*' \
+  --native-root results/matched_controls_20261222/rq3_native_control \
+  --native-glob 'controls/full_*' \
   --orders-root <host>/scratch/rq3_study/eval_orders_k \
   --runs-root <host>/scratch/rq3_study/runs \
   --plan <host>/gold-arm-data/plan_indep/plan.jsonl \
-  --plan-sha256 86dae18afef17241 --out rq3_native_control/native_control_analysis.json
+  --plan-sha256 86dae18afef17241 \
+  --out results/matched_controls_20261222/rq3_native_control/native_control_analysis.json
 ```
 
 ## Hashes

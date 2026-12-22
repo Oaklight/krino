@@ -158,6 +158,23 @@ def test_verify_arm_dir_and_mutation(tmp_path):
         arm_dir, "p" * 64, expected_items=4, expected_cross_k=1
     )
     assert problems == []
+    # Source checkpoint and plan are verified against the paired control meta.
+    meta["source_meta"] = {
+        "checkpoint_sha256": meta["checkpoint_sha256"],
+        "eval_plan_sha256": meta["eval_plan_sha256"],
+        "arm": {"tag": meta["source_arm"]["tag"], "strategy": "frozen_head"},
+    }
+    (arm_dir / "meta.json").write_text(json.dumps(meta))
+    _, problems = nc.verify_arm_dir(
+        arm_dir, "p" * 64, expected_items=4, expected_cross_k=1
+    )
+    assert problems == []
+    meta["source_meta"]["checkpoint_sha256"] = "0" * 64
+    (arm_dir / "meta.json").write_text(json.dumps(meta))
+    _, problems = nc.verify_arm_dir(
+        arm_dir, "p" * 64, expected_items=4, expected_cross_k=1
+    )
+    assert any("source_meta checkpoint" in p for p in problems)
     assert meta["source_arm"]["strategy"] == "frozen_head"
     # Mutation 1: wrong plan.
     meta["eval_plan_sha256"] = "x" * 64

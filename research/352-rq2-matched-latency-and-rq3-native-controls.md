@@ -55,9 +55,9 @@ Provenance:
 
 Design:
 - Same `plan_indep` val plan sha `86dae18a…`, same four orders, same cross-K subset selection and seeds as the existing 36-checkpoint instrument.
-- Fresh frozen-head control: existing 900-step `frozen_head` arm, same readout/seed. No new training or sample.
+- Fresh frozen-head control: existing 900-step `frozen_head` arm, same readout/seed. No new training or sample. The source checkpoint SHA-256, plan SHA-256, source tag, strategy and source `meta.json` are verified against the existing `eval_orders_k` artifact, not only read from the control metadata.
 - Native control: pretrained LM-head readout with no trained head, no LoRA branch, no checkpoint state. The named frozen-head checkpoint is only a provenance pair.
-- Score RPS/MAE use parsed level order. Softmax NLL is invariant under an option-to-level permutation, so NLL is the same under option-index and level orderings; the contract score NLL is reported as `nll_level`, while `order_option_nll_mean`/`canonical_option_nll` name the option-index form explicitly. The analysis computes both forms separately, tests their equality, and reports 16 score level-NLL contrasts per arm pair in addition to the 240 original contrasts.
+- Score RPS/MAE use parsed level order. Softmax NLL is invariant under an option-to-level permutation, so NLL is the same under option-index and level orderings; the contract score NLL is reported as `nll_level`, while `order_option_nll_mean`/`canonical_option_nll` name the option-index form explicitly. The analysis computes both forms separately, tests their equality, and adds 32 explicit score level-NLL contrasts across the paired combinations, for 272 total.
 - Native is deterministic across seed labels because it has no seed-dependent state. Seeds 42/43 identify the paired control arms; they are not independent native runs.
 
 Reproduction:
@@ -111,7 +111,7 @@ Artifacts: `results/matched_controls_20261222/rq3_native_control/` includes cont
 - RQ2: `matched_latency_summary.json` `ok: true`, 48 cells.
 - RQ3: `native_control_analysis.json` `ok: true`, 16 arms, 272 contrasts (240 original + 32 explicit score level-NLL contrasts).
 - Recomputed frozen-head contract metrics match stored eval summaries exactly on compared fields.
-- Review corrections at the merged head: `nll_level` is labeled as the contract metric; the analysis command uses `rq3_native_control/controls`; the timing validator checks model/dtype/code commit/attention/adapter provenance and duplicate cells; the manifest reuses existing families instead of adding an archive ref that the archive head does not contain.
+- Review corrections at the merged head: `nll_level` is labeled as the contract metric and computed separately from option NLL; the analysis command uses recursive discovery and the documented `controls/full_*` layout; the timing validator checks model/dtype/code commit/attention/adapter provenance and duplicate cells; source checkpoint/plan/tag are verified against the existing `eval_orders_k` metas; the manifest reuses existing families instead of adding an archive ref that the archive head does not contain; CI retains `fetch-depth: 0`.
 - No `/home/` or `/Users/` paths in `results/matched_controls_20261222`.
 - Main merge: `origin/main` after PR #417, archive test fixed by keeping the new artifacts inside existing manifest families; CI retains `fetch-depth: 0`.
 

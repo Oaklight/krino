@@ -331,6 +331,11 @@ def verify_arm_dir(
         problems.append(
             f"{arm_dir.name}: source strategy {source.get('strategy')!r} != frozen_head"
         )
+    source_meta = meta.get("source_meta") or {}
+    if source_meta and source_meta.get("checkpoint_sha256") != meta.get(
+        "checkpoint_sha256"
+    ):
+        problems.append(f"{arm_dir.name}: source_meta checkpoint sha mismatch")
     return meta, problems
 
 
@@ -515,6 +520,28 @@ def build_analysis(
                 continue
             arm_dir = native_dirs[tag]
             meta, probs = verify_arm_dir(arm_dir, plan_report["plan_sha256"])
+            source_tag = (meta.get("source_arm") or {}).get("tag")
+            source_meta_path = orders_root / str(source_tag) / "meta.json"
+            source_meta = None
+            if source_tag and source_meta_path.exists():
+                source_meta = json.loads(source_meta_path.read_text())
+                if source_meta.get("checkpoint_sha256") != meta.get(
+                    "checkpoint_sha256"
+                ):
+                    problems.append(
+                        f"{tag}: source checkpoint sha does not match {source_tag}"
+                    )
+                if source_meta.get("eval_plan_sha256") != meta.get("eval_plan_sha256"):
+                    problems.append(
+                        f"{tag}: source plan sha does not match {source_tag}"
+                    )
+                if (source_meta.get("arm") or {}).get("tag") != source_tag:
+                    problems.append(f"{tag}: source arm tag mismatch in {source_tag}")
+                if (source_meta.get("arm") or {}).get("strategy") != "frozen_head":
+                    problems.append(f"{tag}: source {source_tag} is not frozen_head")
+            else:
+                problems.append(f"{tag}: missing source meta for {source_tag}")
+            meta["source_meta"] = source_meta
             problems += probs
             metrics, item_check = task_item_metrics(arm_dir, plan_items)
             if item_check["id_mismatches"]:
@@ -531,6 +558,24 @@ def build_analysis(
                     "source_arm": {
                         k: (meta.get("source_arm") or {}).get(k)
                         for k in ("tag", "readout", "strategy", "seed", "budget")
+                    },
+                    "source_meta": {
+                        "checkpoint_sha256": (meta.get("source_meta") or {}).get(
+                            "checkpoint_sha256"
+                        ),
+                        "eval_plan_sha256": (meta.get("source_meta") or {}).get(
+                            "eval_plan_sha256"
+                        ),
+                        "arm": {
+                            k: ((meta.get("source_meta") or {}).get("arm") or {}).get(k)
+                            for k in (
+                                "tag",
+                                "readout",
+                                "strategy",
+                                "seed",
+                                "budget",
+                            )
+                        },
                     },
                 },
                 "order_metrics": order_metrics(arm_dir, plan_items),
