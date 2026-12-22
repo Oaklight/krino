@@ -119,12 +119,11 @@ def _arm_dir(tmp_path, name="native_marker_causal_s42", n=4, duplicate=False):
 
 
 def test_order_indices_are_shared_with_existing_instrument():
-    pytest.importorskip("torch")
-    from model.scripts import rq3_eval_orders_k as eo
-
-    assert eo.order_indices("canonical", 4, "x") == [0, 1, 2, 3]
-    assert eo.order_indices("reversed", 4, "x") == [3, 2, 1, 0]
-    assert eo.order_indices("rand0", 4, "x") == eo.order_indices("rand0", 4, "x")
+    assert common.order_indices("canonical", 4, "x") == [0, 1, 2, 3]
+    assert common.order_indices("reversed", 4, "x") == [3, 2, 1, 0]
+    assert common.order_indices("rand0", 4, "x") == common.order_indices(
+        "rand0", 4, "x"
+    )
 
 
 def test_task_metrics_use_levels_and_exclude_duplicate_rows(tmp_path):

@@ -19,7 +19,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: pip install --no-deps -e . && pip install pytest pytest-asyncio
+        run: pip install --no-deps -e . && pip install pytest pytest-asyncio numpy
 
       # A syntax error is invisible to the tests below when the file is only
       # imported behind pytest.importorskip("torch"): the skip happens before
@@ -58,7 +58,7 @@ jobs:
           # changed existing marker tests (test_marker_hybrid_cache.py) that
           # this lane does not touch; 2.11.0 + 5.21.0 pass that suite.
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0
-          pip install pytest pytest-asyncio transformers==5.21.0
+          pip install pytest pytest-asyncio numpy transformers==5.21.0
 
       - name: Run the torch-dependent tests
         run: pytest $(grep -rl 'importorskip("torch")' tests/) -v -m "not feature_guard"
