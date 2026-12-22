@@ -99,3 +99,24 @@ Launched 2026-12-21 22:03 UTC on the same GPUs 4–7 after the seed-42/43 runs f
 Paired pooled top-1 contrasts (seed 44): Marker joint − frozen_head +4.6 pp [+2.9, +6.3] p=4.7e-8; Marker lora − frozen_head +4.0 pp [+1.8, +6.1] p=0.00037; Marker joint − lora +0.7 pp [−1.5, +2.7]. Panel-2 joint − frozen_head +4.6 pp [+2.9, +6.3] p=8.7e-8; Panel-2 lora − frozen_head +6.6 pp [+4.8, +8.6] p=3.4e-11; Panel-2 lora − joint +2.0 pp [+0.3, +3.8] p=0.024. Difference-of-differences (Panel-2 minus Marker): lora +2.67 pp [−0.20, +5.43], joint −0.03 pp [−2.40, +2.37], best +2.00 pp [−0.40, +4.53]; all include 0.
 
 Across the three seeds the direction repeats: joint and lora beat frozen_head in both readouts; Panel-2 lora is the top arm with +5.0, +5.3 and +6.6 pp over its frozen head; Marker's best arm alternates between joint and lora within about 1 pp; no H-LS2 readout-by-strategy difference is resolved. Exploratory only, no calibrated or confirmatory claim.
+
+## Secondary held-out evaluation and 1,800-step budget extension (2026-12-22, provisional/exploratory)
+
+**Budget extension, seed 42, 1,800 steps** (2× the pre-registered budget, 6 epochs): all six arms exited `rc=0`, 1,800 train steps, checkpoint (adapter for LoRA), 3,000 plan_indep predictions and summary; run window 00:09–00:56 UTC. The 900-step and 1,800-step seed-42 runs share seed, data order and options for the first 900 steps, so this is a controlled budget contrast. `results/rq3_learning_ext1800_seed42_summary.json` (sha256 `e03ad90e284672ecb2854af26941383c1dabf3112027d102828e773e0d2a6a5f`); evidence index `results/rq3_learning_ext1800_seed42_evidence_index.json` (sha256 `5c20e42fa998233c9d76721f1ef2a3bcd0a730108af100f16c851abff9c45835`). My 900-step summary script flags the extension with `steps_ok=false` only because it hard-codes 900 expected steps; the other gate items pass.
+
+| seed 42, plan_indep | acc 900 → 1,800 | choice acc | score RPS | choice ECE |
+|---|---|---|---|---|
+| Marker frozen_head | 0.323 → 0.329 | 0.245 → 0.264 | 0.1747 → 0.1779 | 0.126 → 0.133 |
+| Marker joint | 0.367 → 0.379 | 0.329 → 0.346 | 0.1683 → 0.1726 | 0.047 → 0.140 |
+| Marker lora | 0.357 → 0.360 | 0.299 → 0.318 | 0.1693 → 0.1689 | 0.067 → 0.103 |
+| Panel-2 frozen_head | 0.318 → 0.312 | 0.241 → 0.250 | 0.2388 → 0.2185 | 0.340 → 0.285 |
+| Panel-2 joint | 0.335 → 0.363 | 0.277 → 0.330 | 0.1801 → 0.1748 | 0.086 → 0.037 |
+| Panel-2 lora | 0.371 → 0.374 | 0.347 → 0.346 | 0.1725 → 0.1710 | 0.038 → 0.056 |
+
+Doubling the budget leaves Panel-2 lora and Marker lora flat; Panel-2 joint gains +2.8 pp and Marker joint +1.2 pp, while Marker joint/lora choice ECE rises.
+
+**Secondary held-out set** `plan_gold_only_all` val (1,500 items: choice 581, noul 434, score 485; sha256 `1850bd4afece041e…`), disjoint from the 2,400 training rows and from `plan_indep` val by id and state. Eval-only from all 24 checkpoints (18 × 900-step, 6 × 1,800-step), 24/24 exited `rc=0`, 1,500 predictions each with identical ids and prediction sha256 matching the summary; artifacts 00:57–01:06 UTC. Summary `results/rq3_alt_heldout_summary_24ckpt.json` (sha256 `69620702c0e7c219eda5261ba3f79ab6f241250cc57af005017539425037fd4c`); evidence index `results/rq3_alt_heldout_evidence_index.json` (sha256 `417988433c19604fe27e89e848ccfa827fdf2fdb1149bb0e61651a107550bd36`).
+
+Pooled top-1 accuracy on the alternate held-out set (900-step arms, seeds 42/43/44): Marker frozen_head 0.335/0.363/0.369, joint 0.380/0.360/0.375, lora 0.380/0.392/0.372; Panel-2 frozen_head 0.321/0.320/0.341, joint 0.341/0.356/0.369, lora 0.380/0.372/0.379. 1,800-step seed 42: Marker frozen_head 0.351, joint 0.380, lora 0.369; Panel-2 frozen_head 0.331, joint 0.359, lora 0.386. Score RPS stays around 0.164–0.169 for all adapted arms; Panel-2 frozen_head 0.188–0.241. Paired contrasts on the alternate set: Panel-2 1,800-step lora − frozen_head +6.5 pp [+3.5, +9.5], Panel-2 1,800-step joint − frozen_head +3.8 pp [+1.9, +5.7], Marker 1,800-step joint − frozen_head +4.5 pp [+1.9, +7.3]. 1,800-step vs 900-step same-arm differences are small and none excludes 0 (Panel-2 lora +0.6 pp [−1.7, +2.8]; Marker joint 0.0 pp [−2.9, +2.7]; Panel-2 joint +1.9 pp [−0.6, +4.4]).
+
+Direction holds on the second held-out set: adaptation beats the frozen head in both readouts, Panel-2 lora is the strongest arm, and doubling the budget gives no resolved gain. Still exploratory and uncalibrated.
