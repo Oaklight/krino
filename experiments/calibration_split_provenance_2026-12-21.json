@@ -1,0 +1,207 @@
+{
+ "schema": "krino.calibration_split_provenance/1",
+ "date": "2026-12-21",
+ "scope": "CPU-only read-only audit of committed repository artifacts on review/evidence-matrix-20261221 (base c0ad68c); no GPU; source row bytes are not committed locally",
+ "scan": {
+  "tracked_files": 1538,
+  "committed_data_split_labels": [
+   "public",
+   "test",
+   "train",
+   "validation"
+  ],
+  "calibration_labeled_files": [],
+  "literal_leakage_gate_keys": [
+   {
+    "path": "results/position_bias/trained_gated_v3/run_manifest_as_used.json",
+    "value": "UNVERIFIED"
+   },
+   {
+    "path": "results/v2_exploratory/v2_rows_manifest_canonical_order.json",
+    "value": "UNVERIFIED_EXPLORATORY"
+   },
+   {
+    "path": "results/v2_exploratory/v2_rows_manifest_plan_order.json",
+    "value": "UNVERIFIED_EXPLORATORY"
+   }
+  ],
+  "recipe_leakage_gate_status": "FAIL",
+  "notes": [
+   "No committed JSON/JSONL under data/, results/, experiments/ carries split or internal_split calibration/calib/cal.",
+   "No committed manifest carries a literal leakage_gate: PASS key.",
+   "data/v3/recipe.v3.1.json-v3.3.json record leakage_gate_status FAIL for canonical V2."
+  ]
+ },
+ "v2_refusal": {
+  "path": "results/calibration/gate_v2_refused.json",
+  "artifact_commit": "2a328e3268b68800a496bdf6fd922cd532518a3f",
+  "file_sha256": "e13115d22bd5f9d25bed17d66b30c1758eaf939ec79c80e8f53d38966292fea1",
+  "report_sha256": "82a255dd4b93287dacd3ff14ddb7f69338475f3471cf38526c94d3e95d63f26a",
+  "verify_report_digest": true,
+  "status": "REFUSED",
+  "passed": false,
+  "calibration_source_sha256": "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7",
+  "train_source_sha256": "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7",
+  "eval_source_sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+  "policy": {
+   "model_selection_required_declaration": true,
+   "model_selection_declaration": "operator_attested_absent",
+   "min_items_per_task_required": 1,
+   "min_items_per_task": 1,
+   "near_dup_threshold_effective": 0.8
+  },
+  "calibration_n_items": 1500,
+  "train_n_items": 2400,
+  "eval_n_items": 3000,
+  "eval_per_task_eligible": {
+   "choice": 1426,
+   "noul": 872,
+   "score": 701
+  },
+  "n_refusal_reasons": 13,
+  "verdict": "REJECTED (V2 quarantine; no manifest PASS; split val; cross-split overlaps)"
+ },
+ "candidates": [
+  {
+   "id": "v3_train_dev_manifest",
+   "paths": [
+    "results/v3_production/V3_TRAIN_DEV_MANIFEST.v1.json"
+   ],
+   "manifest_sha256": "4cf576098c629d758f64ec2612f73ea596d4b6e3164c166870e2e19b2a1002b5",
+   "leakage_gate_present": false,
+   "leakage_claim": "gates.leakage_independent records report_998/report_1098 digests, scope leakage only",
+   "split_labels": [
+    "train",
+    "dev"
+   ],
+   "calibration_label": false,
+   "three_task_counts": {
+    "train_independently_gated": {
+     "choice": 435,
+     "noul": 282,
+     "score": 237
+    },
+    "dev_independently_gated": {
+     "choice": 13,
+     "noul": 18,
+     "score": 13
+    }
+   },
+   "disjointness": "not verifiable from committed bytes; manifest says 3 same-state sibling pairs all in train; dev 50 rows (13 choice) too small for model-selection gate",
+   "report_files_committed": false,
+   "verdict": "not_calibration_split"
+  },
+  {
+   "id": "v3only_1098_batch_manifest",
+   "paths": [
+    "results/v3_production/v3only_1098_batch_manifest.json"
+   ],
+   "manifest_sha256": "b1563327ecabd561c9403bce3592cbebdcc22ab2c9136dfe4fd8a6255d0edde3",
+   "leakage_gate_present": false,
+   "leakage_claim": "status/independent_gate report PASS on 998 and 1098 rows, leakage only; gate_v3only_998.json and gate_v3only_1098.json not committed",
+   "split_labels": [
+    "train",
+    "dev"
+   ],
+   "calibration_label": false,
+   "three_task_counts": {
+    "train_independently_gated": {
+     "choice": 435,
+     "noul": 282,
+     "score": 237
+    },
+    "dev_independently_gated": {
+     "choice": 13,
+     "noul": 18,
+     "score": 13
+    }
+   },
+   "disjointness": "known_issue: strict all-rows exact_overlap fails on 3 same-state sibling pairs (all train); not_bound includes train_batch_content_sha256, registry_sha256, dev_set_sha256",
+   "report_files_committed": false,
+   "verdict": "not_calibration_split"
+  },
+  {
+   "id": "v3gen_only_integrated_manifest",
+   "paths": [
+    "results/v3_production/integrated_v3gen_only_manifest.json"
+   ],
+   "manifest_sha256": "ffd92dc0de499041acd3b529fe5d38f4a1f0e210d20558b4fbd889a9253334e1",
+   "leakage_gate_present": false,
+   "leakage_claim": "producer v3_migration gate only; accepted false; no independent leakage_gate PASS",
+   "split_labels": [
+    "train",
+    "eval"
+   ],
+   "calibration_label": false,
+   "verdict": "not_calibration_split"
+  },
+  {
+   "id": "v3gen_plus_v2_provisional_manifest",
+   "paths": [
+    "results/v3_production/integrated_provisional_v2plus_v3gen_manifest.json"
+   ],
+   "manifest_sha256": "99ba1a911653b86c0e3be272035670132763350ae1ca6c8cff5d010154603b20",
+   "leakage_gate_present": false,
+   "leakage_claim": "producer gate only; includes V2 migrated rows; accepted false",
+   "split_labels": [
+    "train",
+    "eval"
+   ],
+   "calibration_label": false,
+   "verdict": "REJECTED (V2 mixed, no calibration)"
+  },
+  {
+   "id": "v3_stage100_manifest",
+   "paths": [
+    "results/v3_production/stage100_manifest.json"
+   ],
+   "manifest_sha256": "d453edbca432cc1fade7eb4cab3d935214126915e67e3f6da5a3b8d620ed98f0",
+   "leakage_gate_present": false,
+   "leakage_claim": "gen-stage ngram scan only; no leakage_gate PASS",
+   "split_labels": [],
+   "calibration_label": false,
+   "verdict": "not_calibration_split"
+  },
+  {
+   "id": "jevbench_panel2_dev_fit_config_338",
+   "paths": [
+    "results/jevbench/panel2_calibration_config_338.json"
+   ],
+   "manifest_sha256": "4752c103e6cf2d48d97fceab313a357435a3d5bc86dd8bad6bd46c7eb68a92e9",
+   "leakage_gate_present": false,
+   "leakage_claim": "none; fit_dataset dev, never_fit_on jevbench; legacy panel2 calibration",
+   "split_labels": [
+    "dev"
+   ],
+   "calibration_label": false,
+   "verdict": "REJECTED (not contract calibration split; no gate manifest)"
+  },
+  {
+   "id": "v2_exploratory_rows_manifests",
+   "paths": [
+    "results/v2_exploratory/v2_rows_manifest_plan_order.json",
+    "results/v2_exploratory/v2_rows_manifest_canonical_order.json"
+   ],
+   "manifest_sha256": [
+    "6e2a1e3ea34d780370248b45f86f8d4881b5aba63ed4cf458b6ba6df629e936f",
+    "e7efbcb61571b4aa6109f956535f2bce5e17cd8184fbe04cd6dcb8e9e981b6ed"
+   ],
+   "leakage_gate_present": true,
+   "leakage_claim": "UNVERIFIED_EXPLORATORY",
+   "split_labels": [
+    "val"
+   ],
+   "calibration_label": false,
+   "verdict": "REJECTED (V2 leakage gate FAIL; exploratory)"
+  }
+ ],
+ "clean_calibration_split_found": false,
+ "blocker": "No accessible existing split has a verifiable chain source bytes -> bound manifest leakage_gate PASS -> calibration/calib/cal split labels -> all three tasks -> disjointness from train/eval/test/model_selection. V2 candidates are quarantined (gate FAIL) and refused; V3 train/dev artifacts have no calibration label, no literal leakage_gate: PASS manifest bound to source bytes, uncommitted report bytes, and known sibling/dev-size issues; legacy JevBench dev-fit calibration is not a contract calibration split.",
+ "required_evidence": [
+  "Byte-level SHA-256 of calibration source rows and separate train/eval/test/model_selection splits (accessible files, not only manifest claims).",
+  "A calibration manifest with literal leakage_gate: PASS bound to the calibration source bytes digest, plus committed independent leakage report file and report_sha256.",
+  "Calibration rows carrying split/internal_split in {calibration, calib, cal} with all three tasks noul/choice/score and enough items; eval/test also all three tasks after duplicate-option exclusion.",
+  "Pairwise disjointness evidence (id, canonical id, state_key, normalized state sha256, token-5gram/char-5/sequence near-duplicates, option text overlap, cross-role) against train/eval/test/model_selection, with V2 quarantine status not FAIL and no exploratory flags.",
+  "model_selection split supplied for audit or explicit operator_attested_absent declaration; operator-held KRINO_CALIBRATION_PROVENANCE_KEY for artifact/applied HMAC; prereg score scale >=200 items per rubric; known sibling-pair issue resolved and dev size adequate for model-selection gate."
+ ]
+}
