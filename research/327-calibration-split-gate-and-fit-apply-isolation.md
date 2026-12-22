@@ -226,3 +226,71 @@ Validation for this revision:
 - Full local CPU suite `CUDA_VISIBLE_DEVICES= python3 -m pytest tests/ -q -rx --disable-warnings` → 2118 passed, 65 skipped, exit 0.
 - `ruff check model/scripts/rq2_calibration_gate.py model/scripts/rq2_post_calibration.py conftest.py tests/test_review_45ce4a5_regressions.py` → All checks passed, exit 0.
 - Reviewer 336 fixture copy against this API change fails until its `audit_calibration_split`/`assert_gate_passed` calls pass `model_selection_absent_attested=True` (the intentional direct-API fail-closed change; no peer worktree modified). Reviewer notified with the exact parameter and updated V2 evidence digest.
+
+
+## 15. V2/V3 clean calibration source-byte acquisition and family-level separation audit
+
+This step moves from gate review to source-byte acquisition and family-level
+separation audit. All work was CPU-only, read-only on existing shared data, with
+copies/derived artifacts in private CPU-host temp/workspace directories; no
+RQ2/RQ3 job, data artifact, training, GPU, push, or merge was touched.
+
+### 15.1 Source bytes located and verified
+
+| label | source bytes | SHA-256 | audit result |
+|---|---|---|---|
+| V2 parent plan | `judgement_plan_v3_cap6_6388641e.jsonl` (2,308,441,767 B; present on the CPU host leakage-audit data dir and data-host canonical/object store) | `6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334` | 130,701 rows: train 71,993 / val 41,871 / external 16,837; source+group 8,922 with **3,243 straddling** 86,243 rows; `state_key` 750 straddling 2,405 rows; normalized state 748 straddling 5,060 rows. |
+| V2 derived plan gold-only teacher rows | `plan_gold_only_teacher_rows/plan.jsonl` (31,028,463 B) | `cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7` | 3,900 rows: train 2,400 / val 1,500; source+group **0 straddling**; `state_key` 1 straddling 2 rows; normalized state 2 straddling 58 rows. Manifest has no `leakage_gate` PASS; quarantined V2. |
+| V2 derived plan gold-only all | `plan_gold_only_all/plan.jsonl` (30,324,250 B) | `1850bd4afece041e7306eda78634e5671e64f66432a7a16aad00e6a331ffec8a` | 3,900 rows: train 2,400 / val 1,500; source+group **0 straddling**; `state_key` 1 straddling 2 rows; normalized state 2 straddling 84 rows. |
+| V2 derived plan indep | `plan_indep/plan.jsonl` (95,524,957 B) | `86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da` | 5,400 rows: train 2,400 / val 3,000; source+group **0 straddling**; `state_key` 0; normalized state 1 straddling 121 rows. Manifest has no `leakage_gate` PASS; quarantined V2. |
+| V3 pbtrain rows | `scratch/pbtrain/v3/rows.jsonl` and `ig/rows.jsonl` | `91e8dfd5becb2229402eca9d1c65c608d8c01861ee9f553ce8a64dcaa184ee4b` / `d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f` | 493 / 448 rows: origin_split train 477 / dev 16 and 435 / 13; only choice task; clusters 493 / 448 all singleton (0 cluster straddle, no family grouping); manifests `leakage_gate: UNVERIFIED`. |
+| Clean V3 canonical bytes (rebuilt) | Rebuilt from frozen canonical v2 `krino-canonical-234285.jsonl` (SHA-256 `c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5`, 520,309,688 B) with the pinned benchmark-family denylist (`e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7`) using `scripts/build_clean_canonical_v3.py`; output persisted in private CPU-host workspace `clean-calibration-20261221/` | `a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf` (120,801,184 B; build manifest SHA-256 `5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef`) | 62,421 rows, all 9 pure-generation synthetic domains; tasks choice 17,693 / noul 35,776 / score 8,952; original split train 62,348 / test 73. Rebuild independently reproduced the published clean-V3 hash byte-for-byte. The published manifest in the run-af4261 tree referenced this clean artifact but the named file was absent from both hosts; rebuilding from the verified frozen v2 bytes resolved the missing artifact. |
+
+### 15.2 Family-level separation findings
+
+- **Clean V3 source (62,421 rows)**: 1,792 synthetic `group` families, of which
+  **61 groups straddle train/test** (2,127 rows; all 73 test rows live in
+  straddling groups). All 9 synthetic domain families straddle train/test.
+  Exact normalized-state cross-split duplicate keys: **71 keys / 999 rows**;
+  all 73 test rows have a normalized-state match in train. Therefore the
+  existing clean-V3 train/test split is **not family-separated** and must not be
+  used as a calibration split.
+- **V2 parent plan**: family/group leakage is widespread (3,243/8,922
+  source+group keys straddle train/val/external; 750 `state_key` and 748
+  normalized-state keys straddle). **V2 derived plans** remove group straddling
+  (0 group straddle) but still have residual cross-split state overlaps (teacher
+  `state_key` 1 / normalized 2; indep normalized 1) and remain quarantined V2
+  with no `leakage_gate: PASS`.
+- **V3 pbtrain rows**: clusters are singleton row hashes, so they do not supply
+  a non-trivial family split; only train/dev, only choice rows, manifests
+  UNVERIFIED. They cannot satisfy three-task calibration coverage.
+- **Family-held-out candidate from rebuilt clean V3 (not yet gate-ready)**:
+  assign whole synthetic domain families so no group/domain crosses splits:
+  - calibration: `education_assessment` + `game_strategy` → 13,611 rows,
+    392 groups (choice 3,870 / noul 7,784 / score 1,957)
+  - eval: `multi_agent_coordination` + `navigation_planning` → 13,929 rows,
+    400 groups (choice 3,929 / noul 8,000 / score 2,000)
+  - train: remaining 5 domains → 34,881 rows, 1,000 groups (choice 9,894 /
+    noul 19,992 / score 4,995)
+  - Exact normalized-state overlap across these three proposed splits: 0
+    (`calibration|eval=0`, `train|calibration=0`, `train|eval=0`).
+  This is a candidate family-level assignment only: it has not been independently
+  provenance-audited, has no calibration/calib split labels or manifest
+  `leakage_gate: PASS`, has not been converted to contract plan files, and has
+  not passed the calibration gate. The original clean-V3 per-row split must be
+  discarded/replaced rather than relabelled.
+- Machine-readable evidence: `results/calibration/clean_split_source_audit.json`
+  (SHA-256 `ee250c42d389d83f3df2ec7e50b208af80214cc57d96d49c350e3a7fa4fbd2bf`),
+  listing per-source rows, split counts, group/family/state straddle counts and
+  the candidate family assignment. Sanitized labels only; no operator paths or
+  hostnames in the committed artifact.
+
+### 15.3 Next provenance actions
+
+- Ask the independent evidence reviewer (not RQ2/RQ3 owners) to audit the
+  clean-V3 source-byte reconstruction, the family-held-out candidate, and the
+  required manifest/leakage `PASS` provenance chain before any calibration fit.
+- Build family-separated calibration/eval/train plan files from the candidate
+  only after that audit; then run the calibration gate and fit/apply isolation.
+- Formal calibration, 900-step study and P2 remain `阻塞` until an independently
+  accepted clean calibration split exists.
