@@ -89,3 +89,70 @@ def test_gate_pass_and_r5_threshold_source_evidence():
     assert "PREREG_MIN_SCORE_SCALE_ITEMS = 200" in code
     assert "eval score rubric scale" in code
     assert "was not fitted" in code
+
+
+def test_r5_peer_artifacts_and_dry_run_hold():
+    peer = "58fda62cdb1f14ace5390930e073a49a69b9c928"
+    expected = {
+        "v3_four_role_r5_scale_counts.json": "5e23a6bcde472118a2d598fc36896648f9dc598c494ae2807c197a7811d5e9da",
+        "v3_four_role_calibration_dry_run.json": "292d5706a9314a84866def8e7199858963c779bc64c2516ffdd26ed2f78ad017",
+        "contract_cli_fit_apply_cpu_fixture.json": "66a9cab0bdc8d7222264db3168cd4428355a144ae92ec8cf8b74157a753eb1d9",
+        "v3_clean_training_handoff.json": "656fe4062fbe5d897c6c3644bae2222beec2cd384675bb6b87a3517ab49990e7",
+        "v3_clean_train_dry_run_provenance.json": "e98a57392a5eff7967b8c92f798a0b5f81048c35f9bb2e11ba168c82118e58ce",
+    }
+    for name, sha in expected.items():
+        raw = _git("show", f"{peer}:results/calibration/{name}")
+        assert hashlib.sha256(raw).hexdigest() == sha
+    r5 = json.loads(
+        _git(
+            "show",
+            f"{peer}:results/calibration/v3_four_role_r5_scale_counts.json",
+        )
+    )
+    body = {k: v for k, v in r5.items() if k != "report_sha256"}
+    assert (
+        hashlib.sha256(
+            json.dumps(
+                body, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+            ).encode()
+        ).hexdigest()
+        == r5["report_sha256"]
+        == ("ea60c5e1e6b392eca92a6d60b12ba10e03769f30159a3452f1b427f283364b0b")
+    )
+    assert r5["eval_apply_gate"]["readiness"] == "BLOCKED_SCALE_MISMATCH"
+    assert r5["roles"]["calibration"]["distinct_scales"] == 394
+    assert r5["roles"]["calibration"]["ge_200_scales"] == 2
+    assert r5["roles"]["calibration"]["lt_200_scales"] == 392
+    dry = json.loads(
+        _git(
+            "show",
+            f"{peer}:results/calibration/v3_four_role_calibration_dry_run.json",
+        )
+    )
+    assert dry["fit"]["n_fit_items"] == 13611
+    assert dry["fit"]["score_fitted_scales"] == 2
+    assert dry["fit"]["score_not_fitted_scales"] == 392
+    assert dry["apply"]["status"] == "REFUSED_CLOSED"
+    assert dry["evaluation"]["status"] == "NOT_RUN"
+    assert dry["key_handling"]["wrong_key_rejected"] is True
+    assert dry["key_handling"]["secret_persisted"] is False
+    handoff = json.loads(
+        _git(
+            "show",
+            f"{peer}:results/calibration/v3_clean_training_handoff.json",
+        )
+    )
+    assert handoff["status"] == "prepared_not_started"
+    assert handoff["operator_key"]["present_in_environment"] is False
+    assert handoff["operator_key"]["persisted_in_repo_or_workspace"] is False
+    prov = json.loads(
+        _git(
+            "show",
+            f"{peer}:results/calibration/v3_clean_train_dry_run_provenance.json",
+        )
+    )
+    assert prov["train_rows"] + prov["val_rows"] + prov["eval_rows"] == 27896
+    assert prov["split_report"]["groups"] == 798
+    assert prov["plan_sha256"] == (
+        "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+    )

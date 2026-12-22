@@ -361,7 +361,8 @@
     "peer commits 1ff2ac2 + 80d70ff: materialized four-role V3 plans and full gate audit (CPU-only)",
     "independent four-role leakage/provenance audit",
     "peer commit 9d91003: bound independent audit into four manifests and reran gate PASS",
-    "peer commit 5a2da81: refreshed manifest gate_status/note and reran gate PASS"
+    "peer commit 5a2da81: refreshed manifest gate_status/note and reran gate PASS",
+    "peer commit 58fda62: R5 scale counts, keyed CPU fit/apply dry-run, contract CLI fixture, clean training handoff"
    ],
    "raw_predictions": [
     "5fc9913:results/calibration/gate_v2_refused.json (current-code 2a328e3 refusal; file sha e13115d2..., report sha 82a255dd...)",
@@ -375,7 +376,12 @@
     "5a2da81:results/calibration/gate_v3_four_role_pass.json",
     "5a2da81:results/calibration/v3_four_role_plan_manifest.json",
     "experiments/r5_scale_counts_gate_to_fit_2026-12-21.json",
-    "5a2da81:results/calibration/v3_four_role_manifests/calibration_manifest.json"
+    "5a2da81:results/calibration/v3_four_role_manifests/calibration_manifest.json",
+    "58fda62:results/calibration/v3_four_role_r5_scale_counts.json",
+    "58fda62:results/calibration/v3_four_role_calibration_dry_run.json",
+    "58fda62:results/calibration/contract_cli_fit_apply_cpu_fixture.json",
+    "58fda62:results/calibration/v3_clean_training_handoff.json",
+    "58fda62:results/calibration/v3_clean_train_dry_run_provenance.json"
    ],
    "configs": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -389,7 +395,8 @@
     "research/342-v3-four-role-gate-pass-binding-verification.md",
     "research/343-v3-four-role-gate-pass-refresh-verification.md",
     "research/344-r5-scale-counts-and-gate-to-fit-readiness.md",
-    "tests/test_r5_scale_counts_gate_to_fit.py"
+    "tests/test_r5_scale_counts_gate_to_fit.py",
+    "research/345-r5-dry-run-and-clean-training-handoff-review.md"
    ],
    "stats": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -404,7 +411,8 @@
     "four-role V3 plans independently verified: source clean a27205b9..., role corpus 65e2e3ab..., plans calibration 2c72beef... / eval 8e4841d0... / model_selection 149fd178... / train af6cca9b..., manifest hashes and content match; 0 near-dup >=0.8 (max char5 0.115) and 0 non-role option overlap across all six pairs; peer gate report file sha 3d770ec8..., report digest 69380ace... verified, REFUSED with sole reason calibration manifest UNVERIFIED; independent audit report file sha 7d7a15db... body digest b8ad6537...",
     "independent binding/gate PASS verification: copied audit sha 7d7a15db... and body digest b8ad6537... match; manifest hashes calibration e67372a6..., eval 9e8008d2..., model_selection a32af946..., train eb8f754c...; gate pass file sha 795f83a3..., report digest 8e0262a0..., PASS/reasons=[], eligible 13611; stale manifests gate_status not_run noted",
     "refreshed binding verification: manifests gate_status/leakage PASS, independent report binding unchanged, plan bytes unchanged; new manifest sha calibration 959adb35..., eval c9bb163b..., model_selection 455a7b8d..., train 72031c00...; rerun gate report file sha b89fe219..., digest 0aa65155..., PASS/reasons=[], calibration manifest canonical b17cc646..., eligible 13611; no fit/apply",
-    "R5 per-scale independent count on four-role plans (research/344): calibration score 1,957 rows / 394 scales; only 2 scales >=200 (594, 580 = 1,174 rows); 392 scales/783 rows below 200 would be not_fitted; eval 2,000 rows / 404 scales with 0 overlap with calibration scales/fitted scales; gate PASS at 5a2da817 verified (report digest 0aa65155..., file b89fe219...)"
+    "R5 per-scale independent count on four-role plans (research/344): calibration score 1,957 rows / 394 scales; only 2 scales >=200 (594, 580 = 1,174 rows); 392 scales/783 rows below 200 would be not_fitted; eval 2,000 rows / 404 scales with 0 overlap with calibration scales/fitted scales; gate PASS at 5a2da817 verified (report digest 0aa65155..., file b89fe219...)",
+    "58fda62 verification: R5 counts file sha 5e23a6bc/body ea60c5e1 match independent 344 (cal 2/394 scales >=200, 392/783 not_fitted; eval 0 common scales); dry-run sha 292d5706 uses placeholder scores + ephemeral key, fit 13,611 / 2 scales 1174 fitted / 392 scales 783 not_fitted / HMAC verified wrong-key rejected / apply refused at L5-e7e3f188b67b / evaluate NOT_RUN / no artifact retained; CLI fixture sha 66a9cab0 green path synthetic 200-row only, no key leaked; handoff sha 656fe406 prepared_not_started train plan af6cca9b 27,896 rows/800 groups, CPU dry-run 22248/5648/0 rows 798 groups 55365 prompts/masked 0; operator key absent env/repo"
    ],
    "threats": [
     "No leakage-free calibration split verified; V2 plan gate REFUSED (current-code artifact file sha e13115d2..., report sha 82a255dd...); no calibration fitted/claimed; V2 quarantine FAIL persists",
@@ -415,7 +423,8 @@
     "4f3919b source verification (research/339): candidate clean V3 source bytes and family separation independently verified on CPU host; still not gate-ready: no contract plan files, no literal leakage_gate: PASS manifest bound to plan bytes, no committed independent leakage report, full gate near-dup/option-overlap checks not run; formal calibration blocked",
     "four-role plans verified for leakage but calibration manifest still UNVERIFIED; independent report issued, gate must be rerun to PASS after owner binds manifest leakage_gate PASS to plan_sha256 2c72beef...; formal calibration/900-step/P2 remain 阻塞; no calibration fit/apply yet",
     "four-role gate PASS is now recorded with independent audit bound; no fit/apply artifact or calibration metric exists; R5 min_score_scale_items and operator provenance key remain pending; formal calibration/900-step/P2 not claimed",
-    "gate-to-fit readiness FALSE despite four-role gate PASS: R5 score-scale coverage fails (392/394 calibration scales <200; eval 0 calibrated scales), cal/eval prediction JSONL absent, operator KRINO_CALIBRATION_PROVENANCE_KEY pending; no fit/apply artifact/metric; formal calibration remains blocked"
+    "gate-to-fit readiness FALSE despite four-role gate PASS: R5 score-scale coverage fails (392/394 calibration scales <200; eval 0 calibrated scales), cal/eval prediction JSONL absent, operator KRINO_CALIBRATION_PROVENANCE_KEY pending; no fit/apply artifact/metric; formal calibration remains blocked",
+    "58fda62 confirms R5 BLOCKED_SCALE_MISMATCH even with gate PASS: dry-run placeholder scores are not model predictions and no calibration metric/artifact persists; CLI fixture is synthetic contract validation only; clean training handoff is prepared only (no GPU/training), do not reuse train plan if rubric-scale reassignment changes roles; operator KRINO_CALIBRATION_PROVENANCE_KEY absent"
    ],
    "evidence_refs": [
     {
@@ -529,6 +538,30 @@
     {
      "kind": "path",
      "target": "tests/test_r5_scale_counts_gate_to_fit.py"
+    },
+    {
+     "kind": "path",
+     "target": "research/345-r5-dry-run-and-clean-training-handoff-review.md"
+    },
+    {
+     "kind": "git",
+     "target": "58fda62:results/calibration/v3_four_role_r5_scale_counts.json"
+    },
+    {
+     "kind": "git",
+     "target": "58fda62:results/calibration/v3_four_role_calibration_dry_run.json"
+    },
+    {
+     "kind": "git",
+     "target": "58fda62:results/calibration/contract_cli_fit_apply_cpu_fixture.json"
+    },
+    {
+     "kind": "git",
+     "target": "58fda62:results/calibration/v3_clean_training_handoff.json"
+    },
+    {
+     "kind": "git",
+     "target": "58fda62:results/calibration/v3_clean_train_dry_run_provenance.json"
     }
    ]
   },
@@ -952,7 +985,8 @@
     "research/344-r5-scale-counts-and-gate-to-fit-readiness.md",
     "experiments/r5_scale_counts_gate_to_fit_2026-12-21.json",
     "tests/test_r5_scale_counts_gate_to_fit.py",
-    "results/rq3_independent_paired_effects.json"
+    "results/rq3_independent_paired_effects.json",
+    "research/345-r5-dry-run-and-clean-training-handoff-review.md"
    ],
    "raw_predictions": [
     "experiments/archive_reachability_2026-12-21.json"
@@ -1053,6 +1087,10 @@
     {
      "kind": "path",
      "target": "results/rq3_independent_paired_effects.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/345-r5-dry-run-and-clean-training-handoff-review.md"
     }
    ]
   }
