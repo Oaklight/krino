@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 import random
+import re
 from collections import defaultdict
 from itertools import combinations
 from pathlib import Path
@@ -31,7 +32,10 @@ def ci(xs):
 
 def parse_cell(cell):
     seed_s, arm, k_s = cell.split("/")
-    return int(seed_s.lstrip("s")), arm, k_s.lstrip("k")
+    m = re.search(r"s(\d+)$", seed_s)
+    if not m:
+        raise ValueError(f"no seed in cell {cell!r}")
+    return int(m.group(1)), arm, k_s.lstrip("k")
 
 
 def main():
@@ -43,6 +47,8 @@ def main():
     by_cell = defaultdict(dict)
     for line in Path(args.compact).read_text().splitlines():
         r = json.loads(line)
+        if r.get("status") != "ok":
+            continue
         by_cell[r["cell"]][r["sample_id"]] = r
     groups = defaultdict(dict)
     for cell, rows in by_cell.items():

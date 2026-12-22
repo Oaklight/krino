@@ -2,66 +2,62 @@
  "code_commit": "cb2267a",
  "exploratory_reason": "matched rows manifest leakage_gate=UNVERIFIED; all probe runs --smoke; not formal evidence",
  "full_per_item_logs": "host-only; sha256 recorded per cell in cells.json",
+ "ledger_rows": 42,
+ "ledger_running": 0,
  "manifest_leakage_gate": "UNVERIFIED",
  "missing": [
-  "repeat:s44/list_score_cand_tree/k512(old-planned-path)",
-  "repeat:s45/list_score_cand_tree/k512(old-planned-path)"
+  "repeat:s44/list_score_cand_tree/k512",
+  "repeat:s45/list_score_cand_tree/k512"
  ],
- "missing_note": "These two old planned repeat-tree K512 paths were not launched; they are superseded by the 4 pending tree_full K512 jobs.",
+ "missing_note": "old planned repeat-tree K512 paths; superseded by the four completed tree_full K512 cells",
  "model": "Qwen/Qwen3-Reranker-0.6B",
  "n_budget_cells": 2,
- "n_collected": 22,
- "n_compact_rows": 1763,
- "n_expected": 24,
- "n_missing_from_expected": 2,
- "n_ok_cells": 16,
- "n_pending": 4,
- "n_planned_run_cells": 24,
+ "n_collected": 34,
+ "n_compact_rows": 2963,
+ "n_expected": 36,
+ "n_ok_cells": 28,
  "n_refused_cells": 4,
- "n_running": 4,
- "n_skipped": 0,
- "n_skipped_original_plan": 2,
- "pending": [
-  {
-   "budget_min": 100,
-   "gpu": 0,
-   "name": "tree_full_s42_list_score_cand_tree_k512",
-   "note": "aligned full 100-item rerun after seed42/43 hit the 60-minute budget; original raw evidence retained in highk_s42/highk_s43",
-   "out_dir": "runs/tree_full_s42/list_score_cand_tree_k512",
-   "pid": 2098568,
-   "start_utc": "2026-12-22T00:05:51Z"
-  },
-  {
-   "budget_min": 100,
-   "gpu": 1,
-   "name": "tree_full_s43_list_score_cand_tree_k512",
-   "note": "aligned full 100-item rerun after seed42/43 hit the 60-minute budget; original raw evidence retained in highk_s42/highk_s43",
-   "out_dir": "runs/tree_full_s43/list_score_cand_tree_k512",
-   "pid": 2098569,
-   "start_utc": "2026-12-22T00:05:51Z"
-  },
-  {
-   "budget_min": 100,
-   "gpu": 2,
-   "name": "tree_full_s44_list_score_cand_tree_k512",
-   "note": "aligned full 100-item rerun after seed42/43 hit the 60-minute budget; original raw evidence retained in highk_s42/highk_s43",
-   "out_dir": "runs/tree_full_s44/list_score_cand_tree_k512",
-   "pid": 2098570,
-   "start_utc": "2026-12-22T00:05:51Z"
-  },
-  {
-   "budget_min": 100,
-   "gpu": 3,
-   "name": "tree_full_s45_list_score_cand_tree_k512",
-   "note": "aligned full 100-item rerun after seed42/43 hit the 60-minute budget; original raw evidence retained in highk_s42/highk_s43",
-   "out_dir": "runs/tree_full_s45/list_score_cand_tree_k512",
-   "pid": 2098571,
-   "start_utc": "2026-12-22T00:05:51Z"
-  }
- ],
+ "paired_canonical_cells": 28,
+ "paired_canonical_comparisons": 122,
+ "panel2_k512": {
+  "cells": 4,
+  "item_rows": 0,
+  "not_a_measurement": true,
+  "per_item_bytes": 1103,
+  "reason": "tokenizer offers only 304 single-token codes in form 'space'; 512 requested",
+  "status": "refused"
+ },
+ "repeat_k256": {
+  "all_rc0": true,
+  "arms": [
+   "panel2",
+   "marker_causal",
+   "list_score_chain",
+   "list_score_cand_tree"
+  ],
+  "cells": 8,
+  "finished_utc": "2026-12-22T01:47:50Z",
+  "gate_status": "FAIL",
+  "n_items": 100,
+  "rows_per_cell": 2400,
+  "seeds": [
+   44,
+   45
+  ],
+  "started_utc": "2026-12-22T01:22:37Z",
+  "status": "ok"
+ },
  "rows_manifest_sha256": "64f7815c95c753b681694ab7cf149c39e34912f75b14e9da80cb4ba6f2770070",
  "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
- "s43_tree_budget_note": "highk s43 list_score_cand_tree k512 finished rc=0 wall 3668.5s, status budget, 82/100 items, 1968 rows = 82 items x 24 orders; all rows actual k=item_k=512 and 512 scores; gate none; explicit exploratory override recorded.",
  "schema": "krino.rq2.highk_study/1",
- "study_status": "EXPLORATORY"
+ "study_status": "EXPLORATORY",
+ "tree_full": {
+  "cells": 4,
+  "effective_k": 512,
+  "gate_status": "FAIL",
+  "n_items": 100,
+  "outputs": "runs/tree_full_s42..s45/list_score_cand_tree_k512",
+  "rows_per_cell": 2400,
+  "status": "ok"
+ }
 }

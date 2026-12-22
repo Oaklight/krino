@@ -1,13 +1,13 @@
 # 328: RQ2 high-K (K=512), repeat seeds (44/45), and candidate-order robustness
 
-Status: **EXPLORATORY**, not formal evidence. `部分完成`: high-K marker/chain,
-tree K=512 seeds 42/43 (budget-partial: 81 and 82 of 100 items), repeat
-training, and repeat K=128/K=512 cells are `已完成` and their per-item summaries
-are `已验证`. Four aligned full-100 tree K=512 rerun jobs (seeds 42-45, budget
-100 min) were launched on GPUs 0-3 at 00:05:51 UTC on 2026-12-22 and are
-`进行中` (PIDs 2098568-2098571). All new gated cells FAIL the hard position-bias
-gate. No calibration gate was required for this study, and no leakage gate was
-waived. V2 remains `FAIL`.
+Status: **EXPLORATORY**, not formal evidence. `已完成` for the requested
+continuation: high-K marker/chain, full-100 tree K=512 (seeds 42-45), repeat
+training, repeat K=128/K=512 cells, and the next matched K=256 repeat-seed
+probes (all four arms, seeds 44/45, 8/8 rc=0) are complete; per-item summaries
+are `已验证`. Panel-2 K=512 is a verified capacity refusal (304 single-token
+codes), not a measurement. All completed gated cells (28 `status=ok`) FAIL the
+hard position-bias gate. No calibration gate was required for this study, and
+no leakage gate was waived. V2 remains `FAIL`.
 
 ## 1. What was run and why
 
@@ -128,19 +128,19 @@ Marker remains above chain by 3.5 pp (seed 44) and 2.9 pp (seed 45) on the
 battery mean; battery CIs are [-0.079, +0.005] and [-0.075, +0.013] (do not
 exclude zero); canonical-order paired McNemar is significant in the opposite
 slot-sensitive direction (deltas -0.250 / -0.320, p<1e-6; read the battery
-columns, not canonical alone). Tree K=512 seeds 42/43 were budget-partial; four
-aligned full-100 tree K=512 reruns (seeds 42-45, budget 100 min) are now running
-(PIDs 2098568-2098571 on GPUs 0-3). On the 82 seed-43 budget items, tree minus
-marker battery delta is -0.034 (CI [-0.106, +0.040]) and tree minus chain is
--0.023 (CI [-0.084, +0.045]); tree flip is lower by 0.336 and 0.436.
+columns, not canonical alone). Tree K=512 seeds 42/43 were budget-partial; the
+four aligned full-100 tree K=512 reruns completed in Section 9. On the 82
+seed-43 budget items, tree minus marker battery delta is -0.034 (CI [-0.106,
++0.040]) and tree minus chain is -0.023 (CI [-0.084, +0.045]); tree flip is
+lower by 0.336 and 0.436.
 
 ## 5. Paired order-robustness summary
 
 `paired_battery.json` reports paired item-battery differences (2,000 item
 bootstrap, seed 0) and canonical exact McNemar from the compact per-item rows.
-`paired_canonical.json` runs `paired_per_item.py --n-boot 200` over all 16
-complete per-item logs (16 cells, 2 strata, 56 arm comparisons; every
-`stored_check.matched=true`, max abs diff <= 1.8e-9). Key battery contrasts:
+`paired_canonical.json` runs `paired_per_item.py --n-boot 200` over all 28
+complete per-item logs (28 cells, 3 strata, 122 arm comparisons; every
+`stored_check.matched=true`, max abs diff 1.7549e-9). Key battery contrasts:
 
 - K=512 chain minus marker: seed 42 -0.061 (CI [-0.105, -0.016]); seed 43
   -0.014 (CI [-0.054, +0.025]); repeat seed 44 -0.035 (CI [-0.079, +0.005]);
@@ -152,19 +152,19 @@ complete per-item logs (16 cells, 2 strata, 56 arm comparisons; every
   +0.051] and -0.043 CI [-0.132, +0.046]); tree flip is lower by 0.409 and
   0.374 (CIs exclude 0). Tree vs panel-2 accuracy is higher (+0.141/+0.122)
   with much lower flip (-0.745/-0.756).
-- All 16 `status=ok` gated cells record `gate.status=FAIL`; none passes the
-  hard position-bias gate. This study is not a gate waiver and not formal
-  evidence.
+- All 20 complete `status=ok` gated cells (16 earlier + 4 full tree K=512)
+  record `gate.status=FAIL`; none passes the hard position-bias gate. This
+  study is not a gate waiver and not formal evidence.
 
 ## 6. Limits and unresolved items
 
 - **EXPLORATORY only**: manifest `leakage_gate=UNVERIFIED`, all runs `--smoke`,
   no embedded independent leakage report; no non-smoke K=512 run was valid.
   Do not present these numbers as held-out, formal, or V2/V3 gate evidence.
-- Panel-2 K=512 is refused by the 304-code capacity, not evaluated.
-- Tree K=512 seeds 42/43 are budget-truncated (81/100, 82/100; not gated).
-  The four aligned full-100 tree K=512 reruns are running; old raw outputs are
-  retained in `highk_s42/highk_s43` and new outputs go to `tree_full_s42..s45`.
+- Panel-2 K=512 is refused by the 304-code capacity (0 items, 0 rows; 1103-byte
+  meta-only per-item files), not evaluated. See Section 9.
+- Tree K=512 seeds 42/43 budget copies remain archived (81/100, 82/100; not
+  gated); the four aligned full-100 tree K=512 reruns are complete (Section 9).
 - 100 items, random distractors from a 1,014-text pool, canonical-order paired
   tests are slot-sensitive; battery-averaged columns are primary here.
 - Legacy 322 choice cells have `exploratory=false` while their manifest is
@@ -172,19 +172,20 @@ complete per-item logs (16 cells, 2 strata, 56 arm comparisons; every
 
 ## 7. Artifacts and verification
 
-- `results/rq2_highk_20261221/cells.json` (21 collected cells; 16 ok, 4 refused,
-  1 budget; all `exploratory=true`), `manifest.json`, `trains.json`,
-  `per_item_canonical.jsonl` (1,681 rows), `paired_canonical.json`,
-  `paired_battery.json`, `runs.tsv`.
+- `results/rq2_highk_20261221/cells.json` (34 collected cells: 28 ok, 4 refused,
+  2 budget; all `exploratory=true`), `manifest.json`, `trains.json`,
+  `per_item_canonical.jsonl` (2,963 rows), `paired_canonical.json` (28 cells,
+  122 comparisons), `paired_battery.json` (36 pairs), `runs.tsv` (42 rows, all
+  completed).
 - Config/scripts: `experiments/rq2_scale_20261221/study_config.json`,
   `make_jobs.py`, `run_jobs.py`, `collect.py`, `battery_pairs.py`.
-- Committed artifact hashes after the continuation update: cells
-  `dfc4647a...`, manifest `3cfaa87e...`, trains `5d094273...`, per-item
-  canonical `fc3ead8d...`, paired canonical `ef41e176...`, paired battery
-  `374557e5...`, runs `9f459bfd...`.
+- Committed artifact hashes after this continuation: cells `977799e3...`,
+  manifest `44bd4e58...`, trains `5d094273...`, per-item canonical
+  `67118cb8...`, paired canonical `8c36d123...`, paired battery `05215d7c...`,
+  runs `7ddafdaa...`.
 - Checks: per-item compact rows recompute stored summaries; `paired_canonical`
   `stored_check.matched` true for all 16 cells (max abs diff 1.75e-9); row/log
-  counts in `cells.json`; `runs.tsv` has 34 worker rows (4 running) and no absolute paths.
+  counts in `cells.json`; `runs.tsv` has 42 worker rows (0 running) and no absolute paths.
 
 ## 8. Continuation check and next matched high-K launch (2026-12-22 00:05 UTC)
 
@@ -209,3 +210,67 @@ complete per-item logs (16 cells, 2 strata, 56 arm comparisons; every
   00:05:51 UTC. GPUs 4-7 were not touched (RQ3 peer activity there is disjoint).
 - `cells.json` now collects 22 cells (16 ok, 4 refused, 2 budget; 1,763 compact
   per-item rows); old raw per-item logs remain host-only with sha256 rows.
+
+## 9. Four Tree K=512 runs completed; Panel-2 diagnosis; next K=256 repeat probes
+
+### 9.1 Full 100-item Tree K=512 (budget 100 min; all `status=ok`)
+
+Four aligned `list_score_cand_tree` K=512 probes (seeds 42/43 baseline adapters,
+44/45 repeat adapters) ran on GPUs 0-3 from 00:05:51 UTC and all exited rc=0
+(wall 4,376-4,510 s). Each has exactly 2,400 item rows = 100 items x 24 orders
+(100 canonical / 100 reverse / 400 rot / 800 bal / 1,000 rand); every row has
+`k="512"`, `item_k=512`, and 512 scores. All are `smoke=true` with manifest
+`leakage_gate=UNVERIFIED` (EXPLORATORY), and all gate statuses are FAIL.
+
+| seed | status | n | acc | top1_flip | primacy_gap | family_spread | canonical acc | wall_s | VRAM GiB | per-item sha256 |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 42 | ok (gate FAIL) | 100 | 0.230 | 0.272 | -0.013 | 0.029 | 0.250 | 4509.6 | 3.08 | `a73b49c3...` |
+| 43 | ok (gate FAIL) | 100 | 0.183 | 0.242 | +0.045 | 0.042 | 0.180 | 4468.1 | 3.08 | `00619d54...` |
+| 44 | ok (gate FAIL) | 100 | 0.224 | 0.245 | +0.010 | 0.030 | 0.240 | 4376.5 | 3.08 | `85013cde...` |
+| 45 | ok (gate FAIL) | 100 | 0.279 | 0.225 | +0.004 | 0.020 | 0.270 | 4502.1 | 3.08 | `4159ded1...` |
+
+K=512 four-seed means: Tree 0.229 (range 0.183-0.279), Marker 0.217
+(0.205-0.231), Chain 0.183 (0.170-0.197); flip means Tree 0.246, Marker 0.591,
+Chain 0.769; spread means Tree 0.030, Marker 0.115, Chain 0.179. Paired battery
+Tree vs Marker deltas: -0.001 [-0.086,+0.080], -0.028 [-0.095,+0.042], +0.002
+[-0.080,+0.082], +0.073 [-0.015,+0.163] (no CI excludes 0). Tree vs Chain:
++0.060 [-0.008,+0.131], -0.013 [-0.072,+0.045], +0.037 [-0.034,+0.110], +0.102
+[+0.021,+0.185]; Tree flip is lower by 0.322-0.368 vs Marker and 0.457-0.562
+vs Chain in every seed (CIs exclude 0).
+
+### 9.2 Panel-2 K=512 1103-byte outputs: explicit capacity refusal
+
+Four Panel-2 K=512 runs (seeds 42-45) produced 1103-byte per-item files and
+~4.2 KB gate JSONs with no score rows: `per_item` has exactly 1 meta line and
+0 item rows; cell status is `refused: tokenizer offers only 304 single-token
+codes in form 'space'; 512 requested`; `report`, `gate`, `wall_s`,
+`per_item_rows` are absent/null. Mechanism: `select_single_token_codes`
+(`model/evaluation/lmhead_readout.py:105-145`, raise at line 144) refuses
+rather than truncating when tokenizer single-token capacity is below K; max is
+304 in space form. Thus Panel-2 has no K=512 accuracy, flip, or gate result;
+the four cells stay in `cells.json` as refused, not as measurements. No code
+or tokenizer change was made to force 512; a matched comparison including
+Panel-2 is valid only at K<=304 (next matched set uses K=256). Raw meta also
+carries `data.exploratory=false` due to the known items-file/smoke flag bug;
+the collector records `exploratory=true` and `raw_data_exploratory_flag=false`.
+
+### 9.3 Next matched experiment completed: K=256 repeat seeds 44/45, all arms
+
+After the Tree runs exited, 8 matched probes (4 arms x seeds 44/45; `--ks 256`,
+100 items, 24-order battery, `--smoke`, GPUs 0-3) launched at 01:22:37 UTC and
+all exited rc=0 (`ALL DONE n=8 failures=0`; completed by 01:47:50 UTC). All 8
+cells are `status=ok`, 100 items, 2,400 item rows each, gate FAIL:
+- seed 44: panel2 PID 2244268 gpu0 acc 0.088, flip 0.965, spread 0.380, 100.5s;
+  marker PID 2244270 gpu2 acc 0.283, flip 0.606, spread 0.027, 198.7s; chain
+  PID 2244271 gpu3 acc 0.196, flip 0.802, spread 0.210, 177.3s; tree PID
+  2247618 gpu0 acc 0.228, flip 0.245, spread 0.028, 1244.3s.
+- seed 45: panel2 PID 2247619 gpu1 acc 0.089, flip 0.966, spread 0.390, 100.7s;
+  marker PID 2249503 gpu3 acc 0.265, flip 0.561, spread 0.095, 198.9s; chain
+  PID 2250083 gpu2 acc 0.177, flip 0.768, spread 0.183, 176.5s; tree PID
+  2250675 gpu1 acc 0.221, flip 0.172, spread 0.030, 1246.9s.
+K=256 repeat means: panel2 0.089, marker 0.274, chain 0.187, tree 0.225; these
+match baseline seeds 42/43 (0.088, 0.274, 0.196, 0.247) within expected run
+variation. Tree has the lowest flip/spread; marker has the highest accuracy;
+Panel-2 is far below the other three at feasible K=256. Logs:
+`runs/repeat_s44|s45/<arm>_k256/probe.log`; results `gate_k256.json`. All
+remain EXPLORATORY; GPUs 4-7 were untouched.

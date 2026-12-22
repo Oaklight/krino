@@ -109,6 +109,7 @@ def compact_rows(meta, item_rows, entry):
             "set": entry["set"], "cell": entry["cell"], "arm": entry["arm"],
             "k": entry["k"], "sample_id": sid,
             "tier": (c0.get("group") or {}).get("tier"),
+            "status": entry["status"],
             "gold": c0["gold"], "top1": c0["top1"],
             "correct": c0["top1"] == c0["gold"],
             "n_orders": len(rs), "item_mean_acc": acc, "item_top1_flip": flip,
@@ -137,6 +138,9 @@ def main():
         for arm in ARMS:
             for k in [int(x) for x in args.repeat_ks.split(",")]:
                 specs.append((f"repeat_s{seed}/{arm}_k{k}", "repeat", seed, f"s{seed}/{arm}/k{k}", k))
+    for seed in (42, 43, 44, 45):
+        specs.append((f"tree_full_s{seed}/list_score_cand_tree_k512", "tree_full", seed,
+                      f"tree_full_s{seed}/list_score_cand_tree/k512", 512))
     for rel, set_name, seed, tag, k in specs:
         base = root / rel
         js = base / f"gate_k{k}.json"

@@ -27,44 +27,29 @@
   "highk_ok": 4,
   "highk_refused": 2,
   "repeat_k128_ok": 8,
+  "repeat_k256_ok": 8,
   "repeat_k512_ok": 4,
-  "repeat_k512_refused": 2
+  "repeat_k512_refused": 2,
+  "tree_full_k512_ok": 4
  },
  "continuing_runs": {
-  "budget_min": 100,
-  "jobs": [
-   {
-    "gpu": 0,
-    "name": "tree_full_s42_list_score_cand_tree_k512",
-    "out_dir": "runs/tree_full_s42/list_score_cand_tree_k512",
-    "pid": 2098568,
-    "seed": 42
-   },
-   {
-    "gpu": 1,
-    "name": "tree_full_s43_list_score_cand_tree_k512",
-    "out_dir": "runs/tree_full_s43/list_score_cand_tree_k512",
-    "pid": 2098569,
-    "seed": 43
-   },
-   {
-    "gpu": 2,
-    "name": "tree_full_s44_list_score_cand_tree_k512",
-    "out_dir": "runs/tree_full_s44/list_score_cand_tree_k512",
-    "pid": 2098570,
-    "seed": 44
-   },
-   {
-    "gpu": 3,
-    "name": "tree_full_s45_list_score_cand_tree_k512",
-    "out_dir": "runs/tree_full_s45/list_score_cand_tree_k512",
-    "pid": 2098571,
-    "seed": 45
-   }
+  "all_rc0": true,
+  "arms": [
+   "panel2",
+   "marker_causal",
+   "list_score_chain",
+   "list_score_cand_tree"
   ],
-  "phase": "tree_full_highk",
-  "purpose": "aligned full-100-item tree K=512 probes for seeds 42-45 with budget 100 min",
-  "started_utc": "2026-12-22T00:05:51Z"
+  "completed": 8,
+  "finished_utc": "2026-12-22T01:47:50Z",
+  "k": 256,
+  "phase": "repeat_k256",
+  "seeds": [
+   44,
+   45
+  ],
+  "started_utc": "2026-12-22T01:22:37Z",
+  "status": "completed"
  },
  "data": {
   "manifest_leakage_gate": "UNVERIFIED",
@@ -93,6 +78,15 @@
  "model": {
   "id": "Qwen/Qwen3-Reranker-0.6B",
   "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+ },
+ "panel2_k512_capacity": {
+  "cells": 4,
+  "item_rows": 0,
+  "max_single_token_codes_space": 304,
+  "note": "capacity refusal; no matched Panel-2 K=512 measurement; K=256 repeat probes include Panel-2 at feasible K",
+  "per_item_bytes": 1103,
+  "requested_k": 512,
+  "status": "refused"
  },
  "probe": {
   "battery_meta": {
