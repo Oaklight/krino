@@ -2,9 +2,10 @@
 
 Passing tests verify R4b canonical content/relabeling, cross-role overlap,
 R7 duplicate-option exclusion and forged calibration content SHA. Follow-up
-fixtures for b37afaa verify normalized duplicate-option exclusion, pinned
-near-duplicate threshold 0.8 and prereg minimum 200 score-scale items. One
-strict xfail records the remaining R3 unkeyed artifact rebind.
+fixtures for b37afaa/ded2193 verify normalized duplicate-option exclusion,
+pinned near-duplicate threshold 0.8, prereg minimum 200 score-scale items,
+keyed HMAC provenance for artifacts/applied payloads, and prereg task/role
+coverage plus CLI model-selection declaration.
 """
 
 from __future__ import annotations
@@ -477,21 +478,153 @@ def test_r10_threshold_upper_bound_cannot_disable():
         gate.assert_gate_passed(rep, cal_bundle=cal_b, forbidden=forbidden)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R3 residual: unkeyed artifact seal accepts rehashed gate_report_sha256/eval_binding rebind",
-)
-def test_residual_r3_artifact_rebind_refused():
+def test_r3_keyed_artifact_and_applied_rebind_refused(monkeypatch):
     case = _clean_case()
     art = _fit(case)
+    assert gate._is_hex64(art.get("artifact_hmac_sha256"))
+    applied = pc.apply_calibrators(
+        art,
+        case["eval_preds"],
+        case["eval_bundle"],
+        exclude_duplicate_option_texts=False,
+    )
+    assert gate._is_hex64(applied.get("applied_hmac_sha256"))
+    # Review 334 rebind attack: unkeyed public seal removes stale HMAC and fails.
     rebound = copy.deepcopy(art)
     rebound["sealed_against"]["gate_report_sha256"] = "0" * 64
     rebound["sealed_against"]["eval_binding"]["source_sha256"] = "3" * 64
     rebound["sealed_against"]["eval_binding"]["split_sha256"] = "4" * 64
     rebound["sealed_against"]["eval_binding"]["content_sha256"] = "5" * 64
     pc.seal_artifact(rebound)
+    assert "artifact_hmac_sha256" not in rebound
     with pytest.raises(pc.CalibrationIsolationError):
         pc.verify_artifact(rebound)
+    # Signing with a wrong key does not verify under the operator key.
+    pc.seal_artifact(rebound, provenance_key="wrong-operator-key-0123456789abcdef")
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(rebound)
+    # Applied requested metadata is signed; unkeyed rehash and wrong-key sign fail.
+    tampered = copy.deepcopy(applied)
+    tampered["exclude_duplicate_option_texts_requested"] = True
+    pc.seal_applied(tampered)
+    assert "applied_hmac_sha256" not in tampered
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(art, tampered, case["eval_preds"], case["eval_bundle"])
+    pc.seal_applied(tampered, provenance_key="wrong-operator-key-0123456789abcdef")
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(art, tampered, case["eval_preds"], case["eval_bundle"])
+    # Missing/short key fails closed; correct explicit key verifies.
+    monkeypatch.delenv(pc.PROVENANCE_KEY_ENV, raising=False)
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(art)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(art, applied, case["eval_preds"], case["eval_bundle"])
+    monkeypatch.setenv(pc.PROVENANCE_KEY_ENV, "too-short")
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(art)
+    monkeypatch.undo()
+    pc.verify_artifact(art)
+    pc.evaluate_calibrated(art, applied, case["eval_preds"], case["eval_bundle"])
+
+
+def test_r7_prereg_coverage_and_model_selection_declaration(tmp_path):
+    case = _clean_case()
+    rep = case["report"]
+    assert rep["policy"]["min_items_per_task_required"] == 1
+    assert rep["policy"]["min_items_per_task"] == 1
+    assert rep["policy"]["eval_forbidden_tasks_required"] == [
+        "noul",
+        "choice",
+        "score",
+    ]
+    assert rep["forbidden"]["eval"]["per_task_eligible"] == {
+        "choice": 4,
+        "noul": 4,
+        "score": 200,
+    }
+    for bad in (0, -1, False, True):
+        refused = gate.audit_calibration_split(
+            case["cal_bundle"], case["forbidden"], min_items_per_task=bad
+        )
+        assert refused["passed"] is False
+        assert any(
+            "min_items_per_task must be an int >= 1" in r for r in refused["reasons"]
+        )
+    raised = gate.audit_calibration_split(
+        case["cal_bundle"], case["forbidden"], min_items_per_task=2
+    )
+    assert raised["passed"] is True
+    forged = copy.deepcopy(raised)
+    forged["policy"]["min_items_per_task"] = 0
+    forged = _rehash_report(forged)
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
+        )
+    # Eval must cover all three tasks after duplicate-option exclusion.
+    ev_items = [it for it in case["eval_bundle"]["items"] if it["q_type"] != "score"]
+    ev_b = dict(
+        case["eval_bundle"],
+        items=ev_items,
+        source={"sha256": _sha("eval-no-score-coverage")},
+    )
+    rep_ns = gate.audit_calibration_split(
+        case["cal_bundle"], {"train": case["train_bundle"], "eval": ev_b}
+    )
+    assert rep_ns["passed"] is False
+    assert any(
+        "eval split has 0 eligible score item(s)" in r for r in rep_ns["reasons"]
+    )
+    # A sole eval choice item with duplicate normalized option texts is excluded
+    # from coverage and fails the prereg minimum.
+    kept = [it for it in case["eval_bundle"]["items"] if it["q_type"] != "choice"]
+    dup_choice = _item(
+        "ev-dup-only", "choice", "eval", texts=["Same", " same ", "other"], gold=0
+    )
+    ev_dup_b = dict(
+        case["eval_bundle"],
+        items=kept + [dup_choice],
+        source={"sha256": _sha("eval-dup-choice-only")},
+    )
+    rep_dup = gate.audit_calibration_split(
+        case["cal_bundle"], {"train": case["train_bundle"], "eval": ev_dup_b}
+    )
+    assert rep_dup["passed"] is False
+    assert any(
+        "eval split has 0 eligible choice item(s)" in r for r in rep_dup["reasons"]
+    )
+    # Both CLIs refuse without a model-selection plan or explicit attestation.
+    args = [
+        "--cal-plan",
+        str(tmp_path / "cal.jsonl"),
+        "--cal-manifest",
+        str(tmp_path / "manifest.json"),
+        "--train-plan",
+        str(tmp_path / "train.jsonl"),
+        "--eval-plan",
+        str(tmp_path / "eval.jsonl"),
+    ]
+    gate_out = tmp_path / "gate.json"
+    rc = gate.main(args + ["--out", str(gate_out)])
+    assert rc == 2 and not gate_out.exists()
+    art_out = tmp_path / "artifact.json"
+    ev_out = tmp_path / "eval_out.json"
+    rc2 = pc.main(
+        args
+        + [
+            "--cal-predictions",
+            str(tmp_path / "cal_preds.jsonl"),
+            "--eval-predictions",
+            str(tmp_path / "eval_preds.jsonl"),
+            "--artifact-out",
+            str(art_out),
+            "--eval-out",
+            str(ev_out),
+        ]
+    )
+    assert rc2 == 2 and not art_out.exists() and not ev_out.exists()
 
 
 def test_r5_two_item_score_scale_refused_and_not_fitted():
@@ -602,6 +735,7 @@ def test_cli_refuses_lowered_minimum_and_fit_apply_failure_without_outputs(
         "train",
         "--eval-split",
         "eval",
+        "--assert-no-model-selection-split",
         "--cal-predictions",
         str(cal_pred),
         "--eval-predictions",
@@ -622,6 +756,7 @@ def test_cli_refuses_lowered_minimum_and_fit_apply_failure_without_outputs(
         ]
     )
     assert rc == 2
+    assert "min_score_scale_items" in capsys.readouterr().out
     assert not (tmp_path / "early_art.json").exists()
     assert not (tmp_path / "early_out.json").exists()
     # Small clean score scale leaves score not_fitted; apply fails closed and
@@ -636,5 +771,6 @@ def test_cli_refuses_lowered_minimum_and_fit_apply_failure_without_outputs(
         ]
     )
     assert rc == 2
+    assert "no fitted score calibrator" in capsys.readouterr().out
     assert not art.exists()
     assert not out.exists()
