@@ -1,4 +1,4 @@
-# Krino: Reverse-Engineering a Typed Decision Model (Jev System One)
+# Krino: Architectural and Learning Trade-offs in Neural Decision Models
 
 **Status:** Draft v0.3 (2026-12-22) — architecture, learning strategy and next-phase synthesis. New results are exploratory unless explicitly stated otherwise; hypotheses and registered experiments are not results.
 **Evidence:** `paper/evidence-ledger.md`, `paper/evidence-index.md` and the report/commit references below. Historical claims retain their original scope. The December 22 architecture and learning synthesis supersedes the old RQ numbering; latency is an RQ2 resource metric, not a stand-alone RQ.
