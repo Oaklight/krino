@@ -560,6 +560,7 @@ def test_cli_fails_closed_without_writing_artifact(tmp_path):
             "--cal-split", "val",
             "--train-split", "train",
             "--eval-split", "val",
+            "--assert-no-model-selection-split",
             "--cal-predictions", str(cal_pred),
             "--eval-predictions", str(ev_pred),
             "--artifact-out", str(art),

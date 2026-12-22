@@ -1,8 +1,10 @@
 """Regression tests from independent review 332 (commit 45ce4a5 on 981ccdd).
 
 Covers R9 normalized duplicate-option exclusion (case/whitespace), R10 pinned
-near-duplicate threshold 0.8, and R5 prereg score-scale minimum 200 enforced
-fail-closed without claiming calibration when scales are not fitted.
+near-duplicate threshold 0.8, R5 prereg score-scale minimum 200 enforced
+fail-closed without claiming calibration when scales are not fitted, R3 keyed
+artifact/applied provenance, and R7 prereg coverage/model-selection/metadata
+constraints.
 """
 
 from __future__ import annotations
@@ -292,3 +294,135 @@ def test_r10_near_dup_threshold_pinned_to_contract_08():
         gate.assert_gate_passed(
             forged, cal_bundle=clean["cal_bundle"], forbidden=clean["forbidden"]
         )
+
+
+_TEST_PROVENANCE_KEY = (
+    "krino-test-only-calibration-provenance-key-0123456789abcdef"
+)
+
+
+def test_r3_keyed_provenance_blocks_reseal_rebind_and_requires_key(monkeypatch):
+    case = _clean_case()
+    art = _fit(case)
+    assert gate._is_hex64(art.get("artifact_hmac_sha256"))
+    applied = pc.apply_calibrators(
+        art,
+        case["eval_preds"],
+        case["eval_bundle"],
+        exclude_duplicate_option_texts=False,
+    )
+    assert applied["exclude_duplicate_option_texts_requested"] is False
+    assert applied["exclude_duplicate_option_texts"] is True
+    assert gate._is_hex64(applied.get("applied_hmac_sha256"))
+    out = pc.evaluate_calibrated(art, applied, case["eval_preds"], case["eval_bundle"])
+    assert out["calibration_stage"] == "performed_after_passed_gate"
+    # Review 334 R3 attack: rebind sealed gate/eval hashes and call the public
+    # unkeyed reseal helper.  The stale HMAC is removed and verification fails.
+    rebound = copy.deepcopy(art)
+    rebound["sealed_against"]["gate_report_sha256"] = "0" * 64
+    rebound["sealed_against"]["eval_binding"]["source_sha256"] = "3" * 64
+    rebound["sealed_against"]["eval_binding"]["split_sha256"] = "4" * 64
+    rebound["sealed_against"]["eval_binding"]["content_sha256"] = "5" * 64
+    pc.seal_artifact(rebound)
+    assert "artifact_hmac_sha256" not in rebound
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(rebound)
+    # Re-signing with another key does not verify under the operator key.
+    pc.seal_artifact(rebound, provenance_key="wrong-operator-key-0123456789abcdef")
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(rebound)
+    # An old unkeyed artifact is refused even if its digest is recomputed.
+    unkeyed = copy.deepcopy(art)
+    unkeyed.pop("artifact_hmac_sha256")
+    pc.seal_artifact(unkeyed)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(unkeyed)
+    # Tampering mutable applied request metadata and rehashing is rejected.
+    tampered = copy.deepcopy(applied)
+    tampered["exclude_duplicate_option_texts_requested"] = True
+    tampered["applied_sha256"] = pc._applied_digest(tampered)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.evaluate_calibrated(
+            art, tampered, case["eval_preds"], case["eval_bundle"]
+        )
+    # Missing or weak operator key fails closed; explicit key still verifies.
+    monkeypatch.delenv(pc.PROVENANCE_KEY_ENV, raising=False)
+    with pytest.raises(pc.CalibrationIsolationError):
+        _fit(case)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(art)
+    pc.verify_artifact(art, provenance_key=_TEST_PROVENANCE_KEY)
+    with pytest.raises(pc.CalibrationIsolationError):
+        pc.verify_artifact(art, provenance_key="too-short")
+
+
+def test_r7_prereg_task_coverage_and_model_selection_declaration(tmp_path):
+    case = _clean_case(score_n=4)
+    rep = case["report"]
+    assert rep["policy"]["min_items_per_task_required"] == 1
+    assert rep["policy"]["eval_forbidden_tasks_required"] == [
+        "noul", "choice", "score"
+    ]
+    assert rep["forbidden"]["eval"]["per_task_eligible"] == {
+        "choice": 4, "noul": 4, "score": 4
+    }
+    # Lowering the pinned task minimum below the prereg floor is refused.
+    for bad in (0, -1, False, True):
+        refused = gate.audit_calibration_split(
+            case["cal_bundle"], case["forbidden"], min_items_per_task=bad
+        )
+        assert refused["passed"] is False
+        assert any("min_items_per_task must be an int >= 1" in r for r in refused["reasons"])
+    # Raising the floor is allowed but any forged policy lowering is rejected.
+    raised = gate.audit_calibration_split(
+        case["cal_bundle"], case["forbidden"], min_items_per_task=2
+    )
+    assert raised["passed"] is True
+    forged = copy.deepcopy(raised)
+    forged["policy"]["min_items_per_task"] = 0
+    forged = _rehash_report(forged)
+    with pytest.raises(gate.CalibrationGateError):
+        gate.assert_gate_passed(
+            forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
+        )
+    # Prereg eval coverage: eval must carry all three tasks (after duplicate
+    # option exclusion), not just noul+choice.
+    ev_items = [
+        item for item in case["eval_bundle"]["items"] if item["q_type"] != "score"
+    ]
+    ev_b = dict(
+        case["eval_bundle"],
+        items=ev_items,
+        source={"sha256": _sha("eval-no-score-prereg-coverage")},
+    )
+    forbidden = {"train": case["train_bundle"], "eval": ev_b}
+    no_score = gate.audit_calibration_split(case["cal_bundle"], forbidden)
+    assert no_score["passed"] is False
+    assert any("eval split has 0 eligible score item(s)" in r for r in no_score["reasons"])
+    # CLI refuses without explicit model-selection declaration/attestation.
+    gate_out = tmp_path / "gate_no_decl.json"
+    rc = gate.main(
+        [
+            "--cal-plan", str(tmp_path / "cal.jsonl"),
+            "--cal-manifest", str(tmp_path / "manifest.json"),
+            "--train-plan", str(tmp_path / "train.jsonl"),
+            "--eval-plan", str(tmp_path / "eval.jsonl"),
+            "--out", str(gate_out),
+        ]
+    )
+    assert rc == 2 and not gate_out.exists()
+    art_out = tmp_path / "artifact_no_decl.json"
+    ev_out = tmp_path / "eval_no_decl.json"
+    rc2 = pc.main(
+        [
+            "--cal-plan", str(tmp_path / "cal.jsonl"),
+            "--cal-manifest", str(tmp_path / "manifest.json"),
+            "--train-plan", str(tmp_path / "train.jsonl"),
+            "--eval-plan", str(tmp_path / "eval.jsonl"),
+            "--cal-predictions", str(tmp_path / "cal_preds.jsonl"),
+            "--eval-predictions", str(tmp_path / "eval_preds.jsonl"),
+            "--artifact-out", str(art_out),
+            "--eval-out", str(ev_out),
+        ]
+    )
+    assert rc2 == 2 and not art_out.exists() and not ev_out.exists()
