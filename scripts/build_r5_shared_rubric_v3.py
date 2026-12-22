@@ -18,6 +18,8 @@ SHARED_MIN = pc.PREREG_MIN_SCORE_SCALE_ITEMS
 NEAR_DUP_COMPONENTS = [
     ["synthetic-game_strategy-0182", "synthetic-game_strategy-0198"],
     ["synthetic-game_strategy-0192", "synthetic-game_strategy-0191"],
+    ["synthetic-game_strategy-0178", "synthetic-game_strategy-0194"],
+    ["synthetic-education_assessment-0225", "synthetic-education_assessment-0226"],
 ]
 
 def _sha_file(p: Path) -> str:
