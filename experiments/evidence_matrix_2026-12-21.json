@@ -307,7 +307,7 @@
    ],
    "stats": [
     "research/328-rq2-highk-repeat-order-2026-12-21.md",
-    "recompute RQ2 highK after round-2 merge: 70 cells (64 ok / 4 capacity-refused / 2 budget), 6,563 compact rows, 64/64 cell point stats, 114/114 paired-battery deltas+exact CIs (86 arm-within, 16 length lf4-lf1, 12 order seed1-seed0), 28 paired-canonical cells/122 comparisons, 87 runs = 83 completed rc0 + 4 RUNNING K=304, 8 trains all ok/smoke; 64 ok cells all gate FAIL",
+    "recompute after round-3 K=304: 86 cells (72 ok / 12 refused including 8 pool_exhausted / 2 budget), 7,363 compact rows, 72/72 cells verified, 126/126 paired-battery contrasts, 94 runs all rc0; 122 canonical comparisons unchanged",
     "artifact hashes: cells 80935492..., manifest 3cc3ca6d..., paired_battery 9a98d4b3..., paired_canonical 8c36d123..., per_item f84da3d7..., runs 86c9fc1e..., trains 5d094273...",
     "research/328 §12: 20/20 round-2 jobs rc0 (12 order seed-1 cells, 8 lf4 K=256 cells), all 20 status ok / 2,401 lines / actual k=256 or 512 / gate FAIL; round-3 K=304 launched (4 active lf1 jobs; 8 lf4 refused pool_exhausted); no completed round-3 result committed",
     "research/346 §1 independent review: paired length Tree K=256 flip +0.124 seed44 / +0.068 seed45 and order seed-1 delta ranges match paired_battery.json; no round-3 result claimed"

@@ -26,20 +26,20 @@ def test_recompute_script_matches_committed_record(tmp_path):
     recorded = json.loads(RECORD.read_text())
     assert fresh == recorded
     assert fresh["all_verified"] is True
-    assert fresh["rq2_highk"]["cells"]["total"] == 70
+    assert fresh["rq2_highk"]["cells"]["total"] == 86
     assert fresh["rq2_highk"]["cells"]["status_counts"] == {
-        "ok": 64,
-        "refused": 4,
         "budget": 2,
+        "ok": 72,
+        "refused": 12,
     }
-    assert fresh["rq2_highk"]["cells"]["compact_rows"] == 6563
-    assert fresh["rq2_highk"]["paired_battery"]["pairs_checked"] == 114
+    assert fresh["rq2_highk"]["cells"]["compact_rows"] == 7363
+    assert fresh["rq2_highk"]["paired_battery"]["pairs_checked"] == 126
     assert fresh["rq2_highk"]["paired_canonical"]["comparisons_checked"] == 122
     assert fresh["rq2_highk"]["runs"] == {
-        "rows": 87,
-        "completed": 83,
         "all_completed_rc0": True,
-        "running": 4,
+        "completed": 94,
+        "rows": 94,
+        "running": 0,
     }
     assert fresh["rq2_arch_scaling"]["cells"]["cells_v2archplan.json"]["checked"] == 48
     assert fresh["rq3_position_bias_and_lmhead"]["trained_gated"]["checked"] == 32

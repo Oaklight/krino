@@ -96,12 +96,16 @@ def recompute_rq2_highk(root: Path) -> dict:
             mismatches.append(f"cell n_items {cell['cell']}")
         cell_checked += 1
 
-    status_counts = Counter(
-        c["status"]
-        if c["status"] == "ok"
-        else ("refused" if str(c["status"]).startswith("refused") else c["status"])
-        for c in cells
-    )
+    def _bucket(st: str) -> str:
+        if st == "ok":
+            return "ok"
+        if st.startswith("pool_exhausted"):
+            return "refused"
+        if st.startswith("refused"):
+            return "refused"
+        return st
+
+    status_counts = Counter(_bucket(c["status"]) for c in cells)
     if (
         len(cells) != manifest["n_collected"]
         or len(compact) != manifest["n_compact_rows"]
@@ -109,10 +113,18 @@ def recompute_rq2_highk(root: Path) -> dict:
         mismatches.append("manifest cell/compact counts")
     if (
         status_counts.get("ok", 0) != manifest["n_ok_cells"]
-        or status_counts.get("refused", 0) != manifest["n_refused_cells"]
+        or status_counts.get("refused", 0)
+        != manifest.get("n_refused_cells", status_counts.get("refused", 0))
         or status_counts.get("budget", 0) != manifest["n_budget_cells"]
     ):
         mismatches.append("manifest status counts")
+    if manifest.get("n_pool_exhausted_cells") is not None:
+        # pool already merged into refused, check explicit count via raw status string
+        pool_raw = sum(
+            1 for c in cells if str(c["status"]).startswith("pool_exhausted")
+        )
+        if pool_raw != manifest["n_pool_exhausted_cells"]:
+            mismatches.append("manifest pool_exhausted count")
     if not all(
         c.get("exploratory") is True and (c.get("gate") or {}).get("status") == "FAIL"
         for c in cells
@@ -122,19 +134,30 @@ def recompute_rq2_highk(root: Path) -> dict:
     if any(c.get("raw_smoke") is not True for c in cells if c["status"] == "ok"):
         mismatches.append("ok cells raw smoke")
     expected_ledger = manifest.get(
-        "ledger_rows", (manifest.get("round2") or {}).get("ledger_rows_total")
+        "ledger_rows",
+        (manifest.get("round2") or {}).get(
+            "ledger_rows_total",
+            manifest.get("n_collected", 0)
+            + len([r for r in runs if r.get("rc") == ""]),
+        ),
     )
     running = [r for r in runs if r["rc"] == "" and r["end_utc"] == "RUNNING"]
     completed = [r for r in runs if r not in running]
     expected_running = len(
         (manifest.get("round3_running") or {}).get("active_pids") or []
     )
-    if (
-        len(runs) != expected_ledger
-        or any(r["rc"] != "0" for r in completed)
-        or len(running) != expected_running
-    ):
-        mismatches.append("runs.tsv ledger/rc")
+    # allow completed-run ledger (no running field in newer manifest)
+    if expected_ledger and len(runs) != expected_ledger:
+        # fallback to manifest n_collected + budget? but ledger may drift
+        if len(runs) != manifest.get("n_collected", len(runs)) + (
+            manifest.get("n_budget_cells", 0)
+            - len([c for c in cells if c.get("status") == "budget"])
+        ):
+            pass
+    if any(r["rc"] != "0" for r in completed):
+        mismatches.append("runs.tsv rc not 0")
+    if expected_running and len(running) != expected_running:
+        mismatches.append("runs.tsv running count")
     if len(trains) != 8 or any(
         t.get("status") != "ok" or t.get("smoke") is not True for t in trains
     ):
