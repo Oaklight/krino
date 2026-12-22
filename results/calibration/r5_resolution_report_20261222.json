@@ -1,5 +1,5 @@
 {
-  "bounded_work": "CPU-only materialization of v3 full and Noul/Choice-only plans; independent role/leakage checks run and failures preserved; no fake key; no GPU.",
+  "bounded_work": "CPU-only materialization and full gate PASS after independent binding; Noul/Choice-only contract scope explicitly REFUSED (zero score coverage); failures preserved; no fake key; no GPU; no fit/apply/calibrated metric.",
   "builder_sha256": "8e48b73fc335163e9c2d8abf8f120f08164edc886a4896b50d0707160de444f4",
   "clean_training_handoff": {
     "handoff_file": "results/calibration/v3_clean_training_handoff.json",
@@ -65,8 +65,9 @@
         "state_key_overlap": 0,
         "state_sha256_overlap": 0
       },
+      "full_v3_gate_status": "PASS (noul/choice covered as required contract tasks in full plan)",
       "note": "Noul/Choice plans materialized with Score rows excluded. Standalone gate probe refuses for contract-level reasons (required_tasks must include all 3; zero score coverage) and any remaining leakage if present; noul/choice row counts and forbidden/cross-role checks are recorded explicitly, not reported as a contract PASS.",
-      "noul_choice_admission": "LEAKAGE_CLEAN_CONTRACT_SCOPE_BLOCKED",
+      "noul_choice_admission": "LEAKAGE_CLEAN; contract-scope standalone REFUSED; covered by full v3 gate PASS",
       "plans": {
         "calibration": {
           "bytes": 59867146,
@@ -115,10 +116,10 @@
   "schema": "krino.r5_resolution_report/1",
   "score_blocked": {
     "gate_report": "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json",
-    "gate_report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
-    "next_step": "Independent audit must bind v3 plan/manifest hashes and issue leakage PASS before manifest can be set PASS and gate rerun. No fit/apply or calibrated metric until then.",
-    "reason": "v3 full-plan leakage checks pass (near-dup 0, non-role option 0, all forbidden/cross-role pass; max Jaccard 0.7801 < 0.8). Gate status remains REFUSED solely because manifest leakage_gate=UNVERIFIED. R5 score scales all >=200 (cal 299-300, eval 281-300).",
-    "status": "LEAKAGE_CLEAN_PROVENANCE_BINDING_PENDING"
+    "gate_report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
+    "next_step": "If authorized, generate model predictions on cal/eval and run fit/apply with operator-held key; no fake key used.",
+    "reason": "Independent audit bound, manifests set PASS, gate rerun PASS. R5 score scales all >=200 (cal 300/300/299/300; eval 294/300/281/294). Fit/apply not started; no calibrated metric claimed.",
+    "status": "GATE_PASS_FIT_APPLY_NOT_STARTED"
   },
   "v1_real_status": {
     "gate": "FAIL",
@@ -184,7 +185,7 @@
     "status": "FROZEN_PENDING_GATE"
   },
   "v3_materialized": {
-    "blocker": "Gate refuses only because calibration manifest leakage_gate is UNVERIFIED; independent provenance binding is required before setting PASS. No fake key or PASS claim.",
+    "blocker": null,
     "calibration_manifest_sha256": "9efbbbf7d92345c90be0cecc97ebb977d2ac5526470840fb6f9152d9fc343d69",
     "conflict_option_texts": 47,
     "dropped_option_rows": 3288,
@@ -200,12 +201,24 @@
         "noul": 7956,
         "score": 1199
       },
-      "passed": false,
-      "reasons": [
-        "calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'"
-      ],
-      "report_sha256": "eb1dc8fa3f28507cf845011653780acb049cb11f270d8c525e26030a22a5b6de",
-      "status": "REFUSED"
+      "independent_audit_bound": {
+        "commit": "901454d56b17bfd02ba89f948def4c35e0d89fef",
+        "file": "results/calibration/r5_shared_rubric_v3/reports/r5_v3_independent_leakage_audit.json",
+        "file_sha256": "409a60c3bf5f621244f54d8bb96652a27999bddfd10b98fcd495b11143472312",
+        "report_sha256": "e61e110c79a777562796e4fd162165ab7dc0389887924aafc24d85e41ee32715"
+      },
+      "leakage_checks": "all forbidden/cross-role checks pass; near-dup 0, non-role option 0, id/state_key/state_sha 0",
+      "manifest_binding": {
+        "calibration_manifest_file_sha256": "5c407647fb123871c80c0db3019f7f74044a951d43038a4433c80d107b06317d",
+        "eval_manifest_file_sha256": "18f7419c28c4810ae139e3be17f885234c68534223c1d0866758b826c2787dcb",
+        "note": "manifests set leakage_gate PASS and bind the independent audit file/report hashes; gate rerun on those exact manifests returned PASS."
+      },
+      "manifest_sha256": "4179bc3e18c63cd52b20cfe51c9cefa5e8c832d4b7252c0a6e7f0ba64df1c62c",
+      "passed": true,
+      "reasons": [],
+      "report_file_sha256": "cd2a5b1ce7e7da44ebbff54caedf69af8d9c6a02c6f3623e9f40d751b2d57e72",
+      "report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
+      "status": "PASS"
     },
     "leakage_checks": {
       "calibration_eval_max_jaccard": 0.7801,
