@@ -25,7 +25,7 @@ def sha256(path):
     return h.hexdigest()
 
 
-def probe_job(name, gpu, arm, seed, adapter, rows, manifest, out_dir, result_stem, ks, code_commit):
+def probe_job(name, gpu, arm, seed, adapter, rows, manifest, out_dir, result_stem, ks, code_commit, budget_min=60):
     out = Path(out_dir)
     return {
         "name": name, "module": "model.scripts.position_bias_probe", "gpu": gpu,
@@ -36,7 +36,7 @@ def probe_job(name, gpu, arm, seed, adapter, rows, manifest, out_dir, result_ste
             "--items-file", str(rows), "--manifest", str(manifest), "--smoke",
             "--adapter", str(adapter), "--null-ks", ",", "--distractors", "random",
             "--long-factor", "1", "--n-items", "100", "--n-random", "10",
-            "--n-boot", "200", "--budget-min", "60", "--code-commit", code_commit,
+            "--n-boot", "200", "--budget-min", str(budget_min), "--code-commit", code_commit,
             "--per-item-output", str(out / f"{result_stem}.per_item.jsonl"),
             "--output", str(out / f"{result_stem}.json"),
         ],
@@ -61,7 +61,7 @@ def train_job(name, gpu, arm, seed, rows, manifest, out_dir, code_commit):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["highk_existing", "train_repeat", "probe_repeat", "all"], required=True)
+    ap.add_argument("--phase", choices=["highk_existing", "tree_full_highk", "train_repeat", "probe_repeat", "all"], required=True)
     ap.add_argument("--study-dir", required=True)
     ap.add_argument("--rows", required=True)
     ap.add_argument("--manifest", required=True)
@@ -75,6 +75,7 @@ def main():
     ap.add_argument("--repeat-highk-arms", default="panel2,marker_causal,list_score_chain")
     ap.add_argument("--probe-seeds", default="44,45")
     ap.add_argument("--probe-arms", default=",".join(ARMS))
+    ap.add_argument("--probe-budget-min", type=float, default=60.0)
     args = ap.parse_args()
     gpus = [int(x) for x in args.gpus.split(",")]
     assert sha256(args.rows) == DATA_SHA, "rows sha mismatch"
@@ -90,6 +91,18 @@ def main():
                                       adapter, args.rows, args.manifest, out, f"gate_k{args.high_k}",
                                       args.high_k, args.code_commit))
                 i += 1
+    if args.phase in ("tree_full_highk", "all"):
+        for gpu, seed in enumerate([42, 43, 44, 45]):
+            if seed in BASE_SEEDS:
+                adapter = Path(args.adapter_root) / f"ig_run_d309efd_s{seed}" / "list_score_cand_tree" / "adapter.pt"
+            else:
+                adapter = Path(args.study_dir) / "train" / f"s{seed}" / "list_score_cand_tree" / "adapter.pt"
+            out = Path(args.study_dir) / "runs" / f"tree_full_s{seed}" / f"list_score_cand_tree_k{args.high_k}"
+            jobs.append(probe_job(f"tree_full_s{seed}_list_score_cand_tree_k{args.high_k}",
+                                  gpus[gpu % len(gpus)], "list_score_cand_tree", seed, adapter,
+                                  args.rows, args.manifest, out, f"gate_k{args.high_k}",
+                                  args.high_k, args.code_commit,
+                                  budget_min=args.probe_budget_min))
     if args.phase in ("train_repeat", "all"):
         for seed in TRAIN_SEEDS:
             for arm in ARMS:

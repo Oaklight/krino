@@ -23,14 +23,48 @@
   }
  },
  "completed_cells": {
-  "highk_budget_partial": 1,
+  "highk_budget_partial": 2,
   "highk_ok": 4,
   "highk_refused": 2,
-  "highk_running": 1,
   "repeat_k128_ok": 8,
   "repeat_k512_ok": 4,
-  "repeat_k512_refused": 2,
-  "repeat_tree_k512_not_launched": 2
+  "repeat_k512_refused": 2
+ },
+ "continuing_runs": {
+  "budget_min": 100,
+  "jobs": [
+   {
+    "gpu": 0,
+    "name": "tree_full_s42_list_score_cand_tree_k512",
+    "out_dir": "runs/tree_full_s42/list_score_cand_tree_k512",
+    "pid": 2098568,
+    "seed": 42
+   },
+   {
+    "gpu": 1,
+    "name": "tree_full_s43_list_score_cand_tree_k512",
+    "out_dir": "runs/tree_full_s43/list_score_cand_tree_k512",
+    "pid": 2098569,
+    "seed": 43
+   },
+   {
+    "gpu": 2,
+    "name": "tree_full_s44_list_score_cand_tree_k512",
+    "out_dir": "runs/tree_full_s44/list_score_cand_tree_k512",
+    "pid": 2098570,
+    "seed": 44
+   },
+   {
+    "gpu": 3,
+    "name": "tree_full_s45_list_score_cand_tree_k512",
+    "out_dir": "runs/tree_full_s45/list_score_cand_tree_k512",
+    "pid": 2098571,
+    "seed": 45
+   }
+  ],
+  "phase": "tree_full_highk",
+  "purpose": "aligned full-100-item tree K=512 probes for seeds 42-45 with budget 100 min",
+  "started_utc": "2026-12-22T00:05:51Z"
  },
  "data": {
   "manifest_leakage_gate": "UNVERIFIED",
@@ -51,7 +85,7 @@
   "all EXPLORATORY; not formal evidence",
   "panel2 K512 refused by 304 single-token code capacity",
   "tree K512 s42 hit 60-min budget for 100 items; status budget n_items=81, not gated",
-  "tree K512 s43 still running at commit; repeat tree K512 not launched",
+  "tree K512 seeds 42/43 budget-partial (81/82 items); aligned full-100 reruns launched 00:05:51 UTC and running",
   "repeat seeds evaluated at K=128 (all arms) and K=512 (marker/chain/panel2 only); baseline seeds42/43 supply K=8..256",
   "matched rows manifest leakage_gate UNVERIFIED; no PASS manifest found on host; non-smoke refused",
   "legacy 321/322 choice cells also have exploratory=false despite UNVERIFIED manifest; treat as exploratory"

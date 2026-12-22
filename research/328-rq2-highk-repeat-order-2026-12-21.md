@@ -1,11 +1,13 @@
 # 328: RQ2 high-K (K=512), repeat seeds (44/45), and candidate-order robustness
 
 Status: **EXPLORATORY**, not formal evidence. `部分完成`: high-K marker/chain,
-tree K=512 seed 42 (budget-partial), repeat training, and repeat K=128/K=512
-cells are `已完成` and their per-item summaries are `已验证`; tree K=512 seed 43
-is `进行中`; repeat tree K=512 is `跳过` (budget). All new gated cells FAIL the
-hard position-bias gate. No calibration gate was required for this study, and
-no leakage gate was waived. V2 remains `FAIL`.
+tree K=512 seeds 42/43 (budget-partial: 81 and 82 of 100 items), repeat
+training, and repeat K=128/K=512 cells are `已完成` and their per-item summaries
+are `已验证`. Four aligned full-100 tree K=512 rerun jobs (seeds 42-45, budget
+100 min) were launched on GPUs 0-3 at 00:05:51 UTC on 2026-12-22 and are
+`进行中` (PIDs 2098568-2098571). All new gated cells FAIL the hard position-bias
+gate. No calibration gate was required for this study, and no leakage gate was
+waived. V2 remains `FAIL`.
 
 ## 1. What was run and why
 
@@ -46,8 +48,8 @@ too. This is a labeling correction, not a leakage clearance.
 - Compute isolation: RQ2 used 4 GPUs (0-3); peer RQ3 used GPUs 4-7 concurrently
   and was not touched. Worker PIDs, GPU ids, start/end UTC, rc, wall seconds,
   relative log names and adapter hashes are in
-  `results/rq2_highk_20261221/runs.tsv` (30 worker rows including the running
-  tree seed 43 job).
+  `results/rq2_highk_20261221/runs.tsv` (34 worker rows, including the 4
+  running tree_full K=512 jobs launched 00:05:51 UTC).
 - Per-item logs: full 24-order logs are host-only; per-cell sha256 and row counts
   are in `cells.json`; compact canonical/per-item battery summaries are committed
   in `per_item_canonical.jsonl` (1,681 rows).
@@ -63,7 +65,7 @@ too. This is a labeling correction, not a leakage clearance.
 | panel2 | 43 | refused (304 codes; 512 requested) | 0 | — | — | — | — | — | 9 | — |
 | marker_causal | 43 | ok (gate FAIL) | 100 | 0.211 | 0.571 | -0.171 | 0.109 | 0.290 | 393 | 3.06 |
 | list_score_chain | 43 | ok (gate FAIL) | 100 | 0.197 | 0.699 | -0.207 | 0.173 | 0.050 | 337 | 2.86 |
-| list_score_cand_tree | 43 | `进行中` (started 22:00:52, budget 60) | — | — | — | — | — | — | — | — |
+| list_score_cand_tree | 43 | budget (82/100; not gated) | 82 | 0.163 | 0.250 | +0.016 | 0.024 | 0.146 | 3641 | 3.08 |
 
 - Panel-2 has capacity 304 single-token codes in space form; K=512 refused by
   the existing `lmhead_readout` guard after model load (no scoring, 0 items).
@@ -75,7 +77,8 @@ too. This is a labeling correction, not a leakage clearance.
   tree lowers flip by 0.338 vs marker and 0.566 vs chain (both CIs exclude 0).
 - Context against prior K=256 (note 322, seeds 42/43): marker 0.280/0.268,
   chain 0.195/0.198, tree 0.221/0.274, panel-2 0.091/0.085. Marker is lower at
-  K=512 by about 5-6 pp; chain is similar; tree seed 42 partial is 0.231.
+  K=512 by about 5-6 pp; chain is similar; tree partials are 0.231 (81 items,
+  seed 42) and 0.163 (82 items, seed 43).
 - Mask check: `list_score_cand_tree` uses the `cand_tree` additive attention
   bias (candidates attend head and self; candidates share start position; slots
   attend head, all candidates, judge, self); `marker_causal` and
@@ -125,8 +128,11 @@ Marker remains above chain by 3.5 pp (seed 44) and 2.9 pp (seed 45) on the
 battery mean; battery CIs are [-0.079, +0.005] and [-0.075, +0.013] (do not
 exclude zero); canonical-order paired McNemar is significant in the opposite
 slot-sensitive direction (deltas -0.250 / -0.320, p<1e-6; read the battery
-columns, not canonical alone). Tree K=512 repeats were **skipped**; tree seed 42
-K=512 is budget-partial and seed 43 is still running.
+columns, not canonical alone). Tree K=512 seeds 42/43 were budget-partial; four
+aligned full-100 tree K=512 reruns (seeds 42-45, budget 100 min) are now running
+(PIDs 2098568-2098571 on GPUs 0-3). On the 82 seed-43 budget items, tree minus
+marker battery delta is -0.034 (CI [-0.106, +0.040]) and tree minus chain is
+-0.023 (CI [-0.084, +0.045]); tree flip is lower by 0.336 and 0.436.
 
 ## 5. Paired order-robustness summary
 
@@ -156,9 +162,9 @@ complete per-item logs (16 cells, 2 strata, 56 arm comparisons; every
   no embedded independent leakage report; no non-smoke K=512 run was valid.
   Do not present these numbers as held-out, formal, or V2/V3 gate evidence.
 - Panel-2 K=512 is refused by the 304-code capacity, not evaluated.
-- Tree K=512 seed 42 is budget-truncated (81/100, not gated); seed 43 was still
-  running at record time; repeat tree K=512 was not launched (same budget
-  limit). Tree K=128 repeats completed.
+- Tree K=512 seeds 42/43 are budget-truncated (81/100, 82/100; not gated).
+  The four aligned full-100 tree K=512 reruns are running; old raw outputs are
+  retained in `highk_s42/highk_s43` and new outputs go to `tree_full_s42..s45`.
 - 100 items, random distractors from a 1,014-text pool, canonical-order paired
   tests are slot-sensitive; battery-averaged columns are primary here.
 - Legacy 322 choice cells have `exploratory=false` while their manifest is
@@ -172,9 +178,34 @@ complete per-item logs (16 cells, 2 strata, 56 arm comparisons; every
   `paired_battery.json`, `runs.tsv`.
 - Config/scripts: `experiments/rq2_scale_20261221/study_config.json`,
   `make_jobs.py`, `run_jobs.py`, `collect.py`, `battery_pairs.py`.
-- Committed file hashes: cells `8c888aaf...`, manifest `3243e6f2...`, trains
-  `5d094273...`, per-item canonical `8cc368f0...`, paired canonical
-  `ef41e176...`, paired battery `63ebe5dd...`, runs `e8761d08...`.
+- Committed artifact hashes after the continuation update: cells
+  `dfc4647a...`, manifest `3cfaa87e...`, trains `5d094273...`, per-item
+  canonical `fc3ead8d...`, paired canonical `ef41e176...`, paired battery
+  `374557e5...`, runs `9f459bfd...`.
 - Checks: per-item compact rows recompute stored summaries; `paired_canonical`
   `stored_check.matched` true for all 16 cells (max abs diff 1.75e-9); row/log
-  counts in `cells.json`; `runs.tsv` has 30 worker rows and no absolute paths.
+  counts in `cells.json`; `runs.tsv` has 34 worker rows (4 running) and no absolute paths.
+
+## 8. Continuation check and next matched high-K launch (2026-12-22 00:05 UTC)
+
+- PID 1893912 (tree K=512 seed 43, GPU 3) had already exited cleanly:
+  ledger `END 2026-12-21T23:02:00Z rc=0 wall_s=3668.5`, output status `budget`
+  with 82/100 items. No hung process existed, so nothing was terminated.
+- Raw verification: 1,968 per-item rows = 82 items x 24 orders; every row has
+  `k="512"`, `item_k=512`, and 512 score entries; order counts 82 canonical /
+  82 reverse / 328 rotations / 656 balanced / 820 random; per-item sha256
+  `0dd34927...`. The manifest is `UNVERIFIED` and every row is from a `--smoke`
+  run; there is no valid non-smoke row set, and the smoke effective K is 512.
+  All raw outputs remain under `runs/highk_s42` and `runs/highk_s43`.
+- Next matched comparison launched: four aligned 100-item `list_score_cand_tree`
+  K=512 probes, seeds 42-45 (seeds 42/43 baseline adapters, 44/45 repeat
+  adapters), all with `--smoke --budget-min 100`, 24-order battery, per-item
+  output, code `cb2267a`, GPUs 0-3 only:
+  - `tree_full_s42` GPU0 PID 2098568
+  - `tree_full_s43` GPU1 PID 2098569
+  - `tree_full_s44` GPU2 PID 2098570
+  - `tree_full_s45` GPU3 PID 2098571
+  Logs: `runs/tree_full_s{seed}/list_score_cand_tree_k512/probe.log`; started
+  00:05:51 UTC. GPUs 4-7 were not touched (RQ3 peer activity there is disjoint).
+- `cells.json` now collects 22 cells (16 ok, 4 refused, 2 budget; 1,763 compact
+  per-item rows); old raw per-item logs remain host-only with sha256 rows.
