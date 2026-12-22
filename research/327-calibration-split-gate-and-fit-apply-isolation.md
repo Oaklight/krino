@@ -399,3 +399,78 @@ not pass; it remains a separate check before any fit.
   near-duplicates and option overlap, and to issue the bound independent
   leakage report. Only after that may the manifest record `leakage_gate: PASS`
   bound to these hashes and the gate be rerun.
+
+## 17. Independent four-role audit PASS, manifest binding, and gate PASS
+
+The independent evidence reviewer (separate from materializer and RQ2/RQ3
+owners) completed a read-only CPU-only audit of the four materialized role
+plans, source bytes, role split, near-duplicates, option overlap, and the
+prior REFUSED gate report. The bound audit is on branch
+`review/rq2-rq3-evidence-20261222` commit
+`7fb9cc45ed13ded5b0134165ac65568dc1feaaba`; a byte-identical copy is committed
+here at `results/calibration/v3_four_role_independent_audit.json`.
+
+| item | value |
+|---|---|
+| independent audit file SHA-256 / bytes | `7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6` / 7,965 |
+| independent audit canonical body digest | `b8ad65379bf56779ce98bc6c7f0d936ddbe1da087b34c59eea1a15e5440a377f` |
+| verdict | `PASS for exact plan hashes listed in audited contract; independent leakage/provenance audit` |
+| scope verified | clean-V3 byte rebuild `a27205b9…`; role corpus `65e2e3ab…`; all four plan hashes/bytes/records/rows and parse/content match; 0 mismatches, duplicate options 0, masked 0; all six pair id/group/state overlaps 0; independent near-duplicate scan 0 hits `>= 0.8` (token5 and char5 fallback; max char5 matches gate); option overlap 0 non-role / 2 role-only / 0 rubric; prior REFUSED report digest and sole reason verified; optimization differential-tested 200 states 0 mismatches |
+
+The reviewer left the manifests `UNVERIFIED` and instructed the owner to bind
+the independent report before changing them. I independently recomputed the
+audit file SHA-256 and canonical body digest, checked all plan hashes/bytes/
+records/rows against `results/calibration/v3_four_role_plan_manifest.json`,
+and verified the prior gate-report digest before binding.
+
+### 17.1 Manifest binding
+
+All four manifests now record `leakage_gate: PASS` and the bound independent
+report (`review/rq2-rq3-evidence-20261222` commit `7fb9cc45…`, path
+`experiments/v3_four_role_independent_leakage_audit_2026-12-21.json`, file SHA
+`7d7a15db…`, body digest `b8ad6537…`, verdict PASS). Plan bytes were not
+changed; only manifests changed.
+
+| role | old manifest SHA-256 | bound manifest SHA-256 | repo copy |
+|---|---|---|---|
+| calibration | `4c2f14711f9435be01498ae0ca7d06f7bacc534b8c7c877c9fd5cba7700f9ad7` | `e67372a6e7e5e16ff57066d013746a06b7f93e6a55525343f555f9b1142f7ba4` | `results/calibration/v3_four_role_manifests/calibration_manifest.json` |
+| eval | `a41e6ac5a682de6561282b09f91c6ed132e7e070a13f8318aa6ae8fd2630acdd` | `9e8008d26bd0e8707b9f18db5dd1ababc05cfcffba640d9dd29a80e1693e0ce8` | `results/calibration/v3_four_role_manifests/eval_manifest.json` |
+| model_selection | `cdf395722d05b55fc043ca0f7bfcbb5807cda4241a3fa5bd12e2be425c97c664` | `a32af946cc1c724298b46e9de1ccb2f76afa0e8de81d6adc980b173eec9526dc` | `results/calibration/v3_four_role_manifests/model_selection_manifest.json` |
+| train | `dc41372367344c44887057d949b9b3e6c6f6fe15a16b14be80f5cbfc0d95d4f1` | `eb8f754c6729356140d6061f55d1ea43957d038e0a0ecf0690df358f0ec596a9` | `results/calibration/v3_four_role_manifests/train_manifest.json` |
+
+### 17.2 Gate rerun result (actual PASS)
+
+Full four-role gate rerun with the optimized exact candidate generator
+(commit `1ff2ac20141e2049cc9d0b46490653506d1883bd`): 4m53s CPU-only, exit
+code 0.
+
+| field | value |
+|---|---|
+| gate status | `PASS` (`passed: true`) |
+| exit code | `0` |
+| reasons | `[]` |
+| `report_sha256` | `8e0262a0c7e85d4ab6922475a30d89367afee38c1cd1529cf3dde7248a71a83b` |
+| report file | `results/calibration/gate_v3_four_role_pass.json` |
+| report file SHA-256 / bytes | `795f83a3096e1ff285d695a5729c9096dc31f76e953a88afe8c0acc7e1268b32` / 879,668 |
+| calibration manifest canonical SHA-256 | `f2eae53bc4f654b51fc0ece1a8c9a69dfc105d422eedc3a33ff400fdf15b1382` |
+| policy | `model_selection_declaration: audited_role`; `min_items_per_task: 1` (pinned raise-only); near-dup threshold effective/required `0.8`; manifest requires `PASS` |
+
+All calibration-vs-forbidden and cross-role leakage checks remain passed
+(0 id/canonical id/state_key/normalized-state overlaps; 0 near-duplicate pairs
+`>= 0.8`; option non-role overlap 0; score rubric overlap 0). Calibration has
+13,611 eligible items: choice 3,870 / noul 7,784 / score 1,957; duplicate
+option-text excluded ids 0; masked 0.
+
+### 17.3 Status boundaries and next check
+
+- Gate plus independent provenance are now `已完成` / `已验证` for these exact
+  plan bytes.
+- No calibration fit/apply, calibration artifact, calibration metric, training,
+  GPU run, push, or merge occurred. `results/calibration/v3_four_role_plan_manifest.json`
+  (SHA-256 `0c7a3921d09beae08352cbf9ee7c8601d2ae3e8561fbfb9ccc397d50b27e2368`)
+  records the PASS report, bound manifests, and independent audit copy.
+- R5 `min_score_scale_items=200` has not been exercised by the gate; it must be
+  checked before fit/apply. Formal calibration fit/apply and the 900-step/P2
+  study remain `未开始` / `阻塞` pending that check and an operator-held key.
+- No RQ2/RQ3 job, data, or worktree was touched. The peer's RQ2/RQ3 raw
+  recomputation summary is separate evidence and was not incorporated here.
