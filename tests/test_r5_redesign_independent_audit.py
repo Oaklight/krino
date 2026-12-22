@@ -10,7 +10,7 @@ def test_audit_hash_and_leakage_verdict():
     raw = AUDIT.read_bytes()
     assert (
         hashlib.sha256(raw).hexdigest()
-        == "dfb2a8b3fb9172448c89a8838872add6169c1151774266c1646e7f70ac9c71b6"
+        == "bb8fde927de8b0a070efc993800c72acaaa3b1d6a10fc407f4457f64ffd1414b"
     )
     d = json.loads(raw)
     assert d["schema"] == "krino.r5_shared_rubric_redesign_independent_audit/1"

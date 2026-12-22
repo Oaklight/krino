@@ -1125,6 +1125,124 @@ def recompute_rq3_orders_k(root: Path) -> dict:
     }
 
 
+def recompute_rq3_permutation(root: Path) -> dict:
+    """Validate committed P0-B seed45/46 permutation-augmentation evidence.
+
+    Verifies artifact hashes, arm/paired coverage, 3,000-item base,
+    2,999-item primary, cross-K 1,426/1,426/764 denominators and paired
+    metric identities. Exact raw per-item recomputation is recorded in
+    experiments/rq3_p0b_independent_audit_2026-12-22.json.
+    """
+    expected = {
+        "results/rq3_perm_analysis.json": "8512a9fe6d5e8ce685cf22c0428d4c18f41213ac276ed2d9092daf45d94ab469",
+        "results/rq3_perm_equal_analysis.json": "b51b67255ec8ef7da171fe4a21ff75bc718619c9644c754ab1109066776c9d36",
+        "results/rq3_perm_eval_evidence_index.json": "e7478c405ff202dd8a975b073d9a9367bcef6915648f13b1935b21000a81200b",
+        "results/rq3_perm_train_evidence_index.json": "b3f2e6c5cd7f9f39e12fea50f427ff350c5f823096b91d319986a2d35bb0ab34",
+        "results/rq3_perm_equal_eval_evidence_index.json": "95dff2c5a535bdc33042e95a1e34a889f96a3d6af0aab720b41e299de185a0d5",
+        "results/rq3_perm_equal_train_evidence_index.json": "c5b1a68e7cad98f9594d7a8c98cb93037be789975aa4e59d0b0098e2d3e67075",
+    }
+    mismatches: list[str] = []
+    hashes = {}
+    for rel, want in expected.items():
+        got = sha256_file(root / rel)
+        hashes[rel] = got
+        if got != want:
+            mismatches.append(f"hash {rel}")
+    summaries = {}
+    for rel in (
+        "results/rq3_perm_analysis.json",
+        "results/rq3_perm_equal_analysis.json",
+    ):
+        data = json.loads((root / rel).read_text())
+        arms = data.get("arms") or {}
+        pairs = data.get("paired") or []
+        seed = data.get("scope", "").rsplit(" ", 1)[-1]
+        if len(arms) != 8:
+            mismatches.append(f"{rel} arms {len(arms)}")
+        expected_arms = {
+            f"{cond}_{ro}_{st}_s{seed}"
+            for ro in ("marker_causal", "panel2")
+            for st in ("joint", "lora")
+            for cond in ("control", "aug6")
+        }
+        if set(arms) != expected_arms:
+            mismatches.append(f"{rel} arm tags")
+        if len(pairs) != 52:
+            mismatches.append(f"{rel} paired count {len(pairs)}")
+        seen = set()
+        for pair in pairs:
+            key = (
+                pair["readout"],
+                pair["strategy"],
+                pair["metric"],
+                pair.get("k_sub"),
+            )
+            seen.add(key)
+            metric = pair["metric"]
+            n = pair.get("n")
+            if metric in ("correct", "rps", "flip"):
+                if n != 3000:
+                    mismatches.append(f"{rel} {key} n {n}")
+            elif metric in (
+                "order_acc_mean",
+                "order_tv_mean",
+                "order_agreement",
+                "canonical_acc",
+            ):
+                if n != 2999:
+                    mismatches.append(f"{rel} {key} n {n}")
+            elif metric.startswith("cross_k_"):
+                want_n = {"2": 1426, "3": 1426, "4": 764}.get(pair.get("k_sub"))
+                if n != want_n:
+                    mismatches.append(f"{rel} {key} n {n}")
+            if not (len(pair.get("ci95", [])) == 2):
+                mismatches.append(f"{rel} {key} ci")
+        if len(seen) != 52:
+            mismatches.append(f"{rel} paired keys")
+        summaries[rel] = {
+            "seed": int(seed),
+            "arms": len(arms),
+            "paired_rows": len(pairs),
+            "base_n": sorted({p["n"] for p in pairs if p["metric"] == "correct"}),
+            "primary_n": sorted(
+                {p["n"] for p in pairs if p["metric"] == "order_acc_mean"}
+            ),
+            "cross_k_n": {
+                k: sorted(
+                    {
+                        p["n"]
+                        for p in pairs
+                        if p["metric"] == "cross_k_tv" and p.get("k_sub") == k
+                    }
+                )
+                for k in ("2", "3", "4")
+            },
+        }
+    for rel in (
+        "results/rq3_perm_eval_evidence_index.json",
+        "results/rq3_perm_train_evidence_index.json",
+        "results/rq3_perm_equal_eval_evidence_index.json",
+        "results/rq3_perm_equal_train_evidence_index.json",
+    ):
+        data = json.loads((root / rel).read_text())
+        if len(data.get("arms") or {}) != 8:
+            mismatches.append(f"{rel} arms")
+        for tag, arm in (data.get("arms") or {}).items():
+            if arm.get("exit_code") != 0 or arm.get("log_error") is not False:
+                mismatches.append(f"{rel} {tag} exit/log")
+            if arm.get("n_items") != 3000 and "train" not in rel:
+                mismatches.append(f"{rel} {tag} n_items")
+            if "eval" in rel and arm.get("n_cross_k_rows") != 3616:
+                mismatches.append(f"{rel} {tag} cross_k")
+    return {
+        "artifact_hashes": hashes,
+        "summaries": summaries,
+        "paired_metric_note": "JSON metric 'flip' is all-q_type flip delta (n=3000), not choice-only; research/334 table labels it 'choice flip' incorrectly. See independent audit.",
+        "mismatches": mismatches,
+        "verified": not mismatches,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=None)
@@ -1137,6 +1255,7 @@ def main() -> int:
         "rq3_position_bias_and_lmhead": recompute_rq3_position(ROOT),
         "rq3_learning_strategy": recompute_rq3_learning(ROOT),
         "rq3_orders_k": recompute_rq3_orders_k(ROOT),
+        "rq3_permutation_p0b": recompute_rq3_permutation(ROOT),
     }
     out["all_verified"] = all(
         out[k]["verified"]
@@ -1146,6 +1265,7 @@ def main() -> int:
             "rq3_position_bias_and_lmhead",
             "rq3_learning_strategy",
             "rq3_orders_k",
+            "rq3_permutation_p0b",
         )
     )
     text = json.dumps(out, indent=1, sort_keys=True) + "\n"

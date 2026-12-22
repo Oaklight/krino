@@ -23,21 +23,19 @@
     "sha256": "392a0695c7869f681b319e0e54d03a123fb9f14cd82e4c77f95fdf491058a740"
    },
    "model_selection": {
-    "gate_status": "PASS",
-    "leakage_gate": "PASS",
     "plan_bytes": 41505523,
     "plan_records": 17904,
     "plan_rows": 6985,
     "plan_sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+    "preserved_old_role_status": "unchanged old verified role manifest (pre-existing PASS gate binding); not a new R5 v1 gate status",
     "sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8"
    },
    "train": {
-    "gate_status": "PASS",
-    "leakage_gate": "PASS",
     "plan_bytes": 224459644,
     "plan_records": 69495,
     "plan_rows": 27896,
     "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+    "preserved_old_role_status": "unchanged old verified role manifest (pre-existing PASS gate binding); not a new R5 v1 gate status",
     "sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988"
    }
   },
@@ -304,7 +302,7 @@
   "new_rows": 25951,
   "train_and_model_selection_plans_byte_identical": true
  },
- "report_sha256": "5ffa4f5162499e07d2a0473ad6018d69a2e91c14d810e8524ce000428db454dd",
+ "report_sha256": "a379d47456a7f96d0b4323c84b41509f50395d24fbcbacd69a7b186da4b77e6a",
  "reviewer": "independent evidence reviewer (CPU-only; separate from materializer and RQ2/RQ3 owners)",
  "schema": "krino.r5_shared_rubric_redesign_independent_audit/1",
  "scope": "Read-only independent verification on shared CPU host of the uncommitted R5 shared-rubric v1 candidate (derived from the verified clean-V3 four-role plans); source/group allocation, plan parsing/content, score-scale counts, near duplicates, option overlap, family isolation and manifest state; no GPU/training/push/merge, no PASS assertion, no candidate modification.",

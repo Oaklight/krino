@@ -307,15 +307,13 @@
    ],
    "stats": [
     "research/328-rq2-highk-repeat-order-2026-12-21.md",
-    "recompute after round-4 K=304 order/code-shuffle: 94 cells (80 ok / 12 refused including 8 pool_exhausted / 2 budget), 8,163 compact rows, 80/80 cells verified, 126 paired contrasts (incl. K=304 order deltas 0 mitigation), 106 runs all rc0; 122 canonical comparisons unchanged (research/328)",
-    "artifact hashes: cells 80935492..., manifest 3cc3ca6d..., paired_battery 9a98d4b3..., paired_canonical 8c36d123..., per_item f84da3d7..., runs 86c9fc1e..., trains 5d094273...",
-    "research/328 §12: 20/20 round-2 jobs rc0 (12 order seed-1 cells, 8 lf4 K=256 cells), all 20 status ok / 2,401 lines / actual k=256 or 512 / gate FAIL; round-3 K=304 launched (4 active lf1 jobs; 8 lf4 refused pool_exhausted); no completed round-3 result committed",
-    "research/346 §1 independent review: paired length Tree K=256 flip +0.124 seed44 / +0.068 seed45 and order seed-1 delta ranges match paired_battery.json; no round-3 result claimed"
+    "recompute after round-4 K=304 order/code-shuffle: 94 cells (80 ok / 12 refused including 8 pool_exhausted / 2 budget), 8,163 compact rows, 80/80 cells verified, 126/126 paired-battery contrasts, 106 runs all rc0; 122 canonical comparisons unchanged",
+    "artifact hashes: cells df411633..., manifest ce7eed60..., paired_battery 2a0b321a..., paired_canonical 8c36d123..., per_item bc2c5227..., runs 12825aca..., trains 5d094273...",
+    "round-2 20/20 rc0 (order seed1 no gate rescue; K256 lf4 worsens Tree flip +0.124/+0.068); round-3 K304 complete 16/16 rc0 (8 lf1 ok 2,400 rows each, actual K=304 all gate FAIL; 8 lf4 pool_exhausted refused; tree flip 0.259/0.165); round-4 K304 order-seed-1 8 cells + panel2_codeshuf 4 cells K256/K304 completed 12/12 rc0; panel2_codeshuf worsens acc, no mitigation; K304 order seed1 indistinguishable"
    ],
    "threats": [
-    "EXPLORATORY only: matched rows manifest UNVERIFIED; all probes --smoke; no leakage PASS; 100 items; raw full per-item logs host-only, compact per-item rows committed",
-    "Panel-2 K=512 capacity refusal (304 codes); tree seeds 42/43 budget partial archived, full tree reruns complete; canonical-order paired tests slot-sensitive; no formal/P2/V3 claim",
-    "round-2 result artifacts are exploratory and all gate FAIL; round-3 K=304 jobs are RUNNING (4 rows in runs.tsv, active PIDs per manifest) and have no committed result; lf4 K=304 refused on distractor-pool exhaustion, not a measurement"
+    "EXPLORATORY only: matched rows manifest UNVERIFIED; all probes --smoke; no leakage PASS; 100 items; raw full per-item logs host-only, compact per-item rows committed; no formal/P2/V3 claim",
+    "Panel-2 K=512 capacity refusal (304 codes); tree seeds 42/43 budget partial archived; full-100 Tree K=512 completed (4/4 ok); K=256 repeat 8/8; K=64 lf4 length 16/16; K=256 lf4 may worsen Tree flip; K304 lf4 refused on distractor-pool exhaustion, not a measurement; canonical-order paired tests slot-sensitive"
    ],
    "evidence_refs": [
     {
@@ -594,7 +592,8 @@
    "hypothesis": "A group-level calibration/eval reassignment within the four dev domains using only domain-shared score rubrics can meet the R5 >=200 per-scale floor and eval coverage while preserving leakage isolation.",
    "runs": [
     "peer uncommitted R5 shared-rubric v1 candidate workspace (read-only audit; no peer commit)",
-    "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json"
+    "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json",
+    "peer commits 03403d4 (v2 assignment co-location) and 27f47ca (v3 option-filter builder) on review branch"
    ],
    "raw_predictions": [
     "experiments/r5_shared_rubric_v1_independent_audit_2026-12-22.json (host-copy plan/manifest hashes: cal 6b92712b..., eval 9a078606..., role assignment 945b01a8...)"
@@ -607,12 +606,14 @@
     "R5 v1 structure: old cal+eval union 27,540 rows -> new 25,951; 1,589 dropped rows all score; 0 retained-content changes; group allocation matches per-family SHA-256 rank ceil/floor; train/model_selection plans/manifests byte-identical; cal 12,970 / eval 12,981 rows",
     "R5 scale counts: 4 shared score rubrics in calibration (297/300/290/300) and eval (297/300/290/294), all >=200 and all eval scales present in calibration; manifests leakage_gate UNVERIFIED / not_run / no report; no fit/apply",
     "Independent leakage verdict FAIL: 240 token-5-gram near-duplicate pairs >=0.80 (max 0.929; game_strategy groups 0182|0198 150, 0192|0191 90); 47 non-role choice option overlaps (education 25, navigation 10, multi-agent 6, game 6); all 4 domain families in both roles; groups/ids/state_key/normalized-state overlaps 0",
-    "v2 implication: excluding shared-option choice rows leaves 175/240 near-dup pairs incl. 135 pure noul/score pairs; near-dup group pairs must be merged/co-located or one group dropped before gate PASS"
+    "v2 implication: excluding shared-option choice rows leaves 175/240 near-dup pairs incl. 135 pure noul/score pairs; near-dup group pairs must be merged/co-located or one group dropped before gate PASS",
+    "R5 bounded fix update: v2 co-locates near-dup groups 0182/0198 and 0192/0191 into calibration (groups 398/394, expected near-dup 0) but 47 choice option overlaps remain; v3 frozen with same co-location + shared-option choice filter and score scales ~290-300 all >=200, status FROZEN_PENDING_GATE/未验证; no gate PASS, no fit/apply"
    ],
    "threats": [
     "candidate is uncommitted peer workspace; no gate PASS, no independent report bound, no calibration artifact or fit/apply; R5 scale issue fixed on paper only",
     "new split loses whole-domain family-heldout (all 4 families in both cal/eval); gate refuses on near-duplicate and option-overlap failures; old verified four-role PASS applies only to old plan hashes and is preserved",
-    "do not pool distinct rubric ids or lower the 200-item floor to work around the original mismatch; any repair needs a new independent leakage audit and renewed gate"
+    "do not pool distinct rubric ids or lower the 200-item floor to work around the original mismatch; any repair needs a new independent leakage audit and renewed gate",
+    "R5 v3 builder/plan outputs are not independently verified at this head; score rubric semantic identity is allowed but non-role option and near-dup state overlap must both be 0 before PASS; Noul/Choice may have independent plan-level admission but no calibrated claim"
    ],
    "evidence_refs": [
     {
@@ -634,6 +635,14 @@
     {
      "kind": "path",
      "target": "tests/test_r5_redesign_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "results/calibration/r5_resolution_report_20261222.json"
+    },
+    {
+     "kind": "path",
+     "target": "scripts/build_r5_shared_rubric_v3.py"
     }
    ]
   },
@@ -918,6 +927,62 @@
     {
      "kind": "path",
      "target": "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md"
+    }
+   ]
+  },
+  {
+   "id": "rq3_permutation_p0b",
+   "rq": "RQ3 targeted intervention: permutation-augmentation vs unchanged control (P0-B, seeds 45/46)",
+   "hypothesis": "Increasing matched training display orders from n_perm=2 to n_perm=6 improves order/TV and cross-K robustness without losing accuracy or matched-forward performance; if not, stop intervention.",
+   "runs": [
+    "research/334-rq3-learning-strategy-full-study.md",
+    "model/scripts/rq3_perm_analysis.py",
+    "experiments/rq3_p0b_independent_audit_2026-12-22.json"
+   ],
+   "raw_predictions": [
+    "results/rq3_perm_analysis.json",
+    "results/rq3_perm_equal_analysis.json",
+    "results/rq3_perm_eval_evidence_index.json",
+    "results/rq3_perm_train_evidence_index.json",
+    "results/rq3_perm_equal_eval_evidence_index.json",
+    "results/rq3_perm_equal_train_evidence_index.json"
+   ],
+   "configs": [
+    "research/334-rq3-learning-strategy-full-study.md",
+    "paper/next-phase-experiments.md",
+    "experiments/rq3_p0b_independent_audit_2026-12-22.json",
+    "tests/test_rq3_p0b_independent_audit.py"
+   ],
+   "stats": [
+    "P0-B negative/mixed at both comparisons: seed45 matched 900 updates (43,200 vs 14,400 order forwards) and seed46 equal forwards (14,400 both; 900 vs 300 optimizer updates); no compute-matched advantage; order-averaged accuracy, order TV, cross-K TV and per-task metrics do not improve consistently",
+    "independent raw paired recompute: 52/52 contrasts for seed45 and 52/52 for seed46 exact match (max abs delta/CI diff 0.0); 8 arms/seed; all 80 eval files SHA-match meta; 3,000 rows/order with identical IDs; cross-K 3,616 rows with n=1,426/1,426/764; order paired n=2,999",
+    "note metric \"flip\" in rq3_perm_* JSON is all-q_type flip over 3,000 items, not choice-only; research/334 table label \"choice flip\" is a review discrepancy; choice-only n=1,427 deltas recorded in audit; no metric correction silently applied"
+   ],
+   "threats": [
+    "V2-derived exploratory and uncalibrated; one seed per matched comparison (45 and 46), not a formal P0/P2 result; no fresh-seed replication justified by the stop rule",
+    "equal-updates changes forward exposure 3x so cannot be called compute-matched; equal-forwards changes optimizer updates (300 vs 900); constant LR and fixed batch; wall time/memory disclosed in research/334",
+    "raw checkpoints/predictions are host-only but SHA-verified; JSON metrics exact; no GPU 4-7 jobs remain; no calibration claim"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "results/rq3_perm_analysis.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq3_perm_equal_analysis.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq3_p0b_independent_audit_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/348-rq3-p0b-negative-review.md"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_rq3_p0b_independent_audit.py"
     }
    ]
   },

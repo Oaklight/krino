@@ -1,0 +1,99 @@
+{
+ "committed_artifacts": {
+  "results/rq3_perm_analysis.json": "8512a9fe6d5e8ce685cf22c0428d4c18f41213ac276ed2d9092daf45d94ab469",
+  "results/rq3_perm_equal_analysis.json": "b51b67255ec8ef7da171fe4a21ff75bc718619c9644c754ab1109066776c9d36",
+  "results/rq3_perm_equal_eval_evidence_index.json": "95dff2c5a535bdc33042e95a1e34a889f96a3d6af0aab720b41e299de185a0d5",
+  "results/rq3_perm_equal_train_evidence_index.json": "c5b1a68e7cad98f9594d7a8c98cb93037be789975aa4e59d0b0098e2d3e67075",
+  "results/rq3_perm_eval_evidence_index.json": "e7478c405ff202dd8a975b073d9a9367bcef6915648f13b1935b21000a81200b",
+  "results/rq3_perm_train_evidence_index.json": "b3f2e6c5cd7f9f39e12fea50f427ff350c5f823096b91d319986a2d35bb0ab34"
+ },
+ "date": "2026-12-22",
+ "flip_metric_discrepancy": {
+  "choice_n": 1427,
+  "choice_only_delta_pp": {
+   "seed45": {
+    "marker_causal_joint": -0.5606,
+    "marker_causal_lora": -0.2102,
+    "panel2_joint": 0.7008,
+    "panel2_lora": 0.4205
+   },
+   "seed46": {
+    "marker_causal_joint": -3.7141,
+    "marker_causal_lora": 7.7786,
+    "panel2_joint": 18.7807,
+    "panel2_lora": 1.9622
+   }
+  },
+  "finding": "rq3_perm_analysis.json metric \"flip\" uses all 3,000 q_type rows, not choice-only; all-q_type flip deltas match research/334 table values (e.g. seed45 Marker joint -9.13 pp, seed46 Marker joint +4.67 pp), but table labels the column \"choice flip\"."
+ },
+ "independent_paired_recompute": {
+  "base_paired_n": 3000,
+  "cross_k_n": {
+   "2": 1426,
+   "3": 1426,
+   "4": 764
+  },
+  "max_abs_ci_diff": 0.0,
+  "max_abs_delta_diff": 0.0,
+  "method": "Independent raw recompute of eval/predictions.jsonl per-item correct/flip/RPS and 4-order/cross-K paired stats (4000-resample seed-0 item bootstrap); compared row-by-row to committed analysis JSON.",
+  "order_primary_paired_n": 2999,
+  "seed45_exact_mismatches": 0,
+  "seed45_pairs": 52,
+  "seed46_exact_mismatches": 0,
+  "seed46_pairs": 52
+ },
+ "raw_evaluation": {
+  "all_meta_file_sha256_match": true,
+  "arms_per_seed": 8,
+  "checkpoint_sha256": {
+   "seed45": {
+    "aug6_marker_causal_joint_s45": "3c054854cdf3577c9ea234971d0c4cebdf4dc004ba4d44a0065750f1493c6a64",
+    "aug6_marker_causal_lora_s45": "c3480c408f800230273de349b8b2a698e5aaf7ddc56d379862fc846994f4ab8f",
+    "aug6_panel2_joint_s45": "f382bbc268844db0cc0fb426c14cee31317a945459803db2f2a110f66ea34038",
+    "aug6_panel2_lora_s45": "0a5682b357d2d4e1fd125c121163f6ae0e102a096fa761517d8b5890bfe7f1c0",
+    "control_marker_causal_joint_s45": "a8362ff5acdaaa62086b25c749af99d86278cba15cd0330b3946f2cb12188932",
+    "control_marker_causal_lora_s45": "c61fdef782598f617693c27bb915a9ed4f7f36eab5ee175e614dce7f01338fcb",
+    "control_panel2_joint_s45": "85616dec588d76a11b03f0b27b9505a4ab9d85a1b2d1be509e222ef376a173d4",
+    "control_panel2_lora_s45": "fc8046172ed03a56ec54d3b3b00ba95d8ad61273854b6ce03b455bd1e95dfc9c"
+   },
+   "seed46": {
+    "aug6_marker_causal_joint_s46": "e9c7d20539cb48a707daeab9b1b6e2c531b9aa18f5909a9dada1b5c1b406f0ff",
+    "aug6_marker_causal_lora_s46": "5a38773cc2319f3c967f5c2bf30add056f2bf1d090e0dff86a6b7bd06c2eb35f",
+    "aug6_panel2_joint_s46": "a78517b7d86a19f4c1695146d68f4612cdb4d0809e04ce15cd2f065a03ccacfd",
+    "aug6_panel2_lora_s46": "bfeaea97f9800ecc0467f9fb54d0ae8b34024bc55e14a4ac6a74e594b731a8ef",
+    "control_marker_causal_joint_s46": "a456b72875fd96c996394c54353a5065001ca9dbfb398a7f9285c8b78c8761ee",
+    "control_marker_causal_lora_s46": "a5fceaff619d044edfba880c7e0f78477889f3ff0dbbc295574297168a3db933",
+    "control_panel2_joint_s46": "615b41e4b090259be768bc696f861548be038c16c2f3c8da0c65976a0ed5f63d",
+    "control_panel2_lora_s46": "27b3955d2c5c444263e74c33d35722160164e70314e64a88688a69ca38114a7b"
+   }
+  },
+  "cross_k_n": {
+   "2": 1426,
+   "3": 1426,
+   "4": 764
+  },
+  "cross_k_rows_per_arm": 3616,
+  "eval_files_per_seed": 40,
+  "n_per_order_per_arm": 3000,
+  "orders": [
+   "canonical",
+   "reversed",
+   "rand0",
+   "rand1"
+  ],
+  "primary_rows_per_arm": 2999,
+  "same_id_set_all_orders": true,
+  "seed45_root": "eval_orders_k_perm (host copy)",
+  "seed46_root": "eval_equal (host copy)"
+ },
+ "report_sha256": "f35ddf5f3019c3d30d0a7005c880f928d73e7bbd57ed653c8696c84277d8f9c0",
+ "reviewer": "independent evidence reviewer (CPU-only; separate from RQ2/RQ3 owners)",
+ "schema": "krino.rq3_p0b_independent_audit/1",
+ "scope": "Independent CPU verification of P0-B permutation-augmentation seed45/46 from committed analysis/evidence indexes and raw host-copy 4-order/cross-K/eval predictions; no GPU/training; P0-A/P0-C status noted; R5 reviewed, no PASS.",
+ "verdict": {
+  "p0a": "No new P0-A run artifact available at this commit; not verified / not claimed.",
+  "p0b": "NEGATIVE / do not advance: matched-update (seed45) and equal-forward/token (seed46) do not show a consistent order/accuracy/cross-K advantage; reported paired values verified exact and are EXPLORATORY/uncalibrated; no compute-matched claim.",
+  "p0c": "Preregistration + CPU code/tests only at 78fc184; 7 CPU tests passed with CUDA_VISIBLE_DEVICES empty on CPU-capable host; no train/eval results, no capability claim.",
+  "r5": "R5 v1 FAIL remains; v2/v3 are only assignment/builder previews (v3 FROZEN_PENDING_GATE); v1 manifests remain UNVERIFIED/no gate PASS; no fit/apply/calibrated metric; no score pooling/threshold lowering."
+ }
+}

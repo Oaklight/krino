@@ -154,6 +154,28 @@ def test_scan_has_no_calibration_label_and_no_literal_gate_pass():
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         assert not cal_re.search(text), rel
+        # Post-audit four-role PASS manifests are legitimate: their exact
+        # bytes were independently audited and bound in research/342-343.
+        # R5 copies preserve the old train/model_selection manifests only;
+        # R5 calibration/eval candidates stay UNVERIFIED and are not allowed.
+        audited_pass_sha = {
+            "results/calibration/v3_four_role_plan_manifest.json": "ce2ee04cb3d3cc45",
+            "results/calibration/v3_four_role_manifests/calibration_manifest.json": "959adb3575ee9c4b",
+            "results/calibration/v3_four_role_manifests/eval_manifest.json": "c9bb163b8e51dad4",
+            "results/calibration/v3_four_role_manifests/model_selection_manifest.json": "455a7b8d50124faf",
+            "results/calibration/v3_four_role_manifests/train_manifest.json": "72031c0095c20fe8",
+            "results/calibration/r5_shared_rubric_v1/model_selection_manifest.json": "455a7b8d50124faf",
+            "results/calibration/r5_shared_rubric_v1/train_manifest.json": "72031c0095c20fe8",
+        }
+        if rel in audited_pass_sha:
+            import hashlib
+
+            assert (
+                hashlib.sha256(path.read_bytes())
+                .hexdigest()
+                .startswith(audited_pass_sha[rel])
+            ), rel
+            continue
         assert not pass_re.search(text), rel
     assert data["scan"]["calibration_labeled_files"] == []
     assert data["scan"]["recipe_leakage_gate_status"] == "FAIL"

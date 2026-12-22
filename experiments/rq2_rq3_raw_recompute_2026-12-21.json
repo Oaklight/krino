@@ -141,6 +141,65 @@
   "raw_item_predictions_committed": false,
   "verified": true
  },
+ "rq3_permutation_p0b": {
+  "artifact_hashes": {
+   "results/rq3_perm_analysis.json": "8512a9fe6d5e8ce685cf22c0428d4c18f41213ac276ed2d9092daf45d94ab469",
+   "results/rq3_perm_equal_analysis.json": "b51b67255ec8ef7da171fe4a21ff75bc718619c9644c754ab1109066776c9d36",
+   "results/rq3_perm_equal_eval_evidence_index.json": "95dff2c5a535bdc33042e95a1e34a889f96a3d6af0aab720b41e299de185a0d5",
+   "results/rq3_perm_equal_train_evidence_index.json": "c5b1a68e7cad98f9594d7a8c98cb93037be789975aa4e59d0b0098e2d3e67075",
+   "results/rq3_perm_eval_evidence_index.json": "e7478c405ff202dd8a975b073d9a9367bcef6915648f13b1935b21000a81200b",
+   "results/rq3_perm_train_evidence_index.json": "b3f2e6c5cd7f9f39e12fea50f427ff350c5f823096b91d319986a2d35bb0ab34"
+  },
+  "mismatches": [],
+  "paired_metric_note": "JSON metric 'flip' is all-q_type flip delta (n=3000), not choice-only; research/334 table labels it 'choice flip' incorrectly. See independent audit.",
+  "summaries": {
+   "results/rq3_perm_analysis.json": {
+    "arms": 8,
+    "base_n": [
+     3000
+    ],
+    "cross_k_n": {
+     "2": [
+      1426
+     ],
+     "3": [
+      1426
+     ],
+     "4": [
+      764
+     ]
+    },
+    "paired_rows": 52,
+    "primary_n": [
+     2999
+    ],
+    "seed": 45
+   },
+   "results/rq3_perm_equal_analysis.json": {
+    "arms": 8,
+    "base_n": [
+     3000
+    ],
+    "cross_k_n": {
+     "2": [
+      1426
+     ],
+     "3": [
+      1426
+     ],
+     "4": [
+      764
+     ]
+    },
+    "paired_rows": 52,
+    "primary_n": [
+     2999
+    ],
+    "seed": 46
+   }
+  },
+  "verified": true
+ },
  "rq3_position_bias_and_lmhead": {
   "hardgate": {
    "all_stop": true,
