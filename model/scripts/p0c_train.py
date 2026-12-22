@@ -47,13 +47,17 @@ def main():
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--selection-split", default="val", choices=["train","val","test"])
+    ap.add_argument("--final-split", default="test", choices=["train","val","test"])
     ap.add_argument("--convert-isolated")
     ap.add_argument("--rows")
     a=ap.parse_args()
     if a.convert_isolated:
         convert_isolated(a.convert_isolated, a.rows, a.cache)
     torch.manual_seed(a.seed); g=torch.Generator().manual_seed(a.seed)
-    tr=load_groups(a.cache,"train"); ev=load_groups(a.cache,"test")
+    tr=load_groups(a.cache,"train")
+    sel=load_groups(a.cache,a.selection_split)
+    fin=load_groups(a.cache,a.final_split)
     H=next(iter(tr.values()))["states"].shape[-1]
     head = SetHead(H) if a.head=="set" else ScalarHead(H)
     opt=torch.optim.AdamW(head.parameters(), lr=a.lr, weight_decay=0.01)
@@ -82,12 +86,14 @@ def main():
             logits=head(x,valid); loss=F.cross_entropy(logits,y)
             opt.zero_grad(); loss.backward(); opt.step()
             run += float(loss)*len(y); seen += len(y)
-        ev_m=evaluate(ev); hist.append({"epoch":ep,"train_nll":run/max(seen,1),**ev_m})
+        sel_m=evaluate(sel); hist.append({"epoch":ep,"train_nll":run/max(seen,1),"selection_split":a.selection_split,**sel_m})
         print(json.dumps(hist[-1]), flush=True)
-        if best is None or ev_m["nll"]<best["nll"]: best={"nll":ev_m["nll"],"epoch":ep,"state":{k:v.detach().cpu() for k,v in head.state_dict().items()}}
-    head.load_state_dict(best["state"]); final=evaluate(ev)
+        if best is None or sel_m["nll"]<best["nll"]: best={"nll":sel_m["nll"],"epoch":ep,"state":{k:v.detach().cpu() for k,v in head.state_dict().items()}}
+    head.load_state_dict(best["state"])
+    # Selection used val only; final read on the held-apart split exactly once.
+    final=evaluate(fin)
     out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
-    torch.save({"state_dict":best["state"],"head":a.head,"hidden":H,"epoch":best["epoch"],"eval":final}, out)
-    out.with_suffix(".json").write_text(json.dumps({"head":a.head,"history":hist,"selected_epoch":best["epoch"],"eval":final,"wall_s":round(time.time()-t0,1)},indent=2))
+    torch.save({"state_dict":best["state"],"head":a.head,"hidden":H,"epoch":best["epoch"],"selection_split":a.selection_split,"final_split":a.final_split,"eval":final}, out)
+    out.with_suffix(".json").write_text(json.dumps({"head":a.head,"history":hist,"selected_epoch":best["epoch"],"selection_nll":best["nll"],"selection_split":a.selection_split,"final_split":a.final_split,"eval":final,"wall_s":round(time.time()-t0,1)},indent=2))
     print("DONE",a.out,final, flush=True)
 if __name__=="__main__": main()

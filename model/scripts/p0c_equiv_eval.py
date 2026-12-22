@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--model",default="Qwen/Qwen3-0.6B"); ap.add_argument("--device",default="cuda")
     ap.add_argument("--out",required=True); ap.add_argument("--limit",type=int,default=0)
     ap.add_argument("--ks",default="native,32,256")
+    ap.add_argument("--distractors",default="random",choices=["random","hard"])
     a=ap.parse_args()
     rows=[json.loads(l) for l in open(a.rows)]
     diag=[r for r in rows if r.get("split")==a.diagnostic_split]
@@ -60,8 +61,11 @@ def main():
         for r in diag:
             texts=list(r["texts"]); gold=int(r["gold"])
             if K is not None and len(texts)<K:
-                extra=rng.sample([t for t in pool if t not in texts], K-len(texts))
-                texts=texts+extra
+                if a.distractors=="hard":
+                    texts,gold=pb.build_hard_item(texts,gold,[x for x in pool if x not in texts],K,1)
+                else:
+                    extra=rng.sample([t for t in pool if t not in texts], K-len(texts))
+                    texts=texts+extra
             k=len(texts)
             if K is not None and k>K: texts=texts[:K]; k=K
             orders={"canonical":list(range(k)),"reverse":list(reversed(range(k))),"random":rng.sample(range(k),k)}
