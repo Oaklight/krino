@@ -79,7 +79,7 @@ def _bundle(name: str, items: list[dict], sha: str, manifest=None) -> dict:
     return out
 
 
-def _clean_case(score_n: int = 4):
+def _clean_case(score_n: int = pc.PREREG_MIN_SCORE_SCALE_ITEMS):
     cal, ev, tr = [], [], []
     for lst, prefix, split in (
         (cal, "cal", "calibration"),
@@ -124,7 +124,7 @@ def _clean_case(score_n: int = 4):
     tr_b = _bundle("train", tr, _sha("clean-train-source"))
     ev_b = _bundle("eval", ev, _sha("clean-eval-source"))
     forbidden = {"train": tr_b, "eval": ev_b}
-    report = gate.audit_calibration_split(cal_b, forbidden)
+    report = gate.audit_calibration_split(cal_b, forbidden, model_selection_absent_attested=True)
     assert report["passed"] is True, report["reasons"]
     return {
         "cal_bundle": cal_b,
@@ -147,10 +147,10 @@ def test_clean_control_requires_and_passes_bundle_verification():
     case = _clean_case()
     # A valid-looking report is not trusted without the actual bundles.
     with pytest.raises(gate.CalibrationGateError):
-        gate.assert_gate_passed(case["report"])
+        gate.assert_gate_passed(case["report"], model_selection_absent_attested=True)
     gate.assert_gate_passed(
         case["report"], cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
-    )
+    , model_selection_absent_attested=True)
     art = pc.fit_calibrators(
         case["cal_preds"],
         case["cal_bundle"],
@@ -188,7 +188,7 @@ def test_r8_forged_forbidden_eval_binding_refused_end_to_end():
     with pytest.raises(gate.CalibrationGateError):
         gate.assert_gate_passed(
             forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
-        )
+        , model_selection_absent_attested=True)
     # Even supplying forbidden bundles that include the forged target does not
     # help: cross-role overlap/role checks re-audit and refuse.
     with pytest.raises(gate.CalibrationGateError):
@@ -196,7 +196,7 @@ def test_r8_forged_forbidden_eval_binding_refused_end_to_end():
             forged,
             cal_bundle=case["cal_bundle"],
             forbidden={"train": case["train_bundle"], "eval": target_b},
-        )
+        model_selection_absent_attested=True)
     # fit_calibrators refuses both with actual bundles and without bundles.
     with pytest.raises(gate.CalibrationGateError):
         pc.fit_calibrators(
@@ -230,7 +230,7 @@ def test_rehashed_report_forged_calibration_or_forbidden_hashes_refused():
     with pytest.raises(gate.CalibrationGateError):
         gate.assert_gate_passed(
             forged, cal_bundle=case["cal_bundle"], forbidden=case["forbidden"]
-        )
+        , model_selection_absent_attested=True)
     # Wrong bundle set with the genuine report also fails re-audit equality.
     target_items = [
         dict(i, split="eval") for i in copy.deepcopy(case["train_bundle"]["items"][1:])
@@ -246,4 +246,4 @@ def test_rehashed_report_forged_calibration_or_forbidden_hashes_refused():
             case["report"],
             cal_bundle=case["cal_bundle"],
             forbidden={"train": case["train_bundle"], "eval": target_b},
-        )
+        model_selection_absent_attested=True)

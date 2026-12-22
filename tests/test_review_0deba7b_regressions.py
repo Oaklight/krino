@@ -86,7 +86,7 @@ def _clean_case():
         (ev, "ev", "eval"),
         (tr, "tr", "train"),
     ):
-        for i in range(4):
+        for i in range(pc.PREREG_MIN_SCORE_SCALE_ITEMS):
             lst.append(
                 _item(
                     f"{prefix}-s{i}",
@@ -126,7 +126,7 @@ def _clean_case():
     train_bundle = _bundle("train", tr, _sha("clean-train-source"))
     eval_bundle = _bundle("eval", ev, _sha("clean-eval-source"))
     forbidden = {"train": train_bundle, "eval": eval_bundle}
-    report = gate.audit_calibration_split(cal_bundle, forbidden)
+    report = gate.audit_calibration_split(cal_bundle, forbidden, model_selection_absent_attested=True)
     assert report["passed"] is True, report["reasons"]
     return {
         "cal_bundle": cal_bundle,
@@ -158,13 +158,13 @@ def test_r4_eval_role_cannot_equal_train_or_carry_train_labels():
     rep = gate.audit_calibration_split(
         case["cal_bundle"],
         {"train": case["train_bundle"], "eval": case["train_bundle"]},
-    )
+    model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("share identical split content digest" in r for r in rep["reasons"])
     assert rep["forbidden"]["train"]["passed"] is False
     assert rep["forbidden"]["eval"]["passed"] is False
     with pytest.raises(gate.CalibrationGateError):
-        gate.assert_gate_passed(rep)
+        gate.assert_gate_passed(rep, model_selection_absent_attested=True)
     with pytest.raises(gate.CalibrationGateError):
         pc.fit_calibrators(
             case["cal_preds"], case["cal_bundle"], gate_report=rep
@@ -176,7 +176,7 @@ def test_r4_eval_role_cannot_equal_train_or_carry_train_labels():
     fake_eval["source"] = {"sha256": _sha("different-source"), "kind": "review"}
     rep2 = gate.audit_calibration_split(
         case["cal_bundle"], {"train": case["train_bundle"], "eval": fake_eval}
-    )
+    , model_selection_absent_attested=True)
     assert rep2["passed"] is False
     assert any("eval" in r and "split label" in r for r in rep2["reasons"])
     # The same checks reject a gate report whose forbidden roles duplicate
@@ -193,7 +193,7 @@ def test_r4_eval_role_cannot_equal_train_or_carry_train_labels():
         gate.canonical_json(forged_body).encode()
     )
     with pytest.raises(gate.CalibrationGateError):
-        gate.assert_gate_passed(forged)
+        gate.assert_gate_passed(forged, model_selection_absent_attested=True)
 
 
 def test_r2_long_ascii_and_nonascii_near_duplicate_both_directions():
@@ -228,7 +228,7 @@ def test_r2_long_ascii_and_nonascii_near_duplicate_both_directions():
                 "train": dict(case["train_bundle"], items=train),
                 "eval": case["eval_bundle"],
             },
-        )
+        model_selection_absent_attested=True)
         assert rep["passed"] is False
         near = rep["forbidden"]["train"]["checks"]["token_5gram_jaccard"]
         assert near["n_pairs_ge_thresh"] >= 1
@@ -270,10 +270,10 @@ def test_r1_required_tasks_cannot_be_narrowed():
     case = _clean_case()
     rep = gate.audit_calibration_split(
         case["cal_bundle"], case["forbidden"], required_tasks=("choice",)
-    )
+    , model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("required_tasks must include all contract tasks" in r for r in rep["reasons"])
     rep_ok = gate.audit_calibration_split(
         case["cal_bundle"], case["forbidden"], required_tasks=("noul", "choice", "score")
-    )
+    , model_selection_absent_attested=True)
     assert rep_ok["passed"] is True

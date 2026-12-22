@@ -145,7 +145,7 @@ def test_calibration_refuses_overlapping_ids():
     }
     rep["report_sha256"] = gate.sha256_bytes(gate.canonical_json(rep).encode())
     with pytest.raises(gate.CalibrationGateError):
-        gate.assert_gate_passed(rep)
+        gate.assert_gate_passed(rep, model_selection_absent_attested=True)
     # the old ungated entrypoint no longer exists
     assert not hasattr(pc, "calibrate_and_evaluate")
 

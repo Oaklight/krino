@@ -1,0 +1,809 @@
+{
+ "schema": "krino.calibration_source_audit/1",
+ "sources": [
+  {
+   "bytes": 31028463,
+   "distinct_sources": 16,
+   "family_split": {
+    "distinct_keys": 23,
+    "examples": [
+     {
+      "key": "('synthetic', 'scientific_reasoning')",
+      "splits": {
+       "train": 9,
+       "val": 51
+      }
+     },
+     {
+      "key": "('synthetic', 'code_review')",
+      "splits": {
+       "train": 10,
+       "val": 28
+      }
+     },
+     {
+      "key": "('synthetic', 'logical_inference')",
+      "splits": {
+       "train": 3,
+       "val": 57
+      }
+     },
+     {
+      "key": "('synthetic', 'medical_triage')",
+      "splits": {
+       "train": 2,
+       "val": 38
+      }
+     },
+     {
+      "key": "('synthetic', 'academic_reasoning')",
+      "splits": {
+       "train": 6,
+       "val": 63
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 1228,
+    "straddling_keys": 23
+   },
+   "format": "plan",
+   "group_split": {
+    "distinct_keys": 1481,
+    "examples": [],
+    "rows_in_straddling_keys": 0,
+    "straddling_keys": 0
+   },
+   "label": "v2_plan_gold_only_teacher_rows",
+   "normalized_state_split": {
+    "distinct_keys": 3222,
+    "examples": [
+     {
+      "key": "1e9034cc39c58f8f501a9d8e9ea7891ee7f207ba36730a38f66baa98bbfda645",
+      "splits": {
+       "train": 5,
+       "val": 51
+      }
+     },
+     {
+      "key": "99552de9998a2b8267df80b5984342437dda324689e2d7c6b6a0c8a7f392ffb5",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 58,
+    "straddling_keys": 2
+   },
+   "path": "plan.jsonl",
+   "q_types": {
+    "choice": 1837,
+    "noul": 698,
+    "score": 1365
+   },
+   "records": 17763,
+   "rows": 3900,
+   "sha256": "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7",
+   "splits": {
+    "train": 2400,
+    "val": 1500
+   },
+   "state_key_split": {
+    "distinct_keys": 3261,
+    "examples": [
+     {
+      "key": "df51d0c210fcad40a75135c35207ff50",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 2,
+    "straddling_keys": 1
+   },
+   "top_sources": [
+    [
+     "synthetic",
+     1228
+    ],
+    [
+     "sst5",
+     386
+    ],
+    [
+     "swag",
+     364
+    ],
+    [
+     "stsb",
+     364
+    ],
+    [
+     "winogrande",
+     347
+    ],
+    [
+     "piqa",
+     330
+    ],
+    [
+     "tabfact",
+     284
+    ],
+    [
+     "yelp",
+     221
+    ]
+   ]
+  },
+  {
+   "bytes": 30324250,
+   "distinct_sources": 16,
+   "family_split": {
+    "distinct_keys": 23,
+    "examples": [
+     {
+      "key": "('synthetic', 'medical_triage')",
+      "splits": {
+       "train": 53,
+       "val": 38
+      }
+     },
+     {
+      "key": "('synthetic', 'long_document')",
+      "splits": {
+       "train": 3,
+       "val": 30
+      }
+     },
+     {
+      "key": "('synthetic', 'logical_inference')",
+      "splits": {
+       "train": 44,
+       "val": 57
+      }
+     },
+     {
+      "key": "('synthetic', 'commonsense_decision')",
+      "splits": {
+       "train": 60,
+       "val": 62
+      }
+     },
+     {
+      "key": "('synthetic', 'spatial_reasoning')",
+      "splits": {
+       "train": 38,
+       "val": 64
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 1923,
+    "straddling_keys": 23
+   },
+   "format": "plan",
+   "group_split": {
+    "distinct_keys": 1696,
+    "examples": [],
+    "rows_in_straddling_keys": 0,
+    "straddling_keys": 0
+   },
+   "label": "v2_plan_gold_only_all",
+   "normalized_state_split": {
+    "distinct_keys": 3177,
+    "examples": [
+     {
+      "key": "99552de9998a2b8267df80b5984342437dda324689e2d7c6b6a0c8a7f392ffb5",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     },
+     {
+      "key": "1e9034cc39c58f8f501a9d8e9ea7891ee7f207ba36730a38f66baa98bbfda645",
+      "splits": {
+       "train": 31,
+       "val": 51
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 84,
+    "straddling_keys": 2
+   },
+   "path": "plan.jsonl",
+   "q_types": {
+    "choice": 1837,
+    "noul": 698,
+    "score": 1365
+   },
+   "records": 16249,
+   "rows": 3900,
+   "sha256": "1850bd4afece041e7306eda78634e5671e64f66432a7a16aad00e6a331ffec8a",
+   "splits": {
+    "train": 2400,
+    "val": 1500
+   },
+   "state_key_split": {
+    "distinct_keys": 3233,
+    "examples": [
+     {
+      "key": "df51d0c210fcad40a75135c35207ff50",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 2,
+    "straddling_keys": 1
+   },
+   "top_sources": [
+    [
+     "synthetic",
+     1923
+    ],
+    [
+     "sst5",
+     401
+    ],
+    [
+     "winogrande",
+     354
+    ],
+    [
+     "swag",
+     310
+    ],
+    [
+     "stsb",
+     294
+    ],
+    [
+     "piqa",
+     256
+    ],
+    [
+     "yelp",
+     80
+    ],
+    [
+     "tabfact",
+     70
+    ]
+   ]
+  },
+  {
+   "bytes": 95524957,
+   "distinct_sources": 20,
+   "family_split": {
+    "distinct_keys": 23,
+    "examples": [
+     {
+      "key": "('synthetic', 'scientific_reasoning')",
+      "splits": {
+       "train": 9,
+       "val": 91
+      }
+     },
+     {
+      "key": "('synthetic', 'financial_analysis')",
+      "splits": {
+       "train": 5,
+       "val": 94
+      }
+     },
+     {
+      "key": "('synthetic', 'code_review')",
+      "splits": {
+       "train": 10,
+       "val": 111
+      }
+     },
+     {
+      "key": "('synthetic', 'logical_inference')",
+      "splits": {
+       "train": 3,
+       "val": 97
+      }
+     },
+     {
+      "key": "('synthetic', 'medical_triage')",
+      "splits": {
+       "train": 2,
+       "val": 98
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 2425,
+    "straddling_keys": 23
+   },
+   "format": "plan",
+   "group_split": {
+    "distinct_keys": 2974,
+    "examples": [],
+    "rows_in_straddling_keys": 0,
+    "straddling_keys": 0
+   },
+   "label": "v2_plan_indep",
+   "normalized_state_split": {
+    "distinct_keys": 4916,
+    "examples": [
+     {
+      "key": "1e9034cc39c58f8f501a9d8e9ea7891ee7f207ba36730a38f66baa98bbfda645",
+      "splits": {
+       "train": 5,
+       "val": 116
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 121,
+    "straddling_keys": 1
+   },
+   "path": "plan.jsonl",
+   "q_types": {
+    "choice": 2683,
+    "noul": 1136,
+    "score": 1581
+   },
+   "records": 23259,
+   "rows": 5400,
+   "sha256": "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
+   "splits": {
+    "train": 2400,
+    "val": 3000
+   },
+   "state_key_split": {
+    "distinct_keys": 5021,
+    "examples": [],
+    "rows_in_straddling_keys": 0,
+    "straddling_keys": 0
+   },
+   "top_sources": [
+    [
+     "synthetic",
+     2425
+    ],
+    [
+     "swag",
+     370
+    ],
+    [
+     "sst5",
+     359
+    ],
+    [
+     "apigen_tool_next_action",
+     330
+    ],
+    [
+     "winogrande",
+     300
+    ],
+    [
+     "piqa",
+     300
+    ],
+    [
+     "stsb",
+     294
+    ],
+    [
+     "tabfact",
+     277
+    ]
+   ]
+  },
+  {
+   "bytes": 2308441767,
+   "distinct_sources": 37,
+   "family_split": {
+    "distinct_keys": 23,
+    "examples": [
+     {
+      "key": "('synthetic', 'legal_judgment')",
+      "splits": {
+       "external": 6,
+       "train": 1122,
+       "val": 1188
+      }
+     },
+     {
+      "key": "('synthetic', 'education_assessment')",
+      "splits": {
+       "external": 7,
+       "train": 1164,
+       "val": 1332
+      }
+     },
+     {
+      "key": "('synthetic', 'product_categorization')",
+      "splits": {
+       "external": 6,
+       "train": 1158,
+       "val": 1474
+      }
+     },
+     {
+      "key": "('synthetic', 'resource_management')",
+      "splits": {
+       "external": 10,
+       "train": 1146,
+       "val": 1338
+      }
+     },
+     {
+      "key": "('synthetic', 'scientific_reasoning')",
+      "splits": {
+       "external": 10,
+       "train": 1182,
+       "val": 1289
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 57356,
+    "straddling_keys": 23
+   },
+   "format": "plan",
+   "group_split": {
+    "distinct_keys": 8922,
+    "examples": [
+     {
+      "key": "('winogrande', 'winogrande-87')",
+      "splits": {
+       "train": 9,
+       "val": 4
+      }
+     },
+     {
+      "key": "('race', 'race-high')",
+      "splits": {
+       "external": 118,
+       "train": 1022,
+       "val": 272
+      }
+     },
+     {
+      "key": "('banking77', 'banking77-42')",
+      "splits": {
+       "external": 4,
+       "train": 16,
+       "val": 6
+      }
+     },
+     {
+      "key": "('contractnli', 'contractnli-contractnli_b')",
+      "splits": {
+       "external": 86,
+       "train": 1793,
+       "val": 502
+      }
+     },
+     {
+      "key": "('sst5', 'sst5-38')",
+      "splits": {
+       "external": 1,
+       "train": 25,
+       "val": 5
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 86243,
+    "straddling_keys": 3243
+   },
+   "label": "v2_parent_plan_v3_cap6_6388641e",
+   "normalized_state_split": {
+    "distinct_keys": 69926,
+    "examples": [
+     {
+      "key": "2bb142fdd1714625b957caf70817f451bd1b3fa003a87ce53c903869417fc330",
+      "splits": {
+       "external": 1,
+       "train": 21
+      }
+     },
+     {
+      "key": "66b6dca47a633e32b5eb15c2e19f65a96a682fed4cef5c74b6dc5dcf95f6e66b",
+      "splits": {
+       "external": 1,
+       "train": 1
+      }
+     },
+     {
+      "key": "ec7c33b902e81db2e1c3760f2b4e52ef336b29d71d74219179daa96f4682adc8",
+      "splits": {
+       "external": 1,
+       "train": 1
+      }
+     },
+     {
+      "key": "1e9034cc39c58f8f501a9d8e9ea7891ee7f207ba36730a38f66baa98bbfda645",
+      "splits": {
+       "external": 10,
+       "train": 1060,
+       "val": 1391
+      }
+     },
+     {
+      "key": "d4418e8ff76a497c9f654544cf10bab16dedcfe85ca606771a2f0243cba8279d",
+      "splits": {
+       "external": 1,
+       "train": 31
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 5060,
+    "straddling_keys": 748
+   },
+   "path": "judgement_plan_v3_cap6_6388641e.jsonl",
+   "q_types": {
+    "choice": 63322,
+    "noul": 47704,
+    "score": 19675
+   },
+   "records": 677369,
+   "rows": 130701,
+   "sha256": "6388641e49a6d034e06b52d9fb4feac4e2c0fdaacbcdfa0e055bdfae02c0f334",
+   "splits": {
+    "external": 16837,
+    "train": 71993,
+    "val": 41871
+   },
+   "state_key_split": {
+    "distinct_keys": 74028,
+    "examples": [
+     {
+      "key": "c726c493c7890654a35ff91829fbb6a2",
+      "splits": {
+       "external": 1,
+       "train": 1
+      }
+     },
+     {
+      "key": "c85ad45e8612cdfdb3322b67c45f8c76",
+      "splits": {
+       "external": 2,
+       "train": 2
+      }
+     },
+     {
+      "key": "a37ef08a8a4ff1e0dc7d9e50b3728a70",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     },
+     {
+      "key": "72a18266b77c247a1c8b2a8851d0582f",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     },
+     {
+      "key": "46a491a9d014e19619f078671a0bf31b",
+      "splits": {
+       "train": 1,
+       "val": 1
+      }
+     }
+    ],
+    "rows_in_straddling_keys": 2405,
+    "straddling_keys": 750
+   },
+   "top_sources": [
+    [
+     "synthetic",
+     57356
+    ],
+    [
+     "mmlu_pro_short_reasoning_choice",
+     9961
+    ],
+    [
+     "typed_decisions",
+     7977
+    ],
+    [
+     "apigen_tool_argument",
+     5205
+    ],
+    [
+     "multirc",
+     4675
+    ],
+    [
+     "contractnli",
+     4603
+    ],
+    [
+     "apigen_tool_next_action",
+     3330
+    ],
+    [
+     "logiqa",
+     3293
+    ]
+   ]
+  },
+  {
+   "bytes": 722714,
+   "cluster_examples": [],
+   "cluster_split_straddle": 0,
+   "distinct_clusters": 493,
+   "format": "v3_rows",
+   "label": "v3_pbtrain_rows",
+   "normalized_state_split": {
+    "distinct_keys": 493,
+    "rows_in_straddling_keys": 0,
+    "straddling_keys": 0
+   },
+   "path": "rows.jsonl",
+   "q_types": {
+    "choice": 493
+   },
+   "rows": 493,
+   "sha256": "91e8dfd5becb2229402eca9d1c65c608d8c01861ee9f553ce8a64dcaa184ee4b",
+   "splits": {
+    "dev": 16,
+    "train": 477
+   }
+  },
+  {
+   "bytes": 658927,
+   "cluster_examples": [],
+   "cluster_split_straddle": 0,
+   "distinct_clusters": 448,
+   "format": "v3_rows",
+   "label": "v3_pbtrain_ig_rows",
+   "normalized_state_split": {
+    "distinct_keys": 448,
+    "rows_in_straddling_keys": 0,
+    "straddling_keys": 0
+   },
+   "path": "rows.jsonl",
+   "q_types": {
+    "choice": 448
+   },
+   "rows": 448,
+   "sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+   "splits": {
+    "dev": 13,
+    "train": 435
+   }
+  },
+  {
+   "bytes": 120801184,
+   "distinct_domains": 9,
+   "distinct_groups": 1792,
+   "domain_split_straddle": 9,
+   "domain_splits": {
+    "education_assessment": {
+     "test": 7,
+     "train": 6892
+    },
+    "game_strategy": {
+     "test": 5,
+     "train": 6707
+    },
+    "multi_agent_coordination": {
+     "test": 3,
+     "train": 6954
+    },
+    "navigation_planning": {
+     "test": 13,
+     "train": 6959
+    },
+    "product_categorization": {
+     "test": 6,
+     "train": 6979
+    },
+    "resource_management": {
+     "test": 9,
+     "train": 6970
+    },
+    "safety_moderation": {
+     "test": 8,
+     "train": 6972
+    },
+    "sequential_action": {
+     "test": 9,
+     "train": 6969
+    },
+    "spatial_reasoning": {
+     "test": 13,
+     "train": 6946
+    }
+   },
+   "format": "clean_v3_canonical",
+   "group_split_straddle": 61,
+   "label": "clean_v3_canonical_rebuilt",
+   "normalized_state_split": {
+    "distinct_keys": 5365,
+    "rows_in_straddling_keys": 999,
+    "straddling_keys": 71
+   },
+   "path": "krino-canonical-v3-clean.jsonl",
+   "proposed_family_holdout": {
+    "assignments": {
+     "education_assessment": "calibration",
+     "game_strategy": "calibration",
+     "multi_agent_coordination": "eval",
+     "navigation_planning": "eval",
+     "product_categorization": "train",
+     "resource_management": "train",
+     "safety_moderation": "train",
+     "sequential_action": "train",
+     "spatial_reasoning": "train"
+    },
+    "basis": "whole synthetic domain families (all groups wholly assigned; original per-row test split ignored)",
+    "normalized_state_overlap": {
+     "calibration|eval": 0,
+     "train|calibration": 0,
+     "train|eval": 0
+    },
+    "splits": {
+     "calibration": {
+      "domains": [
+       "education_assessment",
+       "game_strategy"
+      ],
+      "groups": 392,
+      "q_types": {
+       "choice": 3870,
+       "noul": 7784,
+       "score": 1957
+      },
+      "rows": 13611,
+      "state_sha_count": 1174
+     },
+     "eval": {
+      "domains": [
+       "multi_agent_coordination",
+       "navigation_planning"
+      ],
+      "groups": 400,
+      "q_types": {
+       "choice": 3929,
+       "noul": 8000,
+       "score": 2000
+      },
+      "rows": 13929,
+      "state_sha_count": 1199
+     },
+     "train": {
+      "domains": [
+       "product_categorization",
+       "resource_management",
+       "safety_moderation",
+       "sequential_action",
+       "spatial_reasoning"
+      ],
+      "groups": 1000,
+      "q_types": {
+       "choice": 9894,
+       "noul": 19992,
+       "score": 4995
+      },
+      "rows": 34881,
+      "state_sha_count": 2992
+     }
+    },
+    "status": "candidate_only_not_gate_passed"
+   },
+   "q_types": {
+    "choice": 17693,
+    "noul": 35776,
+    "score": 8952
+   },
+   "rows": 62421,
+   "rows_in_straddling_groups": 2127,
+   "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+   "splits": {
+    "test": 73,
+    "train": 62348
+   },
+   "test_rows_in_straddling_groups": 73
+  }
+ ]
+}

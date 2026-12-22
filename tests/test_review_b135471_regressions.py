@@ -79,7 +79,7 @@ def _bundle(name: str, items: list[dict], sha: str, manifest=None) -> dict:
     return out
 
 
-def _clean_case(score_n: int = 4):
+def _clean_case(score_n: int = pc.PREREG_MIN_SCORE_SCALE_ITEMS):
     cal, ev, tr = [], [], []
     for lst, prefix, split in (
         (cal, "cal", "calibration"),
@@ -124,7 +124,7 @@ def _clean_case(score_n: int = 4):
     tr_b = _bundle("train", tr, _sha("clean-train-source"))
     ev_b = _bundle("eval", ev, _sha("clean-eval-source"))
     forbidden = {"train": tr_b, "eval": ev_b}
-    report = gate.audit_calibration_split(cal_b, forbidden)
+    report = gate.audit_calibration_split(cal_b, forbidden, model_selection_absent_attested=True)
     assert report["passed"] is True, report["reasons"]
     return {
         "cal_bundle": cal_b,
@@ -181,7 +181,7 @@ def test_r4b_relabelled_train_cannot_be_eval_end_to_end():
     )
     rep = gate.audit_calibration_split(
         case["cal_bundle"], {"train": case["train_bundle"], "eval": relabelled_b}
-    )
+    , model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("share identical canonical content digest" in r for r in rep["reasons"])
     assert rep["forbidden"]["eval"]["passed"] is False
@@ -195,7 +195,7 @@ def test_r4b_relabelled_train_cannot_be_eval_end_to_end():
     forged["reasons"] = []
     forged["report_sha256"] = gate.sha256_bytes(gate.canonical_json(forged).encode())
     with pytest.raises(gate.CalibrationGateError):
-        gate.assert_gate_passed(forged)
+        gate.assert_gate_passed(forged, model_selection_absent_attested=True)
     # fit refuses the refused gate report
     with pytest.raises(gate.CalibrationGateError):
         pc.fit_calibrators(
@@ -222,7 +222,7 @@ def test_cross_role_overlap_without_full_relabel_is_refused():
     )
     rep = gate.audit_calibration_split(
         case["cal_bundle"], {"train": case["train_bundle"], "eval": ev_b}
-    )
+    , model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert rep["forbidden_cross_role"]["eval|train"]["passed"] is False
     cross_reasons = rep["forbidden_cross_role"]["eval|train"]["reasons"]
@@ -240,7 +240,7 @@ def test_r7_duplicate_option_eval_row_never_primary_with_false_flag():
     )
     rep = gate.audit_calibration_split(
         case["cal_bundle"], {"train": case["train_bundle"], "eval": ev_b}
-    )
+    , model_selection_absent_attested=True)
     assert rep["passed"] is True
     art = pc.fit_calibrators(
         case["cal_preds"],

@@ -1,0 +1,47 @@
+{
+ "code_commit": "5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5",
+ "plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+ "corpus_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+ "train_selection_sha256": "cee46050e6df0f6dfd36348d87630f3bd514439d3ee0991a6feb46d779253511",
+ "train_rows": 22248,
+ "val_rows": 5648,
+ "eval_rows": 0,
+ "split_report": {
+  "items": 27896,
+  "groups": 798,
+  "clusters": 0,
+  "train": 22248,
+  "val": 5648,
+  "val_fraction": 0.2,
+  "groups_with_over_one_item": 798
+ },
+ "train_prompts": 55365,
+ "masked_train_rows": 0,
+ "config": {
+  "stage": "judgement",
+  "backbone": "Qwen/Qwen3-Reranker-4B",
+  "readout": "per-option yes/no margin",
+  "loss": "row-normalised BCE on log P(yes) - log P(no)",
+  "max_length": 4096,
+  "max_options": 20,
+  "seed": 42,
+  "lora_layers": 8,
+  "lora_rank": 16,
+  "lora_alpha": 32,
+  "lora_targets": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "yes_bias": 2.0,
+  "scale_init": 1.0,
+  "calibrate_bias": true,
+  "epochs": 1,
+  "batch_rows": 8,
+  "world_size": 1,
+  "lr": 0.001,
+  "head_lr": 0.01,
+  "weight_decay": 0.0001
+ }
+}

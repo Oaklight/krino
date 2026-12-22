@@ -30,8 +30,14 @@ from typing import Any, Iterable, Sequence
 
 from model.evaluation import output_semantics as osem
 from model.scripts import contract_checks as checks
+from model.scripts import rq2_calibration_gate as cal_gate
 
 DEFAULT_COVERAGES = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
+
+
+def has_duplicate_option_texts(texts: Sequence[Any]) -> bool:
+    """Option duplication uses the gate's lowercase/whitespace normalisation."""
+    return cal_gate.has_duplicate_option_texts(texts)
 
 
 # ---------------------------------------------------------------------------
@@ -427,7 +433,7 @@ def excluded_ids_for(
     duplicates = sorted(
         rid
         for rid, it in plan_items.items()
-        if rid in scored_ids and len(set(it["texts"])) != len(it["texts"])
+        if rid in scored_ids and has_duplicate_option_texts(it["texts"])
     )
     explicit = sorted({str(x) for x in extra_excluded_ids})
     return {"duplicate_option_text": duplicates, "explicit_ids": explicit}

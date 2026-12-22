@@ -20,12 +20,18 @@ This stage is split into isolated fit and apply/evaluate functions:
     * score (ordinal level distribution): temperature on level logits and
       proportional-odds cumulative-link recalibration, fitted separately per
       rubric scale.  Verified ordinal parameters require strictly increasing
-      ``alpha`` and ``beta > 0`` per contract 324 §5.2.  Scales below
-      ``min_score_scale_items`` (default 2 for direct callers; CLI prereg threshold
-      200) are recorded as not fitted.
+      ``alpha`` and ``beta > 0`` per contract 324 §5.2.  ``min_score_scale_items``
+      defaults to the prereg minimum 200 and values below 200 fail closed;
+      smaller scales are recorded in ``not_fitted`` and never fitted/pooled.
 
     The sealed artifact records the gate-audited eval split binding, fit ids,
     excluded ids, manifest/source/split digests and per-parameter digests.
+    Artifact and applied payloads carry an HMAC-SHA256 provenance seal keyed by
+    ``KRINO_CALIBRATION_PROVENANCE_KEY`` (operator-held secret, minimum 16
+    bytes); an unkeyed or re-sealed artifact/applied payload fails closed.
+    Standalone gate reports remain unkeyed integrity artifacts and are never
+    trusted without bundle re-audit; manifest ``leakage_gate: PASS`` remains an
+    operator attestation about external data provenance.
 
 ``apply_calibrators(artifact, eval_predictions, eval_bundle)``
     Applies only stored parameters.  Refuses a tampered or internally
@@ -52,8 +58,11 @@ lack ``leakage_gate: PASS``) and post-calibration is reported as not performed.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -68,6 +77,9 @@ TASK_METHODS: dict[str, tuple[str, ...]] = {
     "choice": ("temperature",),
     "score": ("temperature", "ordinal_cumulative"),
 }
+PREREG_MIN_SCORE_SCALE_ITEMS = 200
+PROVENANCE_KEY_ENV = "KRINO_CALIBRATION_PROVENANCE_KEY"
+MIN_PROVENANCE_KEY_LEN = 16
 
 
 class CalibrationIsolationError(ValueError):
@@ -106,19 +118,83 @@ def _param_entry(
     }
 
 
+def _resolve_provenance_key(provenance_key: Any = None) -> bytes:
+    """Return the operator-held HMAC key, failing closed when absent/weak."""
+    raw = (
+        os.environ.get(PROVENANCE_KEY_ENV)
+        if provenance_key is None
+        else provenance_key
+    )
+    if isinstance(raw, str):
+        key = raw.encode("utf-8")
+    elif isinstance(raw, (bytes, bytearray)):
+        key = bytes(raw)
+    else:
+        key = b""
+    if len(key) < MIN_PROVENANCE_KEY_LEN:
+        raise CalibrationIsolationError(
+            "calibration provenance key missing or too short: set "
+            f"{PROVENANCE_KEY_ENV} to at least {MIN_PROVENANCE_KEY_LEN} bytes "
+            "(operator-held secret)"
+        )
+    return key
+
+
+def _provenance_hmac(body: Mapping[str, Any], key: bytes) -> str:
+    return hmac.new(
+        key,
+        gate.canonical_json(body).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 def _artifact_digest(artifact: Mapping[str, Any]) -> str:
-    body = {k: v for k, v in artifact.items() if k != "artifact_sha256"}
+    body = {
+        k: v
+        for k, v in artifact.items()
+        if k not in ("artifact_sha256", "artifact_hmac_sha256")
+    }
     return gate.sha256_bytes(gate.canonical_json(body).encode("utf-8"))
 
 
 def _applied_digest(applied: Mapping[str, Any]) -> str:
-    body = {k: v for k, v in applied.items() if k != "applied_sha256"}
+    body = {
+        k: v
+        for k, v in applied.items()
+        if k not in ("applied_sha256", "applied_hmac_sha256")
+    }
     return gate.sha256_bytes(gate.canonical_json(body).encode("utf-8"))
 
 
-def seal_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
+def seal_artifact(
+    artifact: dict[str, Any], *, provenance_key: Any = None
+) -> dict[str, Any]:
+    """Seal an artifact with its content digest and optional keyed HMAC.
+
+    Passing ``provenance_key`` (or letting ``fit_calibrators`` pass the
+    operator key) adds ``artifact_hmac_sha256``.  A bare call without a key
+    only refreshes the unkeyed digest and removes any stale HMAC, so it cannot
+    launder a tampered artifact into a verifiable one.
+    """
+    artifact.pop("artifact_hmac_sha256", None)
     artifact["artifact_sha256"] = _artifact_digest(artifact)
+    if provenance_key is not None:
+        key = _resolve_provenance_key(provenance_key)
+        body = {k: v for k, v in artifact.items() if k != "artifact_hmac_sha256"}
+        artifact["artifact_hmac_sha256"] = _provenance_hmac(body, key)
     return artifact
+
+
+def seal_applied(
+    applied: dict[str, Any], *, provenance_key: Any = None
+) -> dict[str, Any]:
+    applied.pop("applied_hmac_sha256", None)
+    applied["applied_sha256"] = _applied_digest(applied)
+    if provenance_key is not None:
+        key = _resolve_provenance_key(provenance_key)
+        body = {k: v for k, v in applied.items() if k != "applied_hmac_sha256"}
+        applied["applied_hmac_sha256"] = _provenance_hmac(body, key)
+    return applied
 
 
 def score_rubric_id(texts: Sequence[str]) -> str:
@@ -235,10 +311,13 @@ def _artifact_consistency_reasons(artifact: Mapping[str, Any]) -> list[str]:
     if (
         not isinstance(min_items, int)
         or isinstance(min_items, bool)
-        or min_items < 2
+        or min_items < PREREG_MIN_SCORE_SCALE_ITEMS
     ):
-        reasons.append("artifact min_score_scale_items must be an int >= 2")
-        min_items = 2
+        reasons.append(
+            "artifact min_score_scale_items must be an int >= "
+            f"{PREREG_MIN_SCORE_SCALE_ITEMS} (prereg scale minimum)"
+        )
+        min_items = PREREG_MIN_SCORE_SCALE_ITEMS
     fit_ids = artifact.get("fit_ids")
     if (
         not isinstance(fit_ids, list)
@@ -348,16 +427,47 @@ def _artifact_consistency_reasons(artifact: Mapping[str, Any]) -> list[str]:
     return reasons
 
 
-def verify_artifact(artifact: Mapping[str, Any]) -> None:
+def verify_artifact(
+    artifact: Mapping[str, Any], *, provenance_key: Any = None
+) -> None:
     if not isinstance(artifact, Mapping):
         raise CalibrationIsolationError("calibration artifact missing")
     recorded = artifact.get("artifact_sha256")
     if not isinstance(recorded, str) or recorded != _artifact_digest(artifact):
         raise CalibrationIsolationError("calibration artifact digest mismatch (tampered)")
+    key = _resolve_provenance_key(provenance_key)
+    recorded_hmac = artifact.get("artifact_hmac_sha256")
+    body = {k: v for k, v in artifact.items() if k != "artifact_hmac_sha256"}
+    if not _is_hex64(recorded_hmac):
+        raise CalibrationIsolationError(
+            "calibration artifact provenance HMAC missing (unkeyed seal refused)"
+        )
+    if not hmac.compare_digest(recorded_hmac, _provenance_hmac(body, key)):
+        raise CalibrationIsolationError(
+            "calibration artifact provenance HMAC mismatch (re-sealed without key)"
+        )
     reasons = _artifact_consistency_reasons(artifact)
     if reasons:
         raise CalibrationIsolationError(
             "calibration artifact inconsistent (fail-closed): " + "; ".join(reasons)
+        )
+
+
+def verify_applied(applied: Mapping[str, Any], *, provenance_key: Any = None) -> None:
+    if not isinstance(applied, Mapping) or applied.get("schema") != APPLIED_SCHEMA:
+        raise CalibrationIsolationError("applied calibration payload missing/invalid")
+    if applied.get("applied_sha256") != _applied_digest(applied):
+        raise CalibrationIsolationError("applied calibration payload digest mismatch (tampered)")
+    key = _resolve_provenance_key(provenance_key)
+    recorded_hmac = applied.get("applied_hmac_sha256")
+    body = {k: v for k, v in applied.items() if k != "applied_hmac_sha256"}
+    if not _is_hex64(recorded_hmac):
+        raise CalibrationIsolationError(
+            "applied calibration provenance HMAC missing (unkeyed seal refused)"
+        )
+    if not hmac.compare_digest(recorded_hmac, _provenance_hmac(body, key)):
+        raise CalibrationIsolationError(
+            "applied calibration provenance HMAC mismatch (re-sealed without key)"
         )
 
 
@@ -440,27 +550,33 @@ def fit_calibrators(
     *,
     gate_report: Mapping[str, Any],
     forbidden: Mapping[str, Mapping[str, Any]] | None = None,
-    min_score_scale_items: int = 2,
+    min_score_scale_items: int = PREREG_MIN_SCORE_SCALE_ITEMS,
+    provenance_key: Any = None,
 ) -> dict[str, Any]:
     """Fit task-specific calibrators on gate-approved calibration rows only.
 
     ``forbidden`` (the train/eval/test/model-selection bundles) is required so
     the gate report is re-audited against actual bundles before any eval
     binding is sealed; a rehashed report with forged forbidden eval hashes is
-    refused (review R8).  Score calibrators are fitted per rubric scale (level
+    refused (review R8).  The report policy must carry an explicit
+    ``model_selection`` declaration (audited role or operator-attested absent),
+    and re-audit requires that declaration to match.  Score calibrators are fitted per rubric scale (level
     count plus normalised level-ordered rubric wording), never pooled across
-    distinct rubric wordings.  ``min_score_scale_items`` must be >= 2 (direct
-    caller default); the CLI uses the prereg threshold of 200.  Smaller scales
-    are recorded in ``not_fitted``.
+    distinct rubric wordings.  ``min_score_scale_items`` must be >=
+    ``PREREG_MIN_SCORE_SCALE_ITEMS`` (200) and defaults to 200 for direct
+    callers and the CLI; lower values fail closed.  Smaller scales are recorded
+    in ``not_fitted`` and are never silently pooled or fitted.
     """
     gate._assert_report_basic(gate_report)
+    key = _resolve_provenance_key(provenance_key)
     if (
         not isinstance(min_score_scale_items, int)
         or isinstance(min_score_scale_items, bool)
-        or min_score_scale_items < 2
+        or min_score_scale_items < PREREG_MIN_SCORE_SCALE_ITEMS
     ):
         raise CalibrationIsolationError(
-            "min_score_scale_items must be an int >= 2 (a singleton scale cannot be fitted)"
+            "min_score_scale_items must be an int >= "
+            f"{PREREG_MIN_SCORE_SCALE_ITEMS} (prereg minimum per fitted score scale)"
         )
     if not isinstance(cal_bundle, Mapping):
         raise CalibrationIsolationError("calibration bundle missing or malformed")
@@ -501,8 +617,16 @@ def fit_calibrators(
         )
     # Re-audit calibration + forbidden bundles against the full report before
     # trusting any forbidden eval hashes; missing bundles fail closed.
+    report_policy = gate_report.get("policy") or {}
+    report_attested_absent = (
+        report_policy.get("model_selection_declaration")
+        == "operator_attested_absent"
+    )
     gate.assert_gate_passed(
-        gate_report, cal_bundle=cal_bundle, forbidden=forbidden
+        gate_report,
+        cal_bundle=cal_bundle,
+        forbidden=forbidden,
+        model_selection_absent_attested=report_attested_absent,
     )
     eligible_ids = set(map(str, report_cal["eligible_ids"]))
     if eligible_ids != set(map(str, report_cal.get("eligible_ids", []))):
@@ -511,7 +635,8 @@ def fit_calibrators(
         set(map(str, report_cal.get("excluded_duplicate_option_ids", [])))
     )
     actual_dups = sorted(
-        rid for rid, item in items.items() if len(set(item["texts"])) != len(item["texts"])
+        rid for rid, item in items.items()
+        if gate.has_duplicate_option_texts(item["texts"])
     )
     if dup_excluded != actual_dups:
         raise CalibrationIsolationError(
@@ -659,8 +784,8 @@ def fit_calibrators(
         "min_score_scale_items": int(min_score_scale_items),
         "tasks": tasks,
     }
-    artifact = seal_artifact(artifact)
-    verify_artifact(artifact)
+    artifact = seal_artifact(artifact, provenance_key=key)
+    verify_artifact(artifact, provenance_key=key)
     return artifact
 
 
@@ -708,6 +833,7 @@ def apply_calibrators(
     eval_bundle: Mapping[str, Any],
     *,
     exclude_duplicate_option_texts: bool = True,
+    provenance_key: Any = None,
 ) -> dict[str, Any]:
     """Apply stored calibrator parameters to the gate-audited held-out eval split.
 
@@ -717,7 +843,8 @@ def apply_calibrators(
     calibration ids (fit and excluded duplicate rows), exact id alignment, and
     that every eval score rubric scale has fitted parameters.
     """
-    verify_artifact(artifact)
+    key = _resolve_provenance_key(provenance_key)
+    verify_artifact(artifact, provenance_key=key)
     if not isinstance(eval_bundle, Mapping):
         raise CalibrationIsolationError("eval bundle missing or malformed")
     sealed = artifact["sealed_against"]
@@ -793,7 +920,8 @@ def apply_calibrators(
         )
     duplicate_option_texts_requested = bool(exclude_duplicate_option_texts)
     dup_ids = sorted(
-        rid for rid, item in items.items() if len(set(item["texts"])) != len(item["texts"])
+        rid for rid, item in items.items()
+        if gate.has_duplicate_option_texts(item["texts"])
     )
     # Contract: duplicate-option rows are never primary metrics.  The legacy
     # flag is accepted for API compatibility and recorded, but cannot include
@@ -879,7 +1007,7 @@ def apply_calibrators(
         "excluded_duplicate_option_ids": sorted(excluded),
         "tasks": applied_tasks,
     }
-    out["applied_sha256"] = _applied_digest(out)
+    out = seal_applied(out, provenance_key=key)
     return out
 
 
@@ -888,13 +1016,13 @@ def evaluate_calibrated(
     applied: Mapping[str, Any],
     eval_predictions: Sequence[Mapping[str, Any]],
     eval_bundle: Mapping[str, Any],
+    *,
+    provenance_key: Any = None,
 ) -> dict[str, Any]:
     """Evaluate raw and calibrated predictions on the gate-audited eval split."""
-    verify_artifact(artifact)
-    if not isinstance(applied, Mapping) or applied.get("schema") != APPLIED_SCHEMA:
-        raise CalibrationIsolationError("applied calibration payload missing/invalid")
-    if applied.get("applied_sha256") != _applied_digest(applied):
-        raise CalibrationIsolationError("applied calibration payload digest mismatch (tampered)")
+    key = _resolve_provenance_key(provenance_key)
+    verify_artifact(artifact, provenance_key=key)
+    verify_applied(applied, provenance_key=key)
     exclude_dup = applied.get("exclude_duplicate_option_texts")
     if exclude_dup is not True:
         raise CalibrationIsolationError(
@@ -911,6 +1039,7 @@ def evaluate_calibrated(
         eval_predictions,
         eval_bundle,
         exclude_duplicate_option_texts=exclude_dup_requested,
+        provenance_key=key,
     )
     if gate.canonical_json(applied) != gate.canonical_json(expected):
         raise CalibrationIsolationError(
@@ -1004,6 +1133,11 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--train-plan", type=Path, required=True)
     p.add_argument("--eval-plan", type=Path, required=True)
     p.add_argument("--model-selection-plan", type=Path, default=None)
+    p.add_argument(
+        "--assert-no-model-selection-split",
+        action="store_true",
+        help="explicitly attest that no model-selection split exists to audit",
+    )
     p.add_argument("--cal-split", default="calibration")
     p.add_argument("--train-split", default="train")
     p.add_argument("--eval-split", default="val")
@@ -1014,13 +1148,47 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--artifact-out", type=Path, required=True)
     p.add_argument("--eval-out", type=Path, required=True)
     p.add_argument("--near-dup-threshold", type=float, default=0.8)
-    p.add_argument("--min-items-per-task", type=int, default=1)
-    p.add_argument("--min-score-scale-items", type=int, default=200)
+    p.add_argument(
+        "--min-items-per-task", type=int, default=gate.PREREG_MIN_ITEMS_PER_TASK
+    )
+    p.add_argument("--min-score-scale-items", type=int, default=PREREG_MIN_SCORE_SCALE_ITEMS)
     return p.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     a = _parse_args(argv)
+    if a.min_score_scale_items < PREREG_MIN_SCORE_SCALE_ITEMS:
+        print(
+            json.dumps(
+                {
+                    "status": "REFUSED",
+                    "calibration_stage": "not_performed",
+                    "reasons": [
+                        f"min_score_scale_items must be >= "
+                        f"{PREREG_MIN_SCORE_SCALE_ITEMS} (prereg minimum per fitted score scale)"
+                    ],
+                },
+                indent=1,
+            )
+        )
+        return 2
+    if a.model_selection_plan is None and not a.assert_no_model_selection_split:
+        print(
+            json.dumps(
+                {
+                    "status": "REFUSED",
+                    "calibration_stage": "not_performed",
+                    "reasons": [
+                        "model-selection split must be declared: pass "
+                        "--model-selection-plan or explicitly attest "
+                        "--assert-no-model-selection-split (prereg audited roles)"
+                    ],
+                },
+                indent=1,
+            )
+        )
+        return 2
+
     def _label(path: Path) -> str:
         return f"{path.parent.name}/{path.name}"
 
@@ -1049,6 +1217,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         forbidden,
         near_dup_threshold=a.near_dup_threshold,
         min_items_per_task=a.min_items_per_task,
+        model_selection_absent_attested=a.assert_no_model_selection_split,
     )
     if a.gate_out is not None:
         a.gate_out.parent.mkdir(parents=True, exist_ok=True)
@@ -1068,17 +1237,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     cal_preds = _load_predictions(a.cal_predictions)
     eval_preds = _load_predictions(a.eval_predictions)
-    artifact = fit_calibrators(
-        cal_preds,
-        cal_bundle,
-        gate_report=gate_report,
-        forbidden=forbidden,
-        min_score_scale_items=a.min_score_scale_items,
-    )
+    try:
+        artifact = fit_calibrators(
+            cal_preds,
+            cal_bundle,
+            gate_report=gate_report,
+            forbidden=forbidden,
+            min_score_scale_items=a.min_score_scale_items,
+        )
+        applied = apply_calibrators(artifact, eval_preds, forbidden["eval"])
+        evaluation = evaluate_calibrated(artifact, applied, eval_preds, forbidden["eval"])
+    except CalibrationIsolationError as exc:
+        print(
+            json.dumps(
+                {
+                    "status": "REFUSED",
+                    "calibration_stage": "not_performed",
+                    "reasons": [str(exc)],
+                    "gate_report_sha256": gate_report["report_sha256"],
+                },
+                indent=1,
+            )
+        )
+        return 2
     a.artifact_out.parent.mkdir(parents=True, exist_ok=True)
     a.artifact_out.write_text(json.dumps(artifact, indent=1, sort_keys=True))
-    applied = apply_calibrators(artifact, eval_preds, forbidden["eval"])
-    evaluation = evaluate_calibrated(artifact, applied, eval_preds, forbidden["eval"])
     a.eval_out.parent.mkdir(parents=True, exist_ok=True)
     a.eval_out.write_text(json.dumps(evaluation, indent=1, sort_keys=True))
     print(

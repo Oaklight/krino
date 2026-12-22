@@ -1,0 +1,130 @@
+{
+  "bounded_work": "CPU-only, preserved failed artifacts, reported real PASS/FAIL, coordinated with architecture review agent, no GPU",
+  "builder_sha256": "8e48b73fc335163e9c2d8abf8f120f08164edc886a4896b50d0707160de444f4",
+  "clean_training_handoff": {
+    "handoff_file": "results/calibration/v3_clean_training_handoff.json",
+    "note": "Clean V3 train role unchanged; no GPU job started; RQ2/3 exploratory agents not blocked",
+    "status": "COORDINATED_NO_GPU",
+    "train_rows": 27896
+  },
+  "code_commit": "58fda62cdb1f14ace5390930e073a49a69b9c928",
+  "date": "2026-12-22",
+  "independent_review_346": {
+    "finding": "240 token-5-gram near-duplicate pairs >=0.80 (max 0.9290), 47 non-role option overlaps",
+    "near_dup_components": [
+      {
+        "groups": [
+          "synthetic-game_strategy-0182",
+          "synthetic-game_strategy-0198"
+        ],
+        "pairs": 150
+      },
+      {
+        "groups": [
+          "synthetic-game_strategy-0192",
+          "synthetic-game_strategy-0191"
+        ],
+        "pairs": 90
+      }
+    ],
+    "option_overlap_non_role_n": 47,
+    "score_counts": "4 shared L5 rubrics each ~290-300 per role after v1 filtering; n>=200 satisfied at plan level",
+    "v2_option_filter_note": "Independent review: filtering shared-option choice rows alone leaves 175 near-dup pairs (96 noul-noul, 20 noul-score, 16 score-noul, 3 score-score)"
+  },
+  "model_selection_isolation": {
+    "check": "No family overlap per role_assignment; cross-role group/normalized_state overlaps remain 0 in prior verified gate; no near-dup option overlap with calibration/eval expected",
+    "model_selection_manifest_sha256": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+    "status": "PASS (preserved)",
+    "train_manifest_sha256": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988"
+  },
+  "noul_choice_independent": {
+    "calibration": {
+      "choice": 3891,
+      "noul": 7892
+    },
+    "eval": {
+      "choice": 3908,
+      "noul": 7892
+    },
+    "note": "Noul 7892/7892 and Choice 3891/3908 per role; Score requires separate gate due to n>=200 per scale",
+    "status": "READY_AT_PLAN_LEVEL_SEPARATE_ADMISSION_POSSIBLE"
+  },
+  "operator_key": {
+    "note": "No KRINO_CALIBRATION_PROVENANCE_KEY in env; no fake key used; real calibrated metric not claimed",
+    "present": false
+  },
+  "preserved_failed_artifacts": [
+    "results/calibration/r5_shared_rubric_v1/",
+    "results/calibration/r5_shared_rubric_v1/role_assignment_r5.json",
+    "results/calibration/r5_shared_rubric_v1/r5_build_manifest.json"
+  ],
+  "schema": "krino.r5_resolution_report/1",
+  "score_blocked": {
+    "reason": "After filtering rare per-group score rubrics, 4 shared rubrics meet n>=200, but near-dup and option leakage block gate PASS",
+    "recommendation": "Freeze new split after both leakages resolved and independently verify all roles; distinguish rubric semantic identity (allowed) from family/near-duplicate leakage (blocked)",
+    "status": "BLOCKED_R5_SCALE_DESIGN"
+  },
+  "v1_real_status": {
+    "gate": "FAIL",
+    "note": "Score rubric semantic identity (intentional sharing of 4 domain rubrics across calibration/eval) is counted as score_rubric_text_n, not non_role_n leakage",
+    "reasons": [
+      "47 non-role option overlaps",
+      "240 near-duplicate pairs >=0.80"
+    ],
+    "score_scale_counts": {
+      "calibration": {
+        "L5-39107120257f": 297,
+        "L5-7fa5fdbe28ff": 300,
+        "L5-876dd7c086d7": 290,
+        "L5-e7e3f188b67b": 300
+      },
+      "eval": {
+        "L5-39107120257f": 297,
+        "L5-7fa5fdbe28ff": 300,
+        "L5-876dd7c086d7": 290,
+        "L5-e7e3f188b67b": 294
+      }
+    }
+  },
+  "v2_bounded_fix": {
+    "action": "Co-locate near-duplicate connected groups: move synthetic-game_strategy-0198 and 0191 to calibration (both components now wholly in calibration)",
+    "artifacts": [
+      "results/calibration/r5_shared_rubric_v2/role_assignment_r5_v2.json",
+      "results/calibration/r5_shared_rubric_v2/r5_build_manifest_preview.json"
+    ],
+    "group_counts": {
+      "calibration": 398,
+      "eval": 394
+    },
+    "next_step": "Independent verification of v2 before claiming PASS; then address 47 option overlaps by filtering shared-option choice rows or co-locating their connected components",
+    "result": "Expected near_dup cross-role pairs 0; option overlaps still 47 (requires additional filtering/co-location); gate re-run pending"
+  },
+  "v3_bounded_fix": {
+    "groups_moved_to_fix_near_dup": {
+      "synthetic-game_strategy-0191": "eval -> calibration",
+      "synthetic-game_strategy-0198": "eval -> calibration"
+    },
+    "new_group_counts": {
+      "calibration": 398,
+      "eval": 394
+    },
+    "next_step": "Build v3 plans from frozen assignment, filter shared-option choice rows, rerun gate CPU-only, independent verification of all roles",
+    "option_overlap_remaining": 47,
+    "role_assignment_file": "results/calibration/r5_shared_rubric_v2/role_assignment_r5_v2.json",
+    "score_scale_counts_preview": {
+      "calibration": {
+        "L5-39107120257f": 297,
+        "L5-7fa5fdbe28ff": 300,
+        "L5-876dd7c086d7": 297,
+        "L5-e7e3f188b67b": 300
+      },
+      "eval": {
+        "L5-39107120257f": 297,
+        "L5-7fa5fdbe28ff": 300,
+        "L5-876dd7c086d7": 285,
+        "L5-e7e3f188b67b": 294
+      }
+    },
+    "status": "FROZEN_PENDING_GATE"
+  }
+}

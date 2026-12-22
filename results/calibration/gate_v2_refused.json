@@ -1655,6 +1655,11 @@
    "n_items": 3000,
    "name": "plan_indep/plan.jsonl",
    "passed": false,
+   "per_task_eligible": {
+    "choice": 1426,
+    "noul": 872,
+    "score": 701
+   },
    "reasons": [
     "calibration vs eval: 1 state_key overlap(s), examples ['a85b64bf23564c5b6582345563b0dce7']",
     "calibration vs eval: 1 normalised state sha256 overlap(s), examples [['corpus:commonsenseqa-train-02191', 'corpus:synthetic-commonsense_decision-0060-choice-0']]",
@@ -1784,6 +1789,11 @@
    "n_items": 2400,
    "name": "plan_gold_only_teacher_rows/plan.jsonl",
    "passed": false,
+   "per_task_eligible": {
+    "choice": 1256,
+    "noul": 264,
+    "score": 880
+   },
    "reasons": [
     "calibration vs train: 1 state_key overlap(s), examples ['df51d0c210fcad40a75135c35207ff50']",
     "calibration vs train: 1 normalised state sha256 overlap(s), examples [['corpus:piqa-train-13542', 'corpus:piqa-train-01230']]",
@@ -1930,16 +1940,27 @@
    "calib",
    "calibration"
   ],
-  "duplicate_option_texts": "flagged, excluded from fit-eligible ids, listed",
+  "duplicate_option_text_normalization": "lowercase + whitespace collapse (norm_text)",
+  "duplicate_option_texts": "normalised (lowercase + whitespace collapse), flagged, excluded from fit-eligible ids, listed",
+  "eval_forbidden_tasks_required": [
+   "noul",
+   "choice",
+   "score"
+  ],
   "forbidden_cross_role_checks_required": true,
   "manifest_requires_leakage_gate": "PASS",
   "min_items_per_task": 1,
+  "min_items_per_task_policy": "pinned floor >= prereg minimum; callers may raise, never lower",
+  "min_items_per_task_required": 1,
+  "model_selection_declaration": "operator_attested_absent",
+  "model_selection_required_declaration": true,
   "near_dup_threshold": 0.8,
   "near_dup_threshold_bounds": [
    0.8,
-   1.0
+   0.8
   ],
   "near_dup_threshold_effective": 0.8,
+  "near_dup_threshold_required": 0.8,
   "quarantined_source_shas": [
    "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da",
    "cbc3dbda6fa3865a0e25768bf583d03c8a71ada1db897db5c236708631896cb7"
@@ -1977,7 +1998,7 @@
   "eval vs train: 2 token-5gram near-duplicate pair(s) >= 0.8, examples [{'a': 'corpus:synthetic-financial_analysis-0054-cf-choice-0', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}, {'a': 'corpus:synthetic-financial_analysis-0054-cf-noul-consistency', 'b': 'corpus:tabfact-train-28433', 'similarity': 0.9564, 'token5_jaccard': 0.8696, 'char5_jaccard': 0.9564, 'token_set_jaccard': 0.0, 'sequence_ratio': 0.0}]",
   "eval vs train: 101 non-role option-text overlap(s), examples ['act alone on a subtask that contributes to the objective', 'actions fall within contract terms', 'add, subtract, multiply, or divide values', 'allocate to the demand with highest expected return', 'allocate to the most time-critical demand first']"
  ],
- "report_sha256": "40e731f6a7fdfc95cdf32778fa37e5f174c6c95c41c108540022a34805a463e0",
+ "report_sha256": "82a255dd4b93287dacd3ff14ddb7f69338475f3471cf38526c94d3e95d63f26a",
  "schema": "krino.calibration_split_gate/1",
  "status": "REFUSED"
 }
