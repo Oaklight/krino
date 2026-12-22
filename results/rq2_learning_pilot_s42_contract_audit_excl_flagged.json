@@ -1,0 +1,2022 @@
+{
+ "contract_version": "krino.output_semantics/1.0",
+ "scope": "V2-derived exploratory; pilot audit only",
+ "data_checks": {
+  "eval_items_included": 598,
+  "masked_answerable_false_excluded": 0,
+  "duplicate_option_text_item_ids_plan": [
+   "corpus:apigen-next-00183"
+  ],
+  "duplicate_option_text_item_ids_eval_sample": [
+   "corpus:apigen-next-00183"
+  ],
+  "explicitly_excluded_ids": [
+   "corpus:apigen-next-00183",
+   "corpus:synthetic-financial_analysis-0054-cf-choice-0"
+  ],
+  "score_items": 133,
+  "score_items_option_order_permuted_vs_level": 133,
+  "noul_items": 178,
+  "noul_polarity_label_disagreements": 0
+ },
+ "arms": {
+  "marker_causal_frozen_head_s42": {
+   "pilot_reported": {
+    "pilot_reported_score_rps_index_based": 0.21920532735238477,
+    "pilot_reported_score_level_mae_index_based": 1.286949968348362,
+    "pilot_reported_all_acc": 0.3416666666666667,
+    "pilot_reported_all_nll": 1.360204970135751,
+    "pilot_reported_all_ece": 0.10696021564957998
+   },
+   "contract_per_task": {
+    "choice": {
+     "n": 287,
+     "acc": 0.27177700348432055,
+     "acc_reverse": 0.23344947735191637,
+     "flip_canon_vs_rev": 0.7979094076655052,
+     "nll_categorical": 1.6278624650178244,
+     "brier_categorical": 0.7976342426994782,
+     "ece_top1": 0.07883807004000529,
+     "reliability_top1": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 1,
+       "mean_p": 0.09388250155301205,
+       "emp_rate": 1.0,
+       "frac": 0.003484320557491289
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 17,
+       "mean_p": 0.1603146919894922,
+       "emp_rate": 0.058823529411764705,
+       "frac": 0.059233449477351915
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 70,
+       "mean_p": 0.2674158115902184,
+       "emp_rate": 0.24285714285714285,
+       "frac": 0.24390243902439024
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 134,
+       "mean_p": 0.3437462397876481,
+       "emp_rate": 0.29850746268656714,
+       "frac": 0.46689895470383275
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 46,
+       "mean_p": 0.4365079713356699,
+       "emp_rate": 0.32608695652173914,
+       "frac": 0.1602787456445993
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 12,
+       "mean_p": 0.5302701966750581,
+       "emp_rate": 0.3333333333333333,
+       "frac": 0.041811846689895474
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 4,
+       "mean_p": 0.6470608993509835,
+       "emp_rate": 0.0,
+       "frac": 0.013937282229965157
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 3,
+       "mean_p": 0.7277010858025257,
+       "emp_rate": 0.0,
+       "frac": 0.010452961672473868
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "primacy_gap": -0.02131661442006272,
+     "slot_tv": 0.08710801393728242,
+     "order_tv_mean": 0.24142559594682275,
+     "semantics": "categorical over the presented option set; sums to 1 over options"
+    },
+    "noul": {
+     "n": 178,
+     "acc": 0.5898876404494382,
+     "acc_reverse": 0.601123595505618,
+     "flip_canon_vs_rev": 0.16853932584269662,
+     "nll_bernoulli": 0.7074758853512546,
+     "brier_bernoulli": 0.2658112701070097,
+     "ece_bernoulli": 0.14389484080377316,
+     "reliability_bernoulli": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 2,
+       "mean_p": 0.4654230348702194,
+       "emp_rate": 0.5,
+       "frac": 0.011235955056179775
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 12,
+       "mean_p": 0.5502121061446724,
+       "emp_rate": 0.6666666666666666,
+       "frac": 0.06741573033707865
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 51,
+       "mean_p": 0.6557030206030652,
+       "emp_rate": 0.5686274509803921,
+       "frac": 0.28651685393258425
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 90,
+       "mean_p": 0.7497425062619446,
+       "emp_rate": 0.5777777777777777,
+       "frac": 0.5056179775280899
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 23,
+       "mean_p": 0.836043190965947,
+       "emp_rate": 0.6521739130434783,
+       "frac": 0.12921348314606743
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "semantics": "independent Bernoulli P(true) over ['no','yes']; no cross-item normalization"
+    },
+    "score": {
+     "n": 133,
+     "rps": 0.1871538513202528,
+     "level_mae": 1.0681952182455996,
+     "expected_level_mean": 1.9705936204033248,
+     "gold_level_mean": 1.6766917293233083,
+     "nll_level": 1.6435911719196434,
+     "brier_levels": 0.8248213439963749,
+     "ece_level": 0.05600650711432101,
+     "ece_level_by_level_count": {
+      "3": 0.34007016643587956,
+      "4": 0.06617074496677243,
+      "5": 0.05686302857038324
+     },
+     "ece_level_scope": "ece_level pools across rubric scales and is not comparable across scales; prefer ece_level_by_level_count",
+     "reliability_level": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 38,
+       "mean_p": 0.08730822184063805,
+       "emp_rate": 0.15789473684210525,
+       "frac": 0.05819295558958652
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 312,
+       "mean_p": 0.15832103524753194,
+       "emp_rate": 0.20833333333333334,
+       "frac": 0.4777947932618683
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 235,
+       "mean_p": 0.24129299461153095,
+       "emp_rate": 0.2170212765957447,
+       "frac": 0.35987748851454826
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 62,
+       "mean_p": 0.33535718646764257,
+       "emp_rate": 0.1774193548387097,
+       "frac": 0.09494640122511486
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 4,
+       "mean_p": 0.42062105582428466,
+       "emp_rate": 0.0,
+       "frac": 0.006125574272588055
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 2,
+       "mean_p": 0.5538205274125398,
+       "emp_rate": 0.0,
+       "frac": 0.0030627871362940277
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "ece_top1_diagnostic": 0.13759355666029893,
+     "top1_level_acc_secondary": 0.16541353383458646,
+     "top1_level_acc_reverse_secondary": 0.24812030075187969,
+     "top1_level_flip_secondary": 0.7894736842105263,
+     "order_tv_mean": 0.20102785643042198,
+     "order_expected_level_shift_mean": 0.2926727789207797,
+     "semantics": "ordinal distribution over parsed Level 0..k-1; sums to 1 over levels; expected level reported"
+    }
+   }
+  },
+  "marker_causal_joint_s42": {
+   "pilot_reported": {
+    "pilot_reported_score_rps_index_based": 0.21774187738312054,
+    "pilot_reported_score_level_mae_index_based": 1.2821876620644508,
+    "pilot_reported_all_acc": 0.34,
+    "pilot_reported_all_nll": 1.3592837160530282,
+    "pilot_reported_all_ece": 0.11252041188290371
+   },
+   "contract_per_task": {
+    "choice": {
+     "n": 287,
+     "acc": 0.27177700348432055,
+     "acc_reverse": 0.22996515679442509,
+     "flip_canon_vs_rev": 0.7979094076655052,
+     "nll_categorical": 1.62033218837972,
+     "brier_categorical": 0.7946071851651811,
+     "ece_top1": 0.06601495838990233,
+     "reliability_top1": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 1,
+       "mean_p": 0.09540948126076429,
+       "emp_rate": 0.0,
+       "frac": 0.003484320557491289
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 16,
+       "mean_p": 0.1594453684024965,
+       "emp_rate": 0.0625,
+       "frac": 0.05574912891986063
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 79,
+       "mean_p": 0.26677867007582007,
+       "emp_rate": 0.24050632911392406,
+       "frac": 0.27526132404181186
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 139,
+       "mean_p": 0.34558628630511584,
+       "emp_rate": 0.30935251798561153,
+       "frac": 0.4843205574912892
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 36,
+       "mean_p": 0.4397042840912186,
+       "emp_rate": 0.3333333333333333,
+       "frac": 0.1254355400696864
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 9,
+       "mean_p": 0.5317915740819151,
+       "emp_rate": 0.3333333333333333,
+       "frac": 0.0313588850174216
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 6,
+       "mean_p": 0.640802580764371,
+       "emp_rate": 0.0,
+       "frac": 0.020905923344947737
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 1,
+       "mean_p": 0.7274550711930449,
+       "emp_rate": 0.0,
+       "frac": 0.003484320557491289
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "primacy_gap": -0.02131661442006272,
+     "slot_tv": 0.09756097560975631,
+     "order_tv_mean": 0.23139508087978414,
+     "semantics": "categorical over the presented option set; sums to 1 over options"
+    },
+    "noul": {
+     "n": 178,
+     "acc": 0.5842696629213483,
+     "acc_reverse": 0.6292134831460674,
+     "flip_canon_vs_rev": 0.11235955056179775,
+     "nll_bernoulli": 0.7237745614820974,
+     "brier_bernoulli": 0.27577252942800873,
+     "ece_bernoulli": 0.18260967407414333,
+     "reliability_bernoulli": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 1,
+       "mean_p": 0.49516377034693665,
+       "emp_rate": 1.0,
+       "frac": 0.0056179775280898875
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 7,
+       "mean_p": 0.5748334478154222,
+       "emp_rate": 0.7142857142857143,
+       "frac": 0.03932584269662921
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 31,
+       "mean_p": 0.6614145683664095,
+       "emp_rate": 0.5483870967741935,
+       "frac": 0.17415730337078653
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 86,
+       "mean_p": 0.7592094300278903,
+       "emp_rate": 0.5697674418604651,
+       "frac": 0.48314606741573035
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 53,
+       "mean_p": 0.8344840997829271,
+       "emp_rate": 0.6226415094339622,
+       "frac": 0.29775280898876405
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "semantics": "independent Bernoulli P(true) over ['no','yes']; no cross-item normalization"
+    },
+    "score": {
+     "n": 133,
+     "rps": 0.18581483701302168,
+     "level_mae": 1.064103505306311,
+     "expected_level_mean": 1.97418943560564,
+     "gold_level_mean": 1.6766917293233083,
+     "nll_level": 1.633683612889294,
+     "brier_levels": 0.8211297680459795,
+     "ece_level": 0.06189071750454923,
+     "ece_level_by_level_count": {
+      "3": 0.3348151889037577,
+      "4": 0.05950863303395986,
+      "5": 0.06357358135873672
+     },
+     "ece_level_scope": "ece_level pools across rubric scales and is not comparable across scales; prefer ece_level_by_level_count",
+     "reliability_level": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 28,
+       "mean_p": 0.08801602495874665,
+       "emp_rate": 0.21428571428571427,
+       "frac": 0.042879019908116385
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 317,
+       "mean_p": 0.15876413891457333,
+       "emp_rate": 0.2113564668769716,
+       "frac": 0.48545176110260335
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 245,
+       "mean_p": 0.2391977088533496,
+       "emp_rate": 0.2,
+       "frac": 0.37519142419601836
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 59,
+       "mean_p": 0.33388072145384756,
+       "emp_rate": 0.1864406779661017,
+       "frac": 0.0903522205206738
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 2,
+       "mean_p": 0.4211689942710859,
+       "emp_rate": 0.0,
+       "frac": 0.0030627871362940277
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 2,
+       "mean_p": 0.5312900209227384,
+       "emp_rate": 0.0,
+       "frac": 0.0030627871362940277
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "ece_top1_diagnostic": 0.13231710789553375,
+     "top1_level_acc_secondary": 0.16541353383458646,
+     "top1_level_acc_reverse_secondary": 0.23308270676691728,
+     "top1_level_flip_secondary": 0.7518796992481203,
+     "order_tv_mean": 0.18811712429998736,
+     "order_expected_level_shift_mean": 0.2700484382540857,
+     "semantics": "ordinal distribution over parsed Level 0..k-1; sums to 1 over levels; expected level reported"
+    }
+   }
+  },
+  "marker_causal_lora_s42": {
+   "pilot_reported": {
+    "pilot_reported_score_rps_index_based": 0.22851825970267195,
+    "pilot_reported_score_level_mae_index_based": 1.3106306104072247,
+    "pilot_reported_all_acc": 0.35,
+    "pilot_reported_all_nll": 1.4586002313196895,
+    "pilot_reported_all_ece": 0.18130081927079722
+   },
+   "contract_per_task": {
+    "choice": {
+     "n": 287,
+     "acc": 0.28222996515679444,
+     "acc_reverse": 0.2613240418118467,
+     "flip_canon_vs_rev": 0.662020905923345,
+     "nll_categorical": 1.7328371187476679,
+     "brier_categorical": 0.8301183153772413,
+     "ece_top1": 0.1835738226890535,
+     "reliability_top1": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 7,
+       "mean_p": 0.1558496987741785,
+       "emp_rate": 0.14285714285714285,
+       "frac": 0.024390243902439025
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 28,
+       "mean_p": 0.2700098134097623,
+       "emp_rate": 0.14285714285714285,
+       "frac": 0.0975609756097561
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 86,
+       "mean_p": 0.349056710441917,
+       "emp_rate": 0.23255813953488372,
+       "frac": 0.29965156794425085
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 58,
+       "mean_p": 0.4484981211128686,
+       "emp_rate": 0.20689655172413793,
+       "frac": 0.20209059233449478
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 50,
+       "mean_p": 0.5522114109255581,
+       "emp_rate": 0.34,
+       "frac": 0.17421602787456447
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 29,
+       "mean_p": 0.6425857376406273,
+       "emp_rate": 0.4827586206896552,
+       "frac": 0.10104529616724739
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 18,
+       "mean_p": 0.7386420912913126,
+       "emp_rate": 0.4444444444444444,
+       "frac": 0.0627177700348432
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 10,
+       "mean_p": 0.8392699300505759,
+       "emp_rate": 0.4,
+       "frac": 0.03484320557491289
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 1,
+       "mean_p": 0.931117559290966,
+       "emp_rate": 1.0,
+       "frac": 0.003484320557491289
+      }
+     ],
+     "primacy_gap": 0.10070532915360503,
+     "slot_tv": 0.19163763066202144,
+     "order_tv_mean": 0.3419052053691644,
+     "semantics": "categorical over the presented option set; sums to 1 over options"
+    },
+    "noul": {
+     "n": 178,
+     "acc": 0.5674157303370787,
+     "acc_reverse": 0.5955056179775281,
+     "flip_canon_vs_rev": 0.08426966292134831,
+     "nll_bernoulli": 0.7929015879343828,
+     "brier_bernoulli": 0.2712437690294165,
+     "ece_bernoulli": 0.18496774719945347,
+     "reliability_bernoulli": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 1,
+       "mean_p": 0.37754066879814546,
+       "emp_rate": 1.0,
+       "frac": 0.0056179775280898875
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 11,
+       "mean_p": 0.4408235062582646,
+       "emp_rate": 0.7272727272727273,
+       "frac": 0.06179775280898876
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 23,
+       "mean_p": 0.5552976648720436,
+       "emp_rate": 0.34782608695652173,
+       "frac": 0.12921348314606743
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 29,
+       "mean_p": 0.6477026263348018,
+       "emp_rate": 0.5517241379310345,
+       "frac": 0.16292134831460675
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 50,
+       "mean_p": 0.7573134771641756,
+       "emp_rate": 0.62,
+       "frac": 0.2808988764044944
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 49,
+       "mean_p": 0.8499822972575879,
+       "emp_rate": 0.5918367346938775,
+       "frac": 0.2752808988764045
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 15,
+       "mean_p": 0.9387219573029953,
+       "emp_rate": 0.8,
+       "frac": 0.08426966292134831
+      }
+     ],
+     "semantics": "independent Bernoulli P(true) over ['no','yes']; no cross-item normalization"
+    },
+    "score": {
+     "n": 133,
+     "rps": 0.1912254138235257,
+     "level_mae": 1.0633482282379578,
+     "expected_level_mean": 2.042231973744605,
+     "gold_level_mean": 1.6766917293233083,
+     "nll_level": 1.756806623846486,
+     "brier_levels": 0.8717733600399871,
+     "ece_level": 0.0873132420973033,
+     "ece_level_by_level_count": {
+      "3": 0.3219798633956532,
+      "4": 0.20939148418540904,
+      "5": 0.08294084583395182
+     },
+     "ece_level_scope": "ece_level pools across rubric scales and is not comparable across scales; prefer ece_level_by_level_count",
+     "reliability_level": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 148,
+       "mean_p": 0.06662740905671369,
+       "emp_rate": 0.1554054054054054,
+       "frac": 0.22664624808575803
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 231,
+       "mean_p": 0.149919350280679,
+       "emp_rate": 0.21645021645021645,
+       "frac": 0.3537519142419602
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 140,
+       "mean_p": 0.24303807496398408,
+       "emp_rate": 0.2357142857142857,
+       "frac": 0.21439509954058192
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 78,
+       "mean_p": 0.3429916125877144,
+       "emp_rate": 0.23076923076923078,
+       "frac": 0.11944869831546708
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 36,
+       "mean_p": 0.44181990562204737,
+       "emp_rate": 0.1388888888888889,
+       "frac": 0.055130168453292494
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 11,
+       "mean_p": 0.5319473779539358,
+       "emp_rate": 0.18181818181818182,
+       "frac": 0.016845329249617153
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 7,
+       "mean_p": 0.6420072624271901,
+       "emp_rate": 0.2857142857142857,
+       "frac": 0.010719754977029096
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 2,
+       "mean_p": 0.7390543355463504,
+       "emp_rate": 0.0,
+       "frac": 0.0030627871362940277
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "ece_top1_diagnostic": 0.18525942408443186,
+     "top1_level_acc_secondary": 0.19548872180451127,
+     "top1_level_acc_reverse_secondary": 0.2857142857142857,
+     "top1_level_flip_secondary": 0.7593984962406015,
+     "order_tv_mean": 0.30286069373228397,
+     "order_expected_level_shift_mean": 0.44066706388650134,
+     "semantics": "ordinal distribution over parsed Level 0..k-1; sums to 1 over levels; expected level reported"
+    }
+   }
+  },
+  "panel2_frozen_head_s42": {
+   "pilot_reported": {
+    "pilot_reported_score_rps_index_based": 0.23407145620718328,
+    "pilot_reported_score_level_mae_index_based": 1.3305370040343096,
+    "pilot_reported_all_acc": 0.305,
+    "pilot_reported_all_nll": 1.6337260768833795,
+    "pilot_reported_all_ece": 0.2103496817959289
+   },
+   "contract_per_task": {
+    "choice": {
+     "n": 287,
+     "acc": 0.21602787456445993,
+     "acc_reverse": 0.22996515679442509,
+     "flip_canon_vs_rev": 0.8885017421602788,
+     "nll_categorical": 2.0126531908128507,
+     "brier_categorical": 0.894539839636677,
+     "ece_top1": 0.22417539582197926,
+     "reliability_top1": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 34,
+       "mean_p": 0.27644155283362376,
+       "emp_rate": 0.08823529411764706,
+       "frac": 0.11846689895470383
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 128,
+       "mean_p": 0.3439142115608035,
+       "emp_rate": 0.2109375,
+       "frac": 0.445993031358885
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 48,
+       "mean_p": 0.44501122661160286,
+       "emp_rate": 0.22916666666666666,
+       "frac": 0.1672473867595819
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 24,
+       "mean_p": 0.5447969912149678,
+       "emp_rate": 0.375,
+       "frac": 0.08362369337979095
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 22,
+       "mean_p": 0.649594185000528,
+       "emp_rate": 0.3181818181818182,
+       "frac": 0.07665505226480836
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 19,
+       "mean_p": 0.7461681006889247,
+       "emp_rate": 0.21052631578947367,
+       "frac": 0.06620209059233449
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 12,
+       "mean_p": 0.8345311729303867,
+       "emp_rate": 0.08333333333333333,
+       "frac": 0.041811846689895474
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "primacy_gap": 0.362539184952978,
+     "slot_tv": 0.26132404181184754,
+     "order_tv_mean": 0.4345116969994551,
+     "semantics": "categorical over the presented option set; sums to 1 over options"
+    },
+    "noul": {
+     "n": 178,
+     "acc": 0.5617977528089888,
+     "acc_reverse": 0.43820224719101125,
+     "flip_canon_vs_rev": 0.9550561797752809,
+     "nll_bernoulli": 0.8558178484657182,
+     "brier_bernoulli": 0.2779199640176291,
+     "ece_bernoulli": 0.1970349439303713,
+     "reliability_bernoulli": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 2,
+       "mean_p": 0.3568941330474912,
+       "emp_rate": 1.0,
+       "frac": 0.011235955056179775
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 7,
+       "mean_p": 0.4656449517335313,
+       "emp_rate": 0.7142857142857143,
+       "frac": 0.03932584269662921
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 15,
+       "mean_p": 0.556578102893433,
+       "emp_rate": 0.5333333333333333,
+       "frac": 0.08426966292134831
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 22,
+       "mean_p": 0.6516797517014171,
+       "emp_rate": 0.45454545454545453,
+       "frac": 0.12359550561797752
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 65,
+       "mean_p": 0.7581142406240486,
+       "emp_rate": 0.6,
+       "frac": 0.3651685393258427
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 50,
+       "mean_p": 0.8475102752955739,
+       "emp_rate": 0.54,
+       "frac": 0.2808988764044944
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 17,
+       "mean_p": 0.9239386742153687,
+       "emp_rate": 0.8235294117647058,
+       "frac": 0.09550561797752809
+      }
+     ],
+     "semantics": "independent Bernoulli P(true) over ['no','yes']; no cross-item normalization"
+    },
+    "score": {
+     "n": 133,
+     "rps": 0.1990221434636073,
+     "level_mae": 1.1058282049595727,
+     "expected_level_mean": 2.0296603469918377,
+     "gold_level_mean": 1.6766917293233083,
+     "nll_level": 1.8463702278431178,
+     "brier_levels": 0.8832234462028461,
+     "ece_level": 0.10424498598118097,
+     "ece_level_by_level_count": {
+      "3": 0.44416418248747935,
+      "4": 0.267129059046916,
+      "5": 0.09407674341612214
+     },
+     "ece_level_scope": "ece_level pools across rubric scales and is not comparable across scales; prefer ece_level_by_level_count",
+     "reliability_level": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 107,
+       "mean_p": 0.05774241189816722,
+       "emp_rate": 0.27102803738317754,
+       "frac": 0.1638591117917305
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 243,
+       "mean_p": 0.15549618931703918,
+       "emp_rate": 0.20164609053497942,
+       "frac": 0.3721286370597244
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 188,
+       "mean_p": 0.24397774737410424,
+       "emp_rate": 0.20212765957446807,
+       "frac": 0.2879019908116386
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 83,
+       "mean_p": 0.34111037662667004,
+       "emp_rate": 0.13253012048192772,
+       "frac": 0.12710566615620214
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 24,
+       "mean_p": 0.43233940405065036,
+       "emp_rate": 0.16666666666666666,
+       "frac": 0.036753445635528334
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 6,
+       "mean_p": 0.5316968199540945,
+       "emp_rate": 0.16666666666666666,
+       "frac": 0.009188361408882083
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 2,
+       "mean_p": 0.644841769785094,
+       "emp_rate": 0.5,
+       "frac": 0.0030627871362940277
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "ece_top1_diagnostic": 0.1964622696258663,
+     "top1_level_acc_secondary": 0.15789473684210525,
+     "top1_level_acc_reverse_secondary": 0.17293233082706766,
+     "top1_level_flip_secondary": 0.9172932330827067,
+     "order_tv_mean": 0.2871344430149525,
+     "order_expected_level_shift_mean": 0.404269319878607,
+     "semantics": "ordinal distribution over parsed Level 0..k-1; sums to 1 over levels; expected level reported"
+    }
+   }
+  },
+  "panel2_joint_s42": {
+   "pilot_reported": {
+    "pilot_reported_score_rps_index_based": 0.2407920815677775,
+    "pilot_reported_score_level_mae_index_based": 1.3543200381188953,
+    "pilot_reported_all_acc": 0.3333333333333333,
+    "pilot_reported_all_nll": 1.6410042319019065,
+    "pilot_reported_all_ece": 0.183427421634662
+   },
+   "contract_per_task": {
+    "choice": {
+     "n": 287,
+     "acc": 0.2613240418118467,
+     "acc_reverse": 0.24390243902439024,
+     "flip_canon_vs_rev": 0.8292682926829268,
+     "nll_categorical": 2.0246351743191786,
+     "brier_categorical": 0.8876862400252246,
+     "ece_top1": 0.18108373244816903,
+     "reliability_top1": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 29,
+       "mean_p": 0.2789597614292938,
+       "emp_rate": 0.10344827586206896,
+       "frac": 0.10104529616724739
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 133,
+       "mean_p": 0.35261157442853486,
+       "emp_rate": 0.2857142857142857,
+       "frac": 0.4634146341463415
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 52,
+       "mean_p": 0.4397807698911698,
+       "emp_rate": 0.2692307692307692,
+       "frac": 0.18118466898954705
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 21,
+       "mean_p": 0.5382955903913458,
+       "emp_rate": 0.3333333333333333,
+       "frac": 0.07317073170731707
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 22,
+       "mean_p": 0.6531395322603719,
+       "emp_rate": 0.36363636363636365,
+       "frac": 0.07665505226480836
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 18,
+       "mean_p": 0.7496642072771738,
+       "emp_rate": 0.2222222222222222,
+       "frac": 0.0627177700348432
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 12,
+       "mean_p": 0.8290021549086206,
+       "emp_rate": 0.08333333333333333,
+       "frac": 0.041811846689895474
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "primacy_gap": 0.3065047021943573,
+     "slot_tv": 0.29616724738676053,
+     "order_tv_mean": 0.4450844595346966,
+     "semantics": "categorical over the presented option set; sums to 1 over options"
+    },
+    "noul": {
+     "n": 178,
+     "acc": 0.5674157303370787,
+     "acc_reverse": 0.4438202247191011,
+     "flip_canon_vs_rev": 0.9438202247191011,
+     "nll_bernoulli": 0.8325500405421647,
+     "brier_bernoulli": 0.2770025264892097,
+     "ece_bernoulli": 0.20214394767434782,
+     "reliability_bernoulli": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 1,
+       "mean_p": 0.3847339011340856,
+       "emp_rate": 1.0,
+       "frac": 0.0056179775280898875
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 3,
+       "mean_p": 0.4702057820119461,
+       "emp_rate": 1.0,
+       "frac": 0.016853932584269662
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 16,
+       "mean_p": 0.5516095914582132,
+       "emp_rate": 0.625,
+       "frac": 0.0898876404494382
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 23,
+       "mean_p": 0.6553368033132654,
+       "emp_rate": 0.391304347826087,
+       "frac": 0.12921348314606743
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 71,
+       "mean_p": 0.7556116681923645,
+       "emp_rate": 0.5774647887323944,
+       "frac": 0.398876404494382
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 56,
+       "mean_p": 0.8475168175890493,
+       "emp_rate": 0.6071428571428571,
+       "frac": 0.3146067415730337
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 8,
+       "mean_p": 0.9275763367106875,
+       "emp_rate": 0.875,
+       "frac": 0.0449438202247191
+      }
+     ],
+     "semantics": "independent Bernoulli P(true) over ['no','yes']; no cross-item normalization"
+    },
+    "score": {
+     "n": 133,
+     "rps": 0.20330428319329527,
+     "level_mae": 1.1320181952094381,
+     "expected_level_mean": 2.0374091778191175,
+     "gold_level_mean": 1.6766917293233083,
+     "nll_level": 1.8884701992728141,
+     "brier_levels": 0.8912500995463962,
+     "ece_level": 0.12117903645444247,
+     "ece_level_by_level_count": {
+      "3": 0.44669629908219854,
+      "4": 0.19299800220744284,
+      "5": 0.11711834277770194
+     },
+     "ece_level_scope": "ece_level pools across rubric scales and is not comparable across scales; prefer ece_level_by_level_count",
+     "reliability_level": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 131,
+       "mean_p": 0.04952614033787694,
+       "emp_rate": 0.2366412213740458,
+       "frac": 0.2006125574272588
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 200,
+       "mean_p": 0.15973560106681328,
+       "emp_rate": 0.235,
+       "frac": 0.30627871362940273
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 202,
+       "mean_p": 0.24785633929660453,
+       "emp_rate": 0.18811881188118812,
+       "frac": 0.3093415007656968
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 83,
+       "mean_p": 0.3360771154865604,
+       "emp_rate": 0.14457831325301204,
+       "frac": 0.12710566615620214
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 31,
+       "mean_p": 0.4327144117708559,
+       "emp_rate": 0.0967741935483871,
+       "frac": 0.04747320061255743
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 6,
+       "mean_p": 0.5315712523633868,
+       "emp_rate": 0.3333333333333333,
+       "frac": 0.009188361408882083
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "ece_top1_diagnostic": 0.2005986304342349,
+     "top1_level_acc_secondary": 0.17293233082706766,
+     "top1_level_acc_reverse_secondary": 0.20300751879699247,
+     "top1_level_flip_secondary": 0.8421052631578947,
+     "order_tv_mean": 0.3391039377771045,
+     "order_expected_level_shift_mean": 0.4829851336223449,
+     "semantics": "ordinal distribution over parsed Level 0..k-1; sums to 1 over levels; expected level reported"
+    }
+   }
+  },
+  "panel2_lora_s42": {
+   "pilot_reported": {
+    "pilot_reported_score_rps_index_based": 0.2199774074132403,
+    "pilot_reported_score_level_mae_index_based": 1.2966682603090645,
+    "pilot_reported_all_acc": 0.38333333333333336,
+    "pilot_reported_all_nll": 1.4190886973650434,
+    "pilot_reported_all_ece": 0.12581472225655693
+   },
+   "contract_per_task": {
+    "choice": {
+     "n": 287,
+     "acc": 0.3170731707317073,
+     "acc_reverse": 0.3205574912891986,
+     "flip_canon_vs_rev": 0.6306620209059234,
+     "nll_categorical": 1.7220144130726454,
+     "brier_categorical": 0.8263671808755141,
+     "ece_top1": 0.20656975721613316,
+     "reliability_top1": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 1,
+       "mean_p": 0.17844657953077184,
+       "emp_rate": 0.0,
+       "frac": 0.003484320557491289
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 44,
+       "mean_p": 0.2658041561333405,
+       "emp_rate": 0.20454545454545456,
+       "frac": 0.15331010452961671
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 76,
+       "mean_p": 0.35013308236266505,
+       "emp_rate": 0.2894736842105263,
+       "frac": 0.26480836236933797
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 44,
+       "mean_p": 0.4491155986448348,
+       "emp_rate": 0.22727272727272727,
+       "frac": 0.15331010452961671
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 27,
+       "mean_p": 0.542232257086039,
+       "emp_rate": 0.2962962962962963,
+       "frac": 0.09407665505226481
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 23,
+       "mean_p": 0.6466081197683236,
+       "emp_rate": 0.17391304347826086,
+       "frac": 0.08013937282229965
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 23,
+       "mean_p": 0.7306548103769686,
+       "emp_rate": 0.2608695652173913,
+       "frac": 0.08013937282229965
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 14,
+       "mean_p": 0.8554599933913745,
+       "emp_rate": 0.14285714285714285,
+       "frac": 0.04878048780487805
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 35,
+       "mean_p": 0.9641923437015194,
+       "emp_rate": 0.8571428571428571,
+       "frac": 0.12195121951219512
+      }
+     ],
+     "primacy_gap": 0.1925548589341693,
+     "slot_tv": 0.17073170731707354,
+     "order_tv_mean": 0.3248904802033726,
+     "semantics": "categorical over the presented option set; sums to 1 over options"
+    },
+    "noul": {
+     "n": 178,
+     "acc": 0.5786516853932584,
+     "acc_reverse": 0.47191011235955055,
+     "flip_canon_vs_rev": 0.6685393258426966,
+     "nll_bernoulli": 0.7223169133762481,
+     "brier_bernoulli": 0.25176268246408495,
+     "ece_bernoulli": 0.10630892002652513,
+     "reliability_bernoulli": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 1,
+       "mean_p": 0.033085978388704126,
+       "emp_rate": 1.0,
+       "frac": 0.0056179775280898875
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 1,
+       "mean_p": 0.17328820592932656,
+       "emp_rate": 0.0,
+       "frac": 0.0056179775280898875
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 5,
+       "mean_p": 0.27669990690603175,
+       "emp_rate": 0.6,
+       "frac": 0.028089887640449437
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 27,
+       "mean_p": 0.36088654715069346,
+       "emp_rate": 0.6296296296296297,
+       "frac": 0.15168539325842698
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 55,
+       "mean_p": 0.4419016944068288,
+       "emp_rate": 0.45454545454545453,
+       "frac": 0.3089887640449438
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 40,
+       "mean_p": 0.5496715020755844,
+       "emp_rate": 0.625,
+       "frac": 0.2247191011235955
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 31,
+       "mean_p": 0.6439122552527476,
+       "emp_rate": 0.6774193548387096,
+       "frac": 0.17415730337078653
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 9,
+       "mean_p": 0.7455392821354949,
+       "emp_rate": 0.8888888888888888,
+       "frac": 0.05056179775280899
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 8,
+       "mean_p": 0.8484636909032881,
+       "emp_rate": 0.5,
+       "frac": 0.0449438202247191
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 1,
+       "mean_p": 0.9149009549929797,
+       "emp_rate": 1.0,
+       "frac": 0.0056179775280898875
+      }
+     ],
+     "semantics": "independent Bernoulli P(true) over ['no','yes']; no cross-item normalization"
+    },
+    "score": {
+     "n": 133,
+     "rps": 0.18885286515518054,
+     "level_mae": 1.0659780640298389,
+     "expected_level_mean": 2.013998050174926,
+     "gold_level_mean": 1.6766917293233083,
+     "nll_level": 1.6971756772688962,
+     "brier_levels": 0.833945021937221,
+     "ece_level": 0.08032164476093479,
+     "ece_level_by_level_count": {
+      "3": 0.45251472708463025,
+      "4": 0.17805367048337029,
+      "5": 0.0935684234481161
+     },
+     "ece_level_scope": "ece_level pools across rubric scales and is not comparable across scales; prefer ece_level_by_level_count",
+     "reliability_level": [
+      {
+       "bin": 0,
+       "lo": 0.0,
+       "hi": 0.1,
+       "n": 56,
+       "mean_p": 0.08040880460383379,
+       "emp_rate": 0.21428571428571427,
+       "frac": 0.08575803981623277
+      },
+      {
+       "bin": 1,
+       "lo": 0.1,
+       "hi": 0.2,
+       "n": 303,
+       "mean_p": 0.1527131680783502,
+       "emp_rate": 0.2145214521452145,
+       "frac": 0.46401225114854516
+      },
+      {
+       "bin": 2,
+       "lo": 0.2,
+       "hi": 0.3,
+       "n": 210,
+       "mean_p": 0.24196780335031692,
+       "emp_rate": 0.17142857142857143,
+       "frac": 0.3215926493108729
+      },
+      {
+       "bin": 3,
+       "lo": 0.3,
+       "hi": 0.4,
+       "n": 60,
+       "mean_p": 0.3393826321605913,
+       "emp_rate": 0.25,
+       "frac": 0.09188361408882083
+      },
+      {
+       "bin": 4,
+       "lo": 0.4,
+       "hi": 0.5,
+       "n": 20,
+       "mean_p": 0.4431439930873397,
+       "emp_rate": 0.15,
+       "frac": 0.030627871362940276
+      },
+      {
+       "bin": 5,
+       "lo": 0.5,
+       "hi": 0.6,
+       "n": 4,
+       "mean_p": 0.546485129874101,
+       "emp_rate": 0.5,
+       "frac": 0.006125574272588055
+      },
+      {
+       "bin": 6,
+       "lo": 0.6,
+       "hi": 0.7,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 7,
+       "lo": 0.7,
+       "hi": 0.8,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 8,
+       "lo": 0.8,
+       "hi": 0.9,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      },
+      {
+       "bin": 9,
+       "lo": 0.9,
+       "hi": 1.0,
+       "n": 0,
+       "mean_p": null,
+       "emp_rate": null,
+       "frac": 0.0
+      }
+     ],
+     "ece_top1_diagnostic": 0.093286690572272,
+     "top1_level_acc_secondary": 0.2631578947368421,
+     "top1_level_acc_reverse_secondary": 0.21052631578947367,
+     "top1_level_flip_secondary": 0.7819548872180451,
+     "order_tv_mean": 0.23771747752943462,
+     "order_expected_level_shift_mean": 0.3538765688169681,
+     "semantics": "ordinal distribution over parsed Level 0..k-1; sums to 1 over levels; expected level reported"
+    }
+   }
+  }
+ }
+}
