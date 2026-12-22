@@ -179,12 +179,13 @@
     "model/scripts/rq2_merge_scaling.py"
    ],
    "stats": [
-    "results/rq2_arch_scaling.json (sha256 926ac99fb16e5de5f9cb6ce768571761b1bf67151604451a71af047d03572bfe; 48 probe cells, 72 paired contrasts; natural_full_3000 dict; sha verified)",
+    "results/rq2_arch_scaling.json (sha256 cb527e7efd8550ab9294ba4280a87e064a8e16abfa0b6c06823dec2d1048375a; 48 probe cells, 72 paired contrasts; natural_full_3000 dict; sha verified)",
     "results/v2_exploratory/cells_v2archplan.json sha256 0fec919d5c6df14da166eef8fd26e9236d76356219a274c52690bbb2b4218e39 matches inputs.probe_export",
     "committed results/v2_exploratory/paired_v2archplan.json sha256 d7aad3c1d7d3f9b95bbc476d513ded203e1fcb0547e76697b146a0d3ca1aa4c0 differs from inputs.probe_paired 7dcd0bd937c33f85724ec591737c880b0e44152137a16c0a59c2ddeeae31db9b; local latency_raw.json sha256 f81f20ef0bed2fade0066e95b63c8ecd621a68a1a18aa7ab4ec9b6a64d4521c6 differs from inputs.latency_raw c41b3d90acfedd8383b33e1e2609238f54d7103237e032dce3a5a363fb697573, though local latency v2arch list equals merged latency.path_C_latency_matrix_80ae69a",
     "results/v2_exploratory/cells_v2archplan_per_item_canonical.jsonl (4,288 rows, 48 cells, 100 sample ids; 36 items at K=8)",
     "results/v2_exploratory/cells_choice.json (40 cells all ok, rows_sha d1244b21..., exploratory false) and results/v2_exploratory/cells_v2plan.json (48 cells all ok, rows_sha a8842812..., exploratory true)",
-    "research/321-rq2-architecture-scaling.md; research/322-rq2-k-sweep-8-64-128.md"
+    "research/321-rq2-architecture-scaling.md; research/322-rq2-k-sweep-8-64-128.md",
+    "recompute scripts/recompute_rq2_rq3_evidence.py: cells_v2archplan 48/48, cells_choice 40/40, cells_v2plan 48/48 raw-cell accuracy/flip match; 321 §9 correction adds overlap_audit_state_field (2 raw-state near-duplicate val rows vs tabfact-train-28433; probe sample unaffected); earlier hash 926ac99f superseded"
    ],
    "threats": [
     "V2-derived exploratory rows only; V2 leakage gate FAIL; not V3 input and not independent benchmark",
@@ -192,7 +193,8 @@
     "K-grown noul/score cells append arbitrary option-pool distractors via build_k_item, so they are distractor probes, not task-conditional scaling",
     "raw per-item probe logs (48 cells) and natural-K predictions (8 arms x 3000) are host-only per stored source_artifacts; committed per-item file is canonical-order only",
     "committed paired_v2archplan.json and latency_raw.json bytes do not match input sha256 recorded in merged report; semantic equality verified only for latency v2arch entries",
-    "no deployment verdict; latency/memory are scaling evidence only"
+    "no deployment verdict; latency/memory are scaling evidence only",
+    "321 §9 correction: natural-K full table includes 2 raw-state near-duplicate val rows vs train tabfact-train-28433 (0.07%; probe sample unaffected); earlier 0 overlap wording applied to state+question prefix only"
    ],
    "evidence_refs": [
     {
@@ -277,6 +279,73 @@
    ]
   },
   {
+   "id": "rq2_highk_repeat_length",
+   "rq": "RQ2 high-K / repeat-seed / length intervention study (K=512, seeds 44/45, lf4 vs lf1)",
+   "hypothesis": "High-K (512), repeat training seeds, and matched long-candidate intervention separate architecture degradation from training-seed variance.",
+   "runs": [
+    "research/328-rq2-highk-repeat-order-2026-12-21.md",
+    "experiments/rq2_scale_20261221/study_config.json",
+    "experiments/rq2_scale_20261221/make_jobs.py",
+    "experiments/rq2_scale_20261221/run_jobs.py",
+    "experiments/rq2_scale_20261221/collect.py",
+    "experiments/rq2_scale_20261221/battery_pairs.py"
+   ],
+   "raw_predictions": [
+    "results/rq2_highk_20261221/per_item_canonical.jsonl",
+    "results/rq2_highk_20261221/cells.json",
+    "results/rq2_highk_20261221/paired_battery.json",
+    "results/rq2_highk_20261221/paired_canonical.json",
+    "results/rq2_highk_20261221/runs.tsv",
+    "results/rq2_highk_20261221/trains.json",
+    "results/rq2_highk_20261221/manifest.json"
+   ],
+   "configs": [
+    "experiments/rq2_scale_20261221/study_config.json",
+    "experiments/rq2_scale_20261221/collect.py",
+    "experiments/rq2_scale_20261221/battery_pairs.py",
+    "model/scripts/position_bias_probe.py"
+   ],
+   "stats": [
+    "research/328-rq2-highk-repeat-order-2026-12-21.md",
+    "recompute RQ2 highK: 50 cells (44 ok / 4 capacity-refused / 2 budget), 4,563 compact rows, 44/44 cell point stats, 68/68 paired-battery deltas+exact CIs, 28 paired-canonical cells/122 comparisons, 58 runs all rc0, 8 trains all ok/smoke; 44 ok cells all gate FAIL",
+    "artifact hashes: cells 4d960788..., manifest 42f32ad3..., paired_battery 7955ce58..., paired_canonical 8c36d123..., per_item 9e651697..., runs 132fd52e..., trains 5d094273..."
+   ],
+   "threats": [
+    "EXPLORATORY only: matched rows manifest UNVERIFIED; all probes --smoke; no leakage PASS; 100 items; raw full per-item logs host-only, compact per-item rows committed",
+    "Panel-2 K=512 capacity refusal (304 codes); tree seeds 42/43 budget partial archived, full tree reruns complete; canonical-order paired tests slot-sensitive; no formal/P2/V3 claim"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/328-rq2-highk-repeat-order-2026-12-21.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq2_highk_20261221/per_item_canonical.jsonl"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq2_highk_20261221/cells.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq2_highk_20261221/paired_battery.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq2_highk_20261221/paired_canonical.json"
+    },
+    {
+     "kind": "path",
+     "target": "scripts/recompute_rq2_rq3_evidence.py"
+    },
+    {
+     "kind": "path",
+     "target": "research/341-rq2-rq3-raw-recompute.md"
+    }
+   ]
+  },
+  {
    "id": "rq2_calibration_gate_contract",
    "rq": "RQ1/RQ2/RQ3 supporting: output-semantics contract v1.0 and post-SFT calibration split gate",
    "hypothesis": "NOUL/CHOICE/SCORE are distinct probability spaces; calibration must be fit on a separate leakage-free split, compared per task (temperature/ordinal/affine), and fail closed on forged or leaky provenance.",
@@ -286,12 +355,17 @@
     "review branch review/calibration-gate-2a328e3@5fc9913: model/scripts/rq2_post_calibration.py (peer 2a328e3)",
     "review branch review/calibration-gate-2a328e3@5fc9913: model/scripts/rq2_contract_eval.py",
     "peer commits c8c2253 -> 981ccdd -> b37afaa -> ded2193 -> 2a328e3; independent review commits 45ce4a5 -> 98122d4 -> e32ea9a -> 82a4666 -> 5fc9913",
-    "peer commit 4f3919b: results/calibration/clean_split_source_audit.json + independent source-byte/family audit"
+    "peer commit 4f3919b: results/calibration/clean_split_source_audit.json + independent source-byte/family audit",
+    "peer commits 1ff2ac2 + 80d70ff: materialized four-role V3 plans and full gate audit (CPU-only)",
+    "independent four-role leakage/provenance audit"
    ],
    "raw_predictions": [
     "5fc9913:results/calibration/gate_v2_refused.json (current-code 2a328e3 refusal; file sha e13115d2..., report sha 82a255dd...)",
     "5fc9913:results/rq2_learning_pilot_s42_contract_audit.json",
-    "experiments/calibration_split_provenance_2026-12-21.json (no clean calibration split found)"
+    "experiments/calibration_split_provenance_2026-12-21.json (no clean calibration split found)",
+    "80d70ff:results/calibration/gate_v3_four_role_refused.json",
+    "80d70ff:results/calibration/v3_four_role_plan_manifest.json",
+    "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json"
    ],
    "configs": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -299,7 +373,9 @@
     "5fc9913:tests/test_review_45ce4a5_regressions.py",
     "5fc9913:conftest.py",
     "research/338-calibration-split-provenance-audit.md",
-    "research/339-calibration-split-source-verification.md"
+    "research/339-calibration-split-source-verification.md",
+    "research/340-v3-four-role-independent-review.md",
+    "tests/test_v3_four_role_independent_audit.py"
    ],
    "stats": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -310,7 +386,8 @@
     "5fc9913:research/337-independent-review-2a328e3.md",
     "2a328e3/5fc9913: direct API model_selection_absent_attested declaration required; refreshed V2 refusal verified (file sha e13115d2..., report sha 82a255dd..., verify_report_digest True); review fixture 16 passed; targeted 9-file 77 passed; full local 2134 passed/65 skipped, all exit 0",
     "research/338-calibration-split-provenance-audit.md: committed scan 1,538 tracked files; no calibration/calib/cal split label; no literal leakage_gate: PASS manifest; V2 refusal 13 reasons; V3 train/dev manifests no calibration label/no top-level leakage_gate PASS/uncommitted report bytes; clean_calibration_split_found=false",
-    "4f3919b/independent audit: clean V3 62,421 rows sha a27205b9... (120,801,184 B) matches build manifest; denylist filter from frozen canonical V2 c4c078... reproduces exact hash byte-identically; original clean split has 61/1,792 groups straddling train/test (2,127 rows; all 73 test rows) and 71 normalized-state straddling keys/999 rows; proposed family-heldout candidate calibration 13,611 / eval 13,929 / train 34,881 rows with 0 cross-split group/domain/normalized-state overlap matches audit; not gate-ready (no plan files/manifest/leakage report)"
+    "4f3919b/independent audit: clean V3 62,421 rows sha a27205b9... (120,801,184 B) matches build manifest; denylist filter from frozen canonical V2 c4c078... reproduces exact hash byte-identically; original clean split has 61/1,792 groups straddling train/test (2,127 rows; all 73 test rows) and 71 normalized-state straddling keys/999 rows; proposed family-heldout candidate calibration 13,611 / eval 13,929 / train 34,881 rows with 0 cross-split group/domain/normalized-state overlap matches audit; not gate-ready (no plan files/manifest/leakage report)",
+    "four-role V3 plans independently verified: source clean a27205b9..., role corpus 65e2e3ab..., plans calibration 2c72beef... / eval 8e4841d0... / model_selection 149fd178... / train af6cca9b..., manifest hashes and content match; 0 near-dup >=0.8 (max char5 0.115) and 0 non-role option overlap across all six pairs; peer gate report file sha 3d770ec8..., report digest 69380ace... verified, REFUSED with sole reason calibration manifest UNVERIFIED; independent audit report file sha 7d7a15db... body digest b8ad6537..."
    ],
    "threats": [
     "No leakage-free calibration split verified; V2 plan gate REFUSED (current-code artifact file sha e13115d2..., report sha 82a255dd...); no calibration fitted/claimed; V2 quarantine FAIL persists",
@@ -318,7 +395,8 @@
     "R7 fixed: min_items_per_task pinned floor 1 (raise-only), eval/test three-task coverage after duplicate exclusion, both CLIs and direct API require model_selection role or explicit operator_attested_absent declaration (declaration is caller attestation, not mechanical proof); R5/R9/R10 fixed and verified",
     "Provenance audit blocker (research/338): source row bytes for V2/V3 candidates are not committed locally; V3 train/dev manifests have no calibration label, no literal leakage_gate: PASS bound to source bytes, report files uncommitted, known sibling-pair/dev-size issues; JevBench dev-fit config #338 is legacy and not a contract split; required evidence listed in audit artifact",
     "review branch not merged; formal 900-step/P2 blocked; formal calibration 阻塞",
-    "4f3919b source verification (research/339): candidate clean V3 source bytes and family separation independently verified on CPU host; still not gate-ready: no contract plan files, no literal leakage_gate: PASS manifest bound to plan bytes, no committed independent leakage report, full gate near-dup/option-overlap checks not run; formal calibration blocked"
+    "4f3919b source verification (research/339): candidate clean V3 source bytes and family separation independently verified on CPU host; still not gate-ready: no contract plan files, no literal leakage_gate: PASS manifest bound to plan bytes, no committed independent leakage report, full gate near-dup/option-overlap checks not run; formal calibration blocked",
+    "four-role plans verified for leakage but calibration manifest still UNVERIFIED; independent report issued, gate must be rerun to PASS after owner binds manifest leakage_gate PASS to plan_sha256 2c72beef...; formal calibration/900-step/P2 remain 阻塞; no calibration fit/apply yet"
    ],
    "evidence_refs": [
     {
@@ -376,6 +454,26 @@
     {
      "kind": "path",
      "target": "research/339-calibration-split-source-verification.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/340-v3-four-role-independent-review.md"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_v3_four_role_independent_audit.py"
+    },
+    {
+     "kind": "git",
+     "target": "80d70ff:results/calibration/gate_v3_four_role_refused.json"
+    },
+    {
+     "kind": "git",
+     "target": "80d70ff:results/calibration/v3_four_role_plan_manifest.json"
     }
    ]
   },
@@ -568,6 +666,73 @@
    ]
   },
   {
+   "id": "rq3_learning_strategy_full",
+   "rq": "RQ2 x RQ3 x RQ1 learning-strategy full study: Marker/Panel-2 x frozen_head/joint/lora, 900/1800 steps, seeds 42-44, alt held-out",
+   "hypothesis": "Under matched rows/seeds/steps/orders, joint and LoRA adaptation improve accuracy and score metrics over frozen_head; H-LS1..H-LS5 preregistered outcomes are tested across readouts/seeds.",
+   "runs": [
+    "research/334-rq3-learning-strategy-full-study.md",
+    "model/scripts/rq3_learning_full_summary.py",
+    "model/scripts/rq3_alt_heldout_summary.py",
+    "model/scripts/rq2_learning_study.py"
+   ],
+   "raw_predictions": [
+    "results/rq3_learning_full_s42_s43.json",
+    "results/rq3_learning_full_s42_s43_s44.json",
+    "results/rq3_learning_full_evidence_index_s42_s43.json",
+    "results/rq3_learning_full_evidence_index_s42_s43_s44.json",
+    "results/rq3_learning_ext1800_seed42_summary.json",
+    "results/rq3_learning_ext1800_seed42_evidence_index.json",
+    "results/rq3_learning_ext1800_s42_s43_s44_summary.json",
+    "results/rq3_learning_ext1800_evidence_index.json",
+    "results/rq3_alt_heldout_summary_24ckpt.json",
+    "results/rq3_alt_heldout_evidence_index.json",
+    "results/rq3_alt_heldout_summary_36ckpt.json",
+    "results/rq3_alt_heldout_evidence_index_36ckpt.json"
+   ],
+   "configs": [
+    "research/323-rq2-marker-panel2-learning-strategy.md",
+    "research/334-rq3-learning-strategy-full-study.md",
+    "model/scripts/rq3_learning_full_summary.py",
+    "model/scripts/rq3_alt_heldout_summary.py"
+   ],
+   "stats": [
+    "research/334-rq3-learning-strategy-full-study.md",
+    "recompute RQ3 learning summaries: 42 full/ext arm records weighted pooled acc match; 168 full/ext paired rows delta/count identity/McNemar match; gate/H-LS fields match; alt 24/36 arms pooled acc and 132 paired deltas match; alt checkpoint linkage to 900/1800 evidence indices 36/36 match",
+    "full 18 arms (3 seeds x 6), ext1800 seed42 6 arms, ext1800 3-seed 18 arms, alt 24/36 ckpt; summary hashes match research/334"
+   ],
+   "threats": [
+    "V2-derived exploratory rows; not an independent benchmark; not calibrated; no formal/P2 claim",
+    "RQ3 learning per-item predictions, checkpoints, logs are host-only; committed summaries/evidence indices cannot independently recompute bootstrap CIs or alt McNemar p (a_only/b_only absent); prediction hashes are evidence-index claims",
+    "seed44/43 panel2 frozen_head loss-drop gate failures reported; ext1800 summarizer hard-codes 900 steps so steps_ok false (documented); summary arithmetic verified but raw item checks not"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/334-rq3-learning-strategy-full-study.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq3_learning_full_s42_s43_s44.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq3_learning_ext1800_s42_s43_s44_summary.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq3_alt_heldout_summary_36ckpt.json"
+    },
+    {
+     "kind": "path",
+     "target": "scripts/recompute_rq2_rq3_evidence.py"
+    },
+    {
+     "kind": "path",
+     "target": "research/341-rq2-rq3-raw-recompute.md"
+    }
+   ]
+  },
+  {
    "id": "rq4_latency_scaling",
    "rq": "RQ4 removed from scope; latency/memory retained only as scaling evidence",
    "hypothesis": "No deployment threshold is claimed; measure throughput/latency/VRAM trade-offs as architectural scaling evidence.",
@@ -715,7 +880,14 @@
     "research/335-rq2-rq3-artifact-review.md",
     "research/338-calibration-split-provenance-audit.md",
     "experiments/calibration_split_provenance_2026-12-21.json",
-    "research/339-calibration-split-source-verification.md"
+    "research/339-calibration-split-source-verification.md",
+    "research/340-v3-four-role-independent-review.md",
+    "research/341-rq2-rq3-raw-recompute.md",
+    "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
+    "experiments/rq2_rq3_raw_recompute_2026-12-21.json",
+    "scripts/recompute_rq2_rq3_evidence.py",
+    "tests/test_v3_four_role_independent_audit.py",
+    "tests/test_rq2_rq3_raw_recompute.py"
    ],
    "raw_predictions": [
     "experiments/archive_reachability_2026-12-21.json"
@@ -772,6 +944,34 @@
     {
      "kind": "path",
      "target": "research/339-calibration-split-source-verification.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/340-v3-four-role-independent-review.md"
+    },
+    {
+     "kind": "path",
+     "target": "research/341-rq2-rq3-raw-recompute.md"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq2_rq3_raw_recompute_2026-12-21.json"
+    },
+    {
+     "kind": "path",
+     "target": "scripts/recompute_rq2_rq3_evidence.py"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_v3_four_role_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_rq2_rq3_raw_recompute.py"
     }
    ]
   }

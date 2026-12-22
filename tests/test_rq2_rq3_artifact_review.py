@@ -33,11 +33,14 @@ def _matrix_row(row_id: str) -> dict:
 def test_rq2_scaling_artifact_and_source_hash_audit():
     merged_path = ROOT / "results/rq2_arch_scaling.json"
     assert _sha(merged_path) == (
-        "926ac99fb16e5de5f9cb6ce768571761b1bf67151604451a71af047d03572bfe"
+        "cb527e7efd8550ab9294ba4280a87e064a8e16abfa0b6c06823dec2d1048375a"
     )
     merged = _json("results/rq2_arch_scaling.json")
     assert len(merged["probe_battery_100"]) == 48
     assert len(merged["paired_battery_100"]) == 72
+    audit = merged["overlap_audit_state_field"]
+    assert audit["pairs_ge_0.8"] == 2
+    assert audit["probe_sample_100_pairs_ge_0.8"] == 0
     counts = Counter(
         (c["k"], c["seed"], c["n_items"]) for c in merged["probe_battery_100"]
     )
@@ -76,6 +79,7 @@ def test_rq2_scaling_artifact_and_source_hash_audit():
     assert "cells_v2archplan_per_item_canonical.jsonl" in joined
     assert "d7aad3c1d7d3f9b95bbc476d513ded203e1fcb0547e76697b146a0d3ca1aa4c0" in joined
     assert "f81f20ef0bed2fade0066e95b63c8ecd621a68a1a18aa7ab4ec9b6a64d4521c6" in joined
+    assert "cb527e7efd8550ab9294ba4280a87e064a8e16abfa0b6c06823dec2d1048375a" in joined
 
 
 def test_rq3_trained_and_frozen_position_bias_artifacts_consistent():

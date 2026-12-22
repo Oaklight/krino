@@ -1,0 +1,136 @@
+{
+ "all_verified": true,
+ "rq2_arch_scaling": {
+  "cells": {
+   "cells_choice.json": {
+    "cells": 40,
+    "checked": 40,
+    "raw_cells": 40,
+    "raw_rows": 4000
+   },
+   "cells_v2archplan.json": {
+    "cells": 48,
+    "checked": 48,
+    "raw_cells": 48,
+    "raw_rows": 4288
+   },
+   "cells_v2plan.json": {
+    "cells": 48,
+    "checked": 48,
+    "raw_cells": 48,
+    "raw_rows": 4288
+   }
+  },
+  "merged_paired": 72,
+  "merged_probe_cells": 48,
+  "merged_sha256": "cb527e7efd8550ab9294ba4280a87e064a8e16abfa0b6c06823dec2d1048375a",
+  "mismatches": [],
+  "verified": true
+ },
+ "rq2_highk": {
+  "artifact_hashes": {
+   "cells.json": "4d9607880a6b196c248b4969d19ad6bc47fe4da6ff12a11bd1a2db154e79c536",
+   "manifest.json": "42f32ad37e8200919dce2f25911d847b6e858f9d5b6f2b2efde77928edc6ddb0",
+   "paired_battery.json": "7955ce58c5976d9ceac4dbcae32f874a91e60de12e7a5a81ef6cadc836bb4247",
+   "paired_canonical.json": "8c36d1230a4f0361ee0125d82a35ea439af5e273e45761fc6e1239830854ccbe",
+   "per_item_canonical.jsonl": "9e651697d8160c91bae64d9e9d95cf9ef65abb82896fc5e1c01c5e3ea218fa4b",
+   "runs.tsv": "132fd52ea2eb4d21a8864f10fc0f27cdd93b71e21de2485bd14c4f670e1907bf",
+   "trains.json": "5d094273a44c9aabe549e82be2315b3f60760f7a46420c0f116285b040a725a8"
+  },
+  "cells": {
+   "accuracy_flip_checked": 44,
+   "compact_cells": 44,
+   "compact_rows": 4563,
+   "status_counts": {
+    "budget": 2,
+    "ok": 44,
+    "refused": 4
+   },
+   "total": 50
+  },
+  "mismatches": [],
+  "paired_battery": {
+   "pairs_checked": 68
+  },
+  "paired_canonical": {
+   "cells_checked": 28,
+   "comparisons_checked": 122
+  },
+  "runs": {
+   "all_rc0": true,
+   "rows": 58
+  },
+  "trains": {
+   "all_ok_smoke": true,
+   "records": 8
+  },
+  "verified": true
+ },
+ "rq3_learning_strategy": {
+  "alternate_heldout": {
+   "results/rq3_alt_heldout_summary_24ckpt.json": {
+    "arms": 24,
+    "paired": 42,
+    "sha256": "69620702c0e7c219eda5261ba3f79ab6f241250cc57af005017539425037fd4c"
+   },
+   "results/rq3_alt_heldout_summary_36ckpt.json": {
+    "arms": 36,
+    "paired": 90,
+    "sha256": "f06cb30674b4a6072a34bc70fbb9e29b78f3ad75d5fa6c5edb316d0ed24ab5c8"
+   }
+  },
+  "evidence_index": {
+   "alt24_arms": 24,
+   "alt_arms": 36,
+   "ext_arms": 18,
+   "full_arms": 18
+  },
+  "learning_summaries": {
+   "results/rq3_learning_ext1800_s42_s43_s44_summary.json": {
+    "arms_checked": 18,
+    "pairs_checked": 72,
+    "sha256": "3819b1c68f8b4b27a6b89b88f8d53b3500eb4af415d024962d1ebfcccfcc9111"
+   },
+   "results/rq3_learning_ext1800_seed42_summary.json": {
+    "arms_checked": 6,
+    "pairs_checked": 24,
+    "sha256": "e03ad90e284672ecb2854af26941383c1dabf3112027d102828e773e0d2a6a5f"
+   },
+   "results/rq3_learning_full_s42_s43_s44.json": {
+    "arms_checked": 18,
+    "pairs_checked": 72,
+    "sha256": "879e52fd5054413232b44f8d0ce2e2d44d56aba023103391be60fab3f713ed96"
+   }
+  },
+  "mismatches": [],
+  "note": "RQ3 learning per-item predictions are host-only; summary arithmetic, paired count/mcnemar identities, gate/hypothesis fields, and evidence-index/checkpoint linkages are recomputed; bootstrap CIs for alt heldout and raw prediction hashes cannot be independently recomputed from committed bytes.",
+  "raw_item_predictions_committed": false,
+  "verified": true
+ },
+ "rq3_position_bias_and_lmhead": {
+  "hardgate": {
+   "all_stop": true,
+   "checked": 24,
+   "gate_json_files": 24,
+   "min_flip_ci_lo": 0.11,
+   "summary_rows": 24
+  },
+  "lmhead_zero_shot": {
+   "configs_checked": 84
+  },
+  "mismatches": [],
+  "offline_orders_cells": 33,
+  "trained_gated": {
+   "all_fail": true,
+   "checked": 32,
+   "gate_json_files": 32,
+   "summary_rows": 32
+  },
+  "trained_smoke": {
+   "gate_json_files": 16
+  },
+  "verified": true
+ },
+ "schema": "krino.rq2_rq3_raw_recompute/1",
+ "scope": "CPU-only independent recomputation from committed repo artifacts"
+}
