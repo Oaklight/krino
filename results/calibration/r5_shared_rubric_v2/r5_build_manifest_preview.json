@@ -1,0 +1,33 @@
+{
+  "derived_from": "r5_shared_rubric_v1",
+  "dropped_rare_score_rows": 1589,
+  "fix": "co-locate near-duplicate connected groups synthetic-game_strategy-0182/0198 and 0192/0191 into calibration",
+  "group_counts": {
+    "calibration": 396,
+    "eval": 396
+  },
+  "model_selection_isolation": "Preserved: train/model_selection byte-identical copies, no family overlap expected",
+  "near_dup_remaining_preview": "Expected 0 cross-role pairs after co-location (was 240), independent verification needed",
+  "noul_choice_counts_preview": {
+    "choice": 3891,
+    "noul": 7892,
+    "score": 1187
+  },
+  "option_overlap_remaining": "Requires follow-up filtering; v1 had 47 non-role option overlaps",
+  "rubric_vs_leakage_note": "Score rubric semantic identity (4 shared L5 rubrics) is intentional cross-role sharing and counted separately (score_rubric_text_n), not non_role_n leakage",
+  "schema": "krino.r5_build_manifest_preview/1",
+  "score_scale_counts_preview": {
+    "calibration": {
+      "L5-39107120257f": 297,
+      "L5-7fa5fdbe28ff": 300,
+      "L5-876dd7c086d7": 297,
+      "L5-e7e3f188b67b": 300
+    },
+    "eval": {
+      "L5-39107120257f": 297,
+      "L5-7fa5fdbe28ff": 300,
+      "L5-876dd7c086d7": 285,
+      "L5-e7e3f188b67b": 294
+    }
+  }
+}

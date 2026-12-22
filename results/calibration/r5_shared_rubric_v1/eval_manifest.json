@@ -1,0 +1,58 @@
+{
+ "gate_status": "not_run",
+ "independent_leakage_report": null,
+ "leakage_gate": "UNVERIFIED",
+ "note": "R5 shared-rubric allocation candidate derived from the verified clean-V3 four-role plans; final split and old gate preserved; independent leakage/provenance audit required before PASS. No calibration fit/apply has run.",
+ "plan_bytes": 106972269,
+ "plan_file": "v3_eval_plan.jsonl",
+ "plan_records": 31063,
+ "plan_rows": 12981,
+ "plan_sha256": "9a078606e71c7931d3bba7b85de73bc6b1c031aba70051ee5c753748526278d6",
+ "plan_split": "eval",
+ "plan_split_field": "split",
+ "plan_stats": {
+  "q_type_prompts": {
+   "choice": 17266,
+   "noul": 7892,
+   "score": 5905
+  },
+  "splits": {
+   "eval": 31063
+  }
+ },
+ "provenance": {
+  "builder": "scripts/build_r5_shared_rubric_split.py",
+  "builder_sha256": "8e48b73fc335163e9c2d8abf8f120f08164edc886a4896b50d0707160de444f4",
+  "derived_from_plan_sha256": {
+   "calibration": "2c72beef764ac38dd9b93b32393017c163eb2d22d21b7f994a435c900194b689",
+   "eval": "8e4841d0f9795308d0ea66252b7643d2d7eb103637674a7948884e198b50c1f3"
+  },
+  "old_gate_report_sha256": "b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f",
+  "option_order": "preserved from verified four-role plan materializer (deterministic per-row permutation by row_id)",
+  "score_scope": "only domain-shared score rubrics retained; rare per-group score rubrics excluded from calibration/eval candidate",
+  "source_bytes_hash": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+  "source_original_split_ignored": true,
+  "train_and_model_selection": "byte-identical copies of existing plans/manifests"
+ },
+ "role": "eval",
+ "role_assignment": {
+  "domains": [
+   "education_assessment",
+   "game_strategy",
+   "multi_agent_coordination",
+   "navigation_planning"
+  ],
+  "groups": 396,
+  "name": "role_assignment_r5.json",
+  "rows": 12981,
+  "sha256": "945b01a8c7a7646804c1312c3ef00a5354ce5a5c0ced12e44591601f69cd4b96"
+ },
+ "schema": "krino.calibration_role_manifest/1",
+ "source_corpus": {
+  "build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+  "bytes": 120801184,
+  "name": "krino-canonical-v3-clean.jsonl",
+  "rows": 62421,
+  "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+ }
+}
