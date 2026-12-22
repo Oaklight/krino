@@ -281,66 +281,68 @@
    "rq": "RQ1/RQ2/RQ3 supporting: output-semantics contract v1.0 and post-SFT calibration split gate",
    "hypothesis": "NOUL/CHOICE/SCORE are distinct probability spaces; calibration must be fit on a separate leakage-free split, compared per task (temperature/ordinal/affine), and fail closed on forged or leaky provenance.",
    "runs": [
-    "review branch review/calibration-gate-b37afaa@e32ea9a: model/evaluation/output_semantics.py",
-    "review branch review/calibration-gate-b37afaa@e32ea9a: model/scripts/rq2_calibration_gate.py",
-    "review branch review/calibration-gate-b37afaa@e32ea9a: model/scripts/rq2_post_calibration.py",
-    "review branch review/calibration-gate-b37afaa@e32ea9a: model/scripts/rq2_contract_eval.py",
-    "peer commits c8c2253 -> 981ccdd -> b37afaa; independent review commits 45ce4a5 -> 98122d4 -> e32ea9a"
+    "review branch review/calibration-gate-ded2193@82a4666: model/evaluation/output_semantics.py",
+    "review branch review/calibration-gate-ded2193@82a4666: model/scripts/rq2_calibration_gate.py (peer ded2193)",
+    "review branch review/calibration-gate-ded2193@82a4666: model/scripts/rq2_post_calibration.py (peer ded2193)",
+    "review branch review/calibration-gate-ded2193@82a4666: model/scripts/rq2_contract_eval.py",
+    "peer commits c8c2253 -> 981ccdd -> b37afaa -> ded2193; independent review commits 45ce4a5 -> 98122d4 -> e32ea9a -> 82a4666"
    ],
    "raw_predictions": [
-    "e32ea9a:results/calibration/gate_v2_refused.json",
-    "e32ea9a:results/rq2_learning_pilot_s42_contract_audit.json"
+    "82a4666:results/calibration/gate_v2_refused.json (historical b37afaa report; lacks ded2193 policy fields)",
+    "82a4666:results/rq2_learning_pilot_s42_contract_audit.json"
    ],
    "configs": [
-    "e32ea9a:research/327-calibration-split-gate-and-fit-apply-isolation.md",
-    "e32ea9a:tests/test_review_4bfb131.py",
-    "e32ea9a:tests/test_review_45ce4a5_regressions.py"
+    "82a4666:research/327-calibration-split-gate-and-fit-apply-isolation.md",
+    "82a4666:tests/test_review_4bfb131.py",
+    "82a4666:tests/test_review_45ce4a5_regressions.py",
+    "82a4666:conftest.py"
    ],
    "stats": [
-    "e32ea9a:research/327-calibration-split-gate-and-fit-apply-isolation.md",
-    "e32ea9a:research/332-independent-review-981ccdd.md",
-    "e32ea9a:research/333-r9-r10-verification-981ccdd.md",
-    "e32ea9a:research/334-independent-review-b37afaa.md",
-    "b37afaa R5/R9/R10 fixed and independently verified: 13 passed, 1 xfailed review fixture exit 0; 71 passed, 1 xfailed targeted exit 0; 2128 passed, 65 skipped, 1 xfailed full local exit 0"
+    "82a4666:research/327-calibration-split-gate-and-fit-apply-isolation.md",
+    "82a4666:research/332-independent-review-981ccdd.md",
+    "82a4666:research/333-r9-r10-verification-981ccdd.md",
+    "82a4666:research/334-independent-review-b37afaa.md",
+    "82a4666:research/336-independent-review-ded2193.md",
+    "ded2193/82a4666: R3 keyed HMAC artifact/applied provenance, R7 pinned min_items_per_task floor=1, eval/test three-task coverage after duplicate exclusion, CLI model-selection declaration, signed requested metadata; review fixture 15 passed; targeted 9-file 75 passed; full local 2132 passed/65 skipped, all exit 0"
    ],
    "threats": [
-    "No leakage-free calibration split exists; V2 plan gate REFUSED (exit 2, report digest a7aa2004...); no calibration fitted/claimed",
-    "R3 unkeyed artifact/manifest provenance remains; R7 min_items_per_task caller config remains; smoke/formal blocked",
-    "R5/R9/R10 fixed in b37afaa: prereg minimum 200, normalized duplicate option texts, pinned threshold 0.8; review branch not merged",
-    "formal 900-step/P2 blocked"
+    "No leakage-free calibration split exists; V2 plan gate REFUSED historically at b37afaa (report digest a7aa2004..., historical artifact not a ded2193 current-code run); no calibration fitted/claimed",
+    "R3 HMAC fixed in ded2193: HMAC-SHA256 artifact/applied keys require KRINO_CALIBRATION_PROVENANCE_KEY >=16 bytes; missing/short/wrong key and unkeyed reseal fail; trust boundary is operator secret (committed conftest key is public test-only), gate reports/manifest PASS remain unkeyed operator attestations and are re-audited with bundles",
+    "R7 fixed in ded2193: min_items_per_task pinned floor 1 (raise-only), eval/test three-task coverage after duplicate exclusion, both CLIs require model-selection plan or explicit no-split attestation; residual direct Python API caller can still omit model_selection role/attestation",
+    "R5/R9/R10 fixed and verified in b37afaa/ded2193; review branch not merged; formal 900-step/P2 blocked; formal calibration 阻塞, V3 split audit not rerun here"
    ],
    "evidence_refs": [
     {
      "kind": "git",
-     "target": "e32ea9a:model/evaluation/output_semantics.py"
+     "target": "ded2193:model/scripts/rq2_calibration_gate.py"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:model/scripts/rq2_calibration_gate.py"
+     "target": "ded2193:model/scripts/rq2_post_calibration.py"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:model/scripts/rq2_post_calibration.py"
+     "target": "82a4666:research/327-calibration-split-gate-and-fit-apply-isolation.md"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:research/327-calibration-split-gate-and-fit-apply-isolation.md"
+     "target": "82a4666:research/332-independent-review-981ccdd.md"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:research/332-independent-review-981ccdd.md"
+     "target": "82a4666:research/333-r9-r10-verification-981ccdd.md"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:research/333-r9-r10-verification-981ccdd.md"
+     "target": "82a4666:research/334-independent-review-b37afaa.md"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:research/334-independent-review-b37afaa.md"
+     "target": "82a4666:research/336-independent-review-ded2193.md"
     },
     {
      "kind": "git",
-     "target": "e32ea9a:tests/test_review_4bfb131.py"
+     "target": "82a4666:tests/test_review_4bfb131.py"
     }
    ]
   },
