@@ -61,7 +61,7 @@ def train_job(name, gpu, arm, seed, rows, manifest, out_dir, code_commit):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["highk_existing", "tree_full_highk", "train_repeat", "probe_repeat", "all"], required=True)
+    ap.add_argument("--phase", choices=["highk_existing", "tree_full_highk", "train_repeat", "probe_repeat", "codeshuf", "all"], required=True)
     ap.add_argument("--study-dir", required=True)
     ap.add_argument("--rows", required=True)
     ap.add_argument("--manifest", required=True)
@@ -133,6 +133,17 @@ def main():
                                           k, args.code_commit, budget_min=args.probe_budget_min,
                                           long_factor=args.long_factor, probe_seed=args.probe_seed))
                     i += 1
+    if args.phase in ("codeshuf", "all"):
+        for seed in [int(x) for x in args.probe_seeds.split(",") if x]:
+            arm = "panel2_codeshuf"
+            adapter = Path(args.study_dir) / "train" / f"s{seed}" / "panel2" / "adapter.pt"
+            for k in [int(x) for x in args.repeat_ks.split(",")]:
+                out = Path(args.study_dir) / "runs" / f"codeshuf_k{k}_s{seed}" / arm
+                jobs.append(probe_job(f"codeshuf_k{k}_s{seed}_{arm}", gpus[i % len(gpus)], arm, seed,
+                                      adapter, args.rows, args.manifest, out, f"gate_k{k}",
+                                      k, args.code_commit, budget_min=args.probe_budget_min,
+                                      long_factor=args.long_factor, probe_seed=args.probe_seed))
+                i += 1
     Path(args.out).write_text(json.dumps(jobs, indent=2) + "\n")
     print(f"wrote {len(jobs)} jobs to {args.out}")
 
