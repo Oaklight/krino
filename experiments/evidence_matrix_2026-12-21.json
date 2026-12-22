@@ -357,7 +357,8 @@
     "peer commits c8c2253 -> 981ccdd -> b37afaa -> ded2193 -> 2a328e3; independent review commits 45ce4a5 -> 98122d4 -> e32ea9a -> 82a4666 -> 5fc9913",
     "peer commit 4f3919b: results/calibration/clean_split_source_audit.json + independent source-byte/family audit",
     "peer commits 1ff2ac2 + 80d70ff: materialized four-role V3 plans and full gate audit (CPU-only)",
-    "independent four-role leakage/provenance audit"
+    "independent four-role leakage/provenance audit",
+    "peer commit 9d91003: bound independent audit into four manifests and reran gate PASS"
    ],
    "raw_predictions": [
     "5fc9913:results/calibration/gate_v2_refused.json (current-code 2a328e3 refusal; file sha e13115d2..., report sha 82a255dd...)",
@@ -365,7 +366,9 @@
     "experiments/calibration_split_provenance_2026-12-21.json (no clean calibration split found)",
     "80d70ff:results/calibration/gate_v3_four_role_refused.json",
     "80d70ff:results/calibration/v3_four_role_plan_manifest.json",
-    "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json"
+    "experiments/v3_four_role_independent_leakage_audit_2026-12-21.json",
+    "9d91003:results/calibration/gate_v3_four_role_pass.json",
+    "9d91003:results/calibration/v3_four_role_independent_audit.json"
    ],
    "configs": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -375,7 +378,8 @@
     "research/338-calibration-split-provenance-audit.md",
     "research/339-calibration-split-source-verification.md",
     "research/340-v3-four-role-independent-review.md",
-    "tests/test_v3_four_role_independent_audit.py"
+    "tests/test_v3_four_role_independent_audit.py",
+    "research/342-v3-four-role-gate-pass-binding-verification.md"
    ],
    "stats": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -387,7 +391,8 @@
     "2a328e3/5fc9913: direct API model_selection_absent_attested declaration required; refreshed V2 refusal verified (file sha e13115d2..., report sha 82a255dd..., verify_report_digest True); review fixture 16 passed; targeted 9-file 77 passed; full local 2134 passed/65 skipped, all exit 0",
     "research/338-calibration-split-provenance-audit.md: committed scan 1,538 tracked files; no calibration/calib/cal split label; no literal leakage_gate: PASS manifest; V2 refusal 13 reasons; V3 train/dev manifests no calibration label/no top-level leakage_gate PASS/uncommitted report bytes; clean_calibration_split_found=false",
     "4f3919b/independent audit: clean V3 62,421 rows sha a27205b9... (120,801,184 B) matches build manifest; denylist filter from frozen canonical V2 c4c078... reproduces exact hash byte-identically; original clean split has 61/1,792 groups straddling train/test (2,127 rows; all 73 test rows) and 71 normalized-state straddling keys/999 rows; proposed family-heldout candidate calibration 13,611 / eval 13,929 / train 34,881 rows with 0 cross-split group/domain/normalized-state overlap matches audit; not gate-ready (no plan files/manifest/leakage report)",
-    "four-role V3 plans independently verified: source clean a27205b9..., role corpus 65e2e3ab..., plans calibration 2c72beef... / eval 8e4841d0... / model_selection 149fd178... / train af6cca9b..., manifest hashes and content match; 0 near-dup >=0.8 (max char5 0.115) and 0 non-role option overlap across all six pairs; peer gate report file sha 3d770ec8..., report digest 69380ace... verified, REFUSED with sole reason calibration manifest UNVERIFIED; independent audit report file sha 7d7a15db... body digest b8ad6537..."
+    "four-role V3 plans independently verified: source clean a27205b9..., role corpus 65e2e3ab..., plans calibration 2c72beef... / eval 8e4841d0... / model_selection 149fd178... / train af6cca9b..., manifest hashes and content match; 0 near-dup >=0.8 (max char5 0.115) and 0 non-role option overlap across all six pairs; peer gate report file sha 3d770ec8..., report digest 69380ace... verified, REFUSED with sole reason calibration manifest UNVERIFIED; independent audit report file sha 7d7a15db... body digest b8ad6537...",
+    "independent binding/gate PASS verification: copied audit sha 7d7a15db... and body digest b8ad6537... match; manifest hashes calibration e67372a6..., eval 9e8008d2..., model_selection a32af946..., train eb8f754c...; gate pass file sha 795f83a3..., report digest 8e0262a0..., PASS/reasons=[], eligible 13611; stale manifests gate_status not_run noted"
    ],
    "threats": [
     "No leakage-free calibration split verified; V2 plan gate REFUSED (current-code artifact file sha e13115d2..., report sha 82a255dd...); no calibration fitted/claimed; V2 quarantine FAIL persists",
@@ -396,7 +401,8 @@
     "Provenance audit blocker (research/338): source row bytes for V2/V3 candidates are not committed locally; V3 train/dev manifests have no calibration label, no literal leakage_gate: PASS bound to source bytes, report files uncommitted, known sibling-pair/dev-size issues; JevBench dev-fit config #338 is legacy and not a contract split; required evidence listed in audit artifact",
     "review branch not merged; formal 900-step/P2 blocked; formal calibration 阻塞",
     "4f3919b source verification (research/339): candidate clean V3 source bytes and family separation independently verified on CPU host; still not gate-ready: no contract plan files, no literal leakage_gate: PASS manifest bound to plan bytes, no committed independent leakage report, full gate near-dup/option-overlap checks not run; formal calibration blocked",
-    "four-role plans verified for leakage but calibration manifest still UNVERIFIED; independent report issued, gate must be rerun to PASS after owner binds manifest leakage_gate PASS to plan_sha256 2c72beef...; formal calibration/900-step/P2 remain 阻塞; no calibration fit/apply yet"
+    "four-role plans verified for leakage but calibration manifest still UNVERIFIED; independent report issued, gate must be rerun to PASS after owner binds manifest leakage_gate PASS to plan_sha256 2c72beef...; formal calibration/900-step/P2 remain 阻塞; no calibration fit/apply yet",
+    "four-role gate PASS is now recorded with independent audit bound; no fit/apply artifact or calibration metric exists; R5 min_score_scale_items and operator provenance key remain pending; formal calibration/900-step/P2 not claimed"
    ],
    "evidence_refs": [
     {
@@ -474,6 +480,18 @@
     {
      "kind": "git",
      "target": "80d70ff:results/calibration/v3_four_role_plan_manifest.json"
+    },
+    {
+     "kind": "path",
+     "target": "research/342-v3-four-role-gate-pass-binding-verification.md"
+    },
+    {
+     "kind": "git",
+     "target": "9d91003:results/calibration/gate_v3_four_role_pass.json"
+    },
+    {
+     "kind": "git",
+     "target": "9d91003:results/calibration/v3_four_role_independent_audit.json"
     }
    ]
   },

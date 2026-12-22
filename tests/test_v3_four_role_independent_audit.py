@@ -112,3 +112,65 @@ def test_leakage_and_option_overlap_results_and_gate_report():
     assert report["forbidden"]["train"]["passed"] is True
     assert report["forbidden"]["model_selection"]["passed"] is True
     assert all(v["passed"] for v in report["forbidden_cross_role"].values())
+
+
+def test_bound_manifests_and_gate_pass_report():
+    data = json.loads(AUDIT.read_text(encoding="utf-8"))
+    commit = "9d91003a554b116d378e492ec138670c219f9304"
+    # Copied independent audit matches the bound report exactly.
+    copied = _git(
+        "show", f"{commit}:results/calibration/v3_four_role_independent_audit.json"
+    )
+    assert (
+        hashlib.sha256(copied).hexdigest()
+        == "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6"
+    )
+    assert copied == AUDIT.read_bytes()
+    manifest_hashes = {
+        "calibration": "e67372a6e7e5e16ff57066d013746a06b7f93e6a55525343f555f9b1142f7ba4",
+        "eval": "9e8008d26bd0e8707b9f18db5dd1ababc05cfcffba640d9dd29a80e1693e0ce8",
+        "model_selection": "a32af946cc1c724298b46e9de1ccb2f76afa0e8de81d6adc980b173eec9526dc",
+        "train": "eb8f754c6729356140d6061f55d1ea43957d038e0a0ecf0690df358f0ec596a9",
+    }
+    for role, expected_sha in manifest_hashes.items():
+        raw = _git(
+            "show",
+            f"{commit}:results/calibration/v3_four_role_manifests/{role}_manifest.json",
+        )
+        assert hashlib.sha256(raw).hexdigest() == expected_sha
+        m = json.loads(raw)
+        assert m["leakage_gate"] == "PASS"
+        assert m["plan_sha256"] == data["plans"][role]["plan_sha256"]
+        binding = m["independent_leakage_report"]
+        assert (
+            binding["file_sha256"]
+            == "7d7a15dbe7b638229e9aeeae470e2fc5009f81ffe32a0b946d2cd72363be9aa6"
+        )
+        assert binding["report_sha256"] == data["report_sha256"]
+        assert binding["commit"] == "7fb9cc45ed13ded5b0134165ac65568dc1feaaba"
+    gate_raw = _git("show", f"{commit}:results/calibration/gate_v3_four_role_pass.json")
+    assert (
+        hashlib.sha256(gate_raw).hexdigest()
+        == "795f83a3096e1ff285d695a5729c9096dc31f76e953a88afe8c0acc7e1268b32"
+    )
+    assert len(gate_raw) == 879668
+    gate = json.loads(gate_raw)
+    body = {k: v for k, v in gate.items() if k != "report_sha256"}
+    digest = hashlib.sha256(
+        json.dumps(
+            body, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode()
+    ).hexdigest()
+    assert (
+        digest
+        == gate["report_sha256"]
+        == "8e0262a0c7e85d4ab6922475a30d89367afee38c1cd1529cf3dde7248a71a83b"
+    )
+    assert gate["status"] == "PASS" and gate["passed"] is True and gate["reasons"] == []
+    assert gate["calibration"]["manifest_leakage_gate"] == "PASS"
+    assert len(gate["calibration"]["eligible_ids"]) == 13611
+    assert gate["calibration"]["duplicate_option_text_ids"] == []
+    assert gate["calibration"]["masked_answerable_false"] == 0
+    for role in ("train", "eval", "model_selection"):
+        assert gate["forbidden"][role]["passed"] is True
+    assert all(v["passed"] for v in gate["forbidden_cross_role"].values())
