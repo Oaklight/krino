@@ -285,7 +285,8 @@
     "review branch review/calibration-gate-2a328e3@5fc9913: model/scripts/rq2_calibration_gate.py (peer 2a328e3)",
     "review branch review/calibration-gate-2a328e3@5fc9913: model/scripts/rq2_post_calibration.py (peer 2a328e3)",
     "review branch review/calibration-gate-2a328e3@5fc9913: model/scripts/rq2_contract_eval.py",
-    "peer commits c8c2253 -> 981ccdd -> b37afaa -> ded2193 -> 2a328e3; independent review commits 45ce4a5 -> 98122d4 -> e32ea9a -> 82a4666 -> 5fc9913"
+    "peer commits c8c2253 -> 981ccdd -> b37afaa -> ded2193 -> 2a328e3; independent review commits 45ce4a5 -> 98122d4 -> e32ea9a -> 82a4666 -> 5fc9913",
+    "peer commit 4f3919b: results/calibration/clean_split_source_audit.json + independent source-byte/family audit"
    ],
    "raw_predictions": [
     "5fc9913:results/calibration/gate_v2_refused.json (current-code 2a328e3 refusal; file sha e13115d2..., report sha 82a255dd...)",
@@ -297,7 +298,8 @@
     "5fc9913:tests/test_review_4bfb131.py",
     "5fc9913:tests/test_review_45ce4a5_regressions.py",
     "5fc9913:conftest.py",
-    "research/338-calibration-split-provenance-audit.md"
+    "research/338-calibration-split-provenance-audit.md",
+    "research/339-calibration-split-source-verification.md"
    ],
    "stats": [
     "5fc9913:research/327-calibration-split-gate-and-fit-apply-isolation.md",
@@ -307,14 +309,16 @@
     "5fc9913:research/336-independent-review-ded2193.md",
     "5fc9913:research/337-independent-review-2a328e3.md",
     "2a328e3/5fc9913: direct API model_selection_absent_attested declaration required; refreshed V2 refusal verified (file sha e13115d2..., report sha 82a255dd..., verify_report_digest True); review fixture 16 passed; targeted 9-file 77 passed; full local 2134 passed/65 skipped, all exit 0",
-    "research/338-calibration-split-provenance-audit.md: committed scan 1,538 tracked files; no calibration/calib/cal split label; no literal leakage_gate: PASS manifest; V2 refusal 13 reasons; V3 train/dev manifests no calibration label/no top-level leakage_gate PASS/uncommitted report bytes; clean_calibration_split_found=false"
+    "research/338-calibration-split-provenance-audit.md: committed scan 1,538 tracked files; no calibration/calib/cal split label; no literal leakage_gate: PASS manifest; V2 refusal 13 reasons; V3 train/dev manifests no calibration label/no top-level leakage_gate PASS/uncommitted report bytes; clean_calibration_split_found=false",
+    "4f3919b/independent audit: clean V3 62,421 rows sha a27205b9... (120,801,184 B) matches build manifest; denylist filter from frozen canonical V2 c4c078... reproduces exact hash byte-identically; original clean split has 61/1,792 groups straddling train/test (2,127 rows; all 73 test rows) and 71 normalized-state straddling keys/999 rows; proposed family-heldout candidate calibration 13,611 / eval 13,929 / train 34,881 rows with 0 cross-split group/domain/normalized-state overlap matches audit; not gate-ready (no plan files/manifest/leakage report)"
    ],
    "threats": [
     "No leakage-free calibration split verified; V2 plan gate REFUSED (current-code artifact file sha e13115d2..., report sha 82a255dd...); no calibration fitted/claimed; V2 quarantine FAIL persists",
     "R3 HMAC fixed in ded2193/2a328e3: HMAC-SHA256 artifact/applied keys require KRINO_CALIBRATION_PROVENANCE_KEY >=16 bytes; missing/short/wrong key and unkeyed reseal fail; trust boundary is operator secret (committed conftest key is public test-only), gate reports/manifest PASS remain unkeyed operator attestations and are re-audited with bundles",
     "R7 fixed: min_items_per_task pinned floor 1 (raise-only), eval/test three-task coverage after duplicate exclusion, both CLIs and direct API require model_selection role or explicit operator_attested_absent declaration (declaration is caller attestation, not mechanical proof); R5/R9/R10 fixed and verified",
     "Provenance audit blocker (research/338): source row bytes for V2/V3 candidates are not committed locally; V3 train/dev manifests have no calibration label, no literal leakage_gate: PASS bound to source bytes, report files uncommitted, known sibling-pair/dev-size issues; JevBench dev-fit config #338 is legacy and not a contract split; required evidence listed in audit artifact",
-    "review branch not merged; formal 900-step/P2 blocked; formal calibration 阻塞"
+    "review branch not merged; formal 900-step/P2 blocked; formal calibration 阻塞",
+    "4f3919b source verification (research/339): candidate clean V3 source bytes and family separation independently verified on CPU host; still not gate-ready: no contract plan files, no literal leakage_gate: PASS manifest bound to plan bytes, no committed independent leakage report, full gate near-dup/option-overlap checks not run; formal calibration blocked"
    ],
    "evidence_refs": [
     {
@@ -368,6 +372,10 @@
     {
      "kind": "path",
      "target": "tests/test_calibration_split_provenance_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "research/339-calibration-split-source-verification.md"
     }
    ]
   },
@@ -706,7 +714,8 @@
     "experiments/manifest.json",
     "research/335-rq2-rq3-artifact-review.md",
     "research/338-calibration-split-provenance-audit.md",
-    "experiments/calibration_split_provenance_2026-12-21.json"
+    "experiments/calibration_split_provenance_2026-12-21.json",
+    "research/339-calibration-split-source-verification.md"
    ],
    "raw_predictions": [
     "experiments/archive_reachability_2026-12-21.json"
@@ -759,6 +768,10 @@
     {
      "kind": "path",
      "target": "tests/test_calibration_split_provenance_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "research/339-calibration-split-source-verification.md"
     }
    ]
   }

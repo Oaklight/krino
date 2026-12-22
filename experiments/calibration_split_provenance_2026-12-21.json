@@ -196,12 +196,138 @@
   }
  ],
  "clean_calibration_split_found": false,
- "blocker": "No accessible existing split has a verifiable chain source bytes -> bound manifest leakage_gate PASS -> calibration/calib/cal split labels -> all three tasks -> disjointness from train/eval/test/model_selection. V2 candidates are quarantined (gate FAIL) and refused; V3 train/dev artifacts have no calibration label, no literal leakage_gate: PASS manifest bound to source bytes, uncommitted report bytes, and known sibling/dev-size issues; legacy JevBench dev-fit calibration is not a contract calibration split.",
+ "blocker": "No gate-ready calibration split exists yet: the clean V3 family-heldout candidate source is verified and cross-split group/domain/exact-normalized-state disjoint, but contract plan files, literal leakage_gate PASS manifest bound to plan bytes, committed independent leakage report, and full gate checks are not yet produced. V2 remains quarantined/refused.",
  "required_evidence": [
-  "Byte-level SHA-256 of calibration source rows and separate train/eval/test/model_selection splits (accessible files, not only manifest claims).",
-  "A calibration manifest with literal leakage_gate: PASS bound to the calibration source bytes digest, plus committed independent leakage report file and report_sha256.",
-  "Calibration rows carrying split/internal_split in {calibration, calib, cal} with all three tasks noul/choice/score and enough items; eval/test also all three tasks after duplicate-option exclusion.",
-  "Pairwise disjointness evidence (id, canonical id, state_key, normalized state sha256, token-5gram/char-5/sequence near-duplicates, option text overlap, cross-role) against train/eval/test/model_selection, with V2 quarantine status not FAIL and no exploratory flags.",
-  "model_selection split supplied for audit or explicit operator_attested_absent declaration; operator-held KRINO_CALIBRATION_PROVENANCE_KEY for artifact/applied HMAC; prereg score scale >=200 items per rubric; known sibling-pair issue resolved and dev size adequate for model-selection gate."
- ]
+  "Accepted candidate source bytes: clean V3 62,421 rows at sha256 a27205b9...; build manifest sha256 5e1696c1...; independent denylist filter verified.",
+  "Materialize family-heldout candidate into contract plan files with split/internal_split labels calibration|eval|train|model_selection and compute each plan SHA-256.",
+  "Run the full calibration gate on the materialized plans (including near-dup token-5gram/char/sequence and choice option-overlap checks, plus cross-role eval|train); an independent leakage report file with report_sha256 must be committed.",
+  "Calibration manifest with literal leakage_gate: PASS bound via plan_sha256/rows_sha256/sha256 to the calibration source digest; not exploratory; V2 quarantine not applicable to clean V3.",
+  "Explicit model_selection role or operator_attested_absent declaration; operator-held KRINO_CALIBRATION_PROVENANCE_KEY; prereg score scale >=200 items per rubric."
+ ],
+ "source_byte_verification": {
+  "method": "Independent streaming filter and hash on the shared CPU host; read-only; source rows not copied into repo",
+  "clean_v3": {
+   "label": "clean_v3_canonical_rebuilt",
+   "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+   "bytes": 120801184,
+   "rows": 62421,
+   "build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+   "frozen_canonical_v2_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+   "frozen_canonical_v2_bytes": 520309688,
+   "frozen_canonical_v2_rows": 234285,
+   "denylist_sha256": "e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7",
+   "independent_allow_filter_rows": 62421,
+   "independent_allow_filter_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+   "byte_identical_to_peer_audit_artifact": true,
+   "peer_audit_artifact_commit": "4f3919b35e88b6a51cd09be458640f1019b7f63a",
+   "peer_audit_artifact_sha256": "ee250c42d389d83f3df2ec7e50b208af80214cc57d96d49c350e3a7fa4fbd2bf"
+  },
+  "v2_note": "V2 parent/derived plans were not re-read from source bytes in this independent pass; prior refusal report remains the V2 evidence."
+ },
+ "family_separation_verification": {
+  "clean_rows": 62421,
+  "unique_ids": 62421,
+  "duplicate_ids": 0,
+  "answerable_false": 0,
+  "provenance_counts": {
+   "gold": 62421
+  },
+  "original_splits": {
+   "train": 62348,
+   "test": 73
+  },
+  "domains": 9,
+  "groups": 1792,
+  "original_split": {
+   "straddling_groups": 61,
+   "rows_in_straddling_groups": 2127,
+   "test_rows_in_straddling_groups": 73,
+   "straddling_domains": 9,
+   "normalized_state_straddling_keys": 71,
+   "normalized_state_straddling_rows": 999,
+   "test_rows_with_cross_split_normalized_match": 73,
+   "exact_state_straddling_keys": 71,
+   "exact_state_straddling_rows": 999
+  },
+  "candidate_assignment": {
+   "basis": "whole synthetic domain families; original per-row test split ignored",
+   "calibration": {
+    "domains": [
+     "education_assessment",
+     "game_strategy"
+    ],
+    "rows": 13611,
+    "groups": 392,
+    "q_types": {
+     "choice": 3870,
+     "noul": 7784,
+     "score": 1957
+    },
+    "normalized_states": 1174
+   },
+   "eval": {
+    "domains": [
+     "multi_agent_coordination",
+     "navigation_planning"
+    ],
+    "rows": 13929,
+    "groups": 400,
+    "q_types": {
+     "choice": 3929,
+     "noul": 8000,
+     "score": 2000
+    },
+    "normalized_states": 1199
+   },
+   "train": {
+    "domains": [
+     "product_categorization",
+     "resource_management",
+     "safety_moderation",
+     "sequential_action",
+     "spatial_reasoning"
+    ],
+    "rows": 34881,
+    "groups": 1000,
+    "q_types": {
+     "choice": 9894,
+     "noul": 19992,
+     "score": 4995
+    },
+    "normalized_states": 2992
+   },
+   "cross_split_groups": 0,
+   "cross_split_normalized_states": 0,
+   "cross_split_exact_states": 0,
+   "cross_split_domains": 0,
+   "pairwise_normalized_overlap": {
+    "calibration|eval": 0,
+    "train|calibration": 0,
+    "train|eval": 0
+   },
+   "raw_choice_criteria_description_overlap": {
+    "calibration|eval": 0,
+    "train|calibration": 0,
+    "train|eval": 0
+   },
+   "raw_noul_augmented_description_overlap_note": "37 shared raw descriptions across each pair; actual plan option text mapping must be materialized and checked by gate"
+  }
+ },
+ "candidate_review": {
+  "status": "source_verified_family_separated_not_gate_ready",
+  "verified": [
+   "clean V3 source bytes match build manifest (120,801,184 B; 62,421 rows)",
+   "independent denylist filter reproduces exact clean output hash",
+   "candidate assignment counts/q_types/groups match",
+   "cross-split group/domain/exact-normalized-state overlap = 0"
+  ],
+  "missing_before_gate": [
+   "contract plan files for calibration/eval/train/model_selection with split/internal_split labels calibration|eval|train",
+   "calibration manifest with literal leakage_gate: PASS bound via plan_sha256/rows_sha256/sha256 to calibration plan bytes",
+   "committed independent leakage report file with matching report_sha256 and full gate leakage checks (token-5gram/char/sequence near-dups, choice option overlap, cross-role eval|train)",
+   "explicit model_selection role or operator_attested_absent declaration",
+   "operator-held KRINO_CALIBRATION_PROVENANCE_KEY for post-calibration HMAC"
+  ],
+  "gate_run": false
+ }
 }

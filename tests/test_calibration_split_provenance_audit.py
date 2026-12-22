@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 AUDIT = ROOT / "experiments" / "calibration_split_provenance_2026-12-21.json"
 REPORT = ROOT / "research" / "338-calibration-split-provenance-audit.md"
+REPORT_339 = ROOT / "research" / "339-calibration-split-source-verification.md"
 
 
 def _sha(path: Path) -> str:
@@ -37,6 +38,10 @@ def test_audit_schema_and_required_evidence():
     text = REPORT.read_text(encoding="utf-8")
     assert "source bytes" in text and "leakage_gate: PASS" in text
     assert "阻塞" in text
+    assert REPORT_339.exists()
+    text339 = REPORT_339.read_text(encoding="utf-8")
+    assert "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf" in text339
+    assert "not gate-ready" in text339
 
 
 def test_v2_refusal_artifact_and_digest():
@@ -152,3 +157,78 @@ def test_scan_has_no_calibration_label_and_no_literal_gate_pass():
         assert not pass_re.search(text), rel
     assert data["scan"]["calibration_labeled_files"] == []
     assert data["scan"]["recipe_leakage_gate_status"] == "FAIL"
+
+
+def test_source_byte_and_family_separation_verification():
+    data = json.loads(AUDIT.read_text(encoding="utf-8"))
+    sv = data["source_byte_verification"]["clean_v3"]
+    assert (
+        sv["sha256"]
+        == sv["independent_allow_filter_sha256"]
+        == ("a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf")
+    )
+    assert sv["bytes"] == 120801184 and sv["rows"] == 62421
+    assert sv["build_manifest_sha256"] == (
+        "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef"
+    )
+    assert sv["frozen_canonical_v2_sha256"] == (
+        "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+    )
+    assert sv["frozen_canonical_v2_rows"] == 234285
+    assert sv["denylist_sha256"] == (
+        "e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7"
+    )
+    assert sv["peer_audit_artifact_sha256"] == (
+        "ee250c42d389d83f3df2ec7e50b208af80214cc57d96d49c350e3a7fa4fbd2bf"
+    )
+    peer_raw = _git(
+        "show",
+        f"{sv['peer_audit_artifact_commit']}:results/calibration/clean_split_source_audit.json",
+    )
+    assert hashlib.sha256(peer_raw).hexdigest() == sv["peer_audit_artifact_sha256"]
+    fs = data["family_separation_verification"]
+    assert fs["clean_rows"] == fs["unique_ids"] == 62421
+    assert fs["original_splits"] == {"train": 62348, "test": 73}
+    assert fs["groups"] == 1792 and fs["domains"] == 9
+    orig = fs["original_split"]
+    assert orig["straddling_groups"] == 61
+    assert orig["rows_in_straddling_groups"] == 2127
+    assert orig["test_rows_in_straddling_groups"] == 73
+    assert orig["normalized_state_straddling_keys"] == 71
+    assert orig["normalized_state_straddling_rows"] == 999
+    cand = fs["candidate_assignment"]
+    assert cand["cross_split_groups"] == 0
+    assert cand["cross_split_normalized_states"] == 0
+    assert cand["cross_split_exact_states"] == 0
+    assert cand["cross_split_domains"] == 0
+    assert cand["pairwise_normalized_overlap"] == {
+        "calibration|eval": 0,
+        "train|calibration": 0,
+        "train|eval": 0,
+    }
+    total_rows = sum(cand[s]["rows"] for s in ("calibration", "eval", "train"))
+    total_groups = sum(cand[s]["groups"] for s in ("calibration", "eval", "train"))
+    total_norm = sum(
+        cand[s]["normalized_states"] for s in ("calibration", "eval", "train")
+    )
+    assert (total_rows, total_groups, total_norm) == (62421, 1792, 5365)
+    assert cand["calibration"] == {
+        "domains": ["education_assessment", "game_strategy"],
+        "rows": 13611,
+        "groups": 392,
+        "q_types": {"choice": 3870, "noul": 7784, "score": 1957},
+        "normalized_states": 1174,
+    }
+    assert cand["eval"] == {
+        "domains": ["multi_agent_coordination", "navigation_planning"],
+        "rows": 13929,
+        "groups": 400,
+        "q_types": {"choice": 3929, "noul": 8000, "score": 2000},
+        "normalized_states": 1199,
+    }
+    assert cand["train"]["rows"] == 34881
+    assert cand["train"]["groups"] == 1000
+    review = data["candidate_review"]
+    assert review["status"] == "source_verified_family_separated_not_gate_ready"
+    assert review["gate_run"] is False
+    assert any("leakage_gate: PASS" in x for x in review["missing_before_gate"])
