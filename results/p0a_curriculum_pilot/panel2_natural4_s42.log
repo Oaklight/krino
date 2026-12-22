@@ -1,0 +1,30 @@
+{"arm": "panel2", "plan_sha256": "53e6967dc2399e60a82f9e84ad4c15d2b92f8cfd61f0bf9e7848e0e5172dbf07", "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f", "smoke": true, "n_train": 263, "n_val": 46, "n_test_protected": 139}
+
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 310/310 [00:00<00:00, 9310.13it/s]
+lora {'rank': 16, 'alpha': 32, 'last_n_layers': 8, 'n_adapted': 32}
+[transformers] `use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+<host>/scratch/rq2_scale_20261221/code/model/scripts/position_bias_train.py:172: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  return ce + lam * js, float(ce), float(js), int(s[0].argmax() == item["gold"])
+{"step": 0, "loss": 1.517296239733696, "ce": 1.4983293861150742, "js": 0.037933722138404846, "acc": 0.75, "grad_norm": 9.010205268859863, "k": [4, 4, 4, 4], "elapsed_s": 7.1, "peak_gb": 1.33}
+{"step": 10, "loss": 1.3918796181678772, "ce": 1.3770830631256104, "js": 0.02959313988685608, "acc": 0.25, "grad_norm": 8.367117881774902, "k": [4, 4, 4, 4], "elapsed_s": 67.7, "peak_gb": 1.34}
+{"step": 20, "loss": 1.4450833201408386, "ce": 1.4347533285617828, "js": 0.020659983158111572, "acc": 0.5, "grad_norm": 4.455456733703613, "k": [4, 4, 4, 4], "elapsed_s": 117.6, "peak_gb": 1.34}
+{"step": 30, "loss": 1.4320080429315567, "ce": 1.400320142507553, "js": 0.06337586045265198, "acc": 0.25, "grad_norm": 6.793740272521973, "k": [4, 4, 4, 4], "elapsed_s": 159.8, "peak_gb": 1.34}
+{"step": 40, "loss": 1.5195039808750153, "ce": 1.508166879415512, "js": 0.022674202919006348, "acc": 0.5, "grad_norm": 4.6867218017578125, "k": [4, 4, 4, 4], "elapsed_s": 191.6, "peak_gb": 1.35}
+{"step": 50, "loss": 1.2394398301839828, "ce": 1.2274080216884613, "js": 0.02406361699104309, "acc": 0.25, "grad_norm": 3.4547882080078125, "k": [4, 4, 4, 4], "elapsed_s": 223.1, "peak_gb": 1.35}
+{"step": 60, "loss": 1.5898736715316772, "ce": 1.5866068601608276, "js": 0.0065336525440216064, "acc": 0.0, "grad_norm": 6.345016956329346, "k": [4, 4, 4, 4], "elapsed_s": 253.2, "peak_gb": 1.35}
+{"step": 70, "loss": 1.226928025484085, "ce": 1.2137882709503174, "js": 0.0262795090675354, "acc": 0.5, "grad_norm": 4.817371368408203, "k": [4, 4, 4, 4], "elapsed_s": 282.5, "peak_gb": 1.35}
+{"step": 80, "loss": 0.9126071035861969, "ce": 0.8881991431117058, "js": 0.04881592094898224, "acc": 0.75, "grad_norm": 5.777776718139648, "k": [4, 4, 4, 4], "elapsed_s": 295.5, "peak_gb": 1.35}
+{"step": 90, "loss": 1.021640956401825, "ce": 1.0174247026443481, "js": 0.008432537317276001, "acc": 0.5, "grad_norm": 4.943036079406738, "k": [4, 4, 4, 4], "elapsed_s": 315.8, "peak_gb": 1.35}
+{"step": 100, "loss": 0.9109618067741394, "ce": 0.8634264767169952, "js": 0.09507066011428833, "acc": 0.5, "grad_norm": 4.124304294586182, "k": [4, 4, 4, 4], "elapsed_s": 334.4, "peak_gb": 1.35}
+{"step": 110, "loss": 0.9964754432439804, "ce": 0.9862225204706192, "js": 0.020505845546722412, "acc": 0.75, "grad_norm": 6.362053394317627, "k": [4, 4, 4, 4], "elapsed_s": 348.9, "peak_gb": 1.35}
+{"step": 120, "loss": 1.1798150837421417, "ce": 1.1717642843723297, "js": 0.01610162854194641, "acc": 0.75, "grad_norm": 3.863778829574585, "k": [4, 4, 4, 4], "elapsed_s": 363.4, "peak_gb": 1.35}
+{"step": 130, "loss": 1.5599516332149506, "ce": 1.5428078174591064, "js": 0.034287601709365845, "acc": 0.0, "grad_norm": 5.837136745452881, "k": [4, 4, 4, 4], "elapsed_s": 373.6, "peak_gb": 1.35}
+{"step": 140, "loss": 1.641115963459015, "ce": 1.6191399693489075, "js": 0.04395204782485962, "acc": 0.0, "grad_norm": 10.031159400939941, "k": [4, 4, 4, 4], "elapsed_s": 388.0, "peak_gb": 1.35}
+{"step": 150, "loss": 1.2018291652202606, "ce": 1.1745728701353073, "js": 0.05451264977455139, "acc": 0.25, "grad_norm": 5.4097771644592285, "k": [4, 4, 4, 4], "elapsed_s": 400.9, "peak_gb": 1.35}
+{"step": 160, "loss": 1.397881731390953, "ce": 1.3831356316804886, "js": 0.029492169618606567, "acc": 0.25, "grad_norm": 4.7953877449035645, "k": [4, 4, 4, 4], "elapsed_s": 411.0, "peak_gb": 1.35}
+{"step": 170, "loss": 1.3692407608032227, "ce": 1.3514527380466461, "js": 0.035576075315475464, "acc": 0.25, "grad_norm": 5.85722017288208, "k": [4, 4, 4, 4], "elapsed_s": 422.5, "peak_gb": 1.35}
+{"step": 180, "loss": 1.2369071692228317, "ce": 1.228966474533081, "js": 0.01588141918182373, "acc": 0.25, "grad_norm": 5.344932556152344, "k": [4, 4, 4, 4], "elapsed_s": 432.7, "peak_gb": 1.35}
+{"step": 190, "loss": 1.3022103011608124, "ce": 1.2836865782737732, "js": 0.03704747557640076, "acc": 0.5, "grad_norm": 7.8787522315979, "k": [4, 4, 4, 4], "elapsed_s": 445.6, "peak_gb": 1.35}
+{"val_sanity": {"4": {"n": 20, "acc": 0.35, "top1_agree_canon_vs_reverse": 0.55}}, "wall_s": 465.8}

@@ -114,6 +114,49 @@
   "id": "Qwen/Qwen3-Reranker-0.6B",
   "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473"
  },
+ "p0a_curriculum_pilot": {
+  "arms": [
+   "marker_causal",
+   "panel2"
+  ],
+  "artifacts": "results/p0a_curriculum_pilot",
+  "conditions": [
+   "fixed32",
+   "mixedK32_256",
+   "varK_8_256",
+   "natural4",
+   "natural4_long"
+  ],
+  "distractor_pool": "train-only 605 texts; --pool-file",
+  "ks_eval": [
+   32,
+   256
+  ],
+  "next_trial": "fresh seed 43 varK vs token-matched natural-long; no new K schedules; stop if marker/panel2-K32 effects do not replicate",
+  "orders": 24,
+  "per_item_rows": "val 1104, test 2400 per K",
+  "primary_result": "varK beats natural4 and token-matched natural-long for marker at K32/256; panel2 K32 replicates in all contrasts, panel2 K256 accuracy vs natural-long CI includes 0",
+  "report": "research/329-rq2-p0a-natural-vs-variable-k-2026-12-22.md",
+  "seed": 42,
+  "status": "EXPLORATORY; 48 eval cells complete; token-matched natural-long complete",
+  "test_rows": 139,
+  "token_exposure": {
+   "marker": {
+    "fixed32": 1785260,
+    "natural4": 775278,
+    "natural4_long": 3639922,
+    "varK": 3674490
+   },
+   "panel2": {
+    "mixedK32_256": 2382374,
+    "natural4": 682478,
+    "natural4_long": 1641356,
+    "varK": 1649518
+   }
+  },
+  "train_rows": 263,
+  "val_rows": 46
+ },
  "panel2_k512_capacity": {
   "cells": 4,
   "item_rows": 0,
