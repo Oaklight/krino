@@ -1,6 +1,6 @@
 # Krino next-phase experiment plan (2026-12-22)
 
-**Status:** Registered direction, not results. RQ2 primary, RQ3 complementary, RQ1 secondary. No RQ4 or fixed latency target. Existing runs finish before their GPU lane changes. All new internal V2-derived data experiments are explicitly exploratory; final independent data remains locked. No GPU claim files; use live process/ledger + owner handoff.
+**Status:** Registered direction, not results. RQ2 primary, RQ3 complementary, RQ1 secondary. Latency/throughput/VRAM are RQ2 resource metrics; there is no separate RQ4 or fixed latency target. Existing runs finish before their GPU lane changes. All new internal V2-derived data experiments are explicitly exploratory; final independent data remains locked. No GPU claim files; use live process/ledger + owner handoff.
 
 ## P0-A: RQ2 finish mechanism battery, then high-K learning generalization
 

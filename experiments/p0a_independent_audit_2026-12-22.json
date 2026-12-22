@@ -15,6 +15,9 @@
  "raw_recompute": {
   "cell_metrics_exact": true,
   "cells_json_byte_identical": true,
+  "command": "python3.10 experiments/rq2_scale_20261221/p0a_metrics.py --root <host-copy raw P0-A dir> --out <fresh dir>",
+  "independent_rerun": true,
+  "interpreter": "Python 3.10 (required for byte-identical float accumulation; local Python 3.14 produces last-bit-only differences in means/CIs)",
   "manifest_byte_identical": true,
   "orders_per_cell": 24,
   "paired_bootstrap_resamples": 2000,
@@ -24,6 +27,44 @@
   "paired_mismatches": 0,
   "per_item_metrics_jsonl_byte_identical": true,
   "primary_test_items": 100,
+  "python314_float_note": "A local Python 3.14 rerun differs only in last-bit floating accumulation (max abs 1.4e-15 in cells/paired; 4,560/2,592 per-item rows equal within 1e-12; 0 structural/nonfloat mismatches). The committed bytes are reproduced exactly under Python 3.10, matching the run-time interpreter.",
+  "raw_files_hashed": 202,
+  "raw_roots": {
+   "seed42": {
+    "exposure_sha256": "bfcb66dec64bbb33593200fb0fa1206cf4afaef3448b09af98cce10f80001335",
+    "files": 125,
+    "metrics_sha256": {
+     "cells.json": "54c2cbd564084c0c696ed035c7dca2b083998cf6e253d995e7ea255a2cac244b",
+     "manifest.json": "870cc5a1804871d2f107991744765ec841e1ed78b17b093ee2a24e8c40f8e218",
+     "paired.json": "16744ea9bb5a3024caefb59fc4656e4481d783e9ae88e43d722e81393c171423",
+     "per_item_metrics.jsonl": "6c1c28c3bd42dc9a4ac716526de5121f5830fc7d499dd5aa889dd257ec694a19"
+    }
+   },
+   "seed43": {
+    "exposure_sha256": "36c107e598cd81400ce3aeb139bc62e045cca52d2448fd405858e9455bc1cc24",
+    "files": 77,
+    "metrics_sha256": {
+     "cells.json": "2e4ca04ebf316b3c124d9e3580781cb5fbd2559fb68287bb27dccbf3290b1e28",
+     "manifest.json": "06b27f28aae786e80dce4fdd0fbb29ac2776ae556f6c409b9ff7507160275ffc",
+     "paired.json": "e95c8c2add4226ac87a79580bc698000f2ce480537ad9b5d3dea23c4cecf7156",
+     "per_item_metrics.jsonl": "50e09a1e29d0353db52d5c394cc3cd23197b11e4758855f6690406e988c4f6e3"
+    }
+   }
+  },
+  "recomputed_hashes": {
+   "seed42": {
+    "cells.json": "54c2cbd564084c0c696ed035c7dca2b083998cf6e253d995e7ea255a2cac244b",
+    "manifest.json": "870cc5a1804871d2f107991744765ec841e1ed78b17b093ee2a24e8c40f8e218",
+    "paired.json": "16744ea9bb5a3024caefb59fc4656e4481d783e9ae88e43d722e81393c171423",
+    "per_item_metrics.jsonl": "6c1c28c3bd42dc9a4ac716526de5121f5830fc7d499dd5aa889dd257ec694a19"
+   },
+   "seed43": {
+    "cells.json": "2e4ca04ebf316b3c124d9e3580781cb5fbd2559fb68287bb27dccbf3290b1e28",
+    "manifest.json": "06b27f28aae786e80dce4fdd0fbb29ac2776ae556f6c409b9ff7507160275ffc",
+    "paired.json": "e95c8c2add4226ac87a79580bc698000f2ce480537ad9b5d3dea23c4cecf7156",
+    "per_item_metrics.jsonl": "50e09a1e29d0353db52d5c394cc3cd23197b11e4758855f6690406e988c4f6e3"
+   }
+  },
   "seed42_cells": 64,
   "seed42_paired": 80,
   "seed43_cells": 40,
@@ -37,7 +78,7 @@
   },
   "tail_items": 39
  },
- "report_sha256": "a30ae04020ce9eb0ea1a1f968973cfb2043ba6d2b12753cc25683fda1e4c31d4",
+ "report_sha256": "850a5ae75b4b1d98ae37fb5bc3b4b06dae527a8f78af94f245a8f8dc4e89673f",
  "reviewer": "independent evidence reviewer (CPU-only; separate from P0-A owner)",
  "schema": "krino.p0a_independent_audit/1",
  "scope": "Independent CPU-only recomputation of P0-A seed42/43 derived metrics and all paired contrasts from host-copy raw per-item probe logs; split/tail ID integrity, token exposure, artifact hashes; no GPU/training; exploratory only.",
@@ -69,6 +110,76 @@
    "val_test_id_overlap": 0
   }
  },
+ "split_integrity_recheck": {
+  "method": "independent parse of host-copy splits and metrics/per_item_metrics.jsonl IDs; test_tail39 is a separate file containing the remaining 39 IDs; test.jsonl includes all 139",
+  "note": "test_tail39.jsonl intentionally equals test.jsonl[100:] (39 IDs), so it is a subset of test.jsonl; test_tail39 vs first-100 overlap is 0. Earlier \"test_tail_id_overlap\" field in split_integrity refers to the primary first-100 subset, not the full test file.",
+  "seed42": {
+   "metrics_tail_ids": 39,
+   "metrics_tail_match_remaining39": true,
+   "metrics_tail_misassigned": 0,
+   "metrics_test_ids": 100,
+   "metrics_test_match_first100": true,
+   "metrics_test_misassigned": 0,
+   "metrics_val_ids": 46,
+   "metrics_val_match_split": true,
+   "metrics_val_misassigned": 0,
+   "split_sha256": {
+    "test": "b165a50347a0df4bcb285655f65b7e9963c202caaec484a586375ae6e50457fe",
+    "test_tail39": "703371636e8cf7b144d70eb85dbd0b30b249ff518c1c111682807f3232c93a8a",
+    "train": "014dc5c4be8d9229ac5b48481175e77a40540699cbbda8953daf7990651634d1",
+    "val": "6d9da649db754f6950fb644883fa4642805c466cee74fe866dcfed67374413f5"
+   },
+   "tail_is_remaining_39": true,
+   "tail_rows": 39,
+   "tail_unique": 39,
+   "test_first100_count": 100,
+   "test_rows": 139,
+   "test_tail_overlap": 39,
+   "test_unique": 139,
+   "train_rows": 263,
+   "train_tail_overlap": 0,
+   "train_test_overlap": 0,
+   "train_unique": 263,
+   "train_val_overlap": 0,
+   "val_rows": 46,
+   "val_tail_overlap": 0,
+   "val_test_overlap": 0,
+   "val_unique": 46
+  },
+  "seed43": {
+   "metrics_tail_ids": 39,
+   "metrics_tail_match_remaining39": true,
+   "metrics_tail_misassigned": 0,
+   "metrics_test_ids": 100,
+   "metrics_test_match_first100": true,
+   "metrics_test_misassigned": 0,
+   "metrics_val_ids": 46,
+   "metrics_val_match_split": true,
+   "metrics_val_misassigned": 0,
+   "split_sha256": {
+    "test": "b165a50347a0df4bcb285655f65b7e9963c202caaec484a586375ae6e50457fe",
+    "test_tail39": "703371636e8cf7b144d70eb85dbd0b30b249ff518c1c111682807f3232c93a8a",
+    "train": "014dc5c4be8d9229ac5b48481175e77a40540699cbbda8953daf7990651634d1",
+    "val": "6d9da649db754f6950fb644883fa4642805c466cee74fe866dcfed67374413f5"
+   },
+   "tail_is_remaining_39": true,
+   "tail_rows": 39,
+   "tail_unique": 39,
+   "test_first100_count": 100,
+   "test_rows": 139,
+   "test_tail_overlap": 39,
+   "test_unique": 139,
+   "train_rows": 263,
+   "train_tail_overlap": 0,
+   "train_test_overlap": 0,
+   "train_unique": 263,
+   "train_val_overlap": 0,
+   "val_rows": 46,
+   "val_tail_overlap": 0,
+   "val_test_overlap": 0,
+   "val_unique": 46
+  }
+ },
  "token_exposure": {
   "forward_sequences_varK": 1600,
   "seed42_marker_natural_long": 3639922,
@@ -93,6 +204,11 @@
  },
  "verdict": {
   "scope": "EXPLORATORY --smoke / manifest UNVERIFIED; train-only distractors; two seeds + fresh 39-row tail; no formal/gate/calibration claim. Full per-item logs and adapters host-only; artifact_manifest self-entry hash differs by construction (manifest lists its own old bytes), not an evidence mismatch.",
-  "verified": "Raw derived metrics, all 100 paired contrasts, 24-order/100-item and 39-tail IDs, disjoint splits, and token exposure verified."
+  "verified": "Raw per-item logs independently re-read; Python 3.10 rerun reproduces all 100 paired contrasts and derived metrics byte-for-byte; 24-order/100-item and 39-tail IDs, disjoint splits, and token exposure verified."
+ },
+ "verification_scope": {
+  "committed_tests": "verify audit self-consistency and committed metric/split file hashes; they do not read host raw per_item.jsonl roots",
+  "independent_raw_rerun": "performed by the independent reviewer against host-copy raw run directories under Python 3.10; the 202 raw files are host-only and are not redistributed in this repository",
+  "reviewer_limit": "a reviewer without the host raw roots can verify committed artifact hashes, split IDs and internal consistency, but cannot independently reproduce the raw-per-item rerun from repository bytes alone"
  }
 }
