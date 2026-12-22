@@ -1,5 +1,5 @@
 {
- "gate_status": "not_run",
+ "gate_status": "PASS",
  "independent_leakage_report": {
   "branch": "review/rq2-rq3-evidence-20261222",
   "commit": "7fb9cc45ed13ded5b0134165ac65568dc1feaaba",
@@ -9,7 +9,7 @@
   "verdict": "PASS for exact plan hashes listed in audited contract; independent leakage/provenance audit"
  },
  "leakage_gate": "PASS",
- "note": "Four-role family-held-out split. Independent leakage/provenance audit verdict PASS bound to the exact plan hashes; calibration gate rerun pending. No calibration fit/apply has run.",
+ "note": "Four-role family-held-out split. Independent leakage/provenance audit verdict PASS bound to exact plan hashes; calibration gate PASS verified on these unchanged plans. No calibration fit/apply or calibration metric has run; R5 min_score_scale_items and operator key remain unchecked.",
  "plan_bytes": 224459644,
  "plan_file": "v3_train_plan.jsonl",
  "plan_records": 69495,

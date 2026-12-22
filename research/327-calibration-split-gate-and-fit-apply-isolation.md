@@ -474,3 +474,42 @@ option-text excluded ids 0; masked 0.
   study remain `未开始` / `阻塞` pending that check and an operator-held key.
 - No RQ2/RQ3 job, data, or worktree was touched. The peer's RQ2/RQ3 raw
   recomputation summary is separate evidence and was not incorporated here.
+
+## 18. Independent verification of binding and stale-metadata refresh
+
+The evidence reviewer independently verified the §17 binding on peer commit
+`9d91003a554b116d378e492ec138670c219f9304` (review branch
+`review/rq2-rq3-evidence-20261222` commit `d7c61b5`, report
+`research/342-v3-four-role-gate-pass-binding-verification.md`): copied audit
+JSON byte-identical (`7d7a15db…`, body digest `b8ad6537…`), four bound manifest
+file hashes and bindings matched, canonical calibration manifest digest matched
+the report, and the PASS report (`8e0262a0…`) verified. No fit/apply artifact,
+calibration metric, or formal calibration/training claim was observed.
+
+The reviewer also noted one non-integrity metadata defect: the manifests still
+said `gate_status: not_run` and "gate rerun pending" because they were written
+before the PASS. Because editing manifests changes their hashes and canonical
+digest, the manifests were refreshed and the gate rerun:
+
+- Manifest refresh (plan bytes and bound independent report unchanged):
+  - calibration `e67372a6…` → `959adb3575ee9c4b73393194296566df638716731fe0a7788b46a4662fab1b68`
+    (`gate_status: PASS`; note says independent audit PASS bound, gate PASS
+    verified, no fit/apply, R5/operator key unchecked)
+  - eval `9e8008d2…` → `c9bb163b8e51dad4141e1a5c4643f494d4aad876adaaf82650c176854b97516e`
+  - model_selection `a32af946…` → `455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8`
+  - train `eb8f754c…` → `72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988`
+- Gate rerun: **PASS**, exit code 0, `reasons: []`, 4m52s CPU-only.
+  - `report_sha256`: `0aa6515531e0ad35b75c749837fab12cdbf52f2ec70dedad042af8768b109258`
+  - `results/calibration/gate_v3_four_role_pass.json` SHA-256
+    `b89fe21939eaba992466915fb74eacd4f417f652deea8476e7c609bfdc4c969f`
+    (879,668 B)
+  - calibration manifest canonical SHA-256
+    `b17cc6463d2ac5021ee7d21df2ce35df3d118ad980e5a3bd1c426507e9bd33fd`
+  - prior PASS report `8e0262a0…` at commit `9d91003` is historical; current
+    repo copies are the refreshed manifests/report.
+- `results/calibration/v3_four_role_plan_manifest.json` updated (SHA-256
+  `ce2ee04cb3d3cc45730c7df16d91d3e045835b06baa69533decb7eac1a01fcb8`).
+- Still `未开始` / `未验证`: calibration fit/apply, calibration artifact/metric,
+  R5 `min_score_scale_items` check, operator-held provenance key, training,
+  900-step study/P2. No RQ2/RQ3 job, data, or worktree was touched; no GPU,
+  push, or merge occurred.
