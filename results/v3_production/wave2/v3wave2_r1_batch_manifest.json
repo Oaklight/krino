@@ -1,0 +1,86 @@
+{
+ "schema": "v3-integrated-batch/v1",
+ "batch": "v3wave2-r1",
+ "accepted": false,
+ "status": "LEAKAGE GATE PASS (independent, eval gate driver run on 2026-12-22) on all 1,743 rows; scope leakage only; generator terms and source licences are unconfirmed",
+ "licence": "no V2-derived rows; free gateway models; gold is program-computed. accepted remains false pending owner generator-terms/licence decision.",
+ "rows": 1743,
+ "train": {
+  "file": "train.jsonl",
+  "rows": 1675,
+  "sha256": "aa9c4190b64e2927a7140a8cea1e6f4fe6362d744cf1fb0079c5dad548c8bab4"
+ },
+ "dev": {
+  "file": "dev.jsonl",
+  "rows": 68,
+  "sha256": "ebf0dc3536510afc5dd32436df1aeb31ca3c1c1df75a0956c4a85c5cb4969e30"
+ },
+ "by_origin_task": {
+  "v3gen_stage100": {
+   "choice": 45,
+   "noul": 30,
+   "score": 25
+  },
+  "v3gen_stage1000_peer": {
+   "choice": 448,
+   "noul": 300,
+   "score": 250
+  },
+  "v3gen_wave2": {
+   "choice": 213,
+   "noul": 297,
+   "score": 135
+  }
+ },
+ "by_split_task": {
+  "train": {
+   "choice": 681,
+   "noul": 600,
+   "score": 394
+  },
+  "eval": {
+   "choice": 25,
+   "noul": 27,
+   "score": 16
+  }
+ },
+ "split_repair": {
+  "schema": "krino.v3.split_repair/v1",
+  "source": "integrated_v3wave2",
+  "gate_report": "gate_v3wave2.json",
+  "near_duplicate_pairs": 3,
+  "moved_eval_rows": [
+   "v3gen-choice-unicode-1f8baedbcd2d",
+   "v3gen-choice-zone-520064f65e6f",
+   "v3gen-noul-unicode-86294412428f"
+  ],
+  "moved_clusters": [
+   "g:3df815a7cfb2812f",
+   "g:6192a28874b5627b",
+   "g:e5d774ebbc3dd3f3"
+  ],
+  "rows_moved": 3,
+  "train": {
+   "file": "train.jsonl",
+   "rows": 1675,
+   "sha256": "aa9c4190b64e2927a7140a8cea1e6f4fe6362d744cf1fb0079c5dad548c8bab4"
+  },
+  "dev": {
+   "file": "dev.jsonl",
+   "rows": 68,
+   "sha256": "ebf0dc3536510afc5dd32436df1aeb31ca3c1c1df75a0956c4a85c5cb4969e30"
+  },
+  "source_gate_report_sha256": "1f95d3f18e71b79b6e9ba5ec9f13c3bf42afcf17aeb7839d5a9c98c229333765",
+  "manifest_sha256": "9f9e6b189b8dd90a1dbfcb3d37fe5778ed9459a49ceda7d2a90ea5f1a9604fdb"
+ },
+ "evidence": {
+  "gate_report_sha256": "7af25318f352ade6c405788503dedfff87f3e2a5c87b42cea41b6aba632949f9",
+  "gate_result": "PASS",
+  "gate_file_sha256": "2b0aeecdbeff91cb54f8a1dee097d339bea2a6daab15eb42bcb1098b67c57eaa",
+  "item_audit_file_sha256": "7f39ed3e735a5da126250f93fc07f7112040d070fceffba45d2c48a5d8f0fb37",
+  "protected_item_hashes": 71334,
+  "protected_hits": 0,
+  "siblings_item_audited": 139
+ },
+ "v2_status": "FAIL (unchanged); V2 rows excluded from this V3-only batch"
+}

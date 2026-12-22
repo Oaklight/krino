@@ -1,0 +1,79 @@
+== A. manifests, hashes, counts, immutability
+PASS S2R4_strict manifest self hash 49d834d2c6252b421d350785d03325e0bf652b6446f33b6afef4a6bccaa65379
+PASS S2R4_strict status candidate_not_accepted 
+PASS S2R4_strict train file sha256 0a68fd4c35d39800
+PASS S2R4_strict train row count 21635
+PASS S2R4_strict eval file sha256 e4d31d1601b6d318
+PASS S2R4_strict eval row count 1061
+PASS S2R4_strict total rows 22696
+PASS S4R5_train_only manifest self hash a64f7eb5ad300351c35696f946c9ffd52427cdd180940bf24fbce8a78f576cd9
+PASS S4R5_train_only status candidate_not_accepted 
+PASS S4R5_train_only train file sha256 4feb7e3a6c667d80
+PASS S4R5_train_only train row count 63978
+PASS S4R5_train_only eval file sha256 e4d31d1601b6d318
+PASS S4R5_train_only eval row count 1061
+PASS S4R5_train_only total rows 65039
+PASS S2R4 parent binding equals S2R3 manifest self hash 
+PASS earlier artifact unchanged: train.S2R3_strict.jsonl 
+PASS earlier artifact unchanged: eval.S2R3_strict.jsonl 
+PASS earlier artifact unchanged: train.S4R3_train_only.jsonl 
+PASS earlier artifact unchanged: train.S4R4_train_only.jsonl 
+PASS earlier artifact unchanged: eval.S4R4_train_only.jsonl 
+PASS S4R5 row set equals S4R4 row set 65039 rows
+PASS S4R5 only moves rows eval -> train versus S4R4 moved 516
+
+== B. train_only mark and source-family binding
+PASS every exploratory row has train_only is True 42343 rows
+PASS no strict row has train_only 
+PASS no exploratory or train_only row in eval 
+PASS every benchmark-derived row's source_family hits the v3.3 family denylist {'source': 2609, 'seed': 39734} missed=0
+PASS no strict row's source_family hits the denylist (S2R3 and S4R4) 
+
+== C. duplicates and clusters
+PASS S2R4_strict no exact duplicate content hash 22696 rows
+PASS S2R4_strict every merged cluster in one split 1556 clusters
+PASS S2R4_strict exploratory clusters are train only 
+PASS S4R5_train_only no exact duplicate content hash 65039 rows
+PASS S4R5_train_only every merged cluster in one split 4750 clusters
+PASS S4R5_train_only exploratory clusters are train only 
+
+== D. exhaustive train-vs-eval near-duplicate search (every pair, size-bounded; gate and registry definitions)
+PASS S2R4_strict cross-split pairs >= 0.7 1061 eval x 21635 train rows, {'gate': 0, 'own': 0}
+PASS S4R5_train_only cross-split pairs >= 0.7 1061 eval x 63978 train rows, {'gate': 0, 'own': 0}
+
+== E. protected references and V2-built eval sets (ReferenceIndex exact+near; ingest hash list)
+PASS S2R4_strict hits: independent refs / ingest hash list / V2-built eval sets 0 / 0 / 0
+PASS S4R5_train_only hits: independent refs / ingest hash list / V2-built eval sets 0 / 0 / 0
+
+== G. seed lineage independent of any denylist (domain template seed_source) and against ingest's own lists
+PASS S2R4: no row from a seeded domain 22696 rows
+PASS S4R5: every seeded-domain row is exploratory, train_only, in train 39734 seeded-domain rows
+PASS S4R5: strict tier rows == S2R4 row set 
+PASS ingest lineage_exclusions.S2R3.jsonl (10721 ids) none in S2R4 
+PASS ingest lineage_exclusions.S2R3.jsonl all exploratory in S4R5 
+PASS ingest lineage_exclusions.S4R3.jsonl (42343 ids) equals S4R5 exploratory set mine 42343
+PASS S2R4 domains disjoint from the evidence file's seeded-domain map 9 domains: ['education_assessment', 'game_strategy', 'multi_agent_coordination', 'navigation_planning', 'product_categorization', 'resource_management', 'safety_moderation', 'sequential_action', 'spatial_reasoning']
+
+== F. gate reports on file
+gate_registry_R1_all.json | report_sha256 f7aa6dd1400e6b10 | violations {'exact_overlap': 235, 'jevbench_overlap': 0, 'near_duplicate': 243, 'protected_hashes': 0, 'provenance': 7772, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train b48757b5c4c9
+gate_registry_R1_independent.json | report_sha256 104d4e79ab928a12 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 7772, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train b48757b5c4c9
+gate_registry_S2R2_strict_all.json | report_sha256 f82cadefd656edd4 | violations {'exact_overlap': 57, 'jevbench_overlap': 0, 'near_duplicate': 103, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 32ff5a3513ab
+gate_registry_S2R2_strict_independent.json | report_sha256 fac613f40a44c70f | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 3, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 32ff5a3513ab
+gate_registry_S2R3_strict_all.json | report_sha256 ba4d48446344802c | violations {'exact_overlap': 57, 'jevbench_overlap': 0, 'near_duplicate': 100, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train bb629f5dc2aa
+gate_registry_S2R3_strict_independent.json | report_sha256 1dc7464a4486a72e | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train bb629f5dc2aa
+gate_registry_S2R4_strict_all.json | report_sha256 d25cca3a5cdbe3d0 | violations {'exact_overlap': 41, 'jevbench_overlap': 0, 'near_duplicate': 84, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 0a68fd4c35d3
+gate_registry_S2R4_strict_floor2_independent.json | report_sha256 0738e1102a4a3f58 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 0a68fd4c35d3
+gate_registry_S2R4_strict_independent.json | report_sha256 ae7910ff4909d863 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 0a68fd4c35d3
+gate_registry_S2R_strict_all.json | report_sha256 a1300695aebc7554 | violations {'exact_overlap': 57, 'jevbench_overlap': 0, 'near_duplicate': 109, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 1f6b72f777fa
+gate_registry_S2R_strict_independent.json | report_sha256 cd9f3aac180812fc | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 9, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 1f6b72f777fa
+gate_registry_S2_strict.json | report_sha256 71f82d29bc13204e | violations {'exact_overlap': 85, 'jevbench_overlap': 0, 'near_duplicate': 168, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train d3080bf09175
+gate_registry_S2_strict_independent.json | report_sha256 e72bd4d117b4704a | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 27, 'protected_hashes': 0, 'provenance': 0, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train d3080bf09175
+gate_registry_S4R3_exploratory_independent.json | report_sha256 ad729c66b71ac0b0 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 2602, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 40c724cbe645
+gate_registry_S4R5_denylist33_independent.json | report_sha256 a4fcdb73de707777 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 6281, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 4feb7e3a6c66
+gate_registry_S4R5_train_only_all.json | report_sha256 638dd283bb59281d | violations {'exact_overlap': 235, 'jevbench_overlap': 0, 'near_duplicate': 243, 'protected_hashes': 0, 'provenance': 6281, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 4feb7e3a6c66
+gate_registry_S4R5_train_only_floor2_independent.json | report_sha256 b696c41b6e8e35b0 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 7772, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 4feb7e3a6c66
+gate_registry_S4R5_train_only_independent.json | report_sha256 91ba0c3efcb793a4 | violations {'exact_overlap': 0, 'jevbench_overlap': 0, 'near_duplicate': 0, 'protected_hashes': 0, 'provenance': 6281, 'split_disjoint': 0, 'stsb_sentinels': 0} | binding train 4feb7e3a6c66
+S4R4 gate reports on file: 0
+
+RESULT: ALL CHECKS PASS
+exit=0
