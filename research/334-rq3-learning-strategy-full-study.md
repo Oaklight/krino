@@ -148,7 +148,7 @@ Exploratory and uncalibrated; no calibration gate was awaited or claimed.
 
 ## Matched multi-order and cross-K evaluation of all 36 checkpoints (2026-12-22, provisional/exploratory)
 
-All 36 checkpoints (18 × 900 steps, 18 × 1,800 steps) were re-evaluated on all 3,000 `plan_indep` val items under four matched display orders (canonical, reversed, two seeded random permutations shared across arms) and deterministic cross-K subsets of choice items (`k_sub` 2, 3, 4; gold kept; `k_sub=2/3/4` with n ≈ 1,426/1,426/765 per arm). Run 04:06–05:07 UTC on GPUs 4–7; 36/36 exited `rc=0`; each arm wrote 3,000 rows per order file and 3,616 cross-K rows, all file sha256s match `meta.json`. Summary `results/rq3_orders_k_analysis.json` (sha256 `0a75445425b02a8f8cc49577f899e46484881bc7f7545671b4eb63cc3e40b241`); paired contrasts `results/rq3_orders_k_paired.json` (sha256 `a3fca66207b1a7ca1d62b8eefe63b62113cc7731216c2e19c664b34a41f80f65`).
+All 36 checkpoints (18 × 900 steps, 18 × 1,800 steps) were re-evaluated on all 3,000 `plan_indep` val items under four matched display orders (canonical, reversed, two seeded random permutations shared across arms) and deterministic cross-K subsets of choice items (`k_sub` 2, 3, 4; gold kept; `k_sub=2/3/4` with n_compared 1,426/1,426/764 per arm). Run 04:06–05:07 UTC on GPUs 4–7; 36/36 exited `rc=0`; each arm wrote 3,000 rows per order file and 3,616 cross-K rows, all file sha256s match `meta.json`. Summary `results/rq3_orders_k_analysis.json` (sha256 `0a75445425b02a8f8cc49577f899e46484881bc7f7545671b4eb63cc3e40b241`); paired contrasts `results/rq3_orders_k_paired.json` (sha256 `a3fca66207b1a7ca1d62b8eefe63b62113cc7731216c2e19c664b34a41f80f65`).
 
 **Order robustness** (primary rows; order TV is the mean total variation of softmax score vectors over order pairs; agreement is the share of items with the same top-1 in all four orders). Across-seed paired contrasts, 900 steps:
 
@@ -168,3 +168,63 @@ Panel-2 `frozen_head` is the most order-fragile arm (order TV 0.36–0.44, agree
 **Targeted-learning decision**: no further training was launched. The evidence does not justify it under matched conditions: the best arm (Panel-2 lora) gains <1 pp order-averaged accuracy and no cross-K TV improvement from the second 900 steps, Marker joint/lora lose calibration and order/K robustness with budget, and the only arm showing consistent gain (Panel-2 joint, still behind Panel-2 lora) would need a matched multi-seed test rather than a confident extension. The learning curves explain this: joint/LoRA train loss keeps falling to step 1,800 while held-out gains are ≤3 pp (overfit gap).
 
 Exploratory and uncalibrated; no issue triage.
+
+## Targeted exploration: permutation augmentation vs unchanged control (seed 45, 2026-12-22, provisional/exploratory)
+
+The 36-checkpoint order/cross-K evaluation showed order fragility in Panel-2 (and, less, Marker) and residual cross-K TV in the best arms. The targeted learning intervention tested is **permutation augmentation at training time**: the unchanged control keeps the pre-registered `n_perm=2` display orders per item per step (one gold-slot order plus one random order); the augmented arm uses `n_perm=6` (one gold-slot order plus five distinct seeded random orders). Everything else is matched: seed 45 (new seed, not used in seeds 42–44), 900 steps, batch 8 rows, `lam=0.5`, same train plan (`cbc3dbda…`) and eval plan (`86dae18a…`, all 3,000 val items), same code `981ccdd`, and the same four arms: `marker_causal`/`panel2` × `joint`/`lora` (the two adapted strategies; `frozen_head` is not retrained because its probe does not converge). Cost asymmetry: the augmented arm does 3× the item-order forwards per step (48 vs 16); wall time and peak memory are reported, not hidden. Not a 3,600-step extension.
+
+Exploratory hypotheses (directional, single seed 45):
+- P1: `aug6` lowers order TV and raises cross-order top-1 agreement relative to `control` for the same arm.
+- P2: `aug6` lowers cross-K TV (k_sub 2/3/4) relative to `control` for the same arm.
+- P3: `aug6` changes canonical / order-averaged accuracy; no sign is pre-committed, reported with paired item-bootstrap CIs.
+- P4: choice flip (canonical vs reversed) is lower under `aug6`.
+No calibration or confirmatory claim; V2-derived rows only.
+
+## Targeted permutation augmentation vs unchanged control (seed 45) and equal-forward replication (seed 46, 2026-12-22, provisional/exploratory)
+
+**Training**: seed 45, 900 steps, 8 jobs (Marker/Panel-2 × joint/LoRA) with `control` n_perm=2 vs `aug6` n_perm=6 (gold-slot plus 5 distinct random orders), same data, plan hashes, code `981ccdd`, batch 8, `lam=0.5`, `lr-head 1e-3` / `lr-lora 3e-5`, constant LR. `aug6` does 3× order forwards per step (48 vs 16; wall ~25 min vs ~12 min) at the same 900 optimizer updates. Run windows: controls 05:58–06:11 UTC (PIDs 3022381–3022386) and augmented 06:11–06:37 UTC (PIDs 3042329–3043441). All 8 exit `rc=0`, each with `checkpoint.pt` (adapter for LoRA), 3,000 `plan_indep` predictions and summary. Matched four-order + cross-K evaluation on the 8 checkpoints (04:06–05:07 UTC style, reused) wrote 3,000 rows per order file and 3,616 cross-K rows (k_sub 2/3/4 n 1,426/1,426/764) with sha256 matching `meta.json`. Evidence: `results/rq3_perm_analysis.json` (sha256 `8512a9fe6d5e8ce685cf22c0428d4c18f41213ac276ed2d9092daf45d94ab469`), `results/rq3_perm_train_evidence_index.json` (sha256 `b3f2e6c5cd7f9f39e12fea50f427ff350c5f823096b91d319986a2d35bb0ab34`), `results/rq3_perm_eval_evidence_index.json` (sha256 `e7478c405ff202dd8a975b073d9a9367bcef6915648f13b1935b21000a81200b`).
+
+| seed 45 | readout | strategy | ch acc (aug6 vs control) | flip c-vs-rev | cECE | noul acc / nECE | score RPS / MAE / sECE | order-acc mean (paired) | order TV | agree (4 orders) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Marker | joint | 0.323 vs 0.348 (−2.5pp) | 0.609 vs 0.615 | 0.051 vs 0.036 | 0.507 vs 0.510 | 0.1679 vs 0.1697 | — | −0.79pp | 0.126 vs 0.121 / +0.005 | 0.314 vs 0.197 / +11.7pp |
+| Marker | lora | 0.320 vs 0.299 (+2.0pp) | 0.598 vs 0.600 | 0.059 vs 0.052 | 0.513 vs 0.515 | 0.1665 vs 0.1701 | — | +1.63pp | 0.113 vs 0.106 / +0.008 | 0.357 vs 0.405 / −4.8pp |
+| Panel-2 | joint | 0.363 vs 0.348 (+1.6pp) | 0.701 vs 0.694 | 0.061 vs 0.090 | 0.514 vs 0.516 | 0.1745 vs 0.1740 | — | −0.11pp | 0.127 vs 0.184 / −0.057 | 0.096 vs 0.102 / −0.6pp |
+| Panel-2 | lora | 0.352 vs 0.346 (+0.6pp) | 0.543 vs 0.539 | 0.040 vs 0.047 | 0.522 vs 0.516 | 0.1712 vs 0.1711 | — | +0.87pp | 0.087 vs 0.103 / −0.016 | 0.342 vs 0.319 / +2.2pp |
+
+Cross-K (mean TV / subset accuracy): Marker joint k_sub=2 TV 0.099 vs 0.096 / acc 0.677 vs 0.687; Marker lora 0.091 vs 0.091 / 0.598 vs 0.588; Panel-2 joint 0.078 vs 0.120 / 0.619 vs 0.590; Panel-2 lora 0.095 vs 0.110 / 0.661 vs 0.663. Gains where they exist are ≤2 pp item-averaged.
+
+**Equal-forward/token-matched replication** (fresh seed 46): the same four configs were re-trained as `control` n_perm=2 ×900 steps (14,400 order forwards, 900 optimizer updates) vs `aug6` n_perm=6 ×300 steps (14,400 forwards, 300 updates), same constant LR schedule and plans. Run 07:02–07:27 UTC on GPUs 4–7 (PIDs 3139267–3139273 and 3161598–3167036); 8/8 exit `rc=0`, each with 3,000 predictions, then four-order/cross-K re-evaluated (8/8 rc=0). Evidence: `results/rq3_perm_equal_analysis.json` (sha256 `b51b67255ec8ef7da171fe4a21ff75bc718619c9644c754ab1109066776c9d36`), `results/rq3_perm_equal_train_evidence_index.json` (sha256 `c5b1a68e7cad98f9594d7a8c98cb93037be789975aa4e59d0b0098e2d3e67075`), `results/rq3_perm_equal_eval_evidence_index.json` (sha256 `95dff2c5a535bdc33042e95a1e34a889f96a3d6af0aab720b41e299de185a0d5`).
+
+Equal-forward choice accuracy (aug300 vs control900): Marker joint 0.320 vs 0.313 (+0.7pp), Marker lora 0.261 vs 0.281 (−2.0pp), Panel-2 joint 0.290 vs 0.347 (−5.8pp), Panel-2 lora 0.337 vs 0.330 (+0.8pp). Order-averaged accuracy −1.68/−1.64/−2.90/−0.67 pp (Marker joint/lora/Panel-2 joint/lora); order TV −0.036/−0.023/+0.071/+0.027; cross-K TV k_sub=2 −0.029/−0.012/+0.067/+0.034. With equal forwards and only 1/3 the updates, augmentation does not help; the larger per-step order coverage is outweighed by fewer optimizer steps for every arm except the small positive for Panel-2 lora cross-K.
+
+**Decision per `paper/next-phase-experiments.md` P0-B**: the intervention is short-listed only if it yields a useful order TV/flip/accuracy trade-off without compute-matched loss. At equal updates, aug6 offers no consistent order or cross-K advantage and hurts accuracy on two arms; at equal forwards, all order-averaged accuracies fall or are flat and order TV rises. No fresh-seed, fresh-validation replication with two more seeds is warranted now. Raw predictions, checkpoints and logs are retained on the host. The four-order and cross-K paired CIs are in the JSON artifacts above; no new training is launched.
+
+Exploratory and uncalibrated; no issue triage.
+
+## P0-B closeout: negative result at both matched comparisons (2026-12-22)
+
+The targeted permutation-augmentation exploration is closed. All paired effects below are aug6 − control with item-bootstrap 95% CIs (same seed 45 or 46 as stated), reusing `results/rq3_perm_analysis.json` and `results/rq3_perm_equal_analysis.json` (sha256 `8512a9fe6d5e8ce685cf22c0428d4c18f41213ac276ed2d9092daf45d94ab469` and `b51b67255ec8ef7da171fe4a21ff75bc718619c9644c754ab1109066776c9d36`).
+
+**Matched updates (seed 45, n_perm=2 vs 6, both 900 steps, 900 updates; augmented 43,200 vs 14,400 order forwards)**
+
+| arm | Δ pooled top-1 (pp, CI) | Δ score RPS | Δ choice flip (pp) | Δ order-acc mean (pp, CI) | Δ order TV (CI) | Δ cross-K TV k=2 / 4 (CI) |
+|---|---|---|---|---|---|---|
+| Marker joint | −2.03 [−3.93, −0.07] | +0.0027 [+0.0001, +0.0052] | −9.13 [−11.23, −6.97] | −0.79 [−1.84, +0.29] | +0.0051 [+0.0032, +0.0071] | +0.0027 / +0.0079 |
+| Marker lora | +1.93 [+0.77, +3.13] | −0.0048 [−0.0063, −0.0033] | +3.57 [+1.90, +5.30] | +1.63 [+0.95, +2.33] | +0.0075 [+0.0064, +0.0085] | −0.0006 / −0.0022 |
+| Panel-2 joint | +0.30 [−1.03, +1.60] | −0.0117 [−0.0142, −0.0092] | +7.17 [+5.63, +8.67] | −0.11 [−0.81, +0.63] | −0.0568 [−0.0595, −0.0541] | −0.0419 / −0.0307 |
+| Panel-2 lora | +1.17 [+0.03, +2.27] | −0.0008 [−0.0015, −0.0001] | −0.30 [−1.83, +1.23] | +0.87 [+0.23, +1.51] | −0.0164 [−0.0173, −0.0154] | −0.0147 / −0.0178 |
+
+Pooled top-1 gains are small (one panel arm significant) and order agreement can move the opposite way (Marker joint: −9.13 pp flip, +11.7 pp 4-order agreement). No consistent trade-off across the four arms.
+
+**Equal-forward/token replication (seed 46, control 2 ×900 vs aug 6 ×300 steps, both 14,400 forwards; 900 vs 300 optimizer updates; constant LR, same plan)**
+
+| arm | Δ pooled top-1 (pp, CI) | Δ score RPS | Δ choice flip (pp) | Δ order-acc mean (pp, CI) | Δ order TV (CI) | Δ cross-K TV k=2 / 4 |
+|---|---|---|---|---|---|---|
+| Marker joint | −1.57 [−3.30, +0.17] | +0.0048 [+0.0023, +0.0074] | +4.67 [+2.50, +6.80] | −1.68 [−2.75, −0.57] | −0.036 [−0.039, −0.034] | −0.0291 / −0.0223 |
+| Marker lora | −1.30 [−2.47, −0.10] | −0.0008 [−0.0020, +0.0005] | +3.67 [+2.17, +5.17] | −1.64 [−2.32, −0.93] | −0.023 [−0.024, −0.021] | −0.0120 / −0.0118 |
+| Panel-2 joint | −2.97 [−4.63, −1.37] | +0.0085 [+0.0060, +0.0108] | +13.17 [+11.30, +15.03] | −2.90 [−3.81, −1.94] | +0.0713 [+0.0681, +0.0742] | +0.0671 / +0.0989 |
+| Panel-2 lora | −0.53 [−2.00, +0.93] | +0.0048 [+0.0034, +0.0062] | +7.53 [+5.73, +9.30] | −0.67 [−1.48, +0.18] | +0.0269 [+0.0251, +0.0287] | +0.0344 / +0.0236 |
+
+**Compute/update caveats**: equal updates (seed 45) changes forward exposure (43,200 vs 14,400) so any gain cannot be called compute-matched; equal forwards (seed 46) changes optimizer updates (300 vs 900), which is the likely reason the shorter arm underperforms despite matching tokens. Constant LR schedule, fixed batch 8 rows, so tokens per forward are the same. Wall time for 900×2 ≈ 12 min per arm; for 300×6 also ≈ 12 min (matched forwards), for 900×6 ≈ 25 min (3× forwards); peak memory 1.7–2.7 GiB per process.
+
+**Negative closeout**: no arm shows a useful order/accuracy trade-off at either comparison, no task-specific metric (choice, noul, score RPS/MAE, ECE) improves consistently, and the equal-forward arm degrades or is flat on every order-averaged metric. No second-seed fresh-validation replication is launched. Raw checkpoints, adapters, logs and per-item predictions remain on the GPU host, indexed by the four perm evidence files in `results/`; this file plus `results/rq3_perm_analysis.json` and `results/rq3_perm_equal_analysis.json` are the record of the negative result. No GPU 4–7 jobs remain; the lane is released for later coordinated experiments. Exploratory and uncalibrated; no issue triage.
