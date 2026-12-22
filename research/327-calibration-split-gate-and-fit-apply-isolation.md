@@ -1,6 +1,6 @@
 # 327 — Calibration split provenance/leakage gate and fit/apply isolation (contract v1.0)
 
-Status: gate and fit/apply isolation `已完成` and `已验证` (CPU-only, targeted calibration 49 tests exit 0; contract-eval 9 tests exit 0; full local suite 2115 passed / 65 skipped exit 0; remote torch-gated evaluator tests 13 passed exit 0). A clean leakage-free calibration split is `阻塞` (none exists in the current data): no calibrator was fitted, no calibration metric is claimed, and the existing V2/V3 outputs stay exploratory. Scope: post-SFT calibration stage required by `krino.output_semantics/1.0`; no training, no GPU job, no change to train/eval splits. Independent adversarial review findings F1-F11 were fixed in this revision (Section 8).
+Status (updated after §19): independent leakage audit and four-role gate are `已完成` / `已验证` for the exact V3 plan hashes in §17 at commit `5a2da8174c2adb5ee9a75f515ffa0a9012ee56e5`; R5 per-scale counts and contract fit/apply validation are `已完成` / `已验证` at artifact level. Calibration fit/apply remains `阻塞`: R5 score rubric scales are mismatched (only 2 of 394 calibration scales have >=200 items; 0 of 404 eval scale ids overlap calibration), so no production calibrator artifact or calibration metric exists and none is claimed. The clean-data training handoff is prepared (`未开始` training/GPU). Earlier gate/isolation sections retain their historical evidence. Scope: post-SFT calibration stage under `krino.output_semantics/1.0`; no GPU, training, push, or merge.
 
 ## 1. Question
 
@@ -513,3 +513,98 @@ digest, the manifests were refreshed and the gate rerun:
   R5 `min_score_scale_items` check, operator-held provenance key, training,
   900-step study/P2. No RQ2/RQ3 job, data, or worktree was touched; no GPU,
   push, or merge occurred.
+
+## 19. R5 per-scale counts, operator-key handling, CPU fit/apply validation, and clean training handoff
+
+All work was CPU-only; no GPU was taken, no training or calibration fit/apply artifact for clean data was retained, and no RQ2/RQ3 job or worktree was touched.
+
+### 19.1 R5 score-rubric scale counts (actual)
+
+Artifact `results/calibration/v3_four_role_r5_scale_counts.json` (file SHA-256
+`5e23a6bcde472118a2d598fc36896648f9dc598c494ae2807c197a7811d5e9da`, body
+digest `ea60c5e1e6b392eca92a6d60b12ba10e03769f30159a3452f1b427f283364b0b`,
+produced at code commit `5a2da81…`) counts eligible score items by
+`score_rubric_id` (level count + normalized level-ordered rubric wording;
+distinct wordings never pooled) against prereg minimum 200.
+
+| role | eligible score rows | distinct scales | scales >= 200 (items) | scales < 200 (items) | level counts | top scale counts |
+|---|---:|---:|---|---:|---|---|
+| calibration | 1,957 | 394 | 2 scales / 1,174 items | 392 / 783 | L3 29, L4 324, L5 41 | 594, 580, then 2… (391 at n=2, 1 at n=1) |
+| eval | 2,000 | 404 | 2 scales / 1,194 items | 402 / 806 | L4 293, L5 111 | 600, 594, 3, then 2… |
+| model_selection | 1,000 | 201 | 1 scale / 600 items | 200 / 400 | L4 88, L5 113 | 600, then 2… |
+| train | 3,995 | 803 | 4 scales / 2,397 items | 799 / 1,598 | L3 5, L4 688, L5 110 | 600, 599, 599, 599, 4, then 2… |
+
+- Calibration fit-eligible scale ids are only
+  `L5-39107120257f` (594) and `L5-876dd7c086d7` (580); the other 392 scales /
+  783 rows would be `not_fitted`.
+- Eval has **0** rubric scale ids in common with calibration (all 394) and
+  **0** in common with the two fit-eligible calibration scales; all 2,000 eval
+  score rows sit on scales the current calibration plan cannot fit.
+- Therefore **R5 readiness is `阻塞`** (`BLOCKED_SCALE_MISMATCH`). The gate PASS
+  is a leakage/provenance pass only; it does not make the split fit-ready.
+  Pooling distinct rubric ids is forbidden; a rubric-scale/family reassignment
+  must produce calibration scales `>= 200` and matching eval scales before gate
+  rerun and fit/apply. Independent peer review on
+  `review/rq2-rq3-evidence-20261222` commit `3cabb4a` (`research/344…`)
+  independently reported the same counts and blocker.
+
+### 19.2 Operator key handling and contract-correct fit/apply CPU validation
+
+- Operator key status: `KRINO_CALIBRATION_PROVENANCE_KEY` is **not present** in
+  the environment or repo `.env` (`present_in_environment: false`). No long-term
+  secret file was created; no secret value was printed, committed, or written
+  to output artifacts. Production fit/apply requires the operator to supply the
+  key (>=16 bytes) through env/temporary secret store.
+- Real four-role plan dry-run (`results/calibration/v3_four_role_calibration_dry_run.json`,
+  file SHA-256 `292d5706a9314a84866def8e7199858963c779bc64c2516ffdd26ed2f78ad017`):
+  used deterministic placeholder scores (derived from item ids; **not model
+  predictions**) and an ephemeral 32-byte in-memory key (never persisted or
+  logged). Gate re-audit ran on real plans; `fit_calibrators` returned `FIT_OK`
+  in 272.6s with 13,611 fit ids (noul 7,784 / choice 3,870 / score 1,957),
+  fitted only 2 score scales / 1,174 rows, 392 scales / 783 rows in
+  `not_fitted`, keyed artifact HMAC present and verified, wrong-key verification
+  rejected. `apply_calibrators` refused closed with
+  `CalibrationIsolationError: eval score rubric scale L5-e7e3f188b67b was not
+  fitted (not_fitted=None)`; `evaluate_calibrated` did not run; artifact was
+  discarded and no metric/calibration claim was produced.
+- Contract green-path CLI fixture (`results/calibration/contract_cli_fit_apply_cpu_fixture.json`,
+  file SHA-256 `66a9cab0bdc8d7222264db3168cd4428355a144ae92ec8cf8b74157a753eb1d9`):
+  synthetic clean 200-score-item same-rubric fixture (not clean V3 data), run
+  through `rq2_post_calibration.main` with an ephemeral env key. Exit 0,
+  artifact HMAC present/verified with key, wrong-key verification rejected,
+  key absent from stdout and outputs, evaluation stage
+  `performed_after_passed_gate` with verified report digest. This validates the
+  contract code path only, not production calibration.
+- Targeted tests `CUDA_VISIBLE_DEVICES= python3 -m pytest
+  tests/test_output_semantics.py tests/test_rq2_calibration_gate.py
+  tests/test_rq2_post_calibration_isolation.py
+  tests/test_review_0deba7b_regressions.py
+  tests/test_review_b135471_regressions.py
+  tests/test_review_4bfb131_regressions.py
+  tests/test_review_45ce4a5_regressions.py -q -rx --disable-warnings` → 52
+  passed, exit 0; full local CPU suite `CUDA_VISIBLE_DEVICES= python3 -m pytest tests/ -q --disable-warnings` → 2118 passed, 65 skipped, exit 0 (29.43s).
+
+### 19.3 Clean-data training handoff (prepared, not run)
+
+Handoff manifest `results/calibration/v3_clean_training_handoff.json` (file
+SHA-256 `656fe4062fbe5d897c6c3644bae2222beec2cd384675bb6b87a3517ab49990e7`,
+body digest `00841d4f149eb5e5981a5eed4c87d3951dd26c05c6bf86fa8b3c6f02f4df618e`):
+
+- Train role plan `v3_train_plan.jsonl` SHA-256 `af6cca9b…` (224,459,644 B,
+  69,495 records, 27,896 rows; all `split=train`, all `answerable=true`;
+  choice 7,909 / noul 15,992 / score 3,995; 800 groups across
+  `resource_management` 6,979 / `safety_moderation` 6,980 / `sequential_action`
+  6,978 / `spatial_reasoning` 6,959). Manifest SHA-256 `72031c00…`; clean V3
+  source `a27205b9…`; role corpus `65e2e3ab…`; cross-role overlaps 0.
+- CPU trainer dry-run (`train_judgement.py --dry-run --device cpu` with
+  `judgement_reranker4b.yaml`, code commit `5a2da81…`, corpus SHA `a27205b9…`)
+  exit 0 in 32.6s; provenance artifact
+  `results/calibration/v3_clean_train_dry_run_provenance.json` SHA-256
+  `e98a57392a5eff7967b8c92f798a0b5f81048c35f9bb2e11ba168c82118e58ce`:
+  internal group-aware split 22,248 train / 5,648 val rows across 798 split
+  group keys (800 assigned groups unioned by exact state/group keys), 55,365
+  train prompts, masked 0, eval 0; train selection SHA `cee46050…`.
+- Handoff includes a command template for an operator-assigned GPU outside
+  RQ2/RQ3 reservations. No GPU was allocated, no training started. Note: if
+  R5 rubric-scale reassignment changes role membership, refreeze the gate/handoff
+  rather than reusing this train plan hash.
