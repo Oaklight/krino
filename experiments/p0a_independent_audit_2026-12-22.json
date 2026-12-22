@@ -28,9 +28,16 @@
   "seed42_paired": 80,
   "seed43_cells": 40,
   "seed43_paired": 20,
+  "split_id_verification": {
+   "distinct_split_files": true,
+   "test": "primary eval IDs are exactly test.jsonl first 100 (0 overlap with tail; 0 misassigned of all metric rows)",
+   "test_tail39": "tail IDs are exactly test.jsonl remaining 39 (0 overlap with first 100; 0 misassigned of all metric rows)",
+   "train": "train IDs are exactly train.jsonl 263",
+   "val": "val IDs are exactly val.jsonl 46"
+  },
   "tail_items": 39
  },
- "report_sha256": "b9e098d9fefe73f32af08427fb78e000db25be5b7946d7ecc9ebadeee01cce65",
+ "report_sha256": "a30ae04020ce9eb0ea1a1f968973cfb2043ba6d2b12753cc25683fda1e4c31d4",
  "reviewer": "independent evidence reviewer (CPU-only; separate from P0-A owner)",
  "schema": "krino.p0a_independent_audit/1",
  "scope": "Independent CPU-only recomputation of P0-A seed42/43 derived metrics and all paired contrasts from host-copy raw per-item probe logs; split/tail ID integrity, token exposure, artifact hashes; no GPU/training; exploratory only.",

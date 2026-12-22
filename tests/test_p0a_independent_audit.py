@@ -19,6 +19,12 @@ def test_p0a_audit_counts_splits_and_exposure():
     assert d["raw_recompute"]["seed42_paired"] == 80
     assert d["raw_recompute"]["seed43_paired"] == 20
     assert d["raw_recompute"]["paired_mismatches"] == 0
+    assert d["raw_recompute"]["split_id_verification"]["test"].startswith(
+        "primary eval IDs are exactly test.jsonl first 100"
+    )
+    assert d["raw_recompute"]["split_id_verification"]["test_tail39"].startswith(
+        "tail IDs are exactly test.jsonl remaining 39"
+    )
     for key in ("seed42", "seed43"):
         s = d["split_integrity"][key]
         assert s["test_tail_id_overlap"] == 0
