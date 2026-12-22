@@ -1,8 +1,16 @@
 {
-  "gate_status": "not_run",
-  "independent_leakage_report": null,
-  "leakage_gate": "UNVERIFIED",
-  "note": "R5 v3 candidate with near-dup co-location and non-role option filtering; independent audit required before PASS",
+  "gate_status": "PASS",
+  "independent_leakage_report": {
+    "audit_file": "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json",
+    "file_sha256": "cc67e8ff1109aeb78938092e1461c11f930e5c7b21f2b6160696c2a6703c474e",
+    "gate_code_commit": "86962ca6d608f2cf51e37ba2222b455b5ce06031",
+    "merge_commit": "1c9377991b43208c0c149a929a06f33f85e9ba70",
+    "merge_pr": 421,
+    "report_sha256": "9ead829e48cbf9e568cc5590ed790bb4e275dedbdd6b766ef03c74326be97b50",
+    "verdict": "PASS for exact Noul/Choice-only plan/manifest hashes (task-scoped admission only); merged PR #421"
+  },
+  "leakage_gate": "PASS",
+  "note": "Task-scoped Noul/Choice admission only: independent audit bound to exact NC plan hashes; manifest PASS and task-scoped gate rerun; full three-task contract NOT claimed; no fit/apply or operator key.",
   "plan_bytes": 59968272,
   "plan_file": "v3_eval_plan.jsonl",
   "plan_records": 17198,

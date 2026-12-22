@@ -1,10 +1,10 @@
 # 353 — R5 Noul/Choice-only task-scoped independent audit and binding
 
-Status: task-scoped leakage/provenance `已验证` **PASS for binding only**;
-Noul/Choice manifests remain `UNVERIFIED`; task-scoped gate rerun after owner
-binding `未开始`; full three-task contract PASS remains the separate R5 v3
-result at `32d6f00`; fit/apply/operator key `阻塞`/`未开始`. CPU-only; no
-source evidence modified, no GPU, no score pooling, no threshold lowering.
+Status: task-scoped leakage/provenance `已验证`; owner binding and task-scoped
+gate rerun `已完成`/`已验证` **PASS**; full three-task contract PASS remains the
+separate R5 v3 result at `32d6f00`; fit/apply/operator key `阻塞`/`未开始`.
+CPU-only; no source evidence modified, no GPU, no score pooling, no threshold
+lowering.
 
 ## Scope
 
@@ -26,9 +26,13 @@ Noul/Choice-only task-scoped admission.
   (10,060 / 17,198; 7,828 / 2,232; 392 groups). Train `af6cca9b...` and
   model_selection `149fd178...` are byte-identical to the preserved old PASS
   roles.
-- Manifests: cal `a21f555b...`, eval `13c66164...`, both truthfully
-  `leakage_gate: UNVERIFIED`, `gate_status: not_run`, no independent report.
-  Train/model_selection manifests are the old `72031c00...`/`455a7b8d...`.
+- Candidate manifests audited: cal `a21f555b...`, eval `13c66164...`, both
+  truthfully `leakage_gate: UNVERIFIED`, `gate_status: not_run`, no independent
+  report at audit time. Train/model_selection manifests are the old
+  `72031c00...`/`455a7b8d...`.
+- PASS-bound manifests after owner binding: cal `e808b93e...`, eval
+  `522e2603...`, both `leakage_gate: PASS`, `gate_status: PASS`, bound to the
+  independently merged audit file `cc67e8ff...` and report `9ead829e...`.
 - Builder `378d31f9...`; role assignment `9626db09...`; full v3 plans
   `a6d82521...`/`25ea167c...` used for lineage.
 - Independent audit artifact
@@ -56,9 +60,18 @@ Noul/Choice-only task-scoped admission.
   pinned near-dup threshold 0.8, `min_items_per_task` floor 1.
 - Independent rerun on the exact NC plan/manifest bytes with the `86962ca6`
   gate code reproduced the committed probe report byte-for-byte: file sha
-  `9931efbd...`, report digest `a522d434...`. It is `REFUSED` with exactly one
+  `9931efbd...`, report digest `a522d434...`. It was `REFUSED` with exactly one
   reason: `calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'`.
-  This is expected before binding and is not a leakage failure.
+  This was expected before binding and is not a leakage failure.
+- After PR #421 merged, the owner set only the NC manifests PASS bound to this
+  audit and reran the same task-scoped command. The result is
+  `gate_noul_choice_task_scoped_report.json`: file sha `ca726540...`, report
+  digest `3981fc09...`, status PASS, reasons `[]`, policy `task_scoped`,
+  required tasks `[noul,choice]`, cal per-task eligible noul 7,956 / choice
+  2,279; all forbidden/cross-role checks pass. The UNVERIFIED refusal is
+  preserved as historical evidence. The PASS report differs from the
+  UNVERIFIED report only in the manifest digest/gate state, overall
+  PASS/reasons and report digest.
 - The full three-task gate still refuses a narrowed `required_tasks`, and
   `assert_gate_passed` rejects a task-scoped report. The post-calibration
   fit/apply path calls `_assert_report_basic` and `assert_gate_passed`, so a
@@ -67,9 +80,9 @@ Noul/Choice-only task-scoped admission.
 ## Binding
 
 The independent audit binds the exact plan and manifest hashes above for
-**task-scoped admission only**. The owner may set the NC calibration/eval
-manifests to `leakage_gate: PASS` bound to this audit's file hash and
-`report_sha256`, then rerun the task-scoped gate with the same scope and reason.
-The rerun is required; this audit is not a PASS artifact. The full three-task
-R5 v3 PASS at `32d6f00` (report `fdee29d6...`) is separate and unchanged.
-Fit/apply, keyed provenance, and calibrated metrics remain blocked.
+**task-scoped admission only**. The owner set the NC calibration/eval manifests
+to `leakage_gate: PASS` bound to this audit's file hash and `report_sha256`,
+then reran the task-scoped gate with the same scope and reason; the result is
+PASS (`ca726540...`/`3981fc09...`). The full three-task R5 v3 PASS at
+`32d6f00` (report `fdee29d6...`) is separate and unchanged. Fit/apply, keyed
+provenance, and calibrated metrics remain blocked.

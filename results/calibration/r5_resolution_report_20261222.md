@@ -4,7 +4,7 @@
 - **r5_shared_rubric_v1 FAIL** — Independent review 346: 47 non-role option overlaps, 240 near-duplicate pairs (max 0.929). Preserved in `results/calibration/r5_shared_rubric_v1/`.
 - **r5_shared_rubric_v3 UNVERIFIED refusal preserved separately** — `gate_r5_v3_unverified_refused_report.json` (file SHA `6297515c...`, report `eb1dc8fa...`) is the independent reviewer's exact rerun against the UNVERIFIED candidate manifests (`9efbbbf7...`/`3a72638b...`): REFUSED only for `calibration manifest leakage_gate must be PASS, got 'UNVERIFIED'`.
 - **r5_shared_rubric_v3 full gate PASS** — after binding the independent audit and setting calibration/eval manifests to PASS (`5c407647...`/`18f7419c...`), the gate rerun returned PASS: `results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json` (file `cd2a5b1c...`, report `fdee29d6...`), reasons `[]`. This is not a contradiction: same plans, new manifests bound to the audit.
-- **Noul/Choice-only task-scoped independent audit PASS for binding only** — independent exact-byte audit `experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json` (file `cc67e8ff...`, report `9ead829e...`) verifies plans `0ca64258...`/`6c1297b9...` and manifests `a21f555b...`/`13c66164...`; score excluded; token5 0 pairs/0.7302 and full-gate char5 fallback 0/0.7801; all forbidden/cross-role pass. The independent task-scoped rerun is byte-identical (file `9931efbd...`, report `a522d434...`) and REFUSED only for manifest UNVERIFIED. Owner may bind and rerun; no standalone PASS or full-contract substitution claimed.
+- **Noul/Choice-only task-scoped gate PASS** — PR #421 merged (`1c937799`) the independent NC audit (file `cc67e8ff...`, report `9ead829e...`). Owner bound NC manifests `e808b93e...`/`522e2603...` to that audit and reran `--task-scope noul,choice` with the same scope reason. `gate_noul_choice_task_scoped_report.json` is PASS (file `ca726540...`, report `3981fc09...`, reasons `[]`, policy `task_scoped`, required tasks `[noul,choice]`). The owner ran the PASS gate; the reviewer independently verified its digest, bound manifest digest and field-level diff against the independently reproduced UNVERIFIED report, not a second PASS execution. The earlier UNVERIFIED refusal is preserved at `gate_noul_choice_task_scoped_unverified.json` (file `9931efbd...`, report `a522d434...`). Task-scoped admission only; full three-task contract NOT claimed.
 
 ## Materialized V3 Plans
 - Full: `results/calibration/r5_shared_rubric_v3/`
@@ -14,8 +14,9 @@
   - full gate report `fdee29d6...`; all forbidden/cross-role checks pass.
 - Noul/Choice-only: `results/calibration/r5_noul_choice_v3/`
   - cal `0ca64258...`, eval `6c1297b9...`; Score excluded.
-  - independent task-scoped probe report `gate_noul_choice_task_scoped_unverified.json`: policy `task_scoped`, required_tasks `noul/choice`, all forbidden/cross-role checks pass; REFUSED only for manifest UNVERIFIED.
-  - independent audit `experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json` (file `cc67e8ff...`, report `9ead829e...`): exact bytes/lineage, score exclusion, role/group/option/token5/full-gate-fallback all verified; task-scoped admission only, full contract separate.
+  - eligible cal noul 7,956 / choice 2,279; eval noul 7,828 / choice 2,232; Score rows excluded.
+  - PASS-bound manifests cal `e808b93e...`, eval `522e2603...`; task-scoped gate report file `ca726540...`, report `3981fc09...`, PASS/reasons `[]`.
+  - independent audit `results/calibration/r5_noul_choice_v3/reports/r5_noul_choice_task_scoped_independent_audit.json` (file `cc67e8ff...`, report `9ead829e...`): exact bytes/lineage, score exclusion, role/group/option/token5/full-gate-fallback all verified; task-scoped admission only, full contract separate.
 
 ## Task-scoped Gate Implementation
 - `model/scripts/rq2_calibration_gate.py`: `audit_task_scoped_split` / `assert_task_scoped_gate_passed`; CLI `--task-scope`/`--scope-reason`.
@@ -39,4 +40,4 @@
 - Noul/Choice v3: `results/calibration/r5_noul_choice_v3/`.
 - Reports: `r5_resolution_report_20261222.json` and `.md`.
 
-Next: owner may bind the independent Noul/Choice task-scoped audit, set only those manifests PASS, and rerun the task-scoped gate. The full v3 gate PASS remains separate and valid; no fit/apply or calibration metric yet.
+Next: only if authorized, generate actual model predictions for the respective cal/eval rows and run fit/apply with an operator-held provenance key; no calibration metric is claimed yet. The task-scoped report is not accepted by post-calibration.

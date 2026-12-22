@@ -29,6 +29,24 @@
   "primary_test_items": 100,
   "python314_float_note": "A local Python 3.14 rerun differs only in last-bit floating accumulation (max abs 1.4e-15 in cells/paired; 4,560/2,592 per-item rows equal within 1e-12; 0 structural/nonfloat mismatches). The committed bytes are reproduced exactly under Python 3.10, matching the run-time interpreter.",
   "raw_files_hashed": 202,
+  "raw_manifests": {
+   "registry_note": "canonical raw inventory committed at 58c4c2c on the experiment branch; no P0-A entry exists in the V3 registry inventory; host roots confirmed by registry owner",
+   "seed42": {
+    "cells_covered": 64,
+    "item_rows": 109440,
+    "n_files": 32,
+    "path": "results/p0a_curriculum_pilot/raw_per_item_manifest.json",
+    "sha256": "2235de4ddf314db714ac2a4a1db831843dbad55a284563907af67a305d4cc06f"
+   },
+   "seed43": {
+    "cells_covered": 40,
+    "item_rows": 62208,
+    "n_files": 20,
+    "path": "results/p0a_seed43_replication/raw_per_item_manifest.json",
+    "sha256": "fde90b6fcf9d5c08040fa0cd8e0d2fded892c4ff08a52efeafd31ea93baeb251"
+   },
+   "verification": "all 52 raw files match manifest sha256/bytes; every file maps to exactly one committed cell; 104/104 cells covered with 0 missing/extra/mismatch; per-K rows = distinct_items*24; adapter/config/rows/pool hashes match"
+  },
   "raw_roots": {
    "seed42": {
     "exposure_sha256": "bfcb66dec64bbb33593200fb0fa1206cf4afaef3448b09af98cce10f80001335",
@@ -78,7 +96,7 @@
   },
   "tail_items": 39
  },
- "report_sha256": "850a5ae75b4b1d98ae37fb5bc3b4b06dae527a8f78af94f245a8f8dc4e89673f",
+ "report_sha256": "105efd188efa295438f396c2df273053550187325e328f40527f2653f955ac18",
  "reviewer": "independent evidence reviewer (CPU-only; separate from P0-A owner)",
  "schema": "krino.p0a_independent_audit/1",
  "scope": "Independent CPU-only recomputation of P0-A seed42/43 derived metrics and all paired contrasts from host-copy raw per-item probe logs; split/tail ID integrity, token exposure, artifact hashes; no GPU/training; exploratory only.",
@@ -209,6 +227,7 @@
  "verification_scope": {
   "committed_tests": "verify audit self-consistency and committed metric/split file hashes; they do not read host raw per_item.jsonl roots",
   "independent_raw_rerun": "performed by the independent reviewer against host-copy raw run directories under Python 3.10; the 202 raw files are host-only and are not redistributed in this repository",
+  "raw_manifests": "tests/test_p0a_raw_manifests.py verifies the committed manifest hashes and their exact mapping to committed cells; it does not read host raw files",
   "reviewer_limit": "a reviewer without the host raw roots can verify committed artifact hashes, split IDs and internal consistency, but cannot independently reproduce the raw-per-item rerun from repository bytes alone"
  }
 }

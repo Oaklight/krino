@@ -463,7 +463,9 @@
     "results/p0a_seed43_replication/metrics/paired.json",
     "results/p0a_seed43_replication/metrics/per_item_metrics.jsonl",
     "results/p0a_seed43_replication/exposure.json",
-    "experiments/p0a_independent_audit_2026-12-22.json"
+    "experiments/p0a_independent_audit_2026-12-22.json",
+    "results/p0a_curriculum_pilot/raw_per_item_manifest.json",
+    "results/p0a_seed43_replication/raw_per_item_manifest.json"
    ],
    "configs": [
     "research/329-rq2-p0a-natural-vs-variable-k-2026-12-22.md",
@@ -478,7 +480,10 @@
     "experiments/rq2_scale_20261221/p0a_token_accounting.py",
     "experiments/p0a_independent_audit_2026-12-22.json",
     "tests/test_p0a_independent_audit.py",
-    "tests/test_p0a_independent_raw_recompute.py"
+    "tests/test_p0a_independent_raw_recompute.py",
+    "results/p0a_curriculum_pilot/raw_per_item_manifest.json",
+    "results/p0a_seed43_replication/raw_per_item_manifest.json",
+    "tests/test_p0a_raw_manifests.py"
    ],
    "stats": [
     "P0-A raw-per-item recompute from host logs: seed42 64 cells/80 paired contrasts exact and seed43 40 cells/20 paired contrasts exact; per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; 100 primary test IDs or 39 tail IDs per cell; train/val/test/tail IDs disjoint from train/val and tail = remaining 39 (0 overlap with first 100); 0 mismatches",
@@ -486,14 +491,16 @@
     "Low-K tradeoff: Marker varK beats natural-long at K32/K256 both seeds (seed42 +0.188/+0.271, seed43 +0.180/+0.261); Panel-2 K32 robust (+0.162/+0.172) but K256 accuracy small/not separable at seed42 (+0.015 [-0.002,0.033]) and small positive seed43 (+0.023 [0.006,0.042]) and fresh tail (+0.032/+0.047); fixed32/mixed ≈ varK at 200 steps; no blind schedule sweep",
     "P0-A independent audit: all 100 paired contrasts (80 seed42 +20 seed43) and derived cell metrics exactly reproduced from host per-item logs (mismatches 0); per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; IDs disjoint across train/val/test; tail is the remaining 39 test rows with 0 overlap with first 100; exposure plan hashes match result.json",
     "Independent c61c6b24 raw re-verification (2026-12-22): host-copy raw per-item logs re-read on CPU; python3.10 rerun of the committed p0a_metrics.py reproduces all 64 seed42 cells/80 paired contrasts and all 40 seed43 cells/20 paired contrasts byte-identically (cells.json, manifest.json, paired.json, per_item_metrics.jsonl all identical; 202 raw files hashed). Python 3.14 differs only in last-bit float accumulation (max 1.4e-15; no structural mismatch), so byte identity is pinned to the run-time Python 3.10 interpreter",
-    "Split/tail ID re-audit: train 263/val 46/test 139 unique and disjoint; test_tail39 is exactly test.jsonl[100:] (39 rows), with 0 overlap against the primary first-100 IDs; every metric row is assigned to the correct split (val 46, test 100, tail 39; 0 misassigned) for both seeds; split file hashes pinned"
+    "Split/tail ID re-audit: train 263/val 46/test 139 unique and disjoint; test_tail39 is exactly test.jsonl[100:] (39 rows), with 0 overlap against the primary first-100 IDs; every metric row is assigned to the correct split (val 46, test 100, tail 39; 0 misassigned) for both seeds; split file hashes pinned",
+    "Canonical raw inventory (58c4c2c): seed42 raw_per_item_manifest.json sha 2235de4d... (32 files) and seed43 fde90b6f... (20 files) match all 52 host raw per-item files exactly; 104/104 committed cells covered with 0 missing/extra/per_item_sha256 mismatches, per-K rows = distinct_items*24, adapter/config/rows/pool hashes match; totals 109,440/62,208 item rows. Registry owner confirms no V3 registry path entry; the two raw manifests are the canonical inventory"
    ],
    "threats": [
     "EXPLORATORY --smoke, V3-generator manifest UNVERIFIED; no V2 rows; no calibration/gate claim; held-apart val/test with train-only distractor pool; 100 primary test rows plus fresh 39 tail; 2 seeds only",
     "Full per-item logs and adapters are host-only; committed derived metrics and SHA manifests are raw-verified here; artifact_manifest.json self-hash mismatch is expected because manifest includes itself; no per-process training rc for seed42 (established by results/adapters/probes); seed43 ledgers rc=0",
     "Panel-2 K256 gain is small (~2-5 pp) and should not be overclaimed; natural-long Marker K256 collapse to 0.010 accuracy is a stability failure, not a useful baseline; next step is independent V3-only admission, not a sweep",
     "artifact_manifest.json self-entry hash differs by construction (manifest contains itself), all other listed files match; full per-item logs/adapters host-only; seed42 wrapper has no per-process rc (final-step result/adapters/probes establish completion), seed43 ledgers rc=0",
-    "Byte identity requires the Python 3.10 accumulation order; Python 3.14 produces last-bit differences only (max 1.4e-15) and must not be reported as byte-identical. The independent re-verification used host-copy raw per-item logs, not the earlier derived-only /tmp directories; full per-item logs/adapters remain host-only"
+    "Byte identity requires the Python 3.10 accumulation order; Python 3.14 produces last-bit differences only (max 1.4e-15) and must not be reported as byte-identical. The independent re-verification used host-copy raw per-item logs, not the earlier derived-only /tmp directories; full per-item logs/adapters remain host-only",
+    "raw_per_item_manifest.json paths are relative to the host scratch root; they are inventory metadata, not committed raw data; the 52 raw files and adapters remain host-only; tests/test_p0a_raw_manifests.py verifies committed manifest/cell mapping, not host bytes"
    ],
    "evidence_refs": [
     {
@@ -531,6 +538,18 @@
     {
      "kind": "path",
      "target": "tests/test_p0a_independent_raw_recompute.py"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0a_curriculum_pilot/raw_per_item_manifest.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/p0a_seed43_replication/raw_per_item_manifest.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_p0a_raw_manifests.py"
     }
    ]
   },
@@ -793,7 +812,10 @@
     "experiments/r5_v3_final_gate_audit_2026-12-22.json",
     "results/calibration/r5_shared_rubric_v3/reports/gate_r5_v3_report.json (final PASS)",
     "experiments/r5_noul_choice_task_scoped_independent_audit_2026-12-22.json",
-    "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json"
+    "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json",
+    "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_report.json",
+    "results/calibration/r5_noul_choice_v3/manifests/calibration_manifest.json",
+    "results/calibration/r5_noul_choice_v3/manifests/eval_manifest.json"
    ],
    "configs": [
     "research/351-r5-v3-independent-binding.md",
@@ -804,7 +826,9 @@
     "experiments/r5_v3_final_gate_audit_2026-12-22.json",
     "tests/test_r5_v3_final_gate_audit.py",
     "research/353-r5-noul-choice-task-scoped-binding.md",
-    "tests/test_r5_noul_choice_task_scoped_independent_audit.py"
+    "tests/test_r5_noul_choice_task_scoped_independent_audit.py",
+    "results/calibration/r5_noul_choice_v3/reports/r5_noul_choice_task_scoped_independent_audit.json",
+    "tests/test_r5_noul_choice_task_scoped_pass.py"
    ],
    "stats": [
     "R5 v1 FAILED and preserved (47 option overlaps + 240 token-5 near-duplicates); v2/v3 co-locate near-dup components and filter 3,288 option-conflict choice + 1,589 non-shared score rows",
@@ -812,14 +836,17 @@
     "Score scales all >=200: cal 300/300/299/300, eval 294/300/281/294; all eval scales present in calibration; 0 cross-role groups/ids/state_key/state_sha, 0 non-role option overlap, token5 0 pairs and char5 fallback 0 pairs/0.7801; train/model_selection byte-identical; audit binds exact plan/manifest hashes",
     "Final gate PASS is contract/leakage PASS only: no fit/apply, no operator key, no calibrated metric; NC-only plans remain contract-scope blocked (score required); any plan change invalidates binding",
     "Noul/Choice-only task-scoped independent audit: NC plans equal full v3 bytes minus score records (cal 10,235 rows/17,503 records, eval 10,060/17,198); exact plan/manifest hashes bound (cal 0ca64258..., eval 6c1297b9..., manifests a21f555b.../13c66164...), independent token5 0 pairs/max 0.7302 and full-gate char5 fallback 0 pairs/max 0.7801; all forbidden/cross-role checks pass; independent task-scoped gate rerun byte-identical (file 9931efbd..., report a522d434...), REFUSED only for manifest UNVERIFIED; policy gate_scope=task_scoped, required_tasks noul/choice, full_contract_required_tasks noul/choice/score",
-    "NC task-scoped audit is binding evidence only, not a PASS: owner must bind audit, set NC manifests PASS and rerun task-scoped gate. Full three-task R5 v3 PASS at 32d6f00 remains separate; full gate and post-calibration reject task-scoped reports; no fit/apply/operator key/calibrated metric"
+    "NC task-scoped gate PASS after binding: owner set only the NC calibration/eval manifests PASS bound to the independently merged audit (manifests e808b93e.../522e2603...), reran --task-scope noul,choice with the same scope reason; gate report ca726540.../report 3981fc09... PASS, reasons [], cal per_task_eligible {noul 7,956, choice 2,279}, forbidden/cross-role all pass; earlier UNVERIFIED refusal preserved at 9931efbd.../a522d434...",
+    "NC PASS scope: task-scoped admission only; full three-task contract NOT claimed; full gate and post-calibration still reject task-scoped reports; no fit/apply/operator key/calibrated metric. Full R5 v3 three-task PASS at 32d6f00 remains separate and unchanged",
+    "NC task-scoped admission is complete for the exact plans/manifests: the independently merged audit is bound into the NC manifests, the owner reran the task-scoped gate, and PASS is recorded at ca726540.../3981fc09...; the earlier UNVERIFIED refusal remains preserved as history"
    ],
    "threats": [
     "R5 v3 gate PASS is for exact plan/manifest hashes at a6d82521/25ea167c with manifests 5c407647/18f7419c; any row/plan change invalidates PASS and requires re-audit/rerun; formal calibration remains 阻塞 until fit/apply with keyed provenance",
     "new split is group-disjoint but not whole-domain family-heldout: all 4 families appear in both cal/eval; near-dup components were co-located; char5 fallback check required for non-ASCII states; NC-only plans fail all-task contract; failed v1 preserved",
     "No calibration artifact/fit/apply/operator key/metric exists; do not claim calibrated performance. Score rubric text overlap (20) is intentional/exempt; no pooling/threshold lowering",
     "NC task-scoped admission must not be substituted for the full three-task contract: Score is excluded by design, full gate rejects narrowed required_tasks, and task-scoped gate reports are refused by assert_gate_passed/post-calibration; the full R5 v3 PASS at 32d6f00 is a separate artifact/scope",
-    "NC task-scoped audit binds exact plan hashes 0ca64258/6c1297b9 and manifest hashes a21f555b/13c66164; any plan change invalidates binding; char5/token/sequence fallbacks are required for non-ASCII states, token5-only is not sole evidence"
+    "NC task-scoped PASS must not be cited as a full-contract PASS or as fit/apply evidence; it binds exact plans 0ca64258/6c1297b9 and manifests e808b93e/522e2603, and any plan change invalidates it; no calibrated metric follows",
+    "NC task-scoped binding history: candidate manifests a21f555b/13c66164 were audited as UNVERIFIED; PASS-bound manifests e808b93e/522e2603 are the current bytes and are allowlisted by exact hash; any plan change invalidates both binding and PASS"
    ],
    "evidence_refs": [
     {
@@ -873,6 +900,18 @@
     {
      "kind": "path",
      "target": "tests/test_r5_noul_choice_task_scoped_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_report.json"
+    },
+    {
+     "kind": "path",
+     "target": "results/calibration/r5_noul_choice_v3/reports/r5_noul_choice_task_scoped_independent_audit.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_r5_noul_choice_task_scoped_pass.py"
     }
    ]
   },
