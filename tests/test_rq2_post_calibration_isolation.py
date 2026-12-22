@@ -129,7 +129,7 @@ def _make_case(
     train_bundle = {"name": "train", "items": train_items, "source": {"sha256": _sha("train-source")}}
     eval_bundle = {"name": "eval", "items": eval_items, "source": {"sha256": _sha("eval-source")}}
     forbidden = {"train": train_bundle, "eval": eval_bundle}
-    report = gate.audit_calibration_split(cal_bundle, forbidden)
+    report = gate.audit_calibration_split(cal_bundle, forbidden, model_selection_absent_attested=True)
     assert report["passed"] is True, report["reasons"]
 
     cal_preds = []
@@ -297,7 +297,7 @@ def test_fit_does_not_see_forbidden_splits_and_refuses_ungated_or_mismatch():
     # refused gate report is never fitted
     bad_cal = dict(case["cal_bundle"])
     bad_cal["manifest"] = {"leakage_gate": "UNVERIFIED", "plan_sha256": case["cal_bundle"]["source"]["sha256"]}
-    refused = gate.audit_calibration_split(bad_cal, case["forbidden"])
+    refused = gate.audit_calibration_split(bad_cal, case["forbidden"], model_selection_absent_attested=True)
     assert refused["passed"] is False
     with pytest.raises(gate.CalibrationGateError):
         pc.fit_calibrators(case["cal_preds"], case["cal_bundle"], gate_report=refused)
@@ -342,7 +342,7 @@ def test_duplicate_option_text_excluded_from_fit_and_artifact_is_deterministic()
         "source": {"sha256": sha, "kind": "test"},
         "manifest": {"leakage_gate": "PASS", "plan_sha256": sha},
     }
-    report = gate.audit_calibration_split(bundle, case["forbidden"])
+    report = gate.audit_calibration_split(bundle, case["forbidden"], model_selection_absent_attested=True)
     assert report["passed"] is True
     assert report["calibration"]["excluded_duplicate_option_ids"] == ["cal-dup"]
     preds = list(case["cal_preds"]) + [_pred(dup)]
@@ -375,7 +375,7 @@ def test_artifact_tamper_source_and_overlap_fail_closed():
     )
     same_report = gate.audit_calibration_split(
         case["cal_bundle"], {"train": case["train_bundle"], "eval": same_file_disjoint}
-    )
+    , model_selection_absent_attested=True)
     assert same_report["passed"] is True, same_report["reasons"]
     same_art = pc.fit_calibrators(
         case["cal_preds"],
@@ -478,7 +478,7 @@ def test_fitted_calibrators_are_invariant_to_display_permutation():
     perm_bundle = dict(case["eval_bundle"], items=new_items, source={"sha256": _sha("eval-perm")})
     perm_report = gate.audit_calibration_split(
         case["cal_bundle"], {"train": case["train_bundle"], "eval": perm_bundle}
-    )
+    , model_selection_absent_attested=True)
     assert perm_report["passed"] is True, perm_report["reasons"]
     perm_art = pc.fit_calibrators(
         case["cal_preds"],
@@ -653,7 +653,7 @@ def test_score_calibration_scale_separates_rubric_wordings_with_same_level_count
         "source": {"sha256": sha, "kind": "test"},
         "manifest": {"leakage_gate": "PASS", "plan_sha256": sha},
     }
-    report = gate.audit_calibration_split(bundle, case["forbidden"])
+    report = gate.audit_calibration_split(bundle, case["forbidden"], model_selection_absent_attested=True)
     assert report["passed"] is True, report["reasons"]
     preds = list(case["cal_preds"]) + [_pred(i) for i in extra]
     art = pc.fit_calibrators(

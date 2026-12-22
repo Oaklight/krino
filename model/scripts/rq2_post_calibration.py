@@ -558,7 +558,9 @@ def fit_calibrators(
     ``forbidden`` (the train/eval/test/model-selection bundles) is required so
     the gate report is re-audited against actual bundles before any eval
     binding is sealed; a rehashed report with forged forbidden eval hashes is
-    refused (review R8).  Score calibrators are fitted per rubric scale (level
+    refused (review R8).  The report policy must carry an explicit
+    ``model_selection`` declaration (audited role or operator-attested absent),
+    and re-audit requires that declaration to match.  Score calibrators are fitted per rubric scale (level
     count plus normalised level-ordered rubric wording), never pooled across
     distinct rubric wordings.  ``min_score_scale_items`` must be >=
     ``PREREG_MIN_SCORE_SCALE_ITEMS`` (200) and defaults to 200 for direct
@@ -615,8 +617,16 @@ def fit_calibrators(
         )
     # Re-audit calibration + forbidden bundles against the full report before
     # trusting any forbidden eval hashes; missing bundles fail closed.
+    report_policy = gate_report.get("policy") or {}
+    report_attested_absent = (
+        report_policy.get("model_selection_declaration")
+        == "operator_attested_absent"
+    )
     gate.assert_gate_passed(
-        gate_report, cal_bundle=cal_bundle, forbidden=forbidden
+        gate_report,
+        cal_bundle=cal_bundle,
+        forbidden=forbidden,
+        model_selection_absent_attested=report_attested_absent,
     )
     eligible_ids = set(map(str, report_cal["eligible_ids"]))
     if eligible_ids != set(map(str, report_cal.get("eligible_ids", []))):
@@ -1207,6 +1217,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         forbidden,
         near_dup_threshold=a.near_dup_threshold,
         min_items_per_task=a.min_items_per_task,
+        model_selection_absent_attested=a.assert_no_model_selection_split,
     )
     if a.gate_out is not None:
         a.gate_out.parent.mkdir(parents=True, exist_ok=True)

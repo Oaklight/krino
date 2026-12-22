@@ -77,7 +77,7 @@ def _clean_inputs():
 
 def test_clean_split_passes_and_records_provenance_and_roles():
     cal, forbidden = _clean_inputs()
-    rep = g.audit_calibration_split(cal, forbidden)
+    rep = g.audit_calibration_split(cal, forbidden, model_selection_absent_attested=True)
     assert rep["passed"] is True
     assert rep["status"] == "PASS"
     assert rep["reasons"] == []
@@ -91,7 +91,7 @@ def test_clean_split_passes_and_records_provenance_and_roles():
     assert ov["role_only_n"] >= 1
     assert ov["non_role_n"] == 0
     assert rep["forbidden"]["train"]["passed"] is True
-    g.assert_gate_passed(rep, cal_bundle=cal, forbidden=forbidden)
+    g.assert_gate_passed(rep, cal_bundle=cal, forbidden=forbidden, model_selection_absent_attested=True)
 
 
 def test_manifest_and_split_label_fail_closed():
@@ -107,24 +107,24 @@ def test_manifest_and_split_label_fail_closed():
     }
     for name, man in cases.items():
         b = _bundle("cal", cal["items"], sha=sha, manifest=man)
-        rep = g.audit_calibration_split(b, forbidden)
+        rep = g.audit_calibration_split(b, forbidden, model_selection_absent_attested=True)
         assert rep["passed"] is False, name
         assert rep["status"] == "REFUSED"
         with pytest.raises(g.CalibrationGateError):
-            g.assert_gate_passed(rep)
+            g.assert_gate_passed(rep, model_selection_absent_attested=True)
     # missing manifest entirely
-    rep = g.audit_calibration_split(_bundle("cal", cal["items"], sha=sha), forbidden)
+    rep = g.audit_calibration_split(_bundle("cal", cal["items"], sha=sha), forbidden, model_selection_absent_attested=True)
     assert rep["passed"] is False
     # quarantined V2 plan sha refused even with a PASS manifest bound to it
     qsha = "86dae18afef172416555a1eed1b441f8b5283ad396b9ef297262e451ea9b23da"
     b = _bundle("cal", cal["items"], sha=qsha, manifest=_pass_manifest(qsha))
-    rep = g.audit_calibration_split(b, forbidden)
+    rep = g.audit_calibration_split(b, forbidden, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("quarantined V2" in r for r in rep["reasons"])
     # calibration rows carrying a val/train split label refused
     bad = [dict(i, split="val") for i in cal["items"]]
     b = _bundle("cal", bad, sha=sha, manifest=_pass_manifest(sha))
-    rep = g.audit_calibration_split(b, forbidden)
+    rep = g.audit_calibration_split(b, forbidden, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("expected one of" in r for r in rep["reasons"])
 
@@ -134,23 +134,23 @@ def test_leakage_checks_id_state_key_state_hash_near_dup_and_options():
     base_train = forbidden["train"]["items"]
     # exact id overlap
     f = {"train": _bundle("train", base_train + [_item("c2", split="train", texts=["u1", "u2", "u3"], state="other zzz qqq")]), "eval": forbidden["eval"]}
-    rep = g.audit_calibration_split(cal, f)
+    rep = g.audit_calibration_split(cal, f, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("exact id" in r for r in rep["reasons"])
     # canonical id overlap (corpus prefix)
     f = {"train": _bundle("train", base_train + [_item("corpus:c2", split="train", texts=["u1", "u2", "u3"], state="other zzz qqq")]), "eval": forbidden["eval"]}
-    rep = g.audit_calibration_split(cal, f)
+    rep = g.audit_calibration_split(cal, f, model_selection_absent_attested=True)
     assert any("canonical id" in r for r in rep["reasons"])
     # state_key overlap
     cal_sk = [dict(cal["items"][0], state_key="sk-1")] + cal["items"][1:]
     cal_b = _bundle("cal", cal_sk, sha=cal["source"]["sha256"], manifest=_pass_manifest(cal["source"]["sha256"]))
     tr = base_train + [_item("t-same-sk", split="train", texts=["q1", "q2", "q3"], state="totally new state words xyz", state_key="sk-1")]
-    rep = g.audit_calibration_split(cal_b, {"train": _bundle("train", tr), "eval": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal_b, {"train": _bundle("train", tr), "eval": forbidden["eval"]}, model_selection_absent_attested=True)
     assert any("state_key" in r for r in rep["reasons"])
     # normalized state hash overlap (whitespace/case)
     tr = base_train + [_item("t-same-state", split="train", texts=["q1", "q2", "q3"],
                              state="CAL STATE   ONE unique words")]
-    rep = g.audit_calibration_split(cal, {"train": _bundle("train", tr), "eval": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal, {"train": _bundle("train", tr), "eval": forbidden["eval"]}, model_selection_absent_attested=True)
     assert any("normalised state sha256" in r for r in rep["reasons"])
     # token-5gram near-duplicate (one extra trailing token on a long state)
     long_state = " ".join(f"token{i}" for i in range(30))
@@ -159,26 +159,26 @@ def test_leakage_checks_id_state_key_state_hash_near_dup_and_options():
     cal_long_b = _bundle("cal", cal_long, sha=cal["source"]["sha256"],
                          manifest=_pass_manifest(cal["source"]["sha256"]))
     tr = base_train + [_item("t-near", split="train", texts=["q1", "q2", "q3"], state=near_state)]
-    rep = g.audit_calibration_split(cal_long_b, {"train": _bundle("train", tr), "eval": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal_long_b, {"train": _bundle("train", tr), "eval": forbidden["eval"]}, model_selection_absent_attested=True)
     assert any("token-5gram near-duplicate" in r for r in rep["reasons"])
     near = rep["forbidden"]["train"]["checks"]["token_5gram_jaccard"]
     assert near["n_pairs_ge_thresh"] >= 1
     assert "char5_jaccard" in near["pairs"][0]
     # non-role option text overlap (state distinct)
     tr = base_train + [_item("t-opt", split="train", texts=["x1", "new x", "new y"], state="different train state zzz")]
-    rep = g.audit_calibration_split(cal, {"train": _bundle("train", tr), "eval": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal, {"train": _bundle("train", tr), "eval": forbidden["eval"]}, model_selection_absent_attested=True)
     assert any("non-role option-text overlap" in r for r in rep["reasons"])
 
 
 def test_required_roles_task_minimum_duplicates_and_masked_counts():
     cal, forbidden = _clean_inputs()
     # missing train / eval roles
-    rep = g.audit_calibration_split(cal, {"eval": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal, {"eval": forbidden["eval"]}, model_selection_absent_attested=True)
     assert rep["passed"] is False and any("train" in r for r in rep["reasons"])
-    rep = g.audit_calibration_split(cal, {"train": forbidden["train"]})
+    rep = g.audit_calibration_split(cal, {"train": forbidden["train"]}, model_selection_absent_attested=True)
     assert rep["passed"] is False and any("'eval' or 'test'" in r for r in rep["reasons"])
     # "test" role satisfies eval requirement
-    rep = g.audit_calibration_split(cal, {"train": forbidden["train"], "test": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal, {"train": forbidden["train"], "test": forbidden["eval"]}, model_selection_absent_attested=True)
     assert rep["passed"] is True
     # model_selection forbidden role is checked when supplied
     ms = _bundle("ms", [_item("m1", split="model_selection", texts=["m1a", "m1b", "m1c"],
@@ -186,11 +186,11 @@ def test_required_roles_task_minimum_duplicates_and_masked_counts():
     cal_sk = [dict(cal["items"][0], state_key="cal-sk")] + cal["items"][1:]
     b = _bundle("cal", cal_sk, sha=cal["source"]["sha256"], manifest=_pass_manifest(cal["source"]["sha256"]))
     f = {**forbidden, "model_selection": ms}
-    rep = g.audit_calibration_split(b, f)
+    rep = g.audit_calibration_split(b, f, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("state_key" in r for r in rep["forbidden"]["model_selection"]["reasons"])
     # too few eligible per task
-    rep = g.audit_calibration_split(cal, forbidden, min_items_per_task=2)
+    rep = g.audit_calibration_split(cal, forbidden, min_items_per_task=2, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert sum("calibration split has" in r and "need at least 2" in r for r in rep["reasons"]) == 3
     assert sum("eval split has" in r and "need at least 2" in r for r in rep["reasons"]) == 3
@@ -202,7 +202,7 @@ def test_required_roles_task_minimum_duplicates_and_masked_counts():
     b = _bundle("cal", cal_dup, sha=cal["source"]["sha256"],
                 manifest=_pass_manifest(cal["source"]["sha256"]))
     b["masked_by_split"] = {"calibration": 4}
-    rep = g.audit_calibration_split(b, forbidden)
+    rep = g.audit_calibration_split(b, forbidden, model_selection_absent_attested=True)
     assert rep["passed"] is True
     assert rep["calibration"]["duplicate_option_text_ids"] == ["cdup"]
     assert rep["calibration"]["excluded_duplicate_option_ids"] == ["cdup"]
@@ -361,13 +361,13 @@ def test_gate_cli_fail_closed_on_v2_style_and_pass_on_clean(tmp_path):
 def test_gate_refuses_policy_bypass_rehashed_and_non_ascii_or_short_near_dups():
     cal, forbidden = _clean_inputs()
     # require_gate_pass=False cannot disable provenance
-    rep = g.audit_calibration_split(cal, forbidden, require_gate_pass=False)
+    rep = g.audit_calibration_split(cal, forbidden, require_gate_pass=False, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("require_gate_pass" in r for r in rep["reasons"])
     # forged PASS by editing a refused report and recomputing its digest
     refused = g.audit_calibration_split(
         dict(cal, manifest={"plan_sha256": cal["source"]["sha256"]}), forbidden
-    )
+    , model_selection_absent_attested=True)
     assert refused["passed"] is False and refused["reasons"]
     forged = {k: v for k, v in refused.items() if k != "report_sha256"}
     forged["passed"] = True
@@ -375,7 +375,7 @@ def test_gate_refuses_policy_bypass_rehashed_and_non_ascii_or_short_near_dups():
     forged["reasons"] = []
     forged["report_sha256"] = g.sha256_bytes(g.canonical_json(forged).encode())
     with pytest.raises(g.CalibrationGateError):
-        g.assert_gate_passed(forged)
+        g.assert_gate_passed(forged, model_selection_absent_attested=True)
     # threshold knobs cannot disable or weaken the 0.8 policy
     long_state = " ".join(f"token{i}" for i in range(30))
     near_state = long_state + " extra"
@@ -386,7 +386,7 @@ def test_gate_refuses_policy_bypass_rehashed_and_non_ascii_or_short_near_dups():
         _item("t-near", split="train", texts=["q1", "q2", "q3"], state=near_state)
     ]
     f_near = {"train": _bundle("train", train_near), "eval": forbidden["eval"]}
-    rep = g.audit_calibration_split(cal_long_b, f_near, near_dup_threshold=1.01)
+    rep = g.audit_calibration_split(cal_long_b, f_near, near_dup_threshold=1.01, model_selection_absent_attested=True)
     assert rep["passed"] is False
     assert any("near_dup_threshold" in r for r in rep["reasons"])
     # short (<5 token) and non-ASCII near-duplicates are refused
@@ -400,7 +400,7 @@ def test_gate_refuses_policy_bypass_rehashed_and_non_ascii_or_short_near_dups():
         titems = forbidden["train"]["items"] + [
             _item("t-near-text", split="train", texts=["q1", "q2", "q3"], state=train_state)
         ]
-        rep = g.audit_calibration_split(cb, {"train": _bundle("train", titems), "eval": forbidden["eval"]})
+        rep = g.audit_calibration_split(cb, {"train": _bundle("train", titems), "eval": forbidden["eval"]}, model_selection_absent_attested=True)
         assert rep["passed"] is False
     # score rubric texts are shared scale vocabulary, not choice-option leakage
     score_texts = cal["items"][2]["texts"]
@@ -408,7 +408,7 @@ def test_gate_refuses_policy_bypass_rehashed_and_non_ascii_or_short_near_dups():
         _item("t-score", "score", split="train", texts=score_texts,
               state="train score state totally different long wording alpha beta gamma delta zeta")
     ]
-    rep = g.audit_calibration_split(cal, {"train": _bundle("train", train_score), "eval": forbidden["eval"]})
+    rep = g.audit_calibration_split(cal, {"train": _bundle("train", train_score), "eval": forbidden["eval"]}, model_selection_absent_attested=True)
     assert rep["passed"] is True, rep["reasons"]
 
 

@@ -25,8 +25,11 @@ gate against every forbidden split (training, model-selection, evaluation/test):
   (``require_gate_pass=False`` is refused), ``required_tasks`` must cover all
   three contract tasks with a pinned coverage floor (callers may raise, never
   lower), eval/test forbidden roles must also cover all three tasks after
-  duplicate-option exclusion, and CLIs require an explicit model-selection
-  plan or ``--assert-no-model-selection-split`` attestation; forbidden roles must have distinct split and
+  duplicate-option exclusion; every caller must supply the audited
+  ``model_selection`` role or explicitly attest
+  ``model_selection_absent_attested=True`` (CLI: ``--model-selection-plan`` or
+  ``--assert-no-model-selection-split``), and ``assert_gate_passed`` requires
+  that explicit attestation again; forbidden roles must have distinct split and
   role/source/split-independent canonical content digests (train cannot serve
   as eval even when relabelled/resent), forbidden roles are also audited
   against each other for id/state/near-duplicate/option overlap, eval/test
@@ -790,12 +793,16 @@ def audit_calibration_split(
     min_items_per_task: int = PREREG_MIN_ITEMS_PER_TASK,
     required_tasks: Sequence[str] = VALID_Q_TYPES,
     require_gate_pass: bool = True,
+    model_selection_absent_attested: bool = False,
 ) -> dict[str, Any]:
     """Audit calibration provenance and leakage against forbidden splits.
 
     Returns a deterministic report with ``passed`` and ``status``.  Never
     raises for a refused split; malformed inputs become reasons and a refused
     report.  ``assert_gate_passed`` converts a refusal to an exception.
+    A forbidden mapping without a ``model_selection`` role is refused unless
+    the caller explicitly attests ``model_selection_absent_attested=True`` (or
+    supplies the audited role); the CLI requires the matching flag.
     """
     reasons: list[str] = []
     # The near-duplicate threshold is pinned to the contract value 0.80.
@@ -836,6 +843,26 @@ def audit_calibration_split(
         required_tasks = VALID_Q_TYPES
     else:
         required_tasks = tuple(map(str, required_tasks))
+    if not isinstance(model_selection_absent_attested, bool):
+        reasons.append(
+            "model_selection_absent_attested must be a bool, got "
+            f"{model_selection_absent_attested!r}"
+        )
+        model_selection_absent_attested = False
+    has_model_selection_role = (
+        isinstance(forbidden, Mapping) and "model_selection" in forbidden
+    )
+    if not has_model_selection_role and model_selection_absent_attested is not True:
+        reasons.append(
+            "forbidden split role 'model_selection' missing and not explicitly "
+            "attested absent (pass model_selection_absent_attested=True or "
+            "supply the audited model_selection plan; prereg all-roles audit)"
+        )
+    model_selection_declaration = (
+        "audited_role"
+        if has_model_selection_role
+        else ("operator_attested_absent" if model_selection_absent_attested else "not_declared")
+    )
     if not isinstance(cal_bundle, Mapping):
         reasons.append("calibration bundle missing or not a mapping")
         cal_bundle = {}
@@ -1035,6 +1062,8 @@ def audit_calibration_split(
             ),
             "score_rubric_texts_exempt_from_option_overlap_failure": True,
             "required_forbidden_roles": ["train", "eval|test"],
+            "model_selection_required_declaration": True,
+            "model_selection_declaration": model_selection_declaration,
             "required_tasks": list(required_tasks),
             "min_items_per_task": min_items_per_task,
             "min_items_per_task_required": PREREG_MIN_ITEMS_PER_TASK,
@@ -1120,6 +1149,14 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
         reasons.append(
             f"gate policy required_tasks must cover all contract tasks {list(VALID_Q_TYPES)}"
         )
+    if policy.get("model_selection_required_declaration") is not True:
+        reasons.append("gate policy does not require model_selection declaration")
+    ms_decl = policy.get("model_selection_declaration")
+    if ms_decl not in ("audited_role", "operator_attested_absent"):
+        reasons.append(
+            "gate policy model_selection_declaration missing or invalid"
+        )
+    # Role presence is checked later against report['forbidden'].
     if policy.get("min_items_per_task_required") != PREREG_MIN_ITEMS_PER_TASK:
         reasons.append(
             "gate policy min_items_per_task_required is not the prereg minimum "
@@ -1181,6 +1218,17 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
         reasons.append("PASS gate report lacks forbidden train role")
     if "eval" not in forbidden and "test" not in forbidden:
         reasons.append("PASS gate report lacks forbidden eval/test role")
+    if "model_selection" in forbidden:
+        if ms_decl != "audited_role":
+            reasons.append(
+                "PASS gate report has forbidden model_selection role but policy "
+                "declaration is not audited_role"
+            )
+    elif ms_decl != "operator_attested_absent":
+        reasons.append(
+            "PASS gate report lacks model_selection role without explicit "
+            "operator_attested_absent declaration"
+        )
     for role in ("eval", "test"):
         if role not in forbidden:
             continue
@@ -1320,6 +1368,7 @@ def assert_gate_passed(
     *,
     cal_bundle: Mapping[str, Any] | None = None,
     forbidden: Mapping[str, Mapping[str, Any]] | None = None,
+    model_selection_absent_attested: bool = False,
 ) -> None:
     """Verify internal report consistency and, mandatorily, re-audit bundles.
 
@@ -1344,6 +1393,7 @@ def assert_gate_passed(
         near_dup_threshold=threshold,
         min_items_per_task=min_items,
         required_tasks=tuple(required_tasks),
+        model_selection_absent_attested=model_selection_absent_attested,
     )
     if recomputed.get("passed") is not True:
         raise CalibrationGateError(
@@ -1428,6 +1478,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         forbidden,
         near_dup_threshold=a.near_dup_threshold,
         min_items_per_task=a.min_items_per_task,
+        model_selection_absent_attested=a.assert_no_model_selection_split,
     )
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(report, indent=1, sort_keys=True))
