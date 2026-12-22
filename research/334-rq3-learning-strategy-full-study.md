@@ -145,3 +145,26 @@ Same-seed 900 → 1,800 paired accuracy changes are small (per arm range −0.7 
 1,800-step alternate-set pooled top-1 accuracy (seeds 42/43/44): Marker frozen_head 0.351/0.363/0.337, joint 0.380/0.375/0.372, lora 0.369/0.362/0.380; Panel-2 frozen_head 0.331/0.337/0.337, joint 0.359/0.368/0.369, lora 0.386/0.378/0.377. The alternate set repeats the plan_indep direction: Panel-2 lora and Marker adapted arms beat the frozen heads; 1,800 steps do not separate from 900 steps for the best arms.
 
 Exploratory and uncalibrated; no calibration gate was awaited or claimed.
+
+## Matched multi-order and cross-K evaluation of all 36 checkpoints (2026-12-22, provisional/exploratory)
+
+All 36 checkpoints (18 × 900 steps, 18 × 1,800 steps) were re-evaluated on all 3,000 `plan_indep` val items under four matched display orders (canonical, reversed, two seeded random permutations shared across arms) and deterministic cross-K subsets of choice items (`k_sub` 2, 3, 4; gold kept; `k_sub=2/3/4` with n ≈ 1,426/1,426/765 per arm). Run 04:06–05:07 UTC on GPUs 4–7; 36/36 exited `rc=0`; each arm wrote 3,000 rows per order file and 3,616 cross-K rows, all file sha256s match `meta.json`. Summary `results/rq3_orders_k_analysis.json` (sha256 `0a75445425b02a8f8cc49577f899e46484881bc7f7545671b4eb63cc3e40b241`); paired contrasts `results/rq3_orders_k_paired.json` (sha256 `a3fca66207b1a7ca1d62b8eefe63b62113cc7731216c2e19c664b34a41f80f65`).
+
+**Order robustness** (primary rows; order TV is the mean total variation of softmax score vectors over order pairs; agreement is the share of items with the same top-1 in all four orders). Across-seed paired contrasts, 900 steps:
+
+| readout | contrast | Δ order-averaged acc (pp) | Δ order TV | Δ agreement (pp) |
+|---|---|---:|---:|---:|
+| Marker | lora − frozen_head | +1.98 ± 0.60 (3/3) | −0.073 ± 0.010 | +24.2 ± 3.9 |
+| Marker | joint − frozen_head | +4.36 ± 0.28 (3/3) | −0.056 ± 0.003 | — |
+| Panel-2 | lora − frozen_head | +6.34 ± 0.87 (3/3) | −0.295 ± 0.043 | +26.7 ± 4.1 |
+| Panel-2 | joint − frozen_head | +2.28 ± 1.25 (3/3) | −0.182 ± 0.053 | — |
+
+Panel-2 `frozen_head` is the most order-fragile arm (order TV 0.36–0.44, agreement 2–4%); Panel-2 `lora` (TV 0.105–0.113, agreement 28–34%) and Marker `lora` (0.114–0.119, agreement 36–41%) are the most order-stable. At 1,800 steps lora − frozen_head order-accuracy is +4.24 ± 1.75 pp (Marker) and +6.58 ± 0.16 pp (Panel-2), order TV −0.041 ± 0.037 and −0.310 ± 0.028.
+
+**Cross-K invariance** (subset distribution vs full distribution restricted to the subset; lora − frozen_head, 900 steps): mean TV at `k_sub=2` −0.050 ± 0.003 (Marker), −0.168 ± 0.015 (Panel-2); at `k_sub=4` −0.052 ± 0.003 and −0.261 ± 0.046. Subset top-1 accuracy rises +2.8 ± 2.4 pp (Marker) and +14.6 ± 0.8 pp (Panel-2) at `k_sub=2`, and +9.7 ± 3.1 / +15.2 ± 3.9 pp at `k_sub=4`. `joint` behaves like `lora` on cross-K TV. Absolute cross-K TV is still 0.08–0.14 for the best arms at `k_sub=2/4`; subset accuracy differs from full-restricted accuracy by only a few points (e.g. Panel-2 lora `k_sub=4` at 1,800 steps: subset accuracy 0.538–0.565 vs full-restricted 0.516–0.525 across seeds).
+
+**Budget 1,800 − 900 steps (order/K metrics)**: order-averaged accuracy rises for adapted arms (+1.84 ± 1.28 Marker joint, +2.11 ± 1.38 Marker lora; +3.03 ± 0.79 Panel-2 joint, +0.92 ± 0.39 Panel-2 lora; frozen heads ~0). Order TV rises with budget for Marker joint/lora (+0.070/+0.068) and falls for Panel-2 joint (−0.057); Panel-2 lora unchanged (+0.003). Cross-K TV rises slightly for Marker joint/lora (+0.037 to +0.051) and is mixed for Panel-2; Panel-2 joint gains +6 to +7 pp cross-K subset accuracy.
+
+**Targeted-learning decision**: no further training was launched. The evidence does not justify it under matched conditions: the best arm (Panel-2 lora) gains <1 pp order-averaged accuracy and no cross-K TV improvement from the second 900 steps, Marker joint/lora lose calibration and order/K robustness with budget, and the only arm showing consistent gain (Panel-2 joint, still behind Panel-2 lora) would need a matched multi-seed test rather than a confident extension. The learning curves explain this: joint/LoRA train loss keeps falling to step 1,800 while held-out gains are ≤3 pp (overfit gap).
+
+Exploratory and uncalibrated; no issue triage.
