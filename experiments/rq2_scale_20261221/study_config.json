@@ -128,14 +128,34 @@
    "natural4_long"
   ],
   "distractor_pool": "train-only 605 texts; --pool-file",
+  "fresh_seed_replication": {
+   "artifacts": "results/p0a_seed43_replication",
+   "fresh_tail_cells": 16,
+   "fresh_tail_result": "marker K32 +0.172..+0.212, K256 +0.306..+0.341; panel2 K32 +0.228..+0.240, K256 +0.032..+0.047; all CIs exclude 0",
+   "primary_eval_cells": 24,
+   "primary_result": "marker K32 +0.180 [0.137,0.225], K256 +0.261 [0.220,0.305]; panel2 K32 +0.172 [0.133,0.215], K256 +0.023 [0.006,0.042]",
+   "seed": 43,
+   "status": "complete; no further K schedules",
+   "token_exposure": {
+    "marker": {
+     "natural4_long": 3716394,
+     "varK": 3649114
+    },
+    "panel2": {
+     "natural4_long": 1647614,
+     "varK": 1624142
+    }
+   },
+   "train_rc0": 4
+  },
   "ks_eval": [
    32,
    256
   ],
-  "next_trial": "fresh seed 43 varK vs token-matched natural-long; no new K schedules; stop if marker/panel2-K32 effects do not replicate",
+  "next_trial": "single pooled held-out evaluation of varK on a fresh independent admitted V3-only batch; no admission/gate waiver implied",
   "orders": 24,
   "per_item_rows": "val 1104, test 2400 per K",
-  "primary_result": "varK beats natural4 and token-matched natural-long for marker at K32/256; panel2 K32 replicates in all contrasts, panel2 K256 accuracy vs natural-long CI includes 0",
+  "primary_result": "seed42+43+fresh tail: varK beats token-matched natural-long for marker at K32/256 and panel2 at K32; panel2 K256 small positive reproducible",
   "report": "research/329-rq2-p0a-natural-vs-variable-k-2026-12-22.md",
   "seed": 42,
   "status": "EXPLORATORY; 48 eval cells complete; token-matched natural-long complete",

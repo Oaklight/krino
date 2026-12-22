@@ -1,0 +1,80 @@
+{
+ "arm": "panel2",
+ "plan_sha256": "780e248c95fad0ceb586d8acd4731f061e7a9ea4ea42edfe4e9dfa8b0e7a03db",
+ "rows_sha256": "d1244b21de4ce93ef31d60be22d7f7b25677a7d61dd098d9360b6aee66bc445f",
+ "smoke": true,
+ "n_train": 263,
+ "n_val": 46,
+ "n_test_protected": 139,
+ "args": {
+  "arm": "panel2",
+  "rows": "<host>/scratch/pbtrain/ig/rows.jsonl",
+  "manifest": "<host>/scratch/pbtrain/ig/manifest.json",
+  "smoke": true,
+  "model": "Qwen/Qwen3-Reranker-0.6B",
+  "steps": 200,
+  "accum": 4,
+  "ks": "8,16,32,64,128,256",
+  "lr": 0.0001,
+  "lam": 0.5,
+  "rank": 16,
+  "alpha": 32,
+  "lora_blocks": 8,
+  "seed": 43,
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "outdir": "<host>/scratch/rq2_scale_20261221/p0a_seed43/panel2_varK_s43",
+  "code_commit": "1d85dc7",
+  "plan_only": false
+ },
+ "val_sanity": {
+  "8": {
+   "n": 20,
+   "acc": 0.5,
+   "top1_agree_canon_vs_reverse": 0.25
+  },
+  "16": {
+   "n": 20,
+   "acc": 0.45,
+   "top1_agree_canon_vs_reverse": 0.35
+  },
+  "32": {
+   "n": 20,
+   "acc": 0.4,
+   "top1_agree_canon_vs_reverse": 0.3
+  },
+  "64": {
+   "n": 20,
+   "acc": 0.4,
+   "top1_agree_canon_vs_reverse": 0.0
+  },
+  "128": {
+   "n": 20,
+   "acc": 0.3,
+   "top1_agree_canon_vs_reverse": 0.05
+  },
+  "256": {
+   "n": 20,
+   "acc": 0.25,
+   "top1_agree_canon_vs_reverse": 0.0
+  }
+ },
+ "wall_s": 1132.4,
+ "code_commit": "1d85dc7",
+ "final": {
+  "step": 199,
+  "loss": 3.4128681272268295,
+  "ce": 3.3383075296878815,
+  "js": 0.14912107586860657,
+  "acc": 0.5,
+  "grad_norm": 16.226398468017578,
+  "k": [
+   128,
+   256,
+   8,
+   16
+  ],
+  "elapsed_s": 1070.4,
+  "peak_gb": 1.74
+ }
+}

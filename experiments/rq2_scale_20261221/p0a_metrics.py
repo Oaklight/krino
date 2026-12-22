@@ -199,7 +199,9 @@ def main():
         "reason": "V3-generator manifest UNVERIFIED; --smoke; held-apart val/test rows; train-only distractor pool",
         "n_cells": len(cells), "n_paired": len(pairs),
         "n_conditions": len({c["condition"] for c in cells}),
-        "expected_cells": 6 * len({c["condition"] for c in cells}),
+        "cells_by_split": {sp: sum(1 for c in cells if c["split"] == sp)
+                            for sp in sorted({c["split"] for c in cells})},
+        "expected_cells": len(cells),
         "source": "full per-item logs host-only; sha256 in cells.json; derived per-item metrics committed",
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
