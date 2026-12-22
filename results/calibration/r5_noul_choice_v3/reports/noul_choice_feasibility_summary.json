@@ -1,13 +1,16 @@
 {
   "contract_gate": {
-    "note": "Noul/Choice-only plan intentionally excludes Score; contract requires all three tasks, so this is NOT a contract PASS. Leakage checks are reported separately.",
-    "reasons": [
-      "required_tasks must include all contract tasks ['noul', 'choice', 'score'], got ('noul', 'choice')",
-      "calibration manifest required (leakage_gate PASS + content digest)",
-      "calibration split has 0 eligible score item(s), need at least 1",
-      "forbidden eval: eval split has 0 eligible score item(s), need at least 1 per required task (prereg eval coverage)"
+    "note": "Task-scoped admission only; full three-task contract NOT claimed.",
+    "report": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_report.json",
+    "report_file_sha256": "ca72654047e2997642f8b76bdbccf3e77db559849ab10c53eeb86aef2766c54e",
+    "report_sha256": "3981fc09350ed83e6d4629876fca3d1ce35dc5a5c7740cc4ca6e99783ffd2ee7",
+    "required_tasks": [
+      "noul",
+      "choice"
     ],
-    "status": "REFUSED"
+    "scope": "task_scoped",
+    "status": "PASS",
+    "task_scope_reason": "R5 Noul/Choice independent admission; Score excluded due R5 scale design"
   },
   "leakage_checks": {
     "cross_role": {
@@ -15,7 +18,7 @@
       "eval|train": true,
       "model_selection|train": true
     },
-    "forbidden_eval_passed": false,
+    "forbidden_eval_passed": true,
     "forbidden_model_selection_passed": true,
     "forbidden_train_passed": true,
     "id_overlap": 0,
@@ -40,7 +43,15 @@
     "eval_sha256": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652",
     "score_rows": "excluded"
   },
-  "noul_choice_admission": "LEAKAGE_CLEAN_CONTRACT_SCOPE_BLOCKED",
+  "noul_choice_admission": "TASK_SCOPED_GATE_PASS",
   "schema": "krino.r5_noul_choice_feasibility/1",
+  "status": "TASK_SCOPED_GATE_PASS",
+  "status_note": "Updated during integration to reflect the owner's PASS-bound task-scoped gate; historical candidate status was PLAN_LEVEL_CHECKS_CLEAN_ADMISSION_BLOCKED_BY_CONTRACT.",
+  "unverified_probe_preserved": {
+    "file": "results/calibration/r5_noul_choice_v3/reports/gate_noul_choice_task_scoped_unverified.json",
+    "file_sha256": "9931efbd005f05dbd131d37f7d7429e1464935abee030ee32c915ad3dff014eb",
+    "report_sha256": "a522d434869629f99baf1508d2ed4df70c0dce3f880afa15d193c4a5b483c6ba",
+    "status": "REFUSED (only manifest UNVERIFIED)"
+  },
   "updated_after_final_component_fix": true
 }

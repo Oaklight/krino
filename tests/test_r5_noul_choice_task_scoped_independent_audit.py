@@ -57,6 +57,18 @@ def test_nc_audit_scope_hashes_and_score_exclusion():
     )
     assert d["manifests"]["calibration"]["leakage_gate"] == "UNVERIFIED"
     assert d["manifests"]["eval"]["leakage_gate"] == "UNVERIFIED"
+    # The audit records the candidate state. The owner has since bound the
+    # same plans to PASS manifests and rerun the task-scoped gate; those
+    # bytes are independently checked in test_r5_noul_choice_task_scoped_pass.
+    pass_cal = json.loads(
+        (ROOT / "results/calibration/r5_noul_choice_v3/manifests/calibration_manifest.json").read_text()
+    )
+    pass_ev = json.loads(
+        (ROOT / "results/calibration/r5_noul_choice_v3/manifests/eval_manifest.json").read_text()
+    )
+    assert pass_cal["plan_sha256"] == d["plans"]["calibration"]["sha256"]
+    assert pass_ev["plan_sha256"] == d["plans"]["eval"]["sha256"]
+    assert pass_cal["leakage_gate"] == pass_ev["leakage_gate"] == "PASS"
     assert d["manifests"]["train"]["file_sha256"].startswith("72031c00")
     assert d["manifests"]["model_selection"]["file_sha256"].startswith("455a7b8d")
 
