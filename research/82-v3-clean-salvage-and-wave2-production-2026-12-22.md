@@ -26,7 +26,7 @@ Built a fresh 2,400-prompt plan (seed 20261222, prefix `w2`, `data/generator_bak
 | prompts | 2,400 / 2,400 |
 | requests | 5,200 |
 | elapsed (max shard) | 859.3 s |
-| aggregate throughput | 6.69 req/s |
+| throughput | 6.05 req/s overall (5,200 requests / 859.3 s); shard-rate sum 6.69 req/s |
 | errors | 27 (0.52%), all retried; 0 prompt failures, 0 circuit-breaker trips |
 | gold-verified items (pre-final gate) | 1,955 |
 | concurrency | 8 workers per shard; per-model max 16; peak in-flight 8 |
