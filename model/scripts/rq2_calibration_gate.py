@@ -828,15 +828,18 @@ def audit_calibration_split(
     required_tasks: Sequence[str] = VALID_Q_TYPES,
     require_gate_pass: bool = True,
     model_selection_absent_attested: bool = False,
+    task_scope: Sequence[str] | None = None,
+    scope_reason: str | None = None,
 ) -> dict[str, Any]:
     """Audit calibration provenance and leakage against forbidden splits.
 
-    Returns a deterministic report with ``passed`` and ``status``.  Never
-    raises for a refused split; malformed inputs become reasons and a refused
-    report.  ``assert_gate_passed`` converts a refusal to an exception.
-    A forbidden mapping without a ``model_selection`` role is refused unless
-    the caller explicitly attests ``model_selection_absent_attested=True`` (or
-    supplies the audited role); the CLI requires the matching flag.
+    The default is the full three-task contract gate.  Pass ``task_scope`` (a
+    nonempty subset of ``noul``/``choice``/``score``) plus a non-empty
+    ``scope_reason`` for a task-scoped admission audit.  A task-scoped report
+    is explicitly marked ``task_scoped`` and cannot be used as the full gate by
+    ``assert_gate_passed`` or the post-calibration fit/apply path.  Returns a
+    deterministic report with ``passed`` and ``status``; ``assert_gate_passed``
+    converts a refusal to an exception for the full contract gate.
     """
     reasons: list[str] = []
     # The near-duplicate threshold is pinned to the contract value 0.80.
@@ -867,16 +870,40 @@ def audit_calibration_split(
             f"(prereg task coverage minimum cannot be lowered), got {min_items_per_task!r}"
         )
         min_items_per_task = PREREG_MIN_ITEMS_PER_TASK
-    if not isinstance(required_tasks, (list, tuple, set, frozenset)) or set(
-        map(str, required_tasks)
-    ) != set(VALID_Q_TYPES):
-        reasons.append(
-            f"required_tasks must include all contract tasks {list(VALID_Q_TYPES)}, "
-            f"got {required_tasks!r}"
-        )
-        required_tasks = VALID_Q_TYPES
+    scoped = task_scope is not None
+    scope: tuple[str, ...] = ()
+    if scoped:
+        if not isinstance(scope_reason, str) or not scope_reason.strip():
+            reasons.append("task_scope requires a non-empty scope_reason")
+        if not isinstance(task_scope, (list, tuple, set, frozenset)):
+            reasons.append("task_scope must be a non-empty sequence of contract tasks")
+            scope = ()
+        else:
+            scope = tuple(map(str, task_scope))
+            if not scope or len(set(scope)) != len(scope) or not set(scope) <= set(VALID_Q_TYPES):
+                reasons.append(
+                    f"task_scope must be a non-empty subset of {list(VALID_Q_TYPES)}, "
+                    f"got {task_scope!r}"
+                )
+                scope = ()
+            if set(required_tasks) not in (set(VALID_Q_TYPES), set(scope)):
+                reasons.append(
+                    "required_tasks must match the full contract or the declared task_scope, "
+                    f"got {required_tasks!r}"
+                )
+        # Effective coverage is the scoped task set, never the full contract.
+        required_tasks = scope or tuple(map(str, required_tasks))
     else:
-        required_tasks = tuple(map(str, required_tasks))
+        if not isinstance(required_tasks, (list, tuple, set, frozenset)) or set(
+            map(str, required_tasks)
+        ) != set(VALID_Q_TYPES):
+            reasons.append(
+                f"required_tasks must include all contract tasks {list(VALID_Q_TYPES)}, "
+                f"got {required_tasks!r}"
+            )
+            required_tasks = VALID_Q_TYPES
+        else:
+            required_tasks = tuple(map(str, required_tasks))
     if not isinstance(model_selection_absent_attested, bool):
         reasons.append(
             "model_selection_absent_attested must be a bool, got "
@@ -1100,6 +1127,16 @@ def audit_calibration_split(
             "model_selection_declaration": model_selection_declaration,
             "required_tasks": list(required_tasks),
             "min_items_per_task": min_items_per_task,
+            **(
+                {
+                    "gate_scope": "task_scoped",
+                    "task_scope": list(scope),
+                    "task_scope_reason": scope_reason,
+                    "full_contract_required_tasks": list(VALID_Q_TYPES),
+                }
+                if scoped
+                else {}
+            ),
             "min_items_per_task_required": PREREG_MIN_ITEMS_PER_TASK,
             "min_items_per_task_policy": "pinned floor >= prereg minimum; callers may raise, never lower",
             "eval_forbidden_tasks_required": list(required_tasks),
@@ -1177,7 +1214,29 @@ def _gate_consistency_reasons(report: Mapping[str, Any]) -> list[str]:
     if policy.get("near_dup_threshold") != NEAR_DUP_THRESHOLD:
         reasons.append("gate policy near_dup_threshold is not the pinned 0.8")
     required_tasks = list(policy.get("required_tasks") or [])
-    if not required_tasks:
+    policy_scope = policy.get("task_scope")
+    if policy_scope is not None:
+        if policy.get("gate_scope") != "task_scoped":
+            reasons.append("gate policy task_scope requires gate_scope=task_scoped")
+        if policy.get("full_contract_required_tasks") != list(VALID_Q_TYPES):
+            reasons.append("gate policy full_contract_required_tasks is invalid")
+        if not isinstance(policy.get("task_scope_reason"), str) or not policy.get(
+            "task_scope_reason", ""
+        ).strip():
+            reasons.append("task-scoped gate policy requires scope_reason")
+        if not isinstance(policy_scope, (list, tuple)) or not policy_scope:
+            reasons.append("task-scoped gate policy task_scope invalid")
+            policy_scope = []
+        if len(set(map(str, policy_scope))) != len(policy_scope) or not set(
+            map(str, policy_scope)
+        ) <= set(VALID_Q_TYPES):
+            reasons.append("task-scoped gate policy task_scope is not a contract subset")
+        if not required_tasks or set(map(str, required_tasks)) != set(
+            map(str, policy_scope)
+        ):
+            reasons.append("task-scoped gate policy required_tasks must equal task_scope")
+        required_tasks = list(map(str, policy_scope))
+    elif not required_tasks:
         reasons.append("gate policy has no required tasks")
     elif set(map(str, required_tasks)) != set(VALID_Q_TYPES):
         reasons.append(
@@ -1418,6 +1477,10 @@ def assert_gate_passed(
             "forbidden bundles (forged eval binding protection)"
         )
     policy = report.get("policy") or {}
+    if policy.get("gate_scope") == "task_scoped":
+        raise CalibrationGateError(
+            "task-scoped gate report cannot satisfy the full calibration gate"
+        )
     threshold = policy.get("near_dup_threshold", 0.8)
     min_items = policy.get("min_items_per_task", PREREG_MIN_ITEMS_PER_TASK)
     required_tasks = policy.get("required_tasks") or list(VALID_Q_TYPES)
@@ -1441,6 +1504,75 @@ def assert_gate_passed(
         )
 
 
+def audit_task_scoped_split(
+    cal_bundle: Mapping[str, Any],
+    forbidden: Mapping[str, Mapping[str, Any]],
+    *,
+    task_scope: Sequence[str],
+    scope_reason: str,
+    near_dup_threshold: float = 0.8,
+    min_items_per_task: int = PREREG_MIN_ITEMS_PER_TASK,
+    model_selection_absent_attested: bool = False,
+) -> dict[str, Any]:
+    """Genuine task-scoped leakage/provenance gate (e.g. Noul/Choice only).
+
+    This is not the full output-semantics contract gate: the report is marked
+    ``task_scoped`` and ``assert_gate_passed``/post-calibration refuse it.  It
+    still requires manifest ``leakage_gate: PASS``, model-selection declaration,
+    family/near-duplicate/option-leakage checks, and task coverage only for the
+    scoped tasks.
+    """
+    return audit_calibration_split(
+        cal_bundle,
+        forbidden,
+        near_dup_threshold=near_dup_threshold,
+        min_items_per_task=min_items_per_task,
+        required_tasks=VALID_Q_TYPES,
+        require_gate_pass=True,
+        model_selection_absent_attested=model_selection_absent_attested,
+        task_scope=task_scope,
+        scope_reason=scope_reason,
+    )
+
+
+def assert_task_scoped_gate_passed(
+    report: Mapping[str, Any],
+    *,
+    cal_bundle: Mapping[str, Any],
+    forbidden: Mapping[str, Mapping[str, Any]],
+    task_scope: Sequence[str],
+    scope_reason: str,
+    model_selection_absent_attested: bool = False,
+) -> None:
+    """Verify a task-scoped report by digest, scope, and full re-audit."""
+    _assert_report_basic(report)
+    policy = report.get("policy") or {}
+    if policy.get("gate_scope") != "task_scoped":
+        raise CalibrationGateError("report is not a task-scoped gate report")
+    if tuple(map(str, policy.get("task_scope") or ())) != tuple(map(str, task_scope)):
+        raise CalibrationGateError("task-scoped report scope mismatch")
+    if policy.get("task_scope_reason") != scope_reason:
+        raise CalibrationGateError("task-scoped report scope_reason mismatch")
+    recomputed = audit_task_scoped_split(
+        cal_bundle,
+        forbidden,
+        task_scope=task_scope,
+        scope_reason=scope_reason,
+        near_dup_threshold=policy.get("near_dup_threshold_effective", 0.8),
+        min_items_per_task=policy.get("min_items_per_task", PREREG_MIN_ITEMS_PER_TASK),
+        model_selection_absent_attested=model_selection_absent_attested,
+    )
+    if recomputed.get("passed") is not True:
+        raise CalibrationGateError(
+            "task-scoped split re-audit refused (fail-closed): "
+            + "; ".join(map(str, recomputed.get("reasons", [])))
+        )
+    if canonical_json(recomputed) != canonical_json(dict(report)):
+        raise CalibrationGateError(
+            "task-scoped gate report does not match re-audit of supplied bundles"
+        )
+
+
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cal-plan", type=Path, required=True)
@@ -1461,6 +1593,20 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--near-dup-threshold", type=float, default=0.8)
     p.add_argument(
         "--min-items-per-task", type=int, default=PREREG_MIN_ITEMS_PER_TASK
+    )
+    p.add_argument(
+        "--task-scope",
+        default=None,
+        help=(
+            "comma-separated task subset for a genuine task-scoped gate, e.g. "
+            "noul,choice; requires --scope-reason and never substitutes for the "
+            "full contract gate"
+        ),
+    )
+    p.add_argument(
+        "--scope-reason",
+        default=None,
+        help="explicit reason for a task-scoped admission audit",
     )
     return p.parse_args(argv)
 
@@ -1507,13 +1653,39 @@ def main(argv: Sequence[str] | None = None) -> int:
             split=a.model_selection_split,
             name=_label(a.model_selection_plan),
         )
-    report = audit_calibration_split(
-        cal_bundle,
-        forbidden,
-        near_dup_threshold=a.near_dup_threshold,
-        min_items_per_task=a.min_items_per_task,
-        model_selection_absent_attested=a.assert_no_model_selection_split,
-    )
+    if a.task_scope is not None:
+        if not a.scope_reason or not a.scope_reason.strip():
+            print(
+                json.dumps(
+                    {
+                        "status": "REFUSED",
+                        "passed": False,
+                        "reasons": ["--task-scope requires --scope-reason"],
+                    },
+                    indent=1,
+                )
+            )
+            return 2
+        scope = tuple(
+            part.strip() for part in a.task_scope.split(",") if part.strip()
+        )
+        report = audit_task_scoped_split(
+            cal_bundle,
+            forbidden,
+            task_scope=scope,
+            scope_reason=a.scope_reason,
+            near_dup_threshold=a.near_dup_threshold,
+            min_items_per_task=a.min_items_per_task,
+            model_selection_absent_attested=a.assert_no_model_selection_split,
+        )
+    else:
+        report = audit_calibration_split(
+            cal_bundle,
+            forbidden,
+            near_dup_threshold=a.near_dup_threshold,
+            min_items_per_task=a.min_items_per_task,
+            model_selection_absent_attested=a.assert_no_model_selection_split,
+        )
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(report, indent=1, sort_keys=True))
     print(

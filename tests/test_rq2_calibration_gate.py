@@ -264,7 +264,6 @@ def _plan_records_for(prefix, split, *, state_tag, opt_tag, noul_gold=1):
 
 
 def test_plan_loader_parses_masked_and_splits():
-    kwargs = {}
     raw = "\n".join(
         json.dumps(r)
         for r in _plan_records_for("cal", "calibration", state_tag="cal", opt_tag="calopt")
@@ -422,3 +421,69 @@ def test_gate_level_parser_matches_canonical_and_rejects_degenerate_sets():
     one_level = _item("s-one", "score", texts=["Level 0: only"])
     reasons = []
     assert g._validate_item(one_level, "calibration", reasons) is False
+
+
+def test_task_scoped_noul_choice_gate_is_real_and_not_full_contract():
+    # R5 repair: Noul/Choice can be admitted independently of Score, but a
+    # task-scoped report must not be usable as the full three-task gate.
+    cal, forbidden = _clean_inputs()
+    cal_nc = _bundle(
+        "cal-nc",
+        [dict(i) for i in cal["items"] if i["q_type"] != "score"],
+        sha=_sha("nc-cal"),
+    )
+    cal_nc["manifest"] = _pass_manifest(cal_nc["source"]["sha256"])
+    forbidden_nc = {
+        "train": _bundle("train-nc", [dict(i) for i in forbidden["train"]["items"] if i["q_type"] != "score"]),
+        "eval": _bundle("eval-nc", [dict(i) for i in forbidden["eval"]["items"] if i["q_type"] != "score"]),
+    }
+    rep = g.audit_task_scoped_split(
+        cal_nc,
+        forbidden_nc,
+        task_scope=("noul", "choice"),
+        scope_reason="Noul/Choice admission without Score coverage",
+        model_selection_absent_attested=True,
+    )
+    assert rep["passed"] is True, rep["reasons"]
+    assert rep["policy"]["gate_scope"] == "task_scoped"
+    assert rep["policy"]["required_tasks"] == ["noul", "choice"]
+    assert rep["policy"]["task_scope_reason"] == "Noul/Choice admission without Score coverage"
+    assert rep["policy"]["full_contract_required_tasks"] == ["noul", "choice", "score"]
+    assert rep["calibration"]["per_task_eligible"] == {"noul": 1, "choice": 1}
+    assert "task_scope" not in g.audit_calibration_split(
+        cal, forbidden, model_selection_absent_attested=True
+    )["policy"]
+    g.assert_task_scoped_gate_passed(
+        rep,
+        cal_bundle=cal_nc,
+        forbidden=forbidden_nc,
+        task_scope=("noul", "choice"),
+        scope_reason="Noul/Choice admission without Score coverage",
+        model_selection_absent_attested=True,
+    )
+    with pytest.raises(g.CalibrationGateError):
+        g.assert_gate_passed(
+            rep,
+            cal_bundle=cal_nc,
+            forbidden=forbidden_nc,
+            model_selection_absent_attested=True,
+        )
+    # Scope must be explicit and honest.
+    bad = g.audit_task_scoped_split(
+        cal_nc,
+        forbidden_nc,
+        task_scope=("noul", "choice"),
+        scope_reason="",
+        model_selection_absent_attested=True,
+    )
+    assert bad["passed"] is False
+    assert any("scope_reason" in r for r in bad["reasons"])
+    # The full contract gate still refuses narrowed required_tasks.
+    narrowed = g.audit_calibration_split(
+        cal_nc,
+        forbidden_nc,
+        required_tasks=("noul", "choice"),
+        model_selection_absent_attested=True,
+    )
+    assert narrowed["passed"] is False
+    assert any("required_tasks must include all contract tasks" in r for r in narrowed["reasons"])
