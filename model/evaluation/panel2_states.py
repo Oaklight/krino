@@ -150,9 +150,9 @@ def prompt_for(
     if order == "reversed":
         texts = list(reversed(texts))
     prompt, codes, spans = render_with_spans(
-        row["state"], row["instructions"], texts, codes
+        row["state"], row.get("instructions", row.get("instr","")), texts, codes
     )
-    if prompt != render_panel2(row["state"], row["instructions"], texts, codes):
+    if prompt != render_panel2(row["state"], row.get("instructions", row.get("instr","")), texts, codes):
         raise AssertionError("span renderer disagrees with render_panel2")
     return prompt, codes, texts, spans
 
