@@ -2,8 +2,10 @@
 
 Status: **EXPLORATORY**, not formal evidence. Round-2 order-battery and
 K=256 length comparisons are `已完成` (20/20 rc=0; 64 `status=ok` cells, all
-gate FAIL). Round-3 K=304 matched probes are `进行中` on GPUs 0-3 (16 jobs:
-8 K=304 lf1 active/queued, 8 K=304 lf4 refused by distractor-pool exhaustion).
+gate FAIL). Round-3 K=304 matched probes are `已完成` (16/16 rc=0: 8 lf1
+`status=ok`, 2,400 item rows each, actual K=304, all gate FAIL; 8 lf4 refused
+`pool_exhausted` with 0 item rows). Round-4 matched K=304 order-seed-1 probes
+and Panel-2 code-shuffle mitigation are `进行中` on GPUs 0-3 (12 jobs).
 Panel-2 K=512 is a verified capacity refusal (304 single-token codes), not a
 measurement. No calibration gate was required; no leakage gate was waived.
 V2 remains `FAIL`.
@@ -424,3 +426,77 @@ per-GPU queue runner (PID 2927021), GPUs 0-3 only:
   under the current pool; no truncation/repetition was attempted.
 - Logs: `runs/repeat_s44|s45/<arm>_k304/probe.log`; `runs/length_k304_lf4_s44|s45/<arm>/probe.log`.
   GPUs 4-7 (RQ3) untouched.
+
+
+## 13. Round-3 K=304 completion and round-4 order/mitigation launch (06:05 UTC)
+
+### 13.1 Round-3 verification
+
+Runner for round 3 finished at 23:37 local (05:37 UTC) with `ALL DONE n=16
+failures=0`; all 16 exit codes are 0 in the study ledger. No round-3 probe
+process remains.
+
+- **K=304 lf1 (8/8 `status=ok`, gate FAIL)**: every per-item log has 2,401
+  lines (1 meta + 2,400 item rows = 100 items x 24 orders) and every row has
+  `k=304`, `item_k=304`, and `scores` length 304. Point estimates (accuracy /
+  top1_flip): s44 panel2 0.080/0.975, marker 0.259/0.628, chain 0.220/0.792,
+  tree 0.227/0.259; s45 panel2 0.083/0.973, marker 0.250/0.584, chain
+  0.203/0.793, tree 0.202/0.165. Gate failures per cell s44 panel2 11, marker
+  10, chain 9, tree 2; s45 panel2 11, marker 7, chain 9, tree 2. All fail
+  `G1_flip`; tree still passes everything except G1 (+primacy).
+- **K=304 lf4 (8/8 refused, not a measurement)**: status
+  `pool_exhausted: distractor pool exhausted; refusing to repeat candidates`,
+  0 item rows, no gate result. The 1,014-text pool cannot supply 4x304 unique
+  distractors.
+- Per-item file sha256 prefixes: s44 tree `26a975d073b7`, marker
+  `9b2c9d10ac2e`, chain `192e3e8506ac`, panel2 `1b52b6151c78`; s45 tree
+  `ae206a05be37`, marker `398164498496`, chain `152c80bccd52`, panel2
+  `eeafe4be6be1`. Full hashes are in `cells.json`; wall times: tree
+  1689.1/1692.6 s, marker 230.7/231.5 s, chain 205.3/205.2 s, panel2
+  107.9/106.8 s.
+- K=304 pairwise battery contrasts (2,000-resample item bootstrap): Tree vs
+  Chain accuracy +0.008 [-0.061, 0.080] (s44) and -0.001 [-0.066, 0.070]
+  (s45), while Tree flip is lower by 0.533 [0.491, 0.575] and 0.628
+  [0.587, 0.670]. Tree vs Marker accuracy -0.032/-0.048 (CIs include 0),
+  flip lower by 0.369/0.420. Chain is below Marker by 0.040/0.047 accuracy and
+  higher flip by 0.164/0.209. Panel-2 is 0.120-0.179 below the other arms in
+  accuracy. The `paired_battery.json` now has 126 pairs; `cells.json` has 86
+  collected cells (72 ok, 12 refused/pool_exhausted, 2 budget-partial) and
+  `per_item_canonical.jsonl` has 7,363 rows.
+
+### 13.2 Round-4 matched high-K order robustness and targeted mitigation launch
+
+Twelve jobs launched at 06:00:20 UTC on GPUs 0-3 only, code `cb2267a`, same
+adapters/checkpoints, rows, 100 items, 24-order battery, `--smoke`, EXPLORATORY
+(manifest `leakage_gate=UNVERIFIED`):
+
+1. **K=304 order-battery seed 1 (8 cells)**: all four arms x seeds 44/45,
+   matched to the completed K=304 seed-0 cells (probe seed 1 changes the 18
+   balanced/random order draws; canonical/reverse/rotations unchanged). This is
+   the high-K order-robustness check at Panel-2's maximum common supported K.
+2. **Targeted Panel-2 code-shuffle mitigation (`panel2_codeshuf`, 4 cells)**:
+   K=256 and K=304 x seeds 44/45 using the same `panel2` adapters; the readout
+   decouples the 304 single-token codes from display slots to test whether the
+   Panel-2 slot-code collapse is separable from order sensitivity.
+
+Runner command: `python -u config/run_jobs.py --jobs
+config/jobs_round4_order_k304_codeshuf_12.json --code-root code --python
+.../jev-ladder/bin/python --ledger ledger.tsv --study-ledger
+gpu_ledger_rbh101.tsv` (paths relative to the study root). Runner PID 3026899;
+verified active worker PIDs at launch/06:05 UTC:
+- GPU0: PID 3026904 `order_s1_k304_s44_list_score_cand_tree` (running, ~28 min)
+- GPU1: PID 3026905 `order_s1_k304_s45_list_score_cand_tree` (running, ~28 min)
+- GPU2: PID 3026906 `order_s1_k304_s44_list_score_chain` (finished rc=0,
+  wall 229.8 s), then PID 3031520 `order_s1_k304_s45_list_score_chain`
+- GPU3: PID 3026907 `order_s1_k304_s44_panel2` (finished rc=0, wall 132.9 s),
+  PID 3030020 `order_s1_k304_s45_panel2` (finished rc=0, wall 129.8 s), then
+  PID 3032747 `codeshuf_k304_s45_panel2_codeshuf`
+- Queued on GPUs 0/1 after heavy Tree jobs: Marker K304 seed 44/45 and
+  Panel-2 code-shuffle K256 seed 44/45; GPU2 queues code-shuffle K304 seed 44.
+  Logs are under `runs/order_s1_k304_s{44,45}/<arm>/probe.log` and
+  `runs/codeshuf_k{256,304}_s{44,45}/panel2_codeshuf/probe.log`.
+- Note: the launch passed `--ledger ledger.tsv --study-ledger
+  gpu_ledger_rbh101.tsv`; this writes the central-format rows into the study
+  ledger and START/END rows into the central ledger. Both contain the actual
+  PIDs/commands; round-4 rows will be merged into the sanitized `runs.tsv`
+  after completion. GPUs 4-7 (RQ3) were not touched.

@@ -155,6 +155,12 @@ def main():
         for arm in ("marker_causal", "list_score_chain"):
             specs.append((f"order_s1_k512_s{seed}/{arm}", "order_s1_k512", seed,
                           f"order_s1_k512_s{seed}/{arm}/k512", 512))
+    for seed in (44, 45):
+        for arm in ARMS:
+            specs.append((f"repeat_s{seed}/{arm}_k304", "repeat_k304", seed,
+                          f"repeat_k304_s{seed}/{arm}/k304", 304))
+            specs.append((f"length_k304_lf4_s{seed}/{arm}", "length_k304_lf4", seed,
+                          f"length_k304_lf4_s{seed}/{arm}/k304", 304))
     for rel, set_name, seed, tag, k in specs:
         base = root / rel
         js = base / f"gate_k{k}.json"
@@ -179,7 +185,8 @@ def main():
         "n_collected": len(cells),
         "missing": missing,
         "n_ok_cells": sum(1 for c in cells if c["status"] == "ok"),
-        "n_refused_cells": sum(1 for c in cells if str(c["status"]).startswith("refused")),
+        "n_refused_cells": sum(1 for c in cells if str(c["status"]).startswith("refused") or str(c["status"]).startswith("pool_exhausted")),
+        "n_pool_exhausted_cells": sum(1 for c in cells if str(c["status"]).startswith("pool_exhausted")),
         "n_budget_cells": sum(1 for c in cells if c["status"] == "budget"),
         "n_compact_rows": len(compact),
         "full_per_item_logs": "host-only; sha256 recorded per cell in cells.json",
