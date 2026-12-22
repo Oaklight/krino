@@ -19,7 +19,7 @@ Ran `data.v3.migrate_v2` on the pinned V2 corpus (sha256 `c4c078619f3933da633c49
 
 ## 3. V3-only production wave2 (independent, CPU host)
 
-Built a fresh 2,400-prompt plan (seed 20261222, prefix `w2`, `data/generator_bakeoff/scale_cli.py`) and ran 8 deterministic shards with the Rosetta-approved free generators only (`inkling-2-small`, `ergo`, `nemochonk-flash`, `nemochonk-nano`; no other model). The key was passed through a FIFO and never written to disk. `summary`: `results/v3_production/wave2/generation_summary.json` (sha256 `589428051e91d7f9ef98d267a6e03a5df069fc54d346e62c4304301bbcfa3999`).
+Built a fresh 2,400-prompt plan (seed 20261222, prefix `w2`, `data/generator_bakeoff/scale_cli.py`) and ran 8 deterministic shards with the Rosetta-approved free generators only (`inkling-2-small`, `ergo`, `nemochonk-flash`, `nemochonk-nano`; no other model). The key was passed through a FIFO and never written to disk. `summary`: `results/v3_production/wave2/generation_summary.json` (sha256 `6594199379c7c097a07d4ba97529ddcabb3c18692a54034d5aa24ef87b36eabf`).
 
 | metric | value |
 |---|---:|
