@@ -477,19 +477,23 @@
     "results/p0a_seed43_replication/splits/test_tail39.jsonl",
     "experiments/rq2_scale_20261221/p0a_token_accounting.py",
     "experiments/p0a_independent_audit_2026-12-22.json",
-    "tests/test_p0a_independent_audit.py"
+    "tests/test_p0a_independent_audit.py",
+    "tests/test_p0a_independent_raw_recompute.py"
    ],
    "stats": [
     "P0-A raw-per-item recompute from host logs: seed42 64 cells/80 paired contrasts exact and seed43 40 cells/20 paired contrasts exact; per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; 100 primary test IDs or 39 tail IDs per cell; train/val/test/tail IDs disjoint from train/val and tail = remaining 39 (0 overlap with first 100); 0 mismatches",
     "Token exposure verified: seed42 marker varK 3,674,490 vs natural-long 3,639,922 (ratio 0.991); panel2 varK 1,649,518 vs natural-long 1,641,356 (0.995); seed43 marker 3,649,114 vs 3,716,394 (1.018); panel2 1,624,142 vs 1,647,614 (1.014); plan hashes and result plan hashes match",
     "Low-K tradeoff: Marker varK beats natural-long at K32/K256 both seeds (seed42 +0.188/+0.271, seed43 +0.180/+0.261); Panel-2 K32 robust (+0.162/+0.172) but K256 accuracy small/not separable at seed42 (+0.015 [-0.002,0.033]) and small positive seed43 (+0.023 [0.006,0.042]) and fresh tail (+0.032/+0.047); fixed32/mixed ≈ varK at 200 steps; no blind schedule sweep",
-    "P0-A independent audit: all 100 paired contrasts (80 seed42 +20 seed43) and derived cell metrics exactly reproduced from host per-item logs (mismatches 0); per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; IDs disjoint across train/val/test; tail is the remaining 39 test rows with 0 overlap with first 100; exposure plan hashes match result.json"
+    "P0-A independent audit: all 100 paired contrasts (80 seed42 +20 seed43) and derived cell metrics exactly reproduced from host per-item logs (mismatches 0); per_item_metrics.jsonl and cells/paired JSON byte-identical; 24 orders/cell; IDs disjoint across train/val/test; tail is the remaining 39 test rows with 0 overlap with first 100; exposure plan hashes match result.json",
+    "Independent c61c6b24 raw re-verification (2026-12-22): host-copy raw per-item logs re-read on CPU; python3.10 rerun of the committed p0a_metrics.py reproduces all 64 seed42 cells/80 paired contrasts and all 40 seed43 cells/20 paired contrasts byte-identically (cells.json, manifest.json, paired.json, per_item_metrics.jsonl all identical; 202 raw files hashed). Python 3.14 differs only in last-bit float accumulation (max 1.4e-15; no structural mismatch), so byte identity is pinned to the run-time Python 3.10 interpreter",
+    "Split/tail ID re-audit: train 263/val 46/test 139 unique and disjoint; test_tail39 is exactly test.jsonl[100:] (39 rows), with 0 overlap against the primary first-100 IDs; every metric row is assigned to the correct split (val 46, test 100, tail 39; 0 misassigned) for both seeds; split file hashes pinned"
    ],
    "threats": [
     "EXPLORATORY --smoke, V3-generator manifest UNVERIFIED; no V2 rows; no calibration/gate claim; held-apart val/test with train-only distractor pool; 100 primary test rows plus fresh 39 tail; 2 seeds only",
     "Full per-item logs and adapters are host-only; committed derived metrics and SHA manifests are raw-verified here; artifact_manifest.json self-hash mismatch is expected because manifest includes itself; no per-process training rc for seed42 (established by results/adapters/probes); seed43 ledgers rc=0",
     "Panel-2 K256 gain is small (~2-5 pp) and should not be overclaimed; natural-long Marker K256 collapse to 0.010 accuracy is a stability failure, not a useful baseline; next step is independent V3-only admission, not a sweep",
-    "artifact_manifest.json self-entry hash differs by construction (manifest contains itself), all other listed files match; full per-item logs/adapters host-only; seed42 wrapper has no per-process rc (final-step result/adapters/probes establish completion), seed43 ledgers rc=0"
+    "artifact_manifest.json self-entry hash differs by construction (manifest contains itself), all other listed files match; full per-item logs/adapters host-only; seed42 wrapper has no per-process rc (final-step result/adapters/probes establish completion), seed43 ledgers rc=0",
+    "Byte identity requires the Python 3.10 accumulation order; Python 3.14 produces last-bit differences only (max 1.4e-15) and must not be reported as byte-identical. The independent re-verification used host-copy raw per-item logs, not the earlier derived-only /tmp directories; full per-item logs/adapters remain host-only"
    ],
    "evidence_refs": [
     {
@@ -523,6 +527,10 @@
     {
      "kind": "path",
      "target": "tests/test_p0a_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_p0a_independent_raw_recompute.py"
     }
    ]
   },
@@ -1209,9 +1217,9 @@
    ]
   },
   {
-   "id": "rq4_latency_scaling",
-   "rq": "RQ4 removed from scope; latency/memory retained only as scaling evidence",
-   "hypothesis": "No deployment threshold is claimed; measure throughput/latency/VRAM trade-offs as architectural scaling evidence.",
+   "id": "rq2_resource_scaling",
+   "rq": "RQ2 resource scaling: latency/throughput/VRAM as architecture metrics (no separate RQ4)",
+   "hypothesis": "Throughput, latency and memory are measured as architectural resource costs under RQ2; no deployment threshold or separate RQ4 is claimed.",
    "runs": [
     "research/322-rq2-k-sweep-8-64-128.md",
     "archive experiment/latency-length-matrix@8e373fa: research/318-0p6b-latency-length-matrix.md",
@@ -1227,11 +1235,11 @@
     "archive experiment/latency-length-matrix@8e373fa: research/319a-paired-heldout-plan-and-artifact-checklist.md"
    ],
    "stats": [
-    "research/322-rq2-k-sweep-8-64-128.md (K-scaling latency/VRAM)",
-    "archive experiment/latency-length-matrix@8e373fa: research/318-0p6b-latency-length-matrix.md"
+    "resource metrics preserved under RQ2: D20K throughput 6.6 -> 15.43 items/s (2.44x), K-scaling latency/VRAM, matched four-arm latency (note 352: 48/48 cells; candidate-wise Tree p50 at K=256 1127.1/1138.8 ms vs Chain 286.7/287.3 ms, ratio 3.93/3.96; Tree peak 5.15 GiB), cand-tree vs slot-only timing kept distinct",
+    "RQ4 label removed from the evidence matrix and index; latency/memory remain scaling evidence only; no <100 ms pass/fail target and no deployment Pareto claim"
    ],
    "threats": [
-    "RQ4 deployment feasibility removed; no <100ms pass/fail target; 318/319 evidence on archived branch; latency/VRAM are scaling evidence only; V2-derived 322 exploratory"
+    "resource metrics only; no separate RQ4/deployment threshold; 318/319 evidence on archived branch; 321/322 are V2-derived exploratory; slot-only and candidate-wise Tree timing must not be interchanged"
    ],
    "evidence_refs": [
     {

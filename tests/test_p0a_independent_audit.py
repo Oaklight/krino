@@ -30,7 +30,8 @@ def test_p0a_audit_counts_splits_and_exposure():
         assert s["test_tail_id_overlap"] == 0
         assert s["tail_is_remaining_39"] is True
         assert s["train_val_id_overlap"] == s["train_test_id_overlap"] == 0
-    assert d["verdict"]["verified"].startswith("Raw derived metrics")
+    assert d["verdict"]["verified"].startswith("Raw per-item logs")
+    assert "byte-for-byte" in d["verdict"]["verified"]
     body = {k: v for k, v in d.items() if k != "report_sha256"}
     assert (
         hashlib.sha256(
