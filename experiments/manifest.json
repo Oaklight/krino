@@ -1,6 +1,6 @@
 {
   "schema": "krino.experiment_index/1",
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "policy": "No code, artifact or report paths move in this pass. This directory is the modular index layer over code (model/, data/, probing/, scripts/), experiment artifacts (results/, model/experiments/), reports (research/, paper/) and the archive branch (archive/experiments-2026-12-20). Paths in the arrays are repo-relative and verified by tests/test_experiment_index.py.",
   "families": [
     {
@@ -46,13 +46,18 @@
       "status": "exploratory, V2-derived; 321 merged report verified",
       "reports": [
         "research/321-rq2-architecture-scaling.md",
-        "research/322-rq2-k-sweep-8-64-128.md"
+        "research/322-rq2-k-sweep-8-64-128.md",
+        "research/352-rq2-matched-latency-and-rq3-native-controls.md"
       ],
       "artifacts": [
         "results/rq2_arch_scaling.json",
         "results/v2_exploratory",
         "model/scripts/rq2_merge_scaling.py",
-        "model/scripts/rq2_verify_scaling.py"
+        "model/scripts/rq2_verify_scaling.py",
+        "results/matched_controls_20261222/rq3_native_control/native_control_analysis.json",
+        "model/scripts/rq2_matched_latency.py",
+        "model/scripts/rq3_native_control.py",
+        "model/scripts/rq3_native_control_analysis.py"
       ],
       "archive_refs": [
         "experiment/position-bias-hard-gates@36efeef",
@@ -82,12 +87,14 @@
         "research/316-0p6b-lm-head-readout-pilot.md",
         "research/322-rq2-k-sweep-8-64-128.md",
         "research/13-throughput-levers.md",
-        "research/14-efficiency.md"
+        "research/14-efficiency.md",
+        "research/352-rq2-matched-latency-and-rq3-native-controls.md"
       ],
       "artifacts": [
         "results/lmhead",
         "results/latency",
-        "results/v2_exploratory/latency_raw.json"
+        "results/v2_exploratory/latency_raw.json",
+        "results/matched_controls_20261222/rq2_latency/matched_latency_summary.json"
       ],
       "archive_refs": [
         "experiment/latency-length-matrix@8e373fa",

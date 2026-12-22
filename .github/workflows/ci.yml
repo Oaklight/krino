@@ -62,7 +62,7 @@ jobs:
           # changed existing marker tests (test_marker_hybrid_cache.py) that
           # this lane does not touch; 2.11.0 + 5.21.0 pass that suite.
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0
-          pip install pytest pytest-asyncio transformers==5.21.0
+          pip install pytest pytest-asyncio numpy transformers==5.21.0
 
       - name: Run the torch-dependent tests
         run: pytest $(grep -rl 'importorskip("torch")' tests/) -v -m "not feature_guard"

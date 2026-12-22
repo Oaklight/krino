@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<host>/scratch/rq3_study/code/model/scripts/rq3_eval_orders_k.py", line 178, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "<host>/scratch/rq3_study/code/model/scripts/rq3_eval_orders_k.py", line 74, in main
+    arm = arms[args.tag]
+          ~~~~^^^^^^^^^^
+KeyError: 'marker_causal_frozen_head_s42marker_causal_frozen_head_s43panel2_frozen_head_s42panel2_frozen_head_s43'

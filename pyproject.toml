@@ -40,3 +40,11 @@ include = ["krino*", "model*", "data*", "probing*"]
 
 [tool.ruff]
 exclude = ["probing/scripts/httpclient.py"]
+
+[tool.ruff.lint.per-file-ignores]
+# Adapted from experiment/latency-length-matrix (80ae69a) for the matched
+# RQ2 timing run.  These are vendored research harnesses; behaviour-changing
+# lint cleanup is out of scope here, so only formatting is enforced.  Their
+# upstream tests live on that branch, not in this commit.
+"model/evaluation/latency_matrix.py" = ["ALL"]
+"model/scripts/bench_latency_matrix.py" = ["ALL"]

@@ -1,0 +1,10 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 10493.80it/s]
+<host>/miniforge3/envs/jev-ladder/lib/python3.12/site-packages/torch/profiler/profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+panel2             ctx= 1024 c= 64 K=  8 p50=     19.8ms n=20 calls=  1 tok=    1570 vram=  1.3
+list_score_chain   ctx= 1024 c= 64 K=  8 p50=     23.7ms n=20 calls=  1 tok=    1674 vram=  1.4
+list_score_chain   ctx= 1024 c= 64 K= 32 p50=     34.0ms n=20 calls=  1 tok=    3570 vram=  1.6
+list_score_chain   ctx= 1024 c= 64 K= 64 p50=     61.1ms n=20 calls=  1 tok=    6098 vram=  2.0
+list_score_chain   ctx= 1024 c= 64 K=128 p50=    125.9ms n=20 calls=  1 tok=   11154 vram=  2.6
+list_score_chain   ctx= 1024 c= 64 K=256 p50=    287.6ms n=20 calls=  1 tok=   21266 vram=  4.0
+panel2             ctx= 1024 c= 64 K=  8 p50=     23.7ms n=20 calls=  1 tok=    1570 vram=  1.3
