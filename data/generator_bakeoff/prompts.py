@@ -185,6 +185,13 @@ def _preamble(p: dict[str, Any]) -> str:
     )
 
 
+def option_keys(k: int) -> list[str]:
+    """Use a..z through K=26, then numeric string keys for wider controlled items."""
+    if not 2 <= k <= 256:
+        raise ValueError(f"option_count must be in 2..256, got {k}")
+    return [chr(ord("a") + i) for i in range(k)] if k <= 26 else [str(i) for i in range(k)]
+
+
 def build_generation_prompt(p: dict[str, Any]) -> str:
     task = p["task"]
     if task == "confounders":
@@ -197,12 +204,14 @@ def build_generation_prompt(p: dict[str, Any]) -> str:
         head = "Write one true/false question about the source text."
         schema = '{"question": "<text>", "label": true or false, "check": "<expression that evaluates to true or false>"}'
     elif task == "choice":
-        head = "Write one multiple-choice question about the source text with exactly four options."
+        k = int(p.get("option_count", 4))
+        keys = option_keys(k)
+        head = f"Write one multiple-choice question about the source text with exactly {k} options."
         schema = (
-            '{"question": "<text>", "options": {"a": "<value>", "b": "<value>", "c": "<value>", "d": "<value>"}, '
-            '"answer": "a" or "b" or "c" or "d", "check": "<expression whose value equals the correct option text>"}\n'
-            "Each option must be a bare value (a name, a code or a number, no units) so it can be compared with the "
-            "value of the check. Exactly one option may equal that value; the other three must be plausible values "
+            '{"question": "<text>", "options": {' + ", ".join(f'"{key}": "<value>"' for key in keys) + '}, '
+            '"answer": "<one option key>", "check": "<expression whose value equals the correct option text>"}\n'
+            f"Each option must be a bare value (a name, a code or a number, no units) so it can be compared with the "
+            f"value of the check. Exactly one option may equal that value; the other {k - 1} must be plausible values "
             "of the same type."
         )
     else:

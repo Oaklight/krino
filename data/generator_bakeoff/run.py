@@ -69,7 +69,11 @@ async def _call(client, store, budget, *, key, phase, task, prompt_id, model, te
         return cached
     if budget.exhausted():
         return {"key": key, "ok": False, "error": "token_budget", "attempts": 0, "content": ""}
-    res: CallResult = await client.chat(model, text, max_tokens=max_tokens, temperature=temperature)
+    request_extra = {k: v for k, v in (extra or {}).items() if k == "reasoning_effort"}
+    if request_extra:
+        res: CallResult = await client.chat(model, text, max_tokens=max_tokens, temperature=temperature, extra=request_extra)
+    else:
+        res = await client.chat(model, text, max_tokens=max_tokens, temperature=temperature)
     budget.used += res.completion_tokens
     rec = {
         "key": key, "phase": phase, "task": task, "prompt_id": prompt_id, "model": model,

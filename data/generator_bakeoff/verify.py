@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from . import dsl
+from .prompts import option_keys
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
 _HEDGE_RE = re.compile(r"\b(about|roughly|approximately|around|recent|recently|most|several|many|few)\b", re.I)
@@ -108,7 +109,8 @@ def verify(task: str, prompt: dict[str, Any], obj: dict[str, Any] | None) -> dic
         return out
     if task == "choice":
         opts = obj["options"]
-        if not isinstance(opts, dict) or sorted(opts) != ["a", "b", "c", "d"] or obj["answer"] not in opts:
+        expected_keys = option_keys(int(prompt.get("option_count", 4)))
+        if not isinstance(opts, dict) or list(opts) != expected_keys or obj["answer"] not in opts:
             out["schema_error"] = "bad_options"
             return out
         if any(isinstance(v, (dict, list, type(None))) for v in opts.values()):
@@ -151,8 +153,8 @@ def verify(task: str, prompt: dict[str, Any], obj: dict[str, Any] | None) -> dic
         out["gold_in_question"] = bool(len(gold_text) >= 3 and re.search(rf"\b{re.escape(gold_text)}\b", question, re.I))
         distractors = [v for k, v in out["options"].items() if k != out["answer"]]
         state_words = _words(prompt["state"])
-        out["distractors_distinct"] = len({_norm(v) for v in out["options"].values()}) == 4
-        out["distractors_grounded"] = sum(1 for v in distractors if _words(v) and _words(v) <= state_words) / 3
+        out["distractors_distinct"] = len({_norm(v) for v in out["options"].values()}) == len(out["options"])
+        out["distractors_grounded"] = sum(1 for v in distractors if _words(v) and _words(v) <= state_words) / max(1, len(distractors))
         numeric = [_is_num(v) for v in out["options"].values()]
         out["options_same_type"] = all(numeric) or not any(numeric)
         out["gold_is_longest"] = len(gold_text) >= max(len(v) for v in out["options"].values()) and out["distractors_distinct"]

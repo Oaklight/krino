@@ -259,11 +259,11 @@ class ScaleClient:
             self.limiters[model] = ModelLimiter(**self._lim_args)  # type: ignore[arg-type]
         return self.limiters[model]
 
-    async def chat(self, model: str, prompt: str, *, max_tokens: int, temperature: float) -> CallResult:
+    async def chat(self, model: str, prompt: str, *, max_tokens: int, temperature: float, extra: dict[str, Any] | None = None) -> CallResult:
         require_allowed_generator(model)
         lim = self.limiter(model)
         body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": temperature,
-                           "max_tokens": max_tokens}).encode()
+                           "max_tokens": max_tokens, **(extra or {})}).encode()
         loop = asyncio.get_running_loop()
         log: list[dict[str, Any]] = []
         for attempt in range(1, self.max_attempts + 1):
@@ -325,8 +325,9 @@ async def process_prompt(p: dict[str, Any], client: ScaleClient, store: CallStor
     task, pid, model = p["task"], p["prompt_id"], p["generator"]
     require_allowed_generator(model)
     text = spec.gen_text(p)
+    effort = p.get("generation_effort")
     gen = await _call(client, store, budget, key=f"gen|{pid}|{model}", phase="gen", task=task, prompt_id=pid, model=model, text=text,
-                      max_tokens=spec.gen_max_tokens, temperature=0.7)
+                      max_tokens=spec.gen_max_tokens, temperature=0.7, extra={"reasoning_effort": effort} if effort else None)
     if not gen.get("ok"):
         m.prompts_failed += 1
         return
