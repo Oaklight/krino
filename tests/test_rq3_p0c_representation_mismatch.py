@@ -286,6 +286,11 @@ def test_repaired_factorial_artifacts_are_bound_and_stop_rule_fires():
     assert s42["set_causal"]["correct"] == 64
     assert s43["scalar_causal"]["correct"] == 59
     assert s43["set_causal"]["correct"] == 62
+    # Set-causal is more accurate than scalar-causal in seed 42 only.
+    pair42 = s42["paired_scalar_causal_minus_set_causal"]
+    pair43 = s43["paired_scalar_causal_minus_set_causal"]
+    assert pair42["delta"] < 0 and pair42["ci95"][1] < 0
+    assert pair43["ci95"][0] <= 0 <= pair43["ci95"][1]
 
 
 def test_repaired_eval_preserves_isolated_predictions():
@@ -323,3 +328,36 @@ def test_stop_rule_reading_is_registered():
     assert "stop rule fires" in plan
     assert "Stop before widening architecture" in plan
     assert "54/59" in plan and "64/62" in plan
+
+
+def test_high_k_cells_are_low_but_not_uniformly_at_chance():
+    """K32/256 are diagnostic, with K-specific chance, not chance everywhere."""
+    observed = {}
+    for rel in REPAIR_FILES:
+        doc = json.loads(_git_bytes(REPAIR_COMMIT, rel))
+        for k in ("32", "256"):
+            for arm in ARMS:
+                observed[rel, k, arm] = doc["metrics"][k][arm]["accuracy"]
+    assert min(observed.values()) == 0.0
+    assert max(observed.values()) == 0.09352517985611511
+    assert (
+        observed[
+            "results/p0c_isolated_set/repair/eval_s42_hard.json", "32", "set_causal"
+        ]
+        == 0.07913669064748201
+    )
+    assert (
+        observed[
+            "results/p0c_isolated_set/repair/eval_s43_random.json",
+            "32",
+            "scalar_causal",
+        ]
+        == 0.09352517985611511
+    )
+    assert (
+        observed[
+            "results/p0c_isolated_set/repair/eval_s42_random.json", "256", "set_causal"
+        ]
+        == 0.07194244604316546
+    )
+    assert 1 / 32 > 1 / 256
