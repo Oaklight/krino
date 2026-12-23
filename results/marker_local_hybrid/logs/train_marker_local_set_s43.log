@@ -1,0 +1,10 @@
+/home/pding/scratch/marker_local_hybrid/code/model/scripts/marker_local_train.py:95: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  run += float(loss)*len(y); seen += len(y)
+{"epoch": 1, "train_nll": 1.1313005839917143, "selection_split": "val", "nll": 0.800571109937585, "accuracy": 0.6086956521739131, "n": 46}
+{"epoch": 2, "train_nll": 0.879377662908895, "selection_split": "val", "nll": 0.8019920017408289, "accuracy": 0.6739130434782609, "n": 46}
+{"epoch": 3, "train_nll": 0.7905169853466092, "selection_split": "val", "nll": 0.9320912568465524, "accuracy": 0.6521739130434783, "n": 46}
+{"epoch": 4, "train_nll": 0.7417486520774464, "selection_split": "val", "nll": 0.8512944760529891, "accuracy": 0.6521739130434783, "n": 46}
+{"epoch": 5, "train_nll": 0.6748812973725932, "selection_split": "val", "nll": 0.8687584089196246, "accuracy": 0.6521739130434783, "n": 46}
+DONE /home/pding/scratch/marker_local_hybrid/runs/marker_local_set_s43.pt {'nll': 1.099814408117061, 'accuracy': 0.539568345323741, 'n': 139}
+DONE 2026-12-23T00:48:40-06:00 rc=0

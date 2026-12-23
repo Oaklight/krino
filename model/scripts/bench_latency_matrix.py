@@ -52,11 +52,23 @@ import lmhead_pilot as lp  # noqa: E402
 
 from model.evaluation import latency_matrix as lm  # noqa: E402
 from model.evaluation import lmhead_readout as lh  # noqa: E402
+from model.evaluation import marker_local as ml  # noqa: E402
 from model.evaluation.run_provenance import environment_info  # noqa: E402
 from model.scripts.position_bias_probe import cand_tree_hidden  # noqa: E402
 from model.src.reranker_prompt import INSTRUCTION, PREFIX, SUFFIX  # noqa: E402
 
 CONTROL = {"arm": "panel2", "ctx": 1024, "option_tokens": 64, "k": 8}
+
+#: Reporting token counts for the marker-local arms, computed once per cell.
+#: The runner's own tokenization is already timed; re-tokenizing the same
+#: prompt to fill ``real_tokens`` would be a reporting artifact.
+_REAL_TOKENS_CACHE: dict[tuple[str, str, int], int] = {}
+
+
+def _cached_real_tokens(key: tuple[str, str, int], compute) -> int:
+    if key not in _REAL_TOKENS_CACHE:
+        _REAL_TOKENS_CACHE[key] = int(compute())
+    return _REAL_TOKENS_CACHE[key]
 
 
 # --------------------------------------------------------------------------
@@ -170,6 +182,52 @@ def run_panel2(r, inp, check=False):
     return {"real_tokens": tokens, "scores": scores}
 
 
+def run_marker_local(r: TimedReader, inp: Inp, check: bool = False) -> dict[str, Any]:
+    """Candidate-local marker states through one shared-prefix pass.
+
+    This is the efficient form of the proposed Marker+Tree local encoding.
+    The dense one-sequence version is a correctness reference only; it is not
+    timed here because materialising a ``(T, T)`` additive mask is the cost
+    the shared-prefix path exists to avoid.
+    """
+    k = len(inp.texts)
+    ids_ = lh.stable_ids(k)
+    hidden = ml.shared_prefix_candidate_states(
+        lp, r, inp.state, inp.instr, inp.texts, ids_, chunk=16,
+        check_boundary=check,
+    )
+    margins = r.margin(hidden, r.yes_sp, r.no_sp).tolist()
+    key = ("marker_local", inp.id, k)
+    real_tokens = _cached_real_tokens(
+        key,
+        lambda: len(r.enc(ml.head_text(inp.state, inp.instr)))
+        + sum(
+            len(r.enc(ml.candidate_text(ids_, inp.texts, n))) for n in range(k)
+        ),
+    )
+    return {"real_tokens": real_tokens, "scores": margins}
+
+
+def run_marker_local_dense(r: TimedReader, inp: Inp, check: bool = False) -> dict[str, Any]:
+    """Dense one-sequence candidate-local reference (correctness only).
+
+    The shared-prefix arm is the practical path; this arm materialises the
+    full candidate-local additive mask so the cost of the dense formulation
+    is measured rather than estimated.
+    """
+    k = len(inp.texts)
+    ids_ = lh.stable_ids(k)
+    layout = ml.layout_marker_local(inp.state, inp.instr, inp.texts, ids_, list(range(k)))
+    hidden = ml.candidate_states(lp, r, layout)
+    margins = r.margin(hidden, r.yes_sp, r.no_sp).tolist()
+    key = ("marker_local_dense", inp.id, k)
+    real_tokens = _cached_real_tokens(
+        key,
+        lambda: sum(e - b for b, e in lp.tokenize_layout(r, layout)[1]),
+    )
+    return {"real_tokens": real_tokens, "scores": margins}
+
+
 def run_cand_tree(r: TimedReader, inp: Inp, check: bool = False) -> dict[str, Any]:
     """The trained candidate-wise Tree layout, not the slot-only tree.
 
@@ -260,6 +318,8 @@ RUNNERS = {
     "native_prefixkv": run_native_prefixkv,
     "panel2": run_panel2,
     "marker_causal": _marker("marker_causal"),
+    "marker_local": run_marker_local,
+    "marker_local_dense": run_marker_local_dense,
     "list_score_chain": _marker("list_score_chain"),
     "list_score_tree": _marker("list_score_tree"),
     "list_score_cand_tree": run_cand_tree,
@@ -274,6 +334,8 @@ KV_ASSUMPTIONS = {
     "native_prefixkv": "PREFIX+instruction+query KV computed once and copied per batch of 16 candidates; boundary token-checked",
     "panel2": "one sequence, no cache",
     "marker_causal": "one sequence, no cache",
+    "marker_local": "one shared prefix pass, then K candidate rows over its KV/fork",
+    "marker_local_dense": "one dense sequence with the candidate-local additive mask",
     "list_score_chain": "one sequence, no cache",
     "list_score_tree": "one sequence with a custom 4D mask (leaves the fused causal kernel)",
     "list_score_cand_tree": "one sequence with the candidate-wise additive tree bias used by the trained readout",
@@ -341,7 +403,9 @@ def split_for(r: TimedReader, arm: str, inp: Inp, row: dict[str, Any]) -> dict[s
         if arm == "native":
             return {"prefill_tokens": shared * k, "suffix_tokens": row["real_tokens"] - shared * k}
         return {"prefill_tokens": shared, "suffix_tokens": row["real_tokens"] - shared}
-    if arm == "panel2":
+    if arm in ("marker_local", "marker_local_dense"):
+        lay = ml.layout_marker_local(inp.state, inp.instr, inp.texts, ids_, d2n)
+    elif arm == "panel2":
         codes = lp.cached_codes(r, k, "space")
         lay = lh.layout_panel2(inp.state, inp.instr, inp.texts, codes, d2n, "plain")
     elif arm == "marker_causal":
