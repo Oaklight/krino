@@ -1,0 +1,188 @@
+"""Deterministic, source-specific admission for owner-confirmed ALCF output.
+
+The owner decision dated 2026-12-23 covers research output, training and
+distillation for models hosted by ALCF. It is not a provider licence, a
+redistribution grant, or clearance for non-ALCF teachers. Legacy rows without
+recorded ALCF generator identity remain pending.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from collections import Counter
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from data.v3.generators import ACTIVE
+
+DECISION_DATE = "2026-12-23"
+ALCF_GENERATORS = frozenset(ACTIVE)
+DISABLED_ALCF_GENERATORS = frozenset({"inkling"})
+ALCF_DOMAIN_WEIGHTS = {"unicode": 0.80, "zone": 0.20}
+CLEARED_SOURCES = {
+    "zone": "permissive_public_domain",
+    "unicode": "permissive_with_notice",
+}
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                yield json.loads(line)
+
+
+def validate_gateway_evidence(path: Path) -> dict[str, Any]:
+    """Bind owner approval to the exact existing ALCF hosting listing."""
+    listing = json.loads(path.read_text())
+    hosted = {m["id"] for m in listing["models"] if str(m.get("owned_by", "")).startswith("alcf-")}
+    if not ALCF_GENERATORS <= hosted:
+        raise ValueError(f"active ALCF generators missing from hosting evidence: {sorted(ALCF_GENERATORS - hosted)}")
+    return {"path": str(path), "sha256": sha256(path), "alcf_hosted_ids": sorted(hosted)}
+
+
+def decision_record() -> dict[str, Any]:
+    """Return the narrow owner statement; do not infer external terms."""
+    return {
+        "schema": "krino.v3.owner_admission/v1",
+        "decision_date": DECISION_DATE,
+        "owner_statement": "ALCF-hosted models have no restrictions for this output research, including training and distillation.",
+        "scope": {
+            "scientific_validity": "owner confirmation only; not independent scientific validation",
+            "internal_training": "permitted for confirmed ALCF model/provider or generation-batch lineage",
+            "distillation": "permitted only when teacher lineage is separately confirmed ALCF",
+            "redistribution": "not decided by this statement; source notices and other rights still apply",
+            "non_alcf_teachers": "unchanged and unresolved",
+        },
+        "evidence_limits": "No provider document is created or implied. Gateway owned_by values in the existing wave2 listing bind the approved generation endpoints to ALCF hosting.",
+        "alcf_generators": sorted(ALCF_GENERATORS),
+        "gateway_hosting_evidence": "results/v3_production/wave2/gateway_models.json",
+        "disabled_alcf_generators": sorted(DISABLED_ALCF_GENERATORS),
+        "source_verdicts": CLEARED_SOURCES,
+        "unresolved_sources": {"pkg": "Arch repository metadata collection licence remains unresolved"},
+        "legacy_v2": "Rows without deterministic ALCF generator lineage remain pending; V2 leakage FAIL and protected splits are unchanged.",
+    }
+
+
+def admission_reason(row: dict[str, Any]) -> str | None:
+    """Return why a generated row is not admitted, or None when eligible."""
+    if row.get("domain") not in CLEARED_SOURCES:
+        return "source_unresolved:pkg" if row.get("domain") == "pkg" else "source_unresolved"
+    for field in ("generator", "solver"):
+        if row.get(field) not in ALCF_GENERATORS:
+            return f"lineage_unconfirmed:{field}"
+    if row.get("provenance") != "program_gold":
+        return "gold_not_program_verified"
+    if row.get("domain") == "unicode" and not row.get("unicode_notice"):
+        return "unicode_notice_missing"
+    return None
+
+
+def filter_rows(rows: Iterable[dict[str, Any]], *, require_distinct_solver: bool = False) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Attach source obligations and split eligible rows without semantic review."""
+    accepted, rejected = [], []
+    for original in rows:
+        row = dict(original)
+        if row.get("domain") == "unicode":
+            row["unicode_notice"] = "data/v3/evidence/UNICODE-LICENSE.txt"
+        reason = admission_reason(row)
+        if reason is None and require_distinct_solver and row.get("solver") == row.get("generator"):
+            reason = "solver_not_independent"
+        if reason:
+            rejected.append({"id": row.get("id"), "reason": reason})
+        else:
+            row["admission"] = "alcf_owner_2026-12-23"
+            accepted.append(row)
+    return accepted, rejected
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cmd", choices=["decision", "filter-wave2"])
+    parser.add_argument("--input", action="append", default=[], help="train.jsonl or dev.jsonl")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--source-manifest", help="Existing integrated batch manifest")
+    args = parser.parse_args(argv)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    if args.cmd == "decision":
+        path = out / "alcf_owner_decision.json"
+        path.write_text(json.dumps(decision_record(), indent=2) + "\n")
+        print(json.dumps({"path": str(path), "sha256": sha256(path)}))
+        return 0
+    if not args.input or not args.source_manifest:
+        raise SystemExit("filter-wave2 requires --input and --source-manifest")
+    source = Path(args.source_manifest)
+    source_data = json.loads(source.read_text())
+    if source_data.get("accepted") is not False:
+        raise SystemExit("refusing to filter a manifest not recorded as unaccepted")
+    accepted, rejected = [], []
+    inputs = {}
+    source_hashes = {}
+    for key in ("train", "dev"):
+        if key in source_data:
+            source_hashes[key] = source_data[key].get("sha256")
+    for name in args.input:
+        path = Path(name)
+        rows = list(read_jsonl(path))
+        kept, rejected_part = filter_rows(rows)
+        accepted.extend(kept)
+        rejected.extend(rejected_part)
+        digest = sha256(path)
+        inputs[path.name] = {"rows": len(rows), "sha256": digest}
+        expected = source_hashes.get("dev" if path.name == "dev.jsonl" else "train")
+        if expected is not None and digest != expected:
+            raise SystemExit(f"input hash does not match parent manifest: {path.name}")
+    split_counts = Counter(row.get("split") for row in accepted)
+    if set(split_counts) - {"train", "eval"}:
+        raise SystemExit(f"unexpected preserved splits: {sorted(split_counts)}")
+    before = {(row.get("id"), row.get("split"), row.get("cluster_id")) for path in args.input for row in read_jsonl(Path(path))}
+    after = {(row.get("id"), row.get("split"), row.get("cluster_id")) for row in accepted}
+    if not after <= before:
+        raise SystemExit("split or cluster membership changed during admission filtering")
+    clusters = {}
+    for row in accepted:
+        cluster = row.get("cluster_id")
+        split = row.get("split")
+        if cluster in clusters and clusters[cluster] != split:
+            raise SystemExit(f"cluster crosses protected splits after filtering: {cluster}")
+        clusters[cluster] = split
+    for split, filename in (("train", "train.jsonl"), ("eval", "dev.jsonl")):
+        selected = [row for row in accepted if row.get("split") == split]
+        (out / filename).write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in selected))
+    (out / "rejected.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rejected))
+    notice = Path(__file__).with_name("evidence") / "UNICODE-LICENSE.txt"
+    manifest = {
+        "schema": "krino.v3.alcf_admission/v1",
+        "parent_manifest": {"path_name": source.name, "sha256": sha256(source)},
+        "owner_decision": decision_record(),
+        "method": "deterministic generator/solver/domain/provenance filters; no LLM row review",
+        "inputs": inputs,
+        "rows": len(accepted),
+        "by_split": dict(split_counts),
+        "by_domain": dict(Counter(row["domain"] for row in accepted)),
+        "by_task": dict(Counter(row["question"]["type"] for row in accepted)),
+        "rejected": len(rejected),
+        "rejected_by_reason": dict(Counter(row["reason"] for row in rejected)),
+        "unicode_notice_sha256": sha256(notice),
+        "v2_status": "FAIL (unchanged)",
+        "protected_splits": "inherited unchanged; independent gate must be rerun on child files",
+        "accepted": False,
+        "files_sha256": {name: sha256(out / name) for name in ("train.jsonl", "dev.jsonl", "rejected.jsonl")},
+        "acceptance_scope": "eligible for subsequent independent gating, not yet registry admission or redistribution",
+    }
+    path = out / "manifest.json"
+    path.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(json.dumps({"rows": len(accepted), "rejected": len(rejected), "manifest_sha256": sha256(path)}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -84,10 +84,10 @@ def load_pkg_pool(rng: random.Random, n: int = 160) -> list[dict[str, Any]]:
     return pool[:n]
 
 
-def load_zone_pool(rng: random.Random, n: int = 120) -> list[dict[str, Any]]:
+def load_zone_pool(rng: random.Random, n: int = 120, year: int = YEAR) -> list[dict[str, Any]]:
     """Time zones with offsets computed from the tz database for one fixed year."""
-    jan = dt.datetime(YEAR, 1, 15, 12)
-    jul = dt.datetime(YEAR, 7, 15, 12)
+    jan = dt.datetime(year, 1, 15, 12)
+    jul = dt.datetime(year, 7, 15, 12)
     pool = []
     for line in _ZONE_TAB.read_text().splitlines():
         if not line or line.startswith("#"):
@@ -106,12 +106,13 @@ def load_zone_pool(rng: random.Random, n: int = 120) -> list[dict[str, Any]]:
             "january_offset_h": off_jan,
             "july_offset_h": off_jul,
             "observes_dst": off_jan != off_jul,
+            "year": year,
         })
     rng.shuffle(pool)
     return pool[:n]
 
 
-_UNICODE_RANGES = ((0x00A1, 0x024F), (0x0370, 0x03FF), (0x0400, 0x04FF), (0x2010, 0x2BFF), (0x0660, 0x0669), (0x00B2, 0x00BE))
+_UNICODE_RANGES = ((0x00A1, 0x024F), (0x0250, 0x02AF), (0x0370, 0x03FF), (0x0400, 0x052F), (0x1E00, 0x1EFF), (0x2010, 0x2BFF), (0x2C00, 0x2DFF), (0xA720, 0xA7FF), (0xAB30, 0xAB6F), (0x0660, 0x0669), (0x06F0, 0x06F9), (0x07C0, 0x07C9), (0x0966, 0x096F), (0x09E6, 0x09EF), (0x0A66, 0x0A6F), (0x0AE6, 0x0AEF), (0x0B66, 0x0B6F), (0x0BE6, 0x0BEF), (0x0C66, 0x0C6F), (0x0CE6, 0x0CEF), (0x0D66, 0x0D6F), (0x0DE6, 0x0DEF), (0x0E50, 0x0E59), (0x0ED0, 0x0ED9), (0x0F20, 0x0F29), (0x1040, 0x1049), (0x17E0, 0x17E9), (0x1810, 0x1819), (0x1946, 0x194F), (0x19D0, 0x19D9), (0x1A80, 0x1A89), (0x1A90, 0x1A99), (0x1B50, 0x1B59), (0x1BB0, 0x1BB9), (0x1C40, 0x1C49), (0x1C50, 0x1C59), (0xA620, 0xA629), (0xA8D0, 0xA8D9), (0xA900, 0xA909), (0xA9D0, 0xA9D9), (0xA9F0, 0xA9F9), (0xAA50, 0xAA59), (0xABF0, 0xABF9), (0xFF10, 0xFF19), (0x00B2, 0x00BE))
 
 
 def load_unicode_pool(rng: random.Random, n: int = 140) -> list[dict[str, Any]]:
@@ -161,11 +162,12 @@ def render_record(domain: str, rec: dict[str, Any], style: int) -> str:
     if domain == "zone":
         dst = "observes daylight saving time" if rec["observes_dst"] else "does not observe daylight saving time"
         where = "/".join(rec["countries"])
+        year = rec.get("year", YEAR)
         forms = (
             f"{rec['zone']} ({where}): {_fmt_off(rec['january_offset_h'])} in January, "
             f"{_fmt_off(rec['july_offset_h'])} in July; {dst}.",
             f"Zone {rec['zone']} covers {where}. Its offset is {_fmt_off(rec['january_offset_h'])} "
-            f"on 15 January {YEAR} and {_fmt_off(rec['july_offset_h'])} on 15 July {YEAR}, and it {dst}.",
+            f"on 15 January {year} and {_fmt_off(rec['july_offset_h'])} on 15 July {year}, and it {dst}.",
         )
         return forms[style % 2]
     if domain == "unicode":

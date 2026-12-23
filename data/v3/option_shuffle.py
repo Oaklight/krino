@@ -16,6 +16,8 @@ import hashlib
 import random
 from typing import Sequence
 
+from data.generator_bakeoff.prompts import option_keys
+
 KEYS = ("a", "b", "c", "d")
 ALGO = "sha256-seeded-random-shuffle/v1"
 
@@ -69,21 +71,22 @@ def unpermute_vector(vec: Sequence[float], perm: Sequence[int]) -> list[float]:
 
 
 def shuffle_choice(row_id: str, options: dict[str, str], gold_key: str, seed: str | int,
-                   target_gold: str | None = None) -> dict:
-    """Return the permuted criteria, new gold key and the provenance record."""
+                   target_gold: str | int | None = None) -> dict:
+    """Return permuted criteria for any explicit a..z option count."""
     orig_keys = list(options)
-    assert tuple(orig_keys) == KEYS, f"expected keys a-d in order, got {orig_keys}"
+    keys = tuple(option_keys(len(orig_keys)))
+    assert tuple(orig_keys) == keys, f"expected contiguous option keys, got {orig_keys}"
     assert gold_key in options
     texts = [options[k] for k in orig_keys]
     assert len(set(texts)) == len(texts), "options must be distinct for the gold to be recoverable"
     gold_index = orig_keys.index(gold_key)
-    tg = None if target_gold is None else KEYS.index(target_gold)
+    tg = target_gold if isinstance(target_gold, int) or target_gold is None else keys.index(target_gold)
     perm = make_permutation(len(texts), gold_index, seed, row_id, tg)
     new_texts = [texts[old] for old in perm]
-    criteria = dict(zip(KEYS, new_texts))
-    new_gold = KEYS[perm.index(gold_index)]
+    criteria = dict(zip(keys, new_texts))
+    new_gold = keys[perm.index(gold_index)]
     assert criteria[new_gold] == options[gold_key], "gold text changed under permutation"
-    assert unpermute_vector(permute_vector(list(range(4)), perm), perm) == list(range(4))
+    assert unpermute_vector(permute_vector(list(range(len(keys))), perm), perm) == list(range(len(keys)))
     return {
         "criteria": criteria,
         "label": new_gold,
@@ -94,12 +97,12 @@ def shuffle_choice(row_id: str, options: dict[str, str], gold_key: str, seed: st
     }
 
 
-def balanced_targets(n: int, seed: str | int) -> list[str]:
-    """Gold-position targets with counts differing by at most one, order set by the seed."""
-    rng = _rng(seed, "goldpos")
-    out: list[str] = []
+def balanced_targets(n: int, seed: str | int, k: int = 4) -> list[int]:
+    """Balanced integer gold positions for an explicit option count."""
+    rng = _rng(seed, f"goldpos|{k}")
+    out: list[int] = []
     while len(out) < n:
-        blk = list(KEYS)
+        blk = list(range(k))
         rng.shuffle(blk)
         out += blk
     return out[:n]
@@ -114,8 +117,9 @@ def check_row(row: dict) -> None:
     """Assert a shuffled row is internally consistent (used by the pipeline and the tests)."""
     q, sh = row["question"], row["shuffle"]
     perm = sh["perm"]
-    texts = [q["criteria"][k] for k in KEYS]
+    keys = list(q["criteria"])
+    texts = [q["criteria"][k] for k in keys]
     assert [sh["original_texts"][old] for old in perm] == texts
-    assert q["criteria"][row["label"]] == sh["original_texts"][KEYS.index(sh["original_gold"])]
-    assert invert(perm) == sh["inverse_perm"] and sorted(perm) == [0, 1, 2, 3]
+    assert q["criteria"][row["label"]] == sh["original_texts"][keys.index(sh["original_gold"])]
+    assert invert(perm) == sh["inverse_perm"] and sorted(perm) == list(range(len(keys)))
     assert "shuffle" not in q and "option_ids" not in q, "provenance must not be visible to the model"

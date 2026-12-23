@@ -35,7 +35,7 @@ from data.v3 import option_shuffle as OS
 from data.v3.generators import ACTIVE, require_active_generator
 
 SEED = 20261220
-POLICY = "gen-stage/v1"
+POLICY = "gen-stage/v2-alcf"
 # (final_verified, confirmed_yield) from research/71 (n = 24 per model per task).
 BAKEOFF = {
     "choice": {"inkling-2-small": (0.88, 0.88), "ergo": (0.75, 0.75), "nemochonk-flash": (0.75, 0.75),
@@ -48,13 +48,17 @@ BAKEOFF = {
 VERIFIED_MIN, CAP = 0.75, 0.40
 PROMPTS_PER_TASK = {"choice": 120, "noul": 48, "score": 48}
 QUOTAS = {"choice": 45, "noul": 30, "score": 25}
+TARGET_QUOTAS = {"choice": 9000, "noul": 6000, "score": 5000}
 NEAR_DUP_JACCARD = 0.7
 
 
-def routing_weights() -> dict[str, dict[str, float]]:
+def routing_weights(generators: tuple[str, ...] | None = None) -> dict[str, dict[str, float]]:
     out = {}
     for task, table in BAKEOFF.items():
-        elig = {m: y for m, (v, y) in table.items() if m in ACTIVE and v >= VERIFIED_MIN}
+        active = generators or ACTIVE
+        elig = {m: y for m, (v, y) in table.items() if m in active and (generators is not None or v >= VERIFIED_MIN)}
+        if not elig:
+            raise ValueError(f"no bakeoff routing entry for {task} generators {active}")
         w = {m: y / sum(elig.values()) for m, y in elig.items()}
         for _ in range(10):  # cap and redistribute
             over = {m for m, x in w.items() if x > CAP}
@@ -64,6 +68,8 @@ def routing_weights() -> dict[str, dict[str, float]]:
             spare = sum(w[m] - CAP for m in over)
             tot = sum(free.values())
             w = {**{m: CAP for m in over}, **{m: x + spare * x / tot for m, x in free.items()}}
+        if len(w) == 1:
+            w = {next(iter(w)): 1.0}
         out[task] = {m: round(x, 4) for m, x in w.items()}
     return out
 
@@ -387,15 +393,16 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
         by_task[a["prompt"]["task"]].append(a)
     for task, items in by_task.items():
         items.sort(key=lambda a: hashlib.sha256(f"{SEED}|{a['prompt']['prompt_id']}".encode()).hexdigest())
-        if task == "choice":  # exact gold-position balance, assigned by program
-            targets = OS.balanced_targets(len(items), SEED)
-        if task == "noul":  # label balance: equal trues and falses, up to what exists
-            t = [a for a in items if a["verdict"]["gold"]]
-            f = [a for a in items if not a["verdict"]["gold"]]
-            k = min(len(t), len(f), QUOTAS["noul"] // 2)
-            keep = t[:k] + f[:k]
-            items = sorted(keep, key=lambda a: hashlib.sha256(f"{SEED}|{a['prompt']['prompt_id']}".encode()).hexdigest())
-        for idx, a in enumerate(items):
+        targets = {}
+        if task == "choice":
+            by_k = defaultdict(list)
+            for a in items:
+                by_k[len(a["verdict"]["options"])].append(a)
+            for k, group in by_k.items():
+                balanced = OS.balanced_targets(len(group), SEED, k)
+                for a, target in zip(group, balanced):
+                    targets[a["prompt"]["prompt_id"]] = target
+        for a in items:
             p, v = a["prompt"], a["verdict"]
             digest = hashlib.sha256(("%s|%s" % (SEED, p["prompt_id"])).encode()).hexdigest()[:12]
             rid = "v3gen-%s-%s-%s" % (task, p["domain"], digest)
@@ -403,7 +410,7 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
             if task == "noul":
                 q, label = {"type": "noul", "instructions": v["question"]}, bool(v["gold"])
             elif task == "choice":
-                sh = OS.shuffle_choice(rid, v["options"], v["answer"], SEED, target_gold=targets[idx])
+                sh = OS.shuffle_choice(rid, v["options"], v["answer"], SEED, target_gold=targets[p["prompt_id"]])
                 q, label = {"type": "choice", "instructions": v["question"], "criteria": sh["criteria"]}, sh["label"]
                 extra = {"option_ids": sh["option_ids"], "shuffle": sh["shuffle"]}
             else:
@@ -415,7 +422,8 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
             rows.append({"id": rid, "state": p["state"], "question": q, "label": label, "source": "v3gen", "split": "train",
                          "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
                          "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
-                         "policy": POLICY, "seed": SEED, **extra})
+                         "policy": POLICY, "seed": SEED, "option_count": len(q["criteria"]) if task == "choice" else None,
+                         "generation_effort": p.get("generation_effort"), **extra})
     for r in rows:
         if r["question"]["type"] == "choice":
             OS.check_row(r)
@@ -423,22 +431,40 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
 
 
 def select_quota(rows: list[dict]) -> list[dict]:
-    out, cnt = [], Counter()
-    for r in sorted(rows, key=lambda r: r["id"]):
-        t = r["question"]["type"]
-        if cnt[t] < QUOTAS[t]:
-            cnt[t] += 1
-            out.append(r)
+    """Select deterministic per-task quotas, preserving Noul label balance."""
+    out = []
+    by_task = defaultdict(list)
+    for row in rows:
+        by_task[row["question"]["type"]].append(row)
+    for task, items in by_task.items():
+        items.sort(key=lambda r: r["id"])
+        if task == "noul":
+            true = [r for r in items if r["label"] is True]
+            false = [r for r in items if r["label"] is False]
+            each = min(len(true), len(false), QUOTAS[task] // 2)
+            selected = true[:each] + false[:each]
+            if len(selected) < QUOTAS[task]:
+                chosen = {r["id"] for r in selected}
+                remainder = [r for r in items if r["id"] not in chosen]
+                selected.extend(remainder[:QUOTAS[task] - len(selected)])
+            out.extend(selected)
+        else:
+            out.extend(items[:QUOTAS[task]])
     return out
 
 
-def dedup_against_corpora(rows: list[dict], corpora: list[Path], log=print) -> tuple[list[dict], list[dict], dict[str, Any]]:
+def dedup_against_corpora(rows: list[dict], corpora: list[Path], log=print, expected_hashes: dict[str, str] | None = None) -> tuple[list[dict], list[dict], dict[str, Any]]:
     """Reject new rows that exactly or nearly duplicate ANY row of the given corpora (all of V2, not only the
     admitted part, plus any accepted batch).  Returns ``(kept, rejected, info)``; kept rows also dedup among themselves."""
     from data.v3 import gates as G
     idx = G.CandidateIndex()
     n = 0
+    corpus_hashes = {}
     for f in corpora:
+        digest = hashlib.sha256(f.read_bytes()).hexdigest()
+        corpus_hashes[f.name] = digest
+        if expected_hashes and expected_hashes.get(f.name) not in (None, digest):
+            raise ValueError(f"dedup corpus hash mismatch: {f}")
         for line in f.open(encoding="utf-8"):
             if line.strip():
                 r = json.loads(line)
@@ -453,25 +479,46 @@ def dedup_against_corpora(rows: list[dict], corpora: list[Path], log=print) -> t
         else:
             idx.add(c)
             kept.append(r)
-    info = {"corpus_files": [f.name for f in corpora], "corpus_rows": n, "checked": len(rows), "rejected": len(rej)}
+    info = {"corpus_files": [f.name for f in corpora], "corpus_rows": n, "checked": len(rows), "rejected": len(rej), "corpus_sha256": corpus_hashes}
     log(json.dumps(info))
     return kept, rej, info
 
 
-def ngram_leak(rows: list[dict], ref_dir: Path, n: int = 8) -> dict[str, Any]:
+def ngram_leak(rows: list[dict], ref_dir: Path, n: int = 8, expected_hashes: dict[str, str] | None = None, example_limit: int = 20) -> dict[str, Any]:
     ref: set[str] = set()
     files = 0
+    seen_hashes = {}
     for f in sorted(ref_dir.rglob("*.jsonl")) if ref_dir.exists() else []:
+        digest = hashlib.sha256(f.read_bytes()).hexdigest()
+        seen_hashes[str(f.relative_to(ref_dir))] = digest
+        if expected_hashes and expected_hashes.get(f.name) not in (None, digest):
+            raise ValueError(f"protected reference hash mismatch: {f}")
         files += 1
-        for line in f.open(encoding="utf-8", errors="ignore"):
-            w = re.findall(r"[a-z0-9]+", line.lower())
-            ref.update(" ".join(w[i:i + n]) for i in range(len(w) - n + 1))
+        with f.open(encoding="utf-8", errors="ignore") as handle:
+            for line in handle:
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    record = None
+                if isinstance(record, dict):
+                    state = record.get("state", "")
+                    question = record.get("question", {})
+                    instructions = question.get("instructions", "") if isinstance(question, dict) else ""
+                    text = f"{state} {instructions}"
+                else:
+                    text = line
+                w = re.findall(r"[a-z0-9]+", text.lower())
+                ref.update(" ".join(w[i:i + n]) for i in range(len(w) - n + 1))
     hits = 0
+    examples = []
     for r in rows:
         w = re.findall(r"[a-z0-9]+", (r["question"]["instructions"] + " " + r["state"]).lower())
-        if any(" ".join(w[i:i + n]) in ref for i in range(len(w) - n + 1)):
+        common = sorted({" ".join(w[i:i + n]) for i in range(len(w) - n + 1)} & ref)
+        if common:
             hits += 1
-    return {"reference_files": files, "reference_ngrams": len(ref), "rows_with_hit": hits, "rows": len(rows), "checked": files > 0}
+            if len(examples) < example_limit:
+                examples.append({"id": r.get("id"), "ngrams": common[:3]})
+    return {"reference_files": files, "reference_ngrams": len(ref), "rows_with_hit": hits, "rows": len(rows), "checked": files > 0, "reference_sha256": seen_hashes, "examples": examples}
 
 
 def main(argv=None) -> int:
@@ -487,6 +534,11 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=0)
     ap.add_argument("--start", type=int, default=8)
     ap.add_argument("--cap", type=int, default=32)
+    ap.add_argument("--quotas", help="choice=N,noul=N,score=N valid-row targets for finalize")
+    ap.add_argument("--admission-manifest", help="Require deterministic ALCF admission before writing rows")
+    ap.add_argument("--reference-manifest", help="JSON mapping protected reference basenames to required sha256")
+    ap.add_argument("--dedup-manifest", help="JSON mapping dedup corpus basenames to required sha256")
+    ap.add_argument("--require-distinct-solver", action="store_true", help="Reject rows whose solver equals their generator")
     a = ap.parse_args(argv)
     d = Path(a.dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -507,15 +559,56 @@ def main(argv=None) -> int:
         k, n = map(int, a.shard.split("/"))
         print(json.dumps(asyncio.run(generate(prompts, d, key, shard=(k, n), start=a.start, cap=a.cap))))
         return 0
+    if a.quotas:
+        QUOTAS.update({k: int(v) for k, v in (kv.split("=", 1) for kv in a.quotas.split(","))})
+        if set(QUOTAS) != {"choice", "noul", "score"}:
+            raise SystemExit("--quotas must set choice, noul and score")
+    if not prompts:
+        raise SystemExit("no prompts found; refusing to finalize an empty run")
+    expected_models = None
+    if a.require_distinct_solver:
+        bad = [p["prompt_id"] for p in prompts if p.get("solver") == p.get("generator")]
+        if bad:
+            raise SystemExit(f"solver is not independent: {bad[:5]}")
+    if a.admission_manifest:
+        from data.v3.admission import ALCF_GENERATORS
+        expected_models = ALCF_GENERATORS
+        bad = [p["prompt_id"] for p in prompts if p.get("generator") not in expected_models or p.get("solver") not in expected_models]
+        if bad:
+            raise SystemExit(f"non-ALCF prompt lineage refused: {bad[:5]}")
+    if not a.dedup_corpus or not a.reference_dir or not a.admission_manifest:
+        raise SystemExit("production finalize requires --dedup-corpus, --reference-dir and --admission-manifest")
     records, lstats = load_calls(sorted(d.glob("calls*.jsonl")))
     acc, rej = gate_items(prompts, records)
     rows = to_rows(acc)
     corpus_info = None
     if a.dedup_corpus:
-        rows, corpus_rej, corpus_info = dedup_against_corpora(rows, [Path(x) for x in a.dedup_corpus])
+        dedup_hashes = json.loads(Path(a.dedup_manifest).read_text()) if a.dedup_manifest else None
+        if dedup_hashes is None:
+            raise SystemExit("production finalize requires --dedup-manifest with exact corpus hashes")
+        rows, corpus_rej, corpus_info = dedup_against_corpora(rows, [Path(x) for x in a.dedup_corpus], expected_hashes=dedup_hashes)
         rej = rej + corpus_rej
     sel = select_quota(rows)
-    leak = ngram_leak(sel, Path(a.reference_dir)) if a.reference_dir else {"checked": False}
+    admission_info = {"checked": False}
+    if a.admission_manifest:
+        from data.v3.admission import decision_record, filter_rows, sha256
+        policy_path = Path(a.admission_manifest)
+        policy = json.loads(policy_path.read_text())
+        expected = decision_record()
+        if policy != expected:
+            raise SystemExit("admission manifest content does not match the pinned owner decision")
+        if policy.get("decision_date") != decision_record()["decision_date"]:
+            raise SystemExit("admission manifest decision date does not match this policy")
+        sel, admission_rejected = filter_rows(sel, require_distinct_solver=a.require_distinct_solver)
+        rej.extend(admission_rejected)
+        admission_info = {"checked": True, "manifest_sha256": sha256(policy_path),
+                          "eligible": len(sel), "rejected": len(admission_rejected)}
+    expected_hashes = json.loads(Path(a.reference_manifest).read_text()) if a.reference_manifest else None
+    if a.reference_dir and expected_hashes is None:
+        raise SystemExit("production finalize requires --reference-manifest with exact protected hashes")
+    leak = ngram_leak(sel, Path(a.reference_dir), expected_hashes=expected_hashes) if a.reference_dir else {"checked": False}
+    if leak.get("checked") and leak.get("rows_with_hit"):
+        raise SystemExit(f"protected n-gram leakage hits: {leak['rows_with_hit']}")
     (d / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sel))
     (d / "rejected.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rej))
     man = {"policy": POLICY, "seed": SEED, "prompts": len(prompts), "gate_passed": len(acc), "balanced_pool": len(rows), "selected": len(sel),
@@ -524,7 +617,9 @@ def main(argv=None) -> int:
            "generated_by_model": dict(Counter(r["generator"] for r in sel)),
            "noul_true_fraction": (lambda xs: round(sum(xs) / len(xs), 3) if xs else None)([r["label"] for r in sel if r["question"]["type"] == "noul"]),
            "choice_gold_position": dict(Counter(r["label"] for r in sel if r["question"]["type"] == "choice")),
-           "corpus_dedup": corpus_info, "ngram_leakage_scan": leak, "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
+           "corpus_dedup": corpus_info, "ngram_leakage_scan": leak, "admission": admission_info,
+            "target_quotas": dict(QUOTAS), "quota_shortfalls": {t: max(0, QUOTAS[t] - sum(r["question"]["type"] == t for r in sel)) for t in QUOTAS},
+            "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
            "bakeoff_routing_weights": routing_weights()}
     (d / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
     print(json.dumps(man, indent=1))

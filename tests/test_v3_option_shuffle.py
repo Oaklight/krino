@@ -91,7 +91,7 @@ def test_rejects_duplicate_options_and_wrong_keys():
     with pytest.raises(AssertionError):
         OS.shuffle_choice("x", {**OPTS, "d": "alpha"}, "a", 1)
     with pytest.raises(AssertionError):
-        OS.shuffle_choice("x", {"a": "1", "b": "2", "c": "3"}, "a", 1)
+        OS.shuffle_choice("x", {"a": "1", "c": "2", "d": "3"}, "a", 1)
 
 
 def test_noul_and_score_rows_untouched_by_shuffle():

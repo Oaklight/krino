@@ -91,7 +91,7 @@ class GatewayClient:
         )
         return json.load(urllib.request.urlopen(req, timeout=self._timeout))
 
-    async def chat(self, model: str, prompt: str, *, max_tokens: int, temperature: float) -> CallResult:
+    async def chat(self, model: str, prompt: str, *, max_tokens: int, temperature: float, extra: dict[str, Any] | None = None) -> CallResult:
         require_allowed_generator(model)
         if model in self.blocked:
             return CallResult(ok=False, error="circuit_open", attempts=0)
@@ -100,6 +100,7 @@ class GatewayClient:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": temperature,
             "max_tokens": max_tokens,
+            **(extra or {}),
         }).encode()
         loop = asyncio.get_running_loop()
         log: list[dict[str, Any]] = []
