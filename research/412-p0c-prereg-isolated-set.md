@@ -1,5 +1,13 @@
 # P0-C Prereg: candidate-isolated states × scalar vs set head (2x2)
 
+> **Status update (2026-12-23):** the causal cell was never run on the
+> registered `tree` slot states. The implemented causal cache used
+> `extract_panel2_states.py` (Panel-2 option-end states) while the evaluator
+> used `tree` slot states, so the 2x2 is INVALIDATED for the registered
+> contrast. See `research/417-p0c-representation-mismatch-invalidation.md`.
+> The isolated arms match and are descriptive only. Repair requires a matched
+> `tree` state extraction and is `未开始`.
+
 **Date:** 2026-12-22 | **Branch:** experiment/rq2-isolated-set-head | **Status:** preregistered, CPU tests pending, GPU pending round4 release
 **Owner:** isolated-set lane (GPU 2-3 only after round4 complete)
 

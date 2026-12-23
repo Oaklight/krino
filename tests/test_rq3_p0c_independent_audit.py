@@ -34,3 +34,16 @@ def test_p0c_audit_distinguishes_arithmetic_from_validity():
         ).hexdigest()
         == d["report_sha256"]
     )
+
+
+def test_original_audit_remains_invalid_under_representation_invalidation():
+    """The test-NLL audit and the later representation audit both stand."""
+    invalidation = json.loads(
+        (
+            ROOT
+            / "experiments/rq3_p0c_representation_mismatch_invalidation_2026-12-22.json"
+        ).read_text()
+    )
+    assert invalidation["commits"]["invalid_original"] == "0a6f6aa"
+    assert invalidation["registered_design"]["matched"] is False
+    assert "INVALIDATED" in invalidation["verdict"]

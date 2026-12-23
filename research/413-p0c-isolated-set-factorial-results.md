@@ -1,3 +1,13 @@
+> **INVALIDATED (2026-12-23): representation mismatch.** The causal heads were
+> trained on Panel-2 option-end states (`extract_panel2_states.py`,
+> `PANEL2_TEMPLATE`) but evaluated on `tree` slot states
+> (`p0c_equiv_eval.py`). The isolated arms use `cand_tree` slot states in both
+> paths and match. The 2x2 factorial does not identify the registered
+> causal-vs-isolated contrast. See `research/417-p0c-representation-mismatch-invalidation.md`.
+> The causal counts and paired intervals in this note are invalid for
+> inference; isolated counts may remain descriptive. Raw artifacts are
+> preserved unchanged.
+
 > **SUPERSEDED / INVALIDATED (2026-12-22):** Supervisor review found this note's
 > checkpoint-selection description ambiguous and the actual trainer selected
 > epochs on the test split. The original artifacts are preserved unchanged for

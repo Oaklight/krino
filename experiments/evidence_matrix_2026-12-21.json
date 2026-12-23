@@ -242,41 +242,62 @@
    "runs": [
     "research/412-p0c-prereg-isolated-set.md",
     "research/413-p0c-isolated-set-factorial-results.md",
+    "research/414-p0c-val-selection-correction.md",
+    "research/415-p0c-representation-parity-correction.md",
+    "research/416-p0c-repaired-tree-slot-results.md",
+    "research/417-p0c-representation-mismatch-invalidation.md",
+    "model/evaluation/state_extraction.py",
     "model/scripts/p0c_train.py",
     "model/scripts/p0c_equiv_eval.py",
     "model/scripts/extract_p0c_states.py",
     "tests/test_p0c_isolated_set.py",
-    "research/414-p0c-val-selection-correction.md",
-    "results/p0c_isolated_set/verify_per_item.py"
+    "tests/test_rq3_p0c_representation_mismatch.py",
+    "results/p0c_isolated_set/repair/verify_per_item.py"
    ],
    "raw_predictions": [
     "results/p0c_isolated_set/full_equiv_eval.json",
     "results/p0c_isolated_set/full_equiv_eval_s43.json",
     "results/p0c_isolated_set/summary_paired.json",
-    "experiments/rq3_p0c_independent_audit_2026-12-22.json",
     "results/p0c_isolated_set/valselect/eval_s42_hard.json",
     "results/p0c_isolated_set/valselect/eval_s42_random.json",
     "results/p0c_isolated_set/valselect/eval_s43_hard.json",
     "results/p0c_isolated_set/valselect/eval_s43_random.json",
     "results/p0c_isolated_set/valselect/epoch_comparison.json",
-    "results/p0c_isolated_set/rows_split4.jsonl"
+    "results/p0c_isolated_set/repair/eval_s42_hard.json",
+    "results/p0c_isolated_set/repair/eval_s42_random.json",
+    "results/p0c_isolated_set/repair/eval_s43_hard.json",
+    "results/p0c_isolated_set/repair/eval_s43_random.json",
+    "results/p0c_isolated_set/repair/tree_cache_parity.json",
+    "results/p0c_isolated_set/repair/verify_per_item.py",
+    "results/p0c_isolated_set/rows_split4.jsonl",
+    "experiments/rq3_p0c_independent_audit_2026-12-22.json",
+    "experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json",
+    "experiments/rq3_p0c_representation_mismatch_invalidation_2026-12-22.json"
    ],
    "configs": [
     "research/412-p0c-prereg-isolated-set.md",
     "experiments/rq3_p0c_independent_audit_2026-12-22.json",
     "tests/test_rq3_p0c_independent_audit.py",
     "experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json",
-    "tests/test_rq3_p0c_valselect_independent_audit.py"
+    "tests/test_rq3_p0c_valselect_independent_audit.py",
+    "experiments/rq3_p0c_representation_mismatch_invalidation_2026-12-22.json",
+    "tests/test_rq3_p0c_representation_mismatch.py"
    ],
    "stats": [
-    "P0-C correction 7cffd56: p0c_train.py now selects on val only (46 rows) and reads test once; 7/8 val epochs equal old test-selected epochs; isolated_set_s42 changes 2->3 with unchanged test accuracy 0.294964; original 0a6f6aa/413 artifacts preserved INVALID for inference",
-    "independent val-selected verification: train/val/test 263/46/139, 448 groups with 0 mixed split groups; 4 eval JSONs (seed42/43 x random/hard) 139 rows each; per-item accuracy and all paired CIs exact (max diff 0.0; 2000 resamples); 8 CPU tests pass",
-    "P0-C remains exploratory diagnostic: isolated states improve order agreement, no accuracy gain established; native K=4 only; K32/K256 near chance; V2-derived/UNVERIFIED; not formal/P2 evidence; original test-NLL results must not be cited"
+    "P0-C original 2x2 INVALIDATED by representation mismatch (research/417); repaired factorial 46632a2f independently verified and valid as an exploratory diagnostic",
+    "native correct/139 repaired: scalar-causal 54/59 (seeds 42/43), set-causal 64/62, isolated scalar 40/40, isolated set 41/42; per-item accuracy and all paired CIs exact (max diff 0.0; 2000 resamples); isolated-arm predictions byte-identical to old valselect",
+    "preregistered stop rule FIRES: isolated set vs isolated scalar native delta -0.0072 [-0.0791,0.0647] and -0.0144 [-0.0720,0.0432]; scalar-isolated minus scalar-causal -0.1007 [-0.2158,0.0216] and -0.1367 [-0.2446,-0.0288]",
+    "order agreement native: causal 0.50-0.53 vs isolated 0.62-0.71; K32/256 near chance; isolation improves robustness but not accuracy; stop before widening architecture",
+    "code fix e98d3740: 14 P0-C / 111 adjacent tests; mutation check fails on ('tree','row-a'); tree cache GPU3 parity exact; old Panel-2 cache differs by max 41.5-84.125",
+    "V2-derived/UNVERIFIED; not formal/P2 evidence; no Noul/Score widening"
    ],
    "threats": [
-    "original 0a6f6aa/413 selected epochs by test NLL and is invalid for inference; use valselect artifacts only",
-    "val-only selection now verified from code/logs (selection_split=val, val n=46) and test split read once; fp32 near-equivariant not bit-exact; bf16 shape-dependent tolerance; cache parity exact; K32/K256 diagnostic near chance",
-    "V2-derived 139 test rows, seeds 42/43 only; no Noul/Score widening, no calibration/contamination claim; not a clean-data or formal architecture result"
+    "original 0a6f6aa/413 test-selected fits and 7cffd56/414 causal baselines are invalid for inference; only the repaired 46632a2f causal cells may be cited",
+    "repaired factorial is exploratory V2-derived 139 test rows, seeds 42/43 only; not a clean-data or formal architecture result",
+    "stop rule fires: no isolated accuracy advantage; set interaction does not recover signal lost to isolation; do not widen architecture",
+    "isolation improves order agreement while causal states retain more native-K accuracy; the trade-off is not a Noul/Score or calibration result",
+    "fp32 near-equivariant not bit-exact; bf16 shape-dependent tolerance; K32/256 near chance",
+    "raw invalid artifacts preserved; repaired artifacts under results/p0c_isolated_set/repair/"
    ],
    "evidence_refs": [
     {
@@ -322,6 +343,38 @@
     {
      "kind": "path",
      "target": "tests/test_rq3_p0c_valselect_independent_audit.py"
+    },
+    {
+     "kind": "path",
+     "target": "research/417-p0c-representation-mismatch-invalidation.md"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/rq3_p0c_representation_mismatch_invalidation_2026-12-22.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_rq3_p0c_representation_mismatch.py"
+    },
+    {
+     "kind": "git",
+     "target": "46632a2f:research/415-p0c-representation-parity-correction.md"
+    },
+    {
+     "kind": "git",
+     "target": "46632a2f:research/416-p0c-repaired-tree-slot-results.md"
+    },
+    {
+     "kind": "git",
+     "target": "46632a2f:results/p0c_isolated_set/repair/eval_s42_hard.json"
+    },
+    {
+     "kind": "git",
+     "target": "46632a2f:results/p0c_isolated_set/repair/verify_per_item.py"
+    },
+    {
+     "kind": "git",
+     "target": "46632a2f:model/evaluation/state_extraction.py"
     }
    ]
   },

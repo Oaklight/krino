@@ -1,35 +1,20 @@
 """P0-C end-to-end equivariance + paired accuracy at native/K32/K256.
 Runs frozen backbone, causal(tree) vs isolated(cand_tree) states,
 scalar vs SetHead, matched orders; writes per-item raw outputs + paired CIs."""
-import argparse, json, random, sys
+import argparse, json, random
 from pathlib import Path
 import torch
-sys.path.insert(0,"/home/pding/scratch/p0c_isolated_set/code")
 from model.evaluation import lmhead_readout as lh, position_bias as pb
+from model.evaluation.state_extraction import slot_hidden_states
 from model.scripts import lmhead_pilot as lp
 from model.src.set_head import SetHead
 from model.src.isolated_scalar_head import ScalarHead
 
 @torch.inference_mode()
 def slot_states(reader, state, instr, texts, d2n, mask):
+    """Slot states for one arm; same shared extractor as the training cache."""
     layout = lh.layout_list_score(state, instr, texts, lh.stable_ids(len(texts)), d2n, mask)
-    ids, spans = lp.tokenize_layout(reader, layout)
-    roles=[s.role for s in layout.segments]
-    lens=[e-b for b,e in spans]
-    sees,start=pb.attention_spec(roles,lens,mask)
-    total=len(ids); dev=reader.device
-    m=torch.zeros(total,total,dtype=torch.bool,device=dev); pos=[0]*total
-    for i,(b,e) in enumerate(spans):
-        n=e-b; pos[b:e]=range(start[i],start[i]+n)
-        m[b:e,b:e]=torch.tril(torch.ones(n,n,dtype=torch.bool,device=dev))
-        for j in sees[i]:
-            if j!=i:
-                jb,je=spans[j]; m[b:e,jb:je]=True
-    dtype=reader.model.dtype
-    bias=torch.zeros(total,total,dtype=dtype,device=dev); bias.masked_fill_(~m,torch.finfo(dtype).min)
-    tensor=torch.tensor([ids],device=dev); position=torch.tensor([pos],device=dev)
-    h=reader.hidden(tensor,attention_mask=bias[None,None],position_ids=position)[0]
-    return h[[spans[i][1]-1 for i in layout.slot_indices()]]
+    return slot_hidden_states(lp, reader, layout, mask)
 
 def load_head(path, device):
     ck=torch.load(path,map_location="cpu")
