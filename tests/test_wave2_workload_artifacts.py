@@ -20,6 +20,8 @@ def test_workload_matches_committed_wave2_summary():
     assert d["overall_requests_per_s"] == gen["overall_requests_per_s"] == 6.051
     assert d["source"]["elapsed_s_max"] == gen["elapsed_s_max"] == 859.3
     assert d["overall"]["logical_calls"] == 5173
+    assert d["overall"]["logical_ok"] == 5173
+    assert d["overall"]["logical_failed"] == 0
     assert d["source"]["prompts"] == gen["prompts"] == 2400
     assert sum(v["http_attempts"] for v in d["by_domain"].values()) == 5200
     assert sum(v["http_errors"] for v in d["by_domain"].values()) == 27
@@ -45,6 +47,8 @@ def test_per_domain_and_phase_accounting_is_pinned():
 
 
 def test_no_host_paths_or_prompt_text_and_note_hash_matches():
+    source = (ROOT / "data" / "v3" / "evidence" / "forensics" / "wave2_workload.py").read_text()
+    assert "/home/" not in source and "ml_lab" not in source
     for name in ("domain_workload.json", "run.out"):
         text = (OUT / name).read_text()
         assert "/home/" not in text and "/tmp/" not in text and "ml_lab" not in text

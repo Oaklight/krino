@@ -17,7 +17,7 @@ second is a contribution to the overall rate, not a standalone domain rate.
 Run on the CPU host::
 
     python3 data/v3/evidence/forensics/wave2_workload.py \
-        --wave2-dir ~/ml_lab/krino/v3/wave2gen \
+        --wave2-dir <path-to-wave2gen> \
         --out results/v3_production/wave2/domain_workload.json
 """
 
@@ -35,7 +35,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 PHASES = ("gen", "repair", "solve")
-PROMPT_ID = re.compile(r"^(choice|noul|score):(pkg|unicode|zone)-")
+DOMAINS = frozenset({"pkg", "unicode", "zone"})
+PROMPT_ID = re.compile(r"^(choice|noul|score):([a-z]+)-")
 
 
 def sha256(path: Path) -> str:
@@ -92,6 +93,8 @@ def load(wave2_dir: Path) -> tuple[dict[str, str], list[dict[str, Any]], dict[st
             match = PROMPT_ID.match(p["prompt_id"])
             if not match:
                 raise ValueError(f"unexpected prompt id: {p['prompt_id']!r}")
+            if p["domain"] not in DOMAINS:
+                raise ValueError(f"unknown domain {p['domain']!r} in {p['prompt_id']}")
             if match.group(2) != p["domain"]:
                 raise ValueError(f"prompt id/domain mismatch: {p['prompt_id']} vs {p['domain']}")
             if p["prompt_id"] in prompts:
@@ -111,6 +114,8 @@ def bucket(records: list[dict[str, Any]]) -> dict[str, Any]:
     ok_lat = [r["latency_s"] for r in records if r["ok"]]
     return {
         "logical_calls": len(records),
+        "logical_ok": sum(1 for r in records if r["ok"]),
+        "logical_failed": sum(1 for r in records if not r["ok"]),
         "http_attempts": len(attempts),
         "http_2xx": len(attempts) - len(errors),
         "http_errors": len(errors),

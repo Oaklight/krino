@@ -35,9 +35,9 @@ Until one of these clears, the eligible-only pilot has zero eligible sources, no
 
 ## Real workload accounting from existing wave2 ledgers
 
-No new generation was needed for a real workload measurement: the wave2 production ledgers remain on the CPU host. `data/v3/evidence/forensics/wave2_workload.py` joined all 5,173 ledger records (gen 2,400, repair 816, solve 1,957) to the 2,400 prompts and attributed every record to its source domain. It recomputes attempts, errors, latency and tokens by domain and phase. Output: `results/v3_production/wave2/domain_workload.json` (sha256 `50c5c8bf196cf695371007e846cf2728d646519100209998ef415696c47accab`). The analyzer and its offline tests are in this branch.
+No new generation was needed for a real workload measurement: the wave2 production ledgers remain on the CPU host. `data/v3/evidence/forensics/wave2_workload.py` joined all 5,173 ledger records (gen 2,400, repair 816, solve 1,957) to the 2,400 prompts and attributed every record to its source domain. It recomputes attempts, errors, latency and tokens by domain and phase. Output: `results/v3_production/wave2/domain_workload.json` (sha256 `c11edd5909af0415c59af4f22fd0766ceea330559a287d9762b2f5762b667186`). The analyzer and its offline tests are in this branch.
 
-Overall it reproduces the committed wave2 summary exactly: 5,173 logical calls, 5,200 HTTP attempts, 27 errors (0.52%), 859.3 s max shard elapsed, 6.051 HTTP attempts/s. The 27 errors are 15×502, 4×429, 4×500 and 4×503; every one was retried and every logical call has a 200 in its attempt log. Per-domain rates below are shares of the shared 8-shard wall clock, not standalone domain rates.
+Overall it reproduces the committed wave2 summary exactly: 5,173 logical calls, 5,200 HTTP attempts, 27 errors (0.52%), 859.3 s max shard elapsed, 6.051 HTTP attempts/s. The 27 errors are 15×502, 4×429, 4×500 and 4×503; every one was retried. The artifact records `logical_ok: 5,173` and `logical_failed: 0`; the per-attempt 200 detail is in the host-side ledgers, of which `domain_workload.json` is the aggregate evidence. Per-domain rates below are shares of the shared 8-shard wall clock, not standalone domain rates.
 
 | domain | prompts | logical calls | HTTP attempts | HTTP errors (rate) | attempts/s share | completion tokens | gen latency p50 / p95 (s) |
 |---|---:|---:|---:|---|---:|---:|---:|

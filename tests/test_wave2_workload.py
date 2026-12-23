@@ -108,20 +108,27 @@ def test_main_writes_per_domain_shares(wave2_dir, tmp_path, capsys):
 def test_bad_prompt_and_key_fail_closed(tmp_path):
     with pytest.raises(ValueError):
         W.prompt_id_of("unknown|choice:pkg-short-easy-t0|ergo")
-    root = tmp_path / "wave2gen"
-    shard = root / "shard-000-of-001"
-    shard.mkdir(parents=True)
-    write(shard / "prompts.jsonl", [{"prompt_id": "choice:pkg-short-easy-t0", "domain": "zone", "task": "choice"}])
-    write(shard / "calls.jsonl", [])
-    (shard / "status.json").write_text("{}")
-    with pytest.raises(ValueError):
-        W.load(root)
+    for i, bad in enumerate((
+        {"prompt_id": "choice:pkg-short-easy-t0", "domain": "zone", "task": "choice"},
+        {"prompt_id": "choice:pkg-short-easy-t0", "domain": "unknown", "task": "choice"},
+        {"prompt_id": "choice:unknown-short-easy-t0", "domain": "unknown", "task": "choice"},
+    )):
+        root = tmp_path / f"wave2gen-{i}"
+        shard = root / "shard-000-of-001"
+        shard.mkdir(parents=True)
+        write(shard / "prompts.jsonl", [bad])
+        write(shard / "calls.jsonl", [])
+        (shard / "status.json").write_text("{}")
+        with pytest.raises(ValueError):
+            W.load(root)
 
 
-def test_no_text_fields_in_output(wave2_dir, tmp_path):
+def test_no_text_fields_or_operator_paths_in_source_and_output(wave2_dir, tmp_path):
     out = tmp_path / "domain_workload.json"
     W.main(["--wave2-dir", str(wave2_dir), "--out", str(out)])
     text = out.read_text()
     assert "prompt_tokens" in text and '"prompt"' not in text and '"content"' not in text
     assert str(wave2_dir) not in text
     assert "/home/" not in text and "/tmp/" not in text
+    source = Path(W.__file__).read_text()
+    assert "/home/" not in source and "ml_lab" not in source
