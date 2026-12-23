@@ -2,7 +2,7 @@
 > selection is necessary but does not repair the causal arms: their training
 > cache is Panel-2 option-end states while the evaluator reads `tree` slot
 > states. The isolated arms use `cand_tree` slot states in both paths and
-> match. See `research/416-p0c-representation-mismatch-invalidation.md`. The
+> match. See `research/417-p0c-representation-mismatch-invalidation.md`. The
 > factorial contrasts and the causal counts below are invalid for inference;
 > the isolated counts are descriptive only. Raw artifacts are preserved.
 

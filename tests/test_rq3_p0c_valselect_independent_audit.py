@@ -57,6 +57,6 @@ def test_valselect_audit_is_superseded_by_representation_mismatch_invalidation()
         in invalidation["prior_audits"]["miss"]
     )
     note = (
-        ROOT / "research/416-p0c-representation-mismatch-invalidation.md"
+        ROOT / "research/417-p0c-representation-mismatch-invalidation.md"
     ).read_text()
     assert "representation mismatch" in note.lower()

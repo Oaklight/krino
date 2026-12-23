@@ -112,9 +112,17 @@ old isolated cache exactly, while tree differs from the old Panel-2 causal
 cache by max 41.5-75.5.
 
 The four causal heads were re-fit on the tree cache with val-only selection.
-Their test-cache counts are now 54/64 and 59/62 (seeds 42/43 scalar/set). The
+Their test-cache counts are 54/64 and 59/62 (seeds 42/43 scalar/set). The
 52/64 and 59/58 counts quoted earlier are the old heads on the Panel-2 cache,
-not the registered tree cell. Matched evaluator runs are in progress.
+not the registered tree cell.
+
+The matched evaluator completed (owner commit `46632a2f`,
+`results/p0c_isolated_set/repair/`). Independent CPU recompute from the raw
+per-item rows matches every accuracy and every paired 2,000-resample CI, and
+the isolated-arm predictions are byte-identical to the old valselect JSONs.
+The preregistered stop rule fires: isolated set does not beat isolated scalar,
+and scalar-isolated does not beat the repaired causal baseline. Stop before
+widening architecture. The owner's note 416 records the repaired result.
 
 ## Why earlier audits missed it
 

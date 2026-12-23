@@ -2,7 +2,7 @@
 > val-only selection and exact evaluator arithmetic do not cover the causal
 > training cache. That cache is Panel-2 option-end states; the evaluator reads
 > `tree` slot states. The isolated arms use `cand_tree` slot states in both
-> paths and match. See `research/416-p0c-representation-mismatch-invalidation.md`.
+> paths and match. See `research/417-p0c-representation-mismatch-invalidation.md`.
 > The 2x2 factorial is invalid for inference; isolated counts are descriptive
 > only. Raw artifacts are preserved.
 

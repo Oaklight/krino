@@ -21,11 +21,12 @@
  "date": "2026-12-23",
  "disposition": {
   "causal_arms": "INVALID for inference and for any factorial contrast; the trained heads remain valid only as heads fitted on Panel-2 option-end states",
-  "factorial_2x2": "INVALIDATED: no head was trained on the registered tree slot states, so no causal-vs-isolated main effect or scalar-vs-set interaction is identified",
+  "factorial_2x2": "INVALIDATED in original form; repaired 2x2 at 46632a2f is valid as an exploratory diagnostic but does not establish an isolated accuracy gain",
   "isolated_arms": "descriptive only; representation matches between training and evaluation",
   "raw_evidence": "preserved unchanged; invalid status is about the train/evaluation representation mapping, not arithmetic",
-  "repair": "code fix e98d3740 verified; tree cache3/tree/states.pt extracted and cache-vs-eval parity exact on GPU3; 4 causal heads re-fit with val-only selection; evaluation running on owner GPU2/3 lane",
-  "code_fix": "owner branch experiment/rq2-isolated-set-head e98d3740 adds model/evaluation/state_extraction.py and routes extract_p0c_states.py and p0c_equiv_eval.py through slot_hidden_states; --mask tree now produces tree states and a layout/mask mismatch raises"
+  "repair": "complete and independently verified at 46632a2f: code fix e98d3740, tree extraction, 4 causal val-only refits and 4 matched evals; preregistered stop rule fires",
+  "code_fix": "owner branch experiment/rq2-isolated-set-head e98d3740 adds model/evaluation/state_extraction.py and routes extract_p0c_states.py and p0c_equiv_eval.py through slot_hidden_states; --mask tree now produces tree states and a layout/mask mismatch raises",
+  "stop_rule": "FIRES: isolated set does not beat isolated scalar; scalar-isolated does not beat repaired causal baseline. Stop before widening architecture."
  },
  "host_replay": {
   "cache_identity": {
@@ -134,7 +135,7 @@
   },
   "reproduce": "python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q"
  },
- "report_sha256": "cc8f1565803958df6b468a4424989d1760f79c6ba49b5afc9fb76c2002b13a2f",
+ "report_sha256": "a3e17cc8b6e43c0615eb16eb9f4a5ca5a22461879b56601319e6d5002a6ba9c1",
  "reviewer": "independent architecture reviewer (CPU-only)",
  "schema": "krino.p0c_representation_mismatch_invalidation/1",
  "scope": "Invalidation of the P0-C causal arms and 2x2 factorial in notes 350/413/414 and the evidence index/ledger/registered plan; based on a CPU replay of the saved heads plus committed-artifact anchors. No GPU, no training, no modification of raw evidence.",
@@ -217,5 +218,85 @@
    }
   },
   "note": "The earlier 52/64 and 59/58 replay counts were Panel-2 cache evaluations, not the registered tree cell. The valid tree counts are 54/64 and 59/62. Evaluation with the matched evaluator is pending."
+ },
+ "repaired_eval_verification": {
+  "artifacts": {
+   "46632a2f:results/p0c_isolated_set/repair/eval_s42_hard.json": "37012c4e93f29f9b6d8898329c38787bd7b9074a33c6672702b16b7cdcaa9fc1",
+   "46632a2f:results/p0c_isolated_set/repair/eval_s42_random.json": "24539abe912d8f23f24f3931476687943f9c00b960baa33425f66c0027ce77bd",
+   "46632a2f:results/p0c_isolated_set/repair/eval_s43_hard.json": "6f8405f4bb4ccc29ed37754117d22e1eba0aad753b97e24485552f3a9d75105c",
+   "46632a2f:results/p0c_isolated_set/repair/eval_s43_random.json": "aa167e8583efe73c040cfb0a00daf9603d0a6f477f821a591d1f2bd259d502e3"
+  },
+  "exit_codes": "all four eval logs end EXIT:0",
+  "method": "independent CPU recompute from per_item: ids/gold/K, per-arm correct/n, all six paired 2000-resample bootstrap CIs; isolated-arm predictions compared to old valselect JSONs",
+  "isolated_arms_identical_to_old": true,
+  "per_item_accuracy_max_abs_diff": 0.0,
+  "paired_ci_mismatches": 0,
+  "rows": 139,
+  "unique_test_ids": 139,
+  "native_correct_of_139": {
+   "s42": {
+    "scalar_causal": 54,
+    "set_causal": 64,
+    "scalar_isolated": 40,
+    "set_isolated": 41
+   },
+   "s43": {
+    "scalar_causal": 59,
+    "set_causal": 62,
+    "scalar_isolated": 40,
+    "set_isolated": 42
+   }
+  },
+  "stop_rule": {
+   "prereg": "research/412: if isolated+set not better than isolated+scalar and scalar-isolated not better than causal-baseline within CI, stop without widening architecture",
+   "set_isolated_minus_scalar_isolated_native": {
+    "s42": {
+     "delta": -0.007194244604316547,
+     "ci95": [
+      -0.07913669064748201,
+      0.06474820143884892
+     ]
+    },
+    "s43": {
+     "delta": -0.014388489208633094,
+     "ci95": [
+      -0.07194244604316546,
+      0.04316546762589928
+     ]
+    }
+   },
+   "scalar_isolated_minus_scalar_causal_native": {
+    "s42": {
+     "delta": -0.10071942446043165,
+     "ci95": [
+      -0.2158273381294964,
+      0.02158273381294964
+     ]
+    },
+    "s43": {
+     "delta": -0.1366906474820144,
+     "ci95": [
+      -0.2446043165467626,
+      -0.02877697841726619
+     ]
+    }
+   },
+   "fires": true,
+   "reading": "isolated+set is not better than isolated+scalar (both CIs include zero); scalar-isolated is not better than causal (seed 42 CI includes zero, seed 43 excludes zero in the negative direction). Stop before widening architecture."
+  },
+  "order_agreement_native": {
+   "s42": {
+    "scalar_causal": 0.5,
+    "set_causal": 0.5323741007194245,
+    "scalar_isolated": 0.6219512195121951,
+    "set_isolated": 0.6834532374100719
+   },
+   "s43": {
+    "scalar_causal": 0.5323741007194245,
+    "set_causal": 0.5287769784172662,
+    "scalar_isolated": 0.7093525179856116,
+    "set_isolated": 0.7093525179856116
+   }
+  }
  }
 }

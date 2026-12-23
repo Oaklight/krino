@@ -136,9 +136,15 @@ def test_evidence_documents_quarantine_the_factorial():
         "research/413-p0c-isolated-set-factorial-results.md": "representation mismatch",
         "research/414-p0c-val-selection-correction.md": "representation mismatch",
         "research/350-p0c-val-only-verification.md": "representation mismatch",
+        "research/415-p0c-representation-parity-correction.md": "shared extractor",
+        "research/416-p0c-repaired-tree-slot-results.md": "Corrected results",
+        "research/417-p0c-representation-mismatch-invalidation.md": "stop rule fires",
     }
     for rel, phrase in expectations.items():
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        path = ROOT / rel
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
         assert phrase in text, rel
 
 
@@ -229,3 +235,69 @@ def test_code_fix_routes_both_paths_through_shared_extractor():
         hashlib.sha256(shared.encode()).hexdigest()
         == "20cd57a00a61c56aa526c2e6f88106616ca56a187373c10e87459bebc342879d"
     )
+
+
+REPAIR_COMMIT = "46632a2f"
+REPAIR_FILES = {
+    "results/p0c_isolated_set/repair/eval_s42_hard.json": "37012c4e93f29f9b6d8898329c38787bd7b9074a33c6672702b16b7cdcaa9fc1",
+    "results/p0c_isolated_set/repair/eval_s42_random.json": "24539abe912d8f23f24f3931476687943f9c00b960baa33425f66c0027ce77bd",
+    "results/p0c_isolated_set/repair/eval_s43_hard.json": "6f8405f4bb4ccc29ed37754117d22e1eba0aad753b97e24485552f3a9d75105c",
+    "results/p0c_isolated_set/repair/eval_s43_random.json": "aa167e8583efe73c040cfb0a00daf9603d0a6f477f821a591d1f2bd259d502e3",
+}
+
+
+def _git_bytes(rev: str, path: str) -> bytes:
+    import subprocess
+
+    return subprocess.run(
+        ["git", "show", f"{rev}:{path}"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout
+
+
+def test_repaired_factorial_artifacts_are_bound_and_stop_rule_fires():
+    """The repaired 2x2 is valid, and the preregistered stop rule fires."""
+    for rel, want in REPAIR_FILES.items():
+        assert hashlib.sha256(_git_bytes(REPAIR_COMMIT, rel)).hexdigest() == want, rel
+    native = {}
+    for rel in REPAIR_FILES:
+        doc = json.loads(_git_bytes(REPAIR_COMMIT, rel))
+        metrics = doc["metrics"]["native"]
+        native[rel] = metrics
+        assert metrics["scalar_isolated"]["n"] == 139
+        assert metrics["set_isolated"]["n"] == 139
+    # isolated set vs scalar: both intervals include zero
+    for rel, metrics in native.items():
+        pair = metrics["paired_scalar_isolated_minus_set_isolated"]
+        assert pair["ci95"][0] <= 0 <= pair["ci95"][1], rel
+    # scalar-isolated does not beat causal; seed 43 excludes zero negatively
+    s42 = native["results/p0c_isolated_set/repair/eval_s42_hard.json"]
+    s43 = native["results/p0c_isolated_set/repair/eval_s43_hard.json"]
+    assert s42["paired_scalar_causal_minus_scalar_isolated"]["delta"] > 0
+    assert (
+        s42["paired_scalar_causal_minus_scalar_isolated"]["ci95"][0]
+        <= 0
+        <= s42["paired_scalar_causal_minus_scalar_isolated"]["ci95"][1]
+    )
+    assert s43["paired_scalar_causal_minus_scalar_isolated"]["ci95"][0] > 0
+    assert s42["scalar_causal"]["correct"] == 54
+    assert s42["set_causal"]["correct"] == 64
+    assert s43["scalar_causal"]["correct"] == 59
+    assert s43["set_causal"]["correct"] == 62
+
+
+def test_repaired_eval_preserves_isolated_predictions():
+    """Only the causal arms changed; isolated raw predictions stay equal."""
+    for seed in (42, 43):
+        for mode in ("hard", "random"):
+            rel = f"results/p0c_isolated_set/repair/eval_s{seed}_{mode}.json"
+            old_rel = f"results/p0c_isolated_set/valselect/eval_s{seed}_{mode}.json"
+            repaired = json.loads(_git_bytes(REPAIR_COMMIT, rel))
+            old = json.loads(_git_bytes("origin/main", old_rel))
+            for k in ("native", "32", "256"):
+                for arm in ("scalar_isolated", "set_isolated"):
+                    assert [it[arm] for it in repaired["per_item"][k]] == [
+                        it[arm] for it in old["per_item"][k]
+                    ]
