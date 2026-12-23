@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 PROVENANCE = ROOT / "provenance"
@@ -23,9 +24,6 @@ EXPECTED_MODELS = {
         1024,
     ),
 }
-EXPECTED_CPU_RETRAIN_SHA256 = (
-    "7aa3cabf05d218f59f1cf99f660db3bc3eb9a3eaa8ce91e7e9004faa9e0219fe"
-)
 
 
 def digest(path: Path) -> str:
@@ -40,10 +38,29 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--write", action="store_true")
+    parser.add_argument("--refresh-manifest", action="store_true")
     args = parser.parse_args()
-    if args.check == args.write:
-        parser.error("choose exactly one of --check or --write")
-    # The manifest covers every public provenance file except itself.
+    if sum((args.check, args.write, args.refresh_manifest)) != 1:
+        parser.error("choose exactly one of --check, --write, or --refresh-manifest")
+    if args.refresh_manifest:
+        links = [
+            f"{path.relative_to(PROVENANCE)} -> {path.readlink()}"
+            for path in sorted(PROVENANCE.rglob("*"))
+            if path.is_symlink()
+        ]
+        (PROVENANCE / "SYMLINKS").write_text("\n".join(links) + "\n")
+        lines = [
+            f"{digest(path)}  {path.relative_to(PROVENANCE)}"
+            for path in sorted(PROVENANCE.rglob("*"))
+            if path.is_file()
+            and not path.is_symlink()
+            and path not in (PROVENANCE / "SHA256SUMS", PROVENANCE / "SYMLINKS")
+        ]
+        lines.append(f"{digest(PROVENANCE / 'SYMLINKS')}  SYMLINKS")
+        (PROVENANCE / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+        print("MANIFEST_REFRESHED", len(lines), "files", len(links), "symlinks")
+        return 0
+    # The root manifest covers every public provenance file except itself.
     manifest_lines = (PROVENANCE / "SHA256SUMS").read_text().splitlines()
     manifested = set()
     for line in manifest_lines:
@@ -55,9 +72,26 @@ def main() -> int:
     actual = {
         str(path.relative_to(PROVENANCE))
         for path in PROVENANCE.rglob("*")
-        if path.is_file() and path.name != "SHA256SUMS"
+        if path.is_file()
+        and not path.is_symlink()
+        and path != PROVENANCE / "SHA256SUMS"
     }
     assert manifested == actual, (manifested ^ actual, "unmanifested provenance file")
+    link_lines = (PROVENANCE / "SYMLINKS").read_text().splitlines()
+    recorded_links = set()
+    for line in link_lines:
+        relative, target = line.split(" -> ", 1)
+        path = PROVENANCE / relative
+        assert path.is_symlink(), (path, "missing recorded symlink")
+        assert str(path.readlink()) == target, (path, "symlink target changed")
+        assert path.exists(), (path, "broken symlink")
+        recorded_links.add(relative)
+    actual_links = {
+        str(path.relative_to(PROVENANCE))
+        for path in PROVENANCE.rglob("*")
+        if path.is_symlink()
+    }
+    assert recorded_links == actual_links, recorded_links ^ actual_links
 
     runner_paths = {
         "4b": PROVENANCE / "code" / "extract_train_4b.py",
@@ -124,6 +158,68 @@ def main() -> int:
                 checked_heads += 1
     assert checked_caches == 6 and checked_heads == 12
 
+    layout = load_json(PROVENANCE / "layout-verification.json")
+    assert layout["status"] == "PASS"
+    assert layout["source_snapshot"] == "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7"
+    assert all(
+        runner["clean_layout_train"] == "PASS" for runner in layout["runners"].values()
+    )
+    assert layout["gpu_extraction_rerun"] is False
+
+    for scale, runner_name in (
+        ("4b", "extract_train_4b.py"),
+        ("06b", "extract_train_eval_06b.py"),
+    ):
+        runner = PROVENANCE / "code" / runner_name
+        code_root = (
+            runner.parent if scale == "4b" else runner.parent.parent / "pinned-code"
+        )
+        assert (code_root / "model" / "scripts" / "lmhead_pilot.py").is_file(), (
+            runner,
+            "preserved runner source layout is incomplete",
+        )
+        assert (code_root / "model" / "__init__.py").is_file()
+
+    def semantic_checkpoint(path: Path) -> dict[str, bytes]:
+        with ZipFile(path) as archive:
+            return {
+                name: archive.read(name)
+                for name in archive.namelist()
+                if not name.endswith("/.data/serialization_id")
+                and not name.endswith("/data.pkl")
+            }
+
+    direct_retrain_checks = []
+    for original in sorted((PROVENANCE / "heads").rglob("*.pt")):
+        scale = original.parts[-3]
+        representation = original.parts[-2]
+        seed = int(original.stem.rsplit("_s", 1)[1])
+        retrained = PROVENANCE / "cpu-retraining" / f"heads{scale}" / original.name
+        assert retrained.is_file(), retrained
+        assert semantic_checkpoint(original) == semantic_checkpoint(retrained), (
+            original,
+            retrained,
+            "tensor storage differs",
+        )
+        original_sidecar = load_json(original.with_suffix(".json"))
+        retrained_sidecar = load_json(retrained.with_suffix(".json"))
+        ignored = {"wall_s"}
+        assert {
+            key: value for key, value in original_sidecar.items() if key not in ignored
+        } == {
+            key: value for key, value in retrained_sidecar.items() if key not in ignored
+        }, (original, retrained, "semantic metadata differs")
+        direct_retrain_checks.append(
+            {
+                "scale": scale,
+                "representation": representation,
+                "seed": seed,
+                "tensor_storage_exact": True,
+                "metadata_except_wall_s_exact": True,
+            }
+        )
+    assert len(direct_retrain_checks) == 12
+
     retrain = load_json(PROVENANCE / "cpu-retraining" / "retrain-verification.json")
     assert retrain["status"] == "PASS"
     assert len(retrain["runs"]) == 12
@@ -132,6 +228,10 @@ def main() -> int:
         for run in retrain["runs"]
     )
     assert all(not run["file_byte_identical"] for run in retrain["runs"])
+    assert all(
+        run["state_dict_exact"] and run["history_exact"] and run["metadata_exact"]
+        for run in retrain["runs"]
+    )
     report = {
         "schema": "krino.matched_scale_provenance/verification-v1",
         "status": "PASS",
@@ -142,10 +242,13 @@ def main() -> int:
             "status": retrain["status"],
             "runs": len(retrain["runs"]),
             "state_history_metadata_exact": True,
+            "direct_tensor_storage_comparisons": direct_retrain_checks,
             "file_bytes_identical": False,
             "reason": "wall_s differs; model state, history, and registered metadata match",
         },
-        "scope": "Checkpoint-backed evaluation and CPU head regeneration are reproducible from committed artifacts. GPU hidden-state extraction was not rerun in this verification.",
+        "runner_source_layout_verified": True,
+        "clean_layout_check": layout,
+        "scope": "Checkpoint-backed evaluation and CPU head regeneration are reproducible from committed artifacts. Original/retrained tensor storage and metadata are compared directly, not trusted from report flags. GPU hidden-state extraction was not rerun in this verification.",
     }
     output = RESULTS / "final_provenance.verify.json"
     serialized = json.dumps(report, indent=2) + "\n"

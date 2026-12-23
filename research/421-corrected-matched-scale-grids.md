@@ -55,4 +55,11 @@ One local read-only review independently reproduced the raw metrics and contrast
 4. Replaced the retired order-seed test with the production seed and the actual two duplicate-order rows in all four raw artifacts.
 5. Added a 42-row unique-view report. The original 48 rows remain available for audit, but native seed-indexed duplicates are not counted as independent comparisons.
 
-A targeted recheck of these substantive fixes is required before submission. No external review channel was used.
+The targeted recheck confirmed the original provenance blocker and stale-check bug were resolved and independently matched all original/retrained tensors. It found two remaining verification/packaging gaps and a nested-manifest issue. The final revision:
+
+1. Compares every primary and pairwise temporary report with its committed counterpart; stale-report mutation coverage passes.
+2. Preserves a reduced runner-dependent source layout. Both exact runners completed CPU head training from a clean copied layout. Unrelated historical modules with private infrastructure text are excluded.
+3. Compares original/retrained tensor storage and semantic metadata directly instead of trusting report flags. Altered-flag mutation coverage fails as required.
+4. Repairs nested checksum paths, includes them in the root manifest, and validates every recorded symlink target.
+
+The second targeted recheck had not yet confirmed these last changes at note update time. No external review channel was used.

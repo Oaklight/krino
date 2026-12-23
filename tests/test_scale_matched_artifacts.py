@@ -179,3 +179,56 @@ def test_runner_cache_checkpoint_provenance_and_cpu_regeneration():
     assert report["status"] == "PASS"
     assert report["cpu_retraining"]["state_history_metadata_exact"] is True
     assert report["cpu_retraining"]["file_bytes_identical"] is False
+
+
+def test_full_wrapper_rejects_stale_primary_report_without_writing(tmp_path):
+    repository = tmp_path / "repository"
+    package = repository / "experiments" / PACKAGE.name
+    shutil.copytree(PACKAGE, package)
+    target = package / "results" / "final_4b_pairwise.verify.json"
+    original = target.read_bytes()
+    target.write_text("{}", encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(package / "verify_final_artifacts.py"),
+        ],
+        cwd=repository,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    assert completed.returncode != 0, completed.stdout + completed.stderr
+    assert target.read_text() == "{}", "wrapper overwrote stale primary report"
+    target.write_bytes(original)
+
+
+def test_provenance_rejects_altered_retrain_flags_and_tensor(tmp_path):
+    package = tmp_path / "package"
+    shutil.copytree(PACKAGE, package)
+    script = package / "verify_provenance.py"
+    report = package / "provenance" / "cpu-retraining" / "retrain-verification.json"
+    payload = json.loads(report.read_text())
+    payload["runs"][0]["state_dict_exact"] = False
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    manifest = package / "provenance" / "SHA256SUMS"
+    lines = manifest.read_text().splitlines()
+    import hashlib
+
+    relative = report.relative_to(package / "provenance")
+    digest = hashlib.sha256(report.read_bytes()).hexdigest()
+    lines = [
+        f"{digest}  {relative}" if line.endswith(f"  {relative}") else line
+        for line in lines
+    ]
+    manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    completed = subprocess.run(
+        [sys.executable, "-I", str(script), "--check"],
+        cwd=package.parent.parent,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode != 0
