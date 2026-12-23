@@ -63,3 +63,28 @@ def test_headline_contrasts_hold_in_raw_data():
     assert summary["aggregate_w128"]["logical_calls_per_s"] > summary["aggregate_w128_default_executor"]["logical_calls_per_s"]
     assert all(level["logical_failed"] == 0 for level in summary.values())
     assert all(level["fatal"] is None for level in summary.values())
+
+
+def test_error_status_mix_and_limiter_states_are_pinned():
+    summary = {level["name"]: level for level in json.loads(SUMMARY.read_text())["levels"]}
+    expected = {
+        "per_model_inkling-2-small_w64": {"http_429": 19, "http_521": 3},
+        "per_model_ergo_w64": {"http_503": 14, "http_521": 4},
+        "per_model_nemochonk-flash_w64": {"http_429": 16, "http_521": 1},
+        "per_model_nemochonk-nano_w64": {"http_429": 27, "http_503": 2},
+        "aggregate_w64": {"http_521": 1},
+    }
+    for name, statuses in expected.items():
+        assert summary[name]["http_error_statuses"] == statuses
+    # per-model 64 started at 64, took one cut each, recovered to 37.
+    for model in ("inkling-2-small", "ergo", "nemochonk-flash", "nemochonk-nano"):
+        lim = summary[f"per_model_{model}_w64"]["per_model"][model]
+        assert (lim["limit_cuts"], lim["peak_inflight"], lim["limit_now"]) == (1, 64, 37.0)
+    # aggregate 64: inkling-2-small started at 16, one cut to 8, recovered to 12.
+    lim = summary["aggregate_w64"]["per_model"]["inkling-2-small"]
+    assert (lim["limit_cuts"], lim["peak_inflight"], lim["limit_now"]) == (1, 16, 12.0)
+    # aggregate 128: initial 32 per model, no cuts; additive increase moved limit to 34.
+    for model in ("inkling-2-small", "ergo", "nemochonk-flash", "nemochonk-nano"):
+        lim = summary["aggregate_w128"]["per_model"][model]
+        assert lim["limit_cuts"] == 0 and lim["limit_now"] == 34.0
+        assert lim["peak_inflight"] in (32, 33)
