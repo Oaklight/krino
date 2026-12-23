@@ -6,8 +6,10 @@ gate FAIL). Round-3 K=304 matched probes are `已完成` (16/16 rc=0: 8 lf1
 `status=ok`, 2,400 item rows each, actual K=304, all gate FAIL; 8 lf4 refused
 `pool_exhausted` with 0 item rows). Round-4 matched K=304 order-seed-1 probes
 and Panel-2 code-shuffle mitigation are `已完成` (12/12 rc=0, all gate FAIL; 8 K304 order-seed-1 ok, 4 panel2_codeshuf ok).
-Panel-2 K=512 is a verified capacity refusal (304 single-token codes), not a
-measurement. No calibration gate was required; no leakage gate was waived.
+Panel-2 K=512 is a verified capacity refusal (304 single-token codes in the
+space-prefixed form used here), not a measurement. The tokenizer has 9,901
+bare-form single-token codes; those were not tested, so 304 is not a
+tokenizer-wide capacity claim. No calibration gate was required; no leakage gate was waived.
 V2 remains `FAIL`.
 
 ## 1. What was run and why
@@ -162,8 +164,9 @@ complete per-item logs (28 cells, 3 strata, 122 arm comparisons; every
 - **EXPLORATORY only**: manifest `leakage_gate=UNVERIFIED`, all runs `--smoke`,
   no embedded independent leakage report; no non-smoke K=512 run was valid.
   Do not present these numbers as held-out, formal, or V2/V3 gate evidence.
-- Panel-2 K=512 is refused by the 304-code capacity (0 items, 0 rows; 1103-byte
-  meta-only per-item files), not evaluated. See Section 9.
+- Panel-2 K=512 is refused in the space-prefixed code form used by this study
+  (304 codes; 0 items, 0 rows; 1103-byte meta-only per-item files), not
+  evaluated. The 9,901 bare-form codes were not tested. See Section 9.
 - Tree K=512 seeds 42/43 budget copies remain archived (81/100, 82/100; not
   gated); the four aligned full-100 tree K=512 reruns are complete (Section 9).
 - 100 items, random distractors from a 1,014-text pool, canonical-order paired
@@ -408,8 +411,9 @@ Round-2 paired battery (2,000 item bootstrap, 114 pairs total in
 
 ### 12.2 Round-3 matched high-K probes launched at K=304
 
-K=304 is the maximum common supported K for all four arms (Panel-2 capacity
-304 single-token codes); matched adapters/checkpoints seeds 44/45, same rows,
+K=304 is the maximum common supported K for all four arms in the tested
+space-prefixed code form (Panel-2 has 304 such codes; 9,901 bare-form codes were
+not tested); matched adapters/checkpoints seeds 44/45, same rows,
 items, 24-order battery, `--smoke`, code `cb2267a`. Design: K=304 x {random
 lf1, random lf4} x 4 arms x 2 seeds = 16 cells. Jobs started 05:02:34 UTC in a
 per-GPU queue runner (PID 2927021), GPUs 0-3 only:
@@ -476,8 +480,9 @@ adapters/checkpoints, rows, 100 items, 24-order battery, `--smoke`, EXPLORATORY
    the high-K order-robustness check at Panel-2's maximum common supported K.
 2. **Targeted Panel-2 code-shuffle mitigation (`panel2_codeshuf`, 4 cells)**:
    K=256 and K=304 x seeds 44/45 using the same `panel2` adapters; the readout
-   decouples the 304 single-token codes from display slots to test whether the
-   Panel-2 slot-code collapse is separable from order sensitivity.
+   decouples the 304 space-prefixed single-token codes from display slots to
+   test whether the Panel-2 slot-code collapse is separable from order
+   sensitivity.
 
 Runner command: `python -u config/run_jobs.py --jobs
 config/jobs_round4_order_k304_codeshuf_12.json --code-root code --python
@@ -511,4 +516,4 @@ Runner PID 3026899 finished `ALL DONE n=12 failures=0`; both ledgers show `rc=0`
 
 GPUs 2/3 are now released for the isolated-set prototype; P0-A curriculum pilot starts on GPU0/1 only.
 
-Post-closeout correction: the 94 cells/80 ok and 126-pair counts above were a collector alias artefact. The generic repeat loop and explicit `repeat_k304` specs named the same physical runs twice. After the fix (research/349; `experiments/rq2_round4_recollect_independent_2026-12-22.json`), the canonical result is 98 cells = 84 unique ok + 12 refused/pool_exhausted + 2 budget, 8,563 compact rows, 84 unique ok per-item SHA (0 aliases), and 150/150 paired contrasts reproduced. `results/rq2_highk_20261221/highk_raw_per_item_manifest.json` maps all 98 host raw per-item files (205,512 item rows) to the committed cells with 0 SHA/row mismatch; the 18 uncollected repeat specs stay missing, not measured.
+Post-closeout correction: the 94 cells/80 ok and 126-pair counts above were a collector alias artefact. The generic repeat loop and explicit `repeat_k304` specs named the same physical runs twice. After the fix (research/349; `experiments/rq2_round4_recollect_independent_2026-12-22.json`), the canonical result is 98 cells = 84 unique ok + 12 refused/pool_exhausted + 2 budget, 8,563 compact rows, 84 unique ok per-item SHA (0 aliases), and 150/150 paired contrasts reproduced. `results/rq2_highk_20261221/highk_raw_per_item_manifest.json` maps all 98 host raw per-item files (205,512 item rows) to the committed cells with 0 SHA/row mismatch; the 18 uncollected repeat specs stay missing, not measured. The 16 high-K adapters are inventoried in `results/rq2_highk_20261221/checkpoint_inventory.json`; `experiments/rq2_checkpoint_verification_2026-12-23.json` records 28/28 high-K plus P0-A adapter files matching their committed SHA-256 (147,382,228 bytes, 0 mismatch). Host adapters stay host-only.

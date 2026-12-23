@@ -124,3 +124,44 @@ def test_round4_entries_match_independent_audit_and_runs():
     assert len(rows) == 106
     assert {r["rc"] for r in rows} == {"0"}
     assert all(r["end_utc"] for r in rows)
+
+
+def test_study_config_round4_complete_and_registry_bound():
+    """The config must not keep stale RUNNING/launched status or broad capacity."""
+    cfg = json.loads(
+        (ROOT / "experiments/rq2_scale_20261221/study_config.json").read_text()
+    )
+    assert cfg["round4_results"]["status"] == "completed"
+    assert cfg["round4_results"]["all_rc0"] is True
+    assert cfg["round4_results"]["n_jobs"] == 12
+    assert cfg["round4_results"]["gate_fail"] == 12
+    assert cfg["round4_results"]["finished_utc"] == "2026-12-22T06:45:54Z"
+    assert cfg["running_round2"]["status"] == "completed"
+    assert cfg["running_round2"]["completed_utc"] == "2026-12-22T04:47:55Z"
+    assert cfg["running_round2"]["round2_results"] == cfg["round2_results"]
+    assert cfg["continuing_runs"]["status"] == "completed"
+    assert cfg["tree_full_k512"]["status"] == "completed"
+    assert cfg["tree_full_k512"]["cells_ok"] == 4
+    assert cfg["tree_full_k512"]["per_item_rows"] == 2400
+    assert not [x for x in cfg["limits"] if "running" in x]
+    assert "304 space-prefixed" in " ".join(cfg["limits"])
+    assert "9,901 bare-form" in " ".join(cfg["limits"])
+    assert cfg["panel2_k512_capacity"]["max_single_token_codes_space"] == 304
+    assert cfg["panel2_k512_capacity"]["bare_form_codes_untested"] == 9901
+    assert "tokenizer-wide" in cfg["panel2_k512_capacity"]["scope_note"]
+    registry = cfg["registry"]
+    assert registry["highk_raw_per_item_manifest"]["sha256"] == _sha(MANIFEST)
+    assert registry["highk_raw_per_item_manifest"]["cells"] == 98
+    assert registry["highk_raw_per_item_manifest"]["item_rows"] == 205512
+    assert registry["checkpoint_inventory"]["n_checkpoints"] == 16
+    assert registry["checkpoint_verification"]["n_expected"] == 28
+    assert registry["checkpoint_verification"]["n_matching"] == 28
+    assert registry["checkpoint_verification"]["n_mismatches"] == 0
+    assert registry["round4_recollect_audit"]["unique_ok"] == 84
+    assert registry["round4_recollect_audit"]["paired_contrasts"] == 150
+    assert registry["round4_recollect_audit"]["aliases_remaining"] == 0
+    # Capacity wording in the plan must preserve the code-form qualification.
+    plan = (ROOT / "paper/next-phase-experiments.md").read_text()
+    assert "Round 4 is complete" in plan
+    assert "Round 4 is running" not in plan
+    assert "9,901 bare-form" in plan
