@@ -202,8 +202,8 @@ def shard_of(prompt_id: str, n: int) -> int:
     return int(hashlib.sha256(prompt_id.encode()).hexdigest(), 16) % n
 
 
-def validate_request_fingerprints(prompts: list[dict[str, Any]], records: dict[str, dict]) -> dict[str, Any]:
-    """Recompute every successful generation, repair, and solve request fingerprint."""
+def validate_request_fingerprints(prompts: list[dict[str, Any]], records: dict[str, dict], *, backfill_legacy: bool = False) -> dict[str, Any]:
+    """Recompute request fingerprints, optionally backfilling verified legacy records."""
     from data.generator_bakeoff import prompts as P
     from data.generator_bakeoff.run import final_generation, request_fingerprint
     by_id = {p["prompt_id"]: p for p in prompts}
@@ -237,10 +237,15 @@ def validate_request_fingerprints(prompts: list[dict[str, Any]], records: dict[s
         else:
             raise ValueError(f"unknown ledger phase: {phase}")
         expected = request_fingerprint(text, max_tokens, temperature, request_extra, model=record.get("model"), phase=phase)
-        if record.get("request_sha256") != expected:
+        if record.get("request_sha256") is None and backfill_legacy:
+            record["request_sha256"] = expected
+            record["fingerprint_provenance"] = "backfilled-from-current-request/v1"
+            checked["backfilled"] += 1
+        elif record.get("request_sha256") != expected:
             raise ValueError(f"ledger request fingerprint mismatch: {key}")
-        checked[phase] += 1
-    return {"checked": True, "records_verified_by_phase": dict(checked)}
+        else:
+            checked[phase] += 1
+    return {"checked": True, "records_verified_by_phase": dict(checked), "legacy_backfill": backfill_legacy}
 
 
 def needs_repair_for_fingerprint(task: str, prompt: dict[str, Any], gen: dict[str, Any]) -> str:
@@ -701,6 +706,7 @@ def main(argv=None) -> int:
     ap.add_argument("--require-distinct-solver", action="store_true", help="Reject rows whose solver equals their generator")
     ap.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
     ap.add_argument("--generation-evidence", help="Run evidence JSON written by scale_cli run")
+    ap.add_argument("--backfill-legacy-fingerprints", action="store_true", help="Backfill missing fingerprints only from fully recomputed current requests")
     a = ap.parse_args(argv)
     d = Path(a.dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -749,7 +755,11 @@ def main(argv=None) -> int:
     if not a.generation_evidence:
         raise SystemExit("production finalize requires --generation-evidence from the generation run")
     records, lstats = load_calls(sorted(d.glob("calls*.jsonl")))
-    fingerprint_info = validate_request_fingerprints(prompts, records)
+    fingerprint_info = validate_request_fingerprints(prompts, records, backfill_legacy=a.backfill_legacy_fingerprints)
+    if a.backfill_legacy_fingerprints and fingerprint_info["records_verified_by_phase"].get("backfilled"):
+        ledger_path = d / "calls.jsonl"
+        ledger_path.write_text("".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records.values()))
+        fingerprint_info["backfilled_ledger_sha256"] = hashlib.sha256(ledger_path.read_bytes()).hexdigest()
     if a.generation_evidence:
         generation_evidence = json.loads(Path(a.generation_evidence).read_text())
         ledger_files = sorted(d.glob("calls*.jsonl"))

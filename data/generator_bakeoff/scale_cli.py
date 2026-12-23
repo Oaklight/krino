@@ -146,15 +146,44 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--admission-manifest", help="Pinned owner decision required before any generation call")
     rn.add_argument("--require-alcf-plan", action="store_true", help="Refuse non-ALCF models or unresolved source domains")
     rn.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
+    rn.add_argument("--backfill-legacy-fingerprints", action="store_true", help="Backfill missing fingerprints only from fully recomputed current requests")
     rn.add_argument("--shard", type=int)
     rn.add_argument("--shards", type=int, default=1)
     mg = sub.add_parser("merge")
     mg.add_argument("--dirs", nargs="+", required=True)
     mg.add_argument("--out", required=True)
+    mg.add_argument("--admission-manifest", help="Pinned owner decision for merged evidence")
+    mg.add_argument("--gateway-evidence", help="Gateway listing for merged evidence")
     a = ap.parse_args(argv)
 
     if a.cmd == "merge":
-        print(json.dumps(scale.merge_ledgers([Path(d) for d in a.dirs], Path(a.out))))
+        from data.v3.admission import (
+            decision_record,
+            require_pinned_decision,
+            validate_gateway_evidence,
+        )
+        if not a.admission_manifest or not a.gateway_evidence:
+            raise SystemExit("merge requires --admission-manifest and --gateway-evidence")
+        policy_path = Path(a.admission_manifest)
+        policy = json.loads(policy_path.read_text())
+        if policy != decision_record():
+            raise SystemExit("admission manifest does not match the pinned ALCF owner decision")
+        require_pinned_decision(policy)
+        gateway = validate_gateway_evidence(Path(a.gateway_evidence))
+        out = Path(a.out)
+        stats = scale.merge_ledgers([Path(d) for d in a.dirs], out)
+        prompt_files = sorted(out.glob("prompts*.jsonl"))
+        shard_evidence_path = out / "generation_admission_evidence.json"
+        shard_evidence = json.loads(shard_evidence_path.read_text()) if shard_evidence_path.exists() else {}
+        evidence = {"prompts_sha256": hashlib.sha256(b"".join(path.read_bytes() for path in prompt_files)).hexdigest(),
+                    "ledger_sha256": hashlib.sha256((out / "calls.jsonl").read_bytes()).hexdigest(),
+                    "owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
+                    "owner_decision_file_sha256": hashlib.sha256(policy_path.read_bytes()).hexdigest(),
+                    "gateway_evidence": gateway,
+                    "merge": shard_evidence.get("merge", {"shard_directories": [str(Path(d)) for d in a.dirs]}),
+                    "evidence_provenance": "cli-validated-merged-evidence/v1"}
+        (out / "generation_admission_evidence.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
+        print(json.dumps(stats))
         return 0
 
     from data.v3 import gen_stage as G
@@ -217,7 +246,8 @@ def main(argv: list[str] | None = None) -> int:
     key = os.environ.get("LLM_API_KEY")
     if not key:
         raise SystemExit("LLM_API_KEY not set (pass it through the environment; it is never written to disk)")
-    prompts = [json.loads(l) for l in Path(a.prompts).read_text().splitlines() if l.strip()]
+    prompt_bytes = Path(a.prompts).read_bytes()
+    prompts = [json.loads(l) for l in prompt_bytes.splitlines() if l.strip()]
     if a.require_alcf_plan:
         from data.v3.admission import (
             ALCF_DOMAIN_WEIGHTS,
@@ -232,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(f"non-ALCF or unresolved-source prompts refused: {bad[:5]}")
     if a.shard is not None:
         prompts = [p for p in prompts if scale.shard_of(p["prompt_id"], a.shards) == a.shard]
+        prompt_bytes = b"".join((json.dumps(p, ensure_ascii=False) + "\n").encode() for p in prompts)
     if a.workers > 32 and not a.executor_workers:
         raise SystemExit("--executor-workers is required above 32 workers")
     tc = G.TunnelGatewayClient(key)
@@ -239,11 +270,10 @@ def main(argv: list[str] | None = None) -> int:
     client = scale.ScaleClient(tc._post, workers=a.workers, initial_per_model=a.initial_per_model, max_per_model=a.max_per_model,
                                timeout_s=a.timeout, metrics=metrics)
     tc._timeout = a.timeout
-    spec = scale.Spec(G.gen_text, G.P_MAX)
+    spec = scale.Spec(G.gen_text, G.P_MAX, backfill_legacy=a.backfill_legacy_fingerprints)
     Path(a.dir).mkdir(parents=True, exist_ok=True)
-    prompt_files = [Path(a.prompts)]
     ledger_files = sorted(Path(a.dir).glob("calls*.jsonl"))
-    run_evidence = {"prompts_sha256": __import__("hashlib").sha256(b"".join(p.read_bytes() for p in prompt_files)).hexdigest(),
+    run_evidence = {"prompts_sha256": __import__("hashlib").sha256(prompt_bytes).hexdigest(),
                     "ledger_sha256": __import__("hashlib").sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest() if ledger_files else None,
                     "owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
                     "owner_decision_file_sha256": __import__("hashlib").sha256(policy_path.read_bytes()).hexdigest(),

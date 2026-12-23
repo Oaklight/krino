@@ -317,8 +317,9 @@ class ScaleClient:
 class Spec:
     """What the runner needs from the stage.  The V3 glue supplies the production ones."""
 
-    def __init__(self, gen_text: Callable[[dict], str], gen_max_tokens: int, solve_max_tokens: int = 1500) -> None:
+    def __init__(self, gen_text: Callable[[dict], str], gen_max_tokens: int, solve_max_tokens: int = 1500, backfill_legacy: bool = False) -> None:
         self.gen_text, self.gen_max_tokens, self.solve_max_tokens = gen_text, gen_max_tokens, solve_max_tokens
+        self.backfill_legacy = backfill_legacy
 
 
 async def process_prompt(p: dict[str, Any], client: ScaleClient, store: CallStore, budget: Budget, spec: Spec, m: Metrics) -> None:
@@ -327,7 +328,7 @@ async def process_prompt(p: dict[str, Any], client: ScaleClient, store: CallStor
     text = spec.gen_text(p)
     effort = p.get("generation_effort")
     gen = await _call(client, store, budget, key=f"gen|{pid}|{model}", phase="gen", task=task, prompt_id=pid, model=model, text=text,
-                      max_tokens=spec.gen_max_tokens, temperature=0.7, extra={"reasoning_effort": effort} if effort else None)
+                      max_tokens=spec.gen_max_tokens, temperature=0.7, extra={"reasoning_effort": effort} if effort else None, backfill_legacy=spec.backfill_legacy)
     if not gen.get("ok"):
         m.prompts_failed += 1
         return
@@ -337,13 +338,13 @@ async def process_prompt(p: dict[str, Any], client: ScaleClient, store: CallStor
     if reason:
         rep = await _call(client, store, budget, key=f"repair|{pid}|{model}", phase="repair", task=task, prompt_id=pid, model=model,
                           text=P.build_repair_prompt(text, gen["content"], reason), max_tokens=spec.gen_max_tokens, temperature=0.7,
-                          extra={"reasoning_effort": effort} if effort else None)
+                          extra={"reasoning_effort": effort} if effort else None, backfill_legacy=spec.backfill_legacy)
     _, verdict, _, _ = final_generation(task, p, gen, rep)
     if verdict["schema_ok"] and (task == "confounders" or verdict.get("check_ok")) and verdict.get("gold") is not None:
         solver = p["solver"]
         await _call(client, store, budget, key=f"solve|{pid}|{model}|{solver}", phase="solve", task=task, prompt_id=pid, model=solver,
                     text=P.build_solve_prompt(task, p["state"], verdict), max_tokens=spec.solve_max_tokens, temperature=0.0,
-                    extra={"generator": model})
+                    extra={"generator": model}, backfill_legacy=spec.backfill_legacy)
     if verdict.get("gold_verified"):
         m.verified += 1
         m.verified_stamps.append(time.monotonic())
@@ -383,9 +384,12 @@ def snapshot(client: ScaleClient, m: Metrics, store: CallStore, total: int, shar
     }
 
 
-def _atomic_write(path: Path, text: str) -> None:
+def _atomic_write(path: Path, text: str | bytes) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text)
+    if isinstance(text, bytes):
+        tmp.write_bytes(text)
+    else:
+        tmp.write_text(text)
     os.replace(tmp, path)
 
 
@@ -446,7 +450,7 @@ async def run_shard(prompts: list[dict[str, Any]], out_dir: Path, client: ScaleC
 
 
 def merge_ledgers(shard_dirs: list[Path], out_dir: Path) -> dict[str, int]:
-    """Concatenate shard ledgers into one, de-duplicated by key (an ``ok`` record wins)."""
+    """Merge ledgers and their prompt/evidence bytes without changing shard inputs."""
     merged: dict[str, dict[str, Any]] = {}
     for d in shard_dirs:
         for line in (d / "calls.jsonl").read_text().splitlines():
@@ -460,4 +464,30 @@ def merge_ledgers(shard_dirs: list[Path], out_dir: Path) -> dict[str, int]:
                 merged[rec["key"]] = rec
     out_dir.mkdir(parents=True, exist_ok=True)
     _atomic_write(out_dir / "calls.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in merged.values()))
-    return {"records": len(merged), "ok": sum(1 for r in merged.values() if r.get("ok"))}
+    prompt_files = []
+    evidence_files = []
+    for d in shard_dirs:
+        prompt_files.extend(sorted(d.glob("prompts*.jsonl")))
+        evidence_files.extend(sorted(d.glob("generation_admission_evidence.json")))
+    merged_prompt_bytes = [source.read_bytes() for source in prompt_files]
+    if merged_prompt_bytes:
+        _atomic_write(out_dir / "prompts.jsonl", b"".join(merged_prompt_bytes))
+    evidence = [json.loads(path.read_text()) for path in evidence_files]
+    if evidence:
+        canonical = {(item.get("owner_decision_canonical_sha256"), item.get("owner_decision_file_sha256")) for item in evidence}
+        gateways = {json.dumps(item.get("gateway_evidence"), sort_keys=True) for item in evidence}
+        if len(canonical) != 1 or len(gateways) != 1:
+            raise ValueError("shard admission evidence differs; refusing to merge")
+        # scale_cli.merge replaces this with a freshly bound manifest after validating
+        # the owner decision and gateway. Keep shard provenance for direct API callers.
+        merged_evidence = dict(evidence[0])
+        merged_evidence["prompts_sha256"] = hashlib.sha256(b"".join(merged_prompt_bytes)).hexdigest()
+        merged_evidence["ledger_sha256"] = hashlib.sha256((out_dir / "calls.jsonl").read_bytes()).hexdigest()
+        merged_evidence["merge"] = {"shard_directories": [str(path) for path in shard_dirs],
+                                    "shard_evidence_sha256": {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in evidence_files}}
+        merged_evidence["evidence_provenance"] = "merged-shard-evidence/v1"
+        _atomic_write(out_dir / "generation_admission_evidence.json", json.dumps(merged_evidence, indent=2, sort_keys=True) + "\n")
+    stats = {"records": len(merged), "ok": sum(1 for r in merged.values() if r.get("ok"))}
+    if prompt_files or evidence_files:
+        stats.update(prompts=len(prompt_files), evidence=len(evidence_files))
+    return stats
