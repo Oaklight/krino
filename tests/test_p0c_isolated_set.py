@@ -1,6 +1,9 @@
 """P0-C unit tests: equivariance, masks, padding, variable K/length, fp32/bf16 ties."""
 import math, random
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
+
 from model.src.set_head import SetHead
 from model.src.isolated_scalar_head import ScalarHead
 from model.evaluation.position_bias import attention_spec
@@ -109,3 +112,155 @@ def test_cand_tree_candidate_local_positions_on_permutation():
     # Slots see head + all candidates + judge + self
     for i in [5,6,7]:
         assert sees[i]==[0,1,2,3,4,i]
+
+
+# ---- train/eval representation parity -------------------------------------
+#
+# The 2x2 factorial is only valid when the cache a head trains on has the same
+# representation the evaluator scores.  The first correction used
+# extract_panel2_states.py (panel-2 option-end states) for the causal cache but
+# layout_list_score(..., "tree") slot states at evaluation time, so the causal
+# arms measured a train/eval mismatch rather than a causal baseline.  These
+# tests compare the actual extraction function with the actual evaluator
+# function under a deterministic fake reader.
+
+
+class _FakeReader:
+    """Deterministic hidden states that depend on token, position and visibility."""
+
+    def __init__(self):
+        import types
+
+        self.device = torch.device("cpu")
+        self.model = types.SimpleNamespace(dtype=torch.float64)
+        self.max_ctx = 100000
+
+    def enc(self, text):
+        # Stable, variable-length tokenisation; repeated text repeats ids.
+        digest = __import__("hashlib").sha256(text.encode("utf-8")).digest()
+        return [digest[i] % 97 + 1 for i in range(1 + len(text) % 3)]
+
+    def hidden(self, ids, attention_mask=None, position_ids=None):
+        tokens = ids[0].to(torch.float64)
+        positions = position_ids[0].to(torch.float64)
+        base = torch.stack(
+            [tokens, positions, torch.ones_like(tokens)], dim=-1
+        )
+        visible = attention_mask[0, 0] == 0
+        context = (base.unsqueeze(0) * visible.unsqueeze(-1)).sum(dim=1)
+        return torch.cat([base, context], dim=-1).unsqueeze(0)
+
+
+def _p0c_rows():
+    return [
+        {
+            "id": "row-a",
+            "state": "State A",
+            "instr": "Pick one",
+            "texts": ["alpha", "beta", "gamma"],
+            "gold": 1,
+        },
+        {
+            "id": "row-b",
+            "state": "State B",
+            "instr": "Pick one",
+            "texts": ["delta", "epsilon"],
+            "gold": 0,
+        },
+    ]
+
+
+def test_extract_and_eval_states_match_for_both_masks(monkeypatch):
+    from model.scripts import extract_p0c_states as extractor
+    from model.scripts import p0c_equiv_eval as evaluator
+
+    monkeypatch.setattr(extractor.lp, "Reader", lambda *a, **k: _FakeReader())
+    rows = _p0c_rows()
+    for mask in ("tree", "cand_tree"):
+        cache = extractor.extract("fake", rows, "cpu", mask)
+        for row in rows:
+            d2n = list(range(len(row["texts"])))
+            evaluated = evaluator.slot_states(
+                _FakeReader(), row["state"], row["instr"], row["texts"], d2n, mask
+            )
+            assert torch.allclose(cache[row["id"]][0], evaluated, atol=1e-12), (
+                mask,
+                row["id"],
+            )
+
+
+def test_tree_and_cand_tree_states_differ_for_multitoken_candidates():
+    from model.scripts import p0c_equiv_eval as evaluator
+
+    rows = _p0c_rows()
+    row = rows[0]
+    d2n = list(range(len(row["texts"])))
+    tree = evaluator.slot_states(
+        _FakeReader(), row["state"], row["instr"], row["texts"], d2n, "tree"
+    )
+    isolated = evaluator.slot_states(
+        _FakeReader(), row["state"], row["instr"], row["texts"], d2n, "cand_tree"
+    )
+    assert not torch.allclose(tree, isolated)
+
+
+def test_shared_extractor_rejects_layout_mask_mismatch():
+    from model.evaluation import lmhead_readout as lh
+    from model.evaluation.state_extraction import slot_hidden_states
+    from model.scripts import lmhead_pilot as lp
+
+    layout = lh.layout_list_score(
+        "S", "Q", ["a", "b"], lh.stable_ids(2), [0, 1], "cand_tree"
+    )
+    with pytest.raises(ValueError, match="refusing to read a different representation"):
+        slot_hidden_states(lp, _FakeReader(), layout, "tree")
+
+
+def test_cand_tree_slot_states_are_permutation_aligned():
+    from model.evaluation import lmhead_readout as lh
+    from model.evaluation.state_extraction import slot_hidden_states
+    from model.scripts import lmhead_pilot as lp
+
+    texts = ["alpha", "beta", "gamma"]
+    ids = lh.stable_ids(len(texts))
+    canonical = lh.layout_list_score("S", "Q", texts, ids, [0, 1, 2], "cand_tree")
+    permuted = lh.layout_list_score("S", "Q", texts, ids, [2, 0, 1], "cand_tree")
+    base = slot_hidden_states(lp, _FakeReader(), canonical, "cand_tree")
+    other = slot_hidden_states(lp, _FakeReader(), permuted, "cand_tree")
+    # Slots follow display order [2, 0, 1]; map them back to natural order.
+    natural = [None, None, None]
+    for slot, cand in enumerate([2, 0, 1]):
+        natural[cand] = other[slot]
+    assert torch.allclose(base, torch.stack(natural), atol=1e-12)
+
+
+def test_shared_cand_tree_matches_legacy_cand_tree_hidden():
+    """The isolated cache's semantics are unchanged, so it stays valid."""
+    from model.evaluation import lmhead_readout as lh
+    from model.evaluation.state_extraction import slot_hidden_states
+    from model.scripts import lmhead_pilot as lp
+    from model.scripts.position_bias_probe import cand_tree_hidden
+
+    layout = lh.layout_list_score(
+        "S", "Q", ["alpha", "beta", "gamma"], lh.stable_ids(3), [2, 0, 1],
+        "cand_tree",
+    )
+    legacy = cand_tree_hidden(lp, _FakeReader(), layout)
+    shared = slot_hidden_states(lp, _FakeReader(), layout, "cand_tree")
+    assert torch.equal(legacy, shared)
+
+
+def test_legacy_helper_does_not_produce_tree_states_for_a_tree_layout():
+    """Why a naive `--mask tree` repair would have kept the mismatch."""
+    from model.evaluation import lmhead_readout as lh
+    from model.evaluation.state_extraction import slot_hidden_states
+    from model.scripts import lmhead_pilot as lp
+    from model.scripts.position_bias_probe import cand_tree_hidden
+
+    layout = lh.layout_list_score(
+        "S", "Q", ["alpha", "beta", "gamma"], lh.stable_ids(3), [0, 1, 2],
+        "tree",
+    )
+    legacy = cand_tree_hidden(lp, _FakeReader(), layout)
+    tree = slot_hidden_states(lp, _FakeReader(), layout, "tree")
+    assert not torch.allclose(legacy, tree)
