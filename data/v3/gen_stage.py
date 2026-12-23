@@ -203,29 +203,55 @@ def shard_of(prompt_id: str, n: int) -> int:
 
 
 def validate_request_fingerprints(prompts: list[dict[str, Any]], records: dict[str, dict]) -> dict[str, Any]:
-    """Require every successful generation record to match its current prompt/request.
-
-    Repair and solve records are checked by the same production final_generation path
-    after their parent generation is verified. Legacy records without a fingerprint
-    are refused rather than silently treated as compatible.
-    """
-    from data.generator_bakeoff.run import request_fingerprint
+    """Recompute every successful generation, repair, and solve request fingerprint."""
+    from data.generator_bakeoff import prompts as P
+    from data.generator_bakeoff.run import final_generation, request_fingerprint
     by_id = {p["prompt_id"]: p for p in prompts}
-    checked = 0
+    checked = Counter()
     for key, record in records.items():
-        if not record.get("ok") or record.get("phase") != "gen":
+        if not record.get("ok"):
             continue
+        phase = record.get("phase")
         prompt = by_id.get(record.get("prompt_id"))
         if prompt is None:
             raise ValueError(f"ledger prompt missing from plan: {key}")
-        text = gen_text(prompt)
+        task = prompt["task"]
+        model = prompt["generator"]
         effort = prompt.get("generation_effort")
         extra = {"reasoning_effort": effort} if effort else None
-        expected = request_fingerprint(text, P_MAX, 0.7, extra)
+        gen_key = f"gen|{prompt['prompt_id']}|{model}"
+        gen = records.get(gen_key)
+        if not gen or not gen.get("ok"):
+            raise ValueError(f"successful {phase} record lacks successful parent generation: {key}")
+        if phase == "gen":
+            text, max_tokens, temperature, request_extra = gen_text(prompt), P_MAX, 0.7, extra
+        elif phase == "repair":
+            reason = needs_repair_for_fingerprint(task, prompt, gen)
+            text = P.build_repair_prompt(gen_text(prompt), gen.get("content", ""), reason)
+            max_tokens, temperature, request_extra = P_MAX, 0.7, extra
+        elif phase == "solve":
+            repair = records.get(f"repair|{prompt['prompt_id']}|{model}")
+            _, verdict, _, _ = final_generation(task, prompt, gen, repair)
+            text = P.build_solve_prompt(task, prompt["state"], verdict)
+            max_tokens, temperature, request_extra = 1500, 0.0, {"generator": model}
+        else:
+            raise ValueError(f"unknown ledger phase: {phase}")
+        expected = request_fingerprint(text, max_tokens, temperature, request_extra)
         if record.get("request_sha256") != expected:
             raise ValueError(f"ledger request fingerprint mismatch: {key}")
-        checked += 1
-    return {"checked": True, "generation_records_verified": checked}
+        checked[phase] += 1
+    return {"checked": True, "records_verified_by_phase": dict(checked)}
+
+
+def needs_repair_for_fingerprint(task: str, prompt: dict[str, Any], gen: dict[str, Any]) -> str:
+    """Recompute the repair reason from the original generation alone."""
+    from data.generator_bakeoff import verify as V
+    from data.generator_bakeoff.run import needs_repair
+    obj, _ = V.parse_json_object(gen.get("content", ""))
+    reason = needs_repair(task, V.verify(task, prompt, obj))
+    if not reason:
+        raise ValueError(f"repair record exists but original generation needs no repair: {gen['key']}")
+    return reason
 
 
 def load_calls(files: list[Path]) -> tuple[dict[str, dict], dict[str, int]]:

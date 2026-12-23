@@ -37,7 +37,7 @@ def request_fingerprint(text: str, max_tokens: int, temperature: float, extra: d
     """Bind replay to the effective prompt and generation request, not only its key."""
     import hashlib
     payload = {"text": text, "max_tokens": max_tokens, "temperature": temperature,
-               "request_extra": {k: v for k, v in (extra or {}).items() if k == "reasoning_effort"}}
+               "request_extra": dict(extra or {})}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 

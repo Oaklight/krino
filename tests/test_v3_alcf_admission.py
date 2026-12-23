@@ -174,7 +174,9 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
         {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
          "request_sha256":generation_fp, "content":json.dumps({
             "question":"Is the zone present?", "label":True, "check":"len(records) > 0"})},
-        {"key":"solve|noul:p0|nemochonk-flash|ergo", "ok":True, "phase":"solve", "prompt_id":"noul:p0", "content":'{"answer":true}'},
+        {"key":"solve|noul:p0|nemochonk-flash|ergo", "ok":True, "phase":"solve", "prompt_id":"noul:p0",
+         "request_sha256":request_fingerprint(P.build_solve_prompt("noul", "s", {"question":"Is the zone present?", "gold":True}), 1500, 0.0, {"generator":"nemochonk-flash"}),
+         "content":'{"answer":true}'},
     ]
     (tmp_path/"calls.jsonl").write_text("".join(json.dumps(r)+"\n" for r in records))
     corpus = tmp_path/"corpus.jsonl"
