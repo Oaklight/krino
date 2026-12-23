@@ -1,0 +1,303 @@
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 311/311 [00:00<00:00, 8206.22it/s]
+/home/pding/scratch/p0c_isolated_set/code/model/scripts/p0c_equiv_eval.py:73: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  per[name]["nll"]=per[name].get("nll",0.0)+float(-torch.log_softmax(base,dim=-1)[gold])
+{
+  "native": {
+    "scalar_causal": {
+      "correct": 54,
+      "n": 139,
+      "pairs": 278,
+      "same": 139,
+      "nll": 1.2604394490770299,
+      "brier": 0.6898046715868463,
+      "margin": 0.4104564678754738,
+      "accuracy": 0.38848920863309355,
+      "top1_agreement": 0.5,
+      "max_logit_diff_mean": 0.6837265041234682
+    },
+    "set_causal": {
+      "correct": 64,
+      "n": 139,
+      "pairs": 278,
+      "same": 148,
+      "nll": 1.2402944369710607,
+      "brier": 0.6778668304570288,
+      "margin": 0.3467469232545482,
+      "accuracy": 0.460431654676259,
+      "top1_agreement": 0.5323741007194245,
+      "max_logit_diff_mean": 0.6246175817448458
+    },
+    "scalar_isolated": {
+      "correct": 40,
+      "n": 139,
+      "pairs": 278,
+      "same": 173,
+      "nll": 1.3890661468608774,
+      "brier": 0.7503038490418907,
+      "margin": 0.10354230708355526,
+      "accuracy": 0.28776978417266186,
+      "top1_agreement": 0.6223021582733813,
+      "max_logit_diff_mean": 0.12653421648114704
+    },
+    "set_isolated": {
+      "correct": 41,
+      "n": 139,
+      "pairs": 278,
+      "same": 190,
+      "nll": 1.396515927297606,
+      "brier": 0.7537821173239098,
+      "margin": 0.18127218381964044,
+      "accuracy": 0.2949640287769784,
+      "top1_agreement": 0.6834532374100719,
+      "max_logit_diff_mean": 0.20039801160208612
+    },
+    "paired_scalar_causal_minus_set_causal": {
+      "delta": -0.07194244604316546,
+      "ci95": [
+        -0.1366906474820144,
+        -0.014388489208633094
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_scalar_isolated": {
+      "delta": 0.10071942446043165,
+      "ci95": [
+        -0.02158273381294964,
+        0.2158273381294964
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_set_isolated": {
+      "delta": 0.09352517985611511,
+      "ci95": [
+        -0.02158273381294964,
+        0.2014388489208633
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_scalar_isolated": {
+      "delta": 0.17266187050359713,
+      "ci95": [
+        0.04316546762589928,
+        0.302158273381295
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_set_isolated": {
+      "delta": 0.16546762589928057,
+      "ci95": [
+        0.050359712230215826,
+        0.2805755395683453
+      ],
+      "n": 139
+    },
+    "paired_scalar_isolated_minus_set_isolated": {
+      "delta": -0.007194244604316547,
+      "ci95": [
+        -0.07913669064748201,
+        0.06474820143884892
+      ],
+      "n": 139
+    }
+  },
+  "32": {
+    "scalar_causal": {
+      "correct": 1,
+      "n": 139,
+      "pairs": 278,
+      "same": 11,
+      "nll": 3.7001208435717245,
+      "brier": 0.9824334743211596,
+      "margin": 0.09787954143483005,
+      "accuracy": 0.007194244604316547,
+      "top1_agreement": 0.039568345323741004,
+      "max_logit_diff_mean": 1.1890918067890963
+    },
+    "set_causal": {
+      "correct": 11,
+      "n": 139,
+      "pairs": 278,
+      "same": 27,
+      "nll": 3.4445837573181812,
+      "brier": 0.9667384332890133,
+      "margin": 0.11246085509979467,
+      "accuracy": 0.07913669064748201,
+      "top1_agreement": 0.09712230215827339,
+      "max_logit_diff_mean": 1.1273934854020318
+    },
+    "scalar_isolated": {
+      "correct": 2,
+      "n": 139,
+      "pairs": 278,
+      "same": 96,
+      "nll": 3.5913964861588514,
+      "brier": 0.97594145176222,
+      "margin": 0.035187300160634434,
+      "accuracy": 0.014388489208633094,
+      "top1_agreement": 0.34532374100719426,
+      "max_logit_diff_mean": 0.14255428265967815
+    },
+    "set_isolated": {
+      "correct": 3,
+      "n": 139,
+      "pairs": 278,
+      "same": 105,
+      "nll": 3.576750547765828,
+      "brier": 0.9749791776533607,
+      "margin": 0.07060796408344516,
+      "accuracy": 0.02158273381294964,
+      "top1_agreement": 0.3776978417266187,
+      "max_logit_diff_mean": 0.23851697211214107
+    },
+    "paired_scalar_causal_minus_set_causal": {
+      "delta": -0.07194244604316546,
+      "ci95": [
+        -0.11510791366906475,
+        -0.02877697841726619
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_scalar_isolated": {
+      "delta": -0.007194244604316547,
+      "ci95": [
+        -0.03597122302158273,
+        0.014388489208633094
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_set_isolated": {
+      "delta": -0.014388489208633094,
+      "ci95": [
+        -0.04316546762589928,
+        0.014388489208633094
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_scalar_isolated": {
+      "delta": 0.06474820143884892,
+      "ci95": [
+        0.014388489208633094,
+        0.11510791366906475
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_set_isolated": {
+      "delta": 0.05755395683453238,
+      "ci95": [
+        0.007194244604316547,
+        0.1079136690647482
+      ],
+      "n": 139
+    },
+    "paired_scalar_isolated_minus_set_isolated": {
+      "delta": -0.007194244604316547,
+      "ci95": [
+        -0.02877697841726619,
+        0.014388489208633094
+      ],
+      "n": 139
+    }
+  },
+  "256": {
+    "scalar_causal": {
+      "correct": 1,
+      "n": 139,
+      "pairs": 278,
+      "same": 2,
+      "nll": 5.714777792100426,
+      "brier": 0.9972133812286871,
+      "margin": 0.07269526728623205,
+      "accuracy": 0.007194244604316547,
+      "top1_agreement": 0.007194244604316547,
+      "max_logit_diff_mean": 1.2664298976925636
+    },
+    "set_causal": {
+      "correct": 4,
+      "n": 139,
+      "pairs": 278,
+      "same": 10,
+      "nll": 5.437001876693835,
+      "brier": 0.9949457220893969,
+      "margin": 0.07691822120611616,
+      "accuracy": 0.02877697841726619,
+      "top1_agreement": 0.03597122302158273,
+      "max_logit_diff_mean": 1.1536757204172423
+    },
+    "scalar_isolated": {
+      "correct": 0,
+      "n": 139,
+      "pairs": 278,
+      "same": 41,
+      "nll": 5.568174218102325,
+      "brier": 0.9962698152597002,
+      "margin": 0.011301701875041715,
+      "accuracy": 0.0,
+      "top1_agreement": 0.1474820143884892,
+      "max_logit_diff_mean": 0.09430585501434134
+    },
+    "set_isolated": {
+      "correct": 0,
+      "n": 139,
+      "pairs": 278,
+      "same": 36,
+      "nll": 5.554819546157508,
+      "brier": 0.9961686430217551,
+      "margin": 0.02189895574995082,
+      "accuracy": 0.0,
+      "top1_agreement": 0.12949640287769784,
+      "max_logit_diff_mean": 0.18731342631278278
+    },
+    "paired_scalar_causal_minus_set_causal": {
+      "delta": -0.02158273381294964,
+      "ci95": [
+        -0.050359712230215826,
+        0.0
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_scalar_isolated": {
+      "delta": 0.007194244604316547,
+      "ci95": [
+        0.0,
+        0.02158273381294964
+      ],
+      "n": 139
+    },
+    "paired_scalar_causal_minus_set_isolated": {
+      "delta": 0.007194244604316547,
+      "ci95": [
+        0.0,
+        0.02158273381294964
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_scalar_isolated": {
+      "delta": 0.02877697841726619,
+      "ci95": [
+        0.007194244604316547,
+        0.06474820143884892
+      ],
+      "n": 139
+    },
+    "paired_set_causal_minus_set_isolated": {
+      "delta": 0.02877697841726619,
+      "ci95": [
+        0.007194244604316547,
+        0.05755395683453238
+      ],
+      "n": 139
+    },
+    "paired_scalar_isolated_minus_set_isolated": {
+      "delta": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "n": 139
+    }
+  }
+}
+EXIT:0
