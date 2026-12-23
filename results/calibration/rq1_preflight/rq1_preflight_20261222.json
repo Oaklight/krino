@@ -1,0 +1,388 @@
+{
+ "canonical_artifacts": {
+  "all_hashes_match": true,
+  "expected": {
+   "clean_v3_build_manifest": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+   "clean_v3_source": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+   "r5_nc_cal_manifest": "e808b93eeebe306eb54e3858463d4d30360a58abe92d6246c264b2060a5da814",
+   "r5_nc_cal_plan": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df",
+   "r5_nc_eval_manifest": "522e26036e8a575a56bc7c67d9a8b237d11fe99945e76cb20191a9140221fdf5",
+   "r5_nc_eval_plan": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652",
+   "r5_nc_gate_report": "ca72654047e2997642f8b76bdbccf3e77db559849ab10c53eeb86aef2766c54e",
+   "r5_nc_independent_audit": "cc67e8ff1109aeb78938092e1461c11f930e5c7b21f2b6160696c2a6703c474e",
+   "r5_v3_cal_manifest": "5c407647fb123871c80c0db3019f7f74044a951d43038a4433c80d107b06317d",
+   "r5_v3_cal_plan": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d",
+   "r5_v3_eval_manifest": "18f7419c28c4810ae139e3be17f885234c68534223c1d0866758b826c2787dcb",
+   "r5_v3_eval_plan": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+   "r5_v3_gate_report": "cd2a5b1ce7e7da44ebbff54caedf69af8d9c6a02c6f3623e9f40d751b2d57e72",
+   "r5_v3_model_selection_manifest": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+   "r5_v3_model_selection_plan": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "r5_v3_train_manifest": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+   "r5_v3_train_plan": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  },
+  "nc_independent_audit_source": "repo:results/calibration/r5_noul_choice_v3/reports/r5_noul_choice_task_scoped_independent_audit.json",
+  "note": "Hashes verified read-only; the full and NC gates were not rerun.",
+  "observed_sha256": {
+   "clean_v3_build_manifest": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+   "clean_v3_source": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+   "r5_nc_cal_manifest": "e808b93eeebe306eb54e3858463d4d30360a58abe92d6246c264b2060a5da814",
+   "r5_nc_cal_plan": "0ca6425877cb88a9f89319f95710e036f8e8985357e740ef8c85bd4a399c37df",
+   "r5_nc_eval_manifest": "522e26036e8a575a56bc7c67d9a8b237d11fe99945e76cb20191a9140221fdf5",
+   "r5_nc_eval_plan": "6c1297b9fa1d3d1a2f82bbaee762c7f537cdc8f7a3384ddc68553dfca88e4652",
+   "r5_nc_gate_report": "ca72654047e2997642f8b76bdbccf3e77db559849ab10c53eeb86aef2766c54e",
+   "r5_nc_independent_audit": "cc67e8ff1109aeb78938092e1461c11f930e5c7b21f2b6160696c2a6703c474e",
+   "r5_v3_cal_manifest": "5c407647fb123871c80c0db3019f7f74044a951d43038a4433c80d107b06317d",
+   "r5_v3_cal_plan": "a6d82521473071e4e9618078fffcaec8f45edc5c53f525c767a1fdc405962d8d",
+   "r5_v3_eval_manifest": "18f7419c28c4810ae139e3be17f885234c68534223c1d0866758b826c2787dcb",
+   "r5_v3_eval_plan": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+   "r5_v3_gate_report": "cd2a5b1ce7e7da44ebbff54caedf69af8d9c6a02c6f3623e9f40d751b2d57e72",
+   "r5_v3_model_selection_manifest": "455a7b8d50124faf940946e1943f155e314f4bf533e9792e4134ad2c263505c8",
+   "r5_v3_model_selection_plan": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+   "r5_v3_train_manifest": "72031c0095c20fe8db027adcec547aa636160c5b3812185497f80adbd5151988",
+   "r5_v3_train_plan": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  }
+ },
+ "failures": [
+  "KRINO_CALIBRATION_PROVENANCE_KEY is not set"
+ ],
+ "fit_apply_contract": {
+  "cli": [
+   "python model/scripts/rq2_post_calibration.py",
+   "--cal-plan <workspace>/r5_shared_rubric_v3/plans/v3_calibration_plan.jsonl",
+   "--cal-manifest <workspace>/r5_shared_rubric_v3/manifests/calibration_manifest.json",
+   "--train-plan <workspace>/r5_shared_rubric_v3/plans/v3_train_plan.jsonl",
+   "--eval-plan <workspace>/r5_shared_rubric_v3/plans/v3_eval_plan.jsonl",
+   "--model-selection-plan <workspace>/r5_shared_rubric_v3/plans/v3_model_selection_plan.jsonl",
+   "--cal-split calibration --eval-split eval --train-split train --model-selection-split model_selection",
+   "--cal-predictions <real cal predictions.jsonl>",
+   "--eval-predictions <real eval predictions.jsonl>",
+   "--min-score-scale-items 200",
+   "--artifact-out <out>/calibration_artifact.json",
+   "--eval-out <out>/calibration_eval.json"
+  ],
+  "entrypoint": "model/scripts/rq2_post_calibration.py",
+  "methods": {
+   "choice": [
+    "temperature"
+   ],
+   "noul": [
+    "temperature",
+    "binary_affine"
+   ],
+   "score": [
+    "temperature",
+    "ordinal_cumulative per rubric scale"
+   ]
+  },
+  "metrics": {
+   "choice": [
+    "nll_categorical",
+    "brier_categorical",
+    "ece_top1",
+    "accuracy"
+   ],
+   "noul": [
+    "nll_bernoulli",
+    "brier_bernoulli",
+    "ece_bernoulli",
+    "accuracy"
+   ],
+   "score": [
+    "nll_level",
+    "brier_levels",
+    "ece_level",
+    "ece_level_by_level_count",
+    "rps",
+    "level_mae",
+    "reliability"
+   ],
+   "uncertainty": [
+    "task-native confidence/entropy",
+    "risk-coverage from model/scripts/rq2_contract_eval.py",
+    "abstention remains a separate instrument"
+   ]
+  },
+  "provenance": {
+   "artifact": "HMAC-SHA256 artifact seal; wrong/missing/short key fails closed",
+   "env_var": "KRINO_CALIBRATION_PROVENANCE_KEY",
+   "operator_action": "Set KRINO_CALIBRATION_PROVENANCE_KEY in the operator shell or a temporary secret store before fit/apply; never commit, print, or reuse the public test key in conftest.py.",
+   "required_min_bytes": 16
+  },
+  "required_predictions": {
+   "constraint": "score/gold/q_type must match the gated plan; eval ids must equal the eval bundle ids",
+   "fields": [
+    "id",
+    "q_type",
+    "gold",
+    "scores",
+    "scores_rev"
+   ],
+   "format": "JSONL; one row per plan row id",
+   "scores": "per-option logits in presented option order",
+   "scores_rev": "per-option logits in reversed option order"
+  },
+  "task_scoped_rejection": "assert_gate_passed and fit_calibrators reject gate_scope=task_scoped; the NC PASS is admission evidence only, not a fit/apply unlock",
+  "task_scoped_report_usable_for_fit_apply": false
+ },
+ "gates": {
+  "full_three_task": {
+   "calibration_n_eligible": 11434,
+   "calibration_per_task_eligible": {
+    "choice": 2279,
+    "noul": 7956,
+    "score": 1199
+   },
+   "cross_role_all_pass": true,
+   "digest_verified": true,
+   "file_sha256": "cd2a5b1ce7e7da44ebbff54caedf69af8d9c6a02c6f3623e9f40d751b2d57e72",
+   "forbidden_all_pass": true,
+   "passed": true,
+   "policy": {
+    "full_contract_required_tasks": null,
+    "gate_scope": null,
+    "min_items_per_task": 1,
+    "model_selection_declaration": "audited_role",
+    "near_dup_threshold_effective": 0.8,
+    "required_tasks": [
+     "noul",
+     "choice",
+     "score"
+    ],
+    "task_scope": null,
+    "task_scope_reason": null
+   },
+   "reasons": [],
+   "report_sha256": "fdee29d6d2ccd49d36f92eb24f5a5a1ea79b33345e691b642ce41711f2f89890",
+   "status": "PASS"
+  },
+  "noul_choice_task_scoped": {
+   "calibration_n_eligible": 10235,
+   "calibration_per_task_eligible": {
+    "choice": 2279,
+    "noul": 7956
+   },
+   "cross_role_all_pass": true,
+   "digest_verified": true,
+   "file_sha256": "ca72654047e2997642f8b76bdbccf3e77db559849ab10c53eeb86aef2766c54e",
+   "forbidden_all_pass": true,
+   "passed": true,
+   "policy": {
+    "full_contract_required_tasks": [
+     "noul",
+     "choice",
+     "score"
+    ],
+    "gate_scope": "task_scoped",
+    "min_items_per_task": 1,
+    "model_selection_declaration": "audited_role",
+    "near_dup_threshold_effective": 0.8,
+    "required_tasks": [
+     "noul",
+     "choice"
+    ],
+    "task_scope": [
+     "noul",
+     "choice"
+    ],
+    "task_scope_reason": "R5 Noul/Choice independent admission; Score excluded due R5 scale design"
+   },
+   "reasons": [],
+   "report_sha256": "3981fc09350ed83e6d4629876fca3d1ce35dc5a5c7740cc4ca6e99783ffd2ee7",
+   "status": "PASS"
+  }
+ },
+ "independent_evaluation_path": {
+  "blocked_assets": [
+   "dev_800 and heldout_6400: V2-derived; not valid V3 selection/eval under the owner quarantine",
+   "integrated_v3wave2_r1: leakage PASS only, accepted=false pending pkg/generator terms",
+   "clean V2 salvage: eligible=0",
+   "R5 full three-task fit/apply: blocked by missing real predictions and operator key"
+  ],
+  "eligible_current_assets": [
+   {
+    "asset": "R5 v3 gated eval plan",
+    "rows": 11229,
+    "sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+    "tasks": {
+     "choice": 2232,
+     "noul": 7828,
+     "score": 1169
+    },
+    "use": "held-out raw probability evaluation for any existing compatible checkpoint; no training licence decision needed for inference-only use, but the corpus remains un-admitted for training"
+   },
+   {
+    "asset": "JevBench public easy/hard/original",
+    "items": 231,
+    "path": "data/benchmarks/jevbench/",
+    "use": "existing zero-shot/reference readouts; independent of V2/V3 training"
+   },
+   {
+    "asset": "authored144 / authored_holdout",
+    "items": [
+     144,
+     255
+    ],
+    "path": "data/benchmarks/openjev/",
+    "use": "independently authored evaluation references"
+   }
+  ],
+  "minimal_next_step": "Produce per-option scores and reversed-order scores for the R5 v3 cal/eval plans with a named existing checkpoint, then run the preflight again. Only the eval plan is needed for raw metrics; cal predictions are needed for a calibrated comparison.",
+  "usable_without_v3_training": true
+ },
+ "lineage": {
+  "build_manifest_sha256": "5e1696c1e6254ba81d54cfe945b35c3d20e627a4df48cf907af17a63031f20ef",
+  "clean_v3": {
+   "clean_v3_rows": 62421,
+   "clean_v3_sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf"
+  },
+  "denylist_sha256": "e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7",
+  "frozen_v2": {
+   "frozen_v2_rows": 234285,
+   "frozen_v2_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+  },
+  "gate_pass_is_not_training_admission": true,
+  "note": "Clean V3 is a deterministic benchmark-family-allowed subset of frozen canonical V2 (62,421 of 234,285 rows), so it has literal V2 byte ancestry. The build policy excluded benchmark-family, execution/teacher and constructed-abstention rows; the independent denylist filter reproduced the exact clean hash. No V2 plan, V2 split label, or V2 row outside the nine pure-generation domains is used. This is a data-lineage statement, not an accepted-corpus or licensing decision.",
+  "training_admission": {
+   "accepted_training_corpus": false,
+   "clean_training_handoff_status": "prepared_not_started",
+   "owner_generator_terms_decision_pending": true,
+   "v2_salvage_eligible": 0,
+   "v3_only_batch_accepted": false
+  },
+  "v2_ancestor": true,
+  "v2_ancestor_is_not_v2_contamination": true
+ },
+ "next_actions": [
+  "Operator: provision KRINO_CALIBRATION_PROVENANCE_KEY (>=16 bytes) in the fit/apply environment; do not print or commit it.",
+  "Independent model step: select a checkpoint on the model_selection role only; record model id, revision, code commit and plan hashes.",
+  "Generate real cal/eval prediction JSONL for the R5 v3 plans; no placeholder scores.",
+  "Run rq2_post_calibration.py fit/apply/evaluate with the key; verify HMAC and wrong-key refusal; report raw and calibrated metrics per task with uncertainty."
+ ],
+ "non_claims": [
+  "No calibration fit/apply or calibrated metric is produced by this preflight.",
+  "No gate was rerun; prior PASS evidence is verified by hash/digest only.",
+  "No model selection, training, GPU job or new study is started.",
+  "Gate PASS is not accepted training corpus or licensing clearance."
+ ],
+ "operator_key": {
+  "blocker": "KRINO_CALIBRATION_PROVENANCE_KEY is not set",
+  "env_var": "KRINO_CALIBRATION_PROVENANCE_KEY",
+  "length_bytes": 0,
+  "meets_minimum": false,
+  "present": false,
+  "required_min_bytes": 16,
+  "value_printed": false
+ },
+ "role_overlap": {
+  "calibration|eval": {
+   "canonical_id": 0,
+   "family": 4,
+   "group": 0,
+   "id": 0,
+   "state_key": 0,
+   "state_sha256": 0
+  },
+  "calibration|model_selection": {
+   "canonical_id": 0,
+   "family": 0,
+   "group": 0,
+   "id": 0,
+   "state_key": 0,
+   "state_sha256": 0
+  },
+  "calibration|train": {
+   "canonical_id": 0,
+   "family": 0,
+   "group": 0,
+   "id": 0,
+   "state_key": 0,
+   "state_sha256": 0
+  },
+  "eval|model_selection": {
+   "canonical_id": 0,
+   "family": 0,
+   "group": 0,
+   "id": 0,
+   "state_key": 0,
+   "state_sha256": 0
+  },
+  "eval|train": {
+   "canonical_id": 0,
+   "family": 0,
+   "group": 0,
+   "id": 0,
+   "state_key": 0,
+   "state_sha256": 0
+  },
+  "model_selection|train": {
+   "canonical_id": 0,
+   "family": 0,
+   "group": 0,
+   "id": 0,
+   "state_key": 0,
+   "state_sha256": 0
+  }
+ },
+ "roles": {
+  "calibration": {
+   "masked_answerable_false": 0,
+   "per_task": {
+    "choice": 2279,
+    "noul": 7956,
+    "score": 1199
+   },
+   "rows": 11434
+  },
+  "eval": {
+   "masked_answerable_false": 0,
+   "per_task": {
+    "choice": 2232,
+    "noul": 7828,
+    "score": 1169
+   },
+   "rows": 11229
+  },
+  "model_selection": {
+   "masked_answerable_false": 0,
+   "per_task": {
+    "choice": 1985,
+    "noul": 4000,
+    "score": 1000
+   },
+   "rows": 6985
+  },
+  "train": {
+   "masked_answerable_false": 0,
+   "per_task": {
+    "choice": 7909,
+    "noul": 15992,
+    "score": 3995
+   },
+   "rows": 27896
+  }
+ },
+ "schema": "krino.rq1_calibration_preflight/1",
+ "score_scales": {
+  "calibration": {
+   "L5-39107120257f": 300,
+   "L5-7fa5fdbe28ff": 300,
+   "L5-876dd7c086d7": 299,
+   "L5-e7e3f188b67b": 300
+  },
+  "calibration_scales": 4,
+  "calibration_scales_ge_200": 4,
+  "eval": {
+   "L5-39107120257f": 294,
+   "L5-7fa5fdbe28ff": 300,
+   "L5-876dd7c086d7": 281,
+   "L5-e7e3f188b67b": 294
+  },
+  "eval_rows": 1169,
+  "eval_rows_covered_by_calibration": 1169,
+  "eval_scales": 4,
+  "eval_scales_covered_by_calibration": 4,
+  "eval_scales_ge_200": 4,
+  "min_score_scale_items": 200
+ },
+ "status": "BLOCKED_OPERATOR_KEY"
+}

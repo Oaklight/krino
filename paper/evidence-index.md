@@ -83,6 +83,14 @@ Active/unarchived refs retained as-is: `refs/heads/experiment/contract-eval-wiri
 | `refs/remotes/origin/gh-pages` | `b342985c6848` | False | False | unreachable_from_main_or_archive |
 | `refs/remotes/origin/main` | `cb2267a87cec` | True | False | main_only |
 
+## 1c. RQ1 formal calibration preflight (2026-12-22)
+
+Read-only CPU-host preflight (`research/356`, `scripts/rq1_calibration_preflight.py`, `results/calibration/rq1_preflight/rq1_preflight_20261222.json`) re-verified the exact R5 v3 full three-task PASS (plans `a6d82521...`/`25ea167c...`, manifests `5c407647...`/`18f7419c...`, report `fdee29d6...`) and the separate Noul/Choice task-scoped PASS (`0ca64258...`/`6c1297b9...`, `e808b93e...`/`522e2603...`, report `3981fc09...`) by hash/digest only; neither gate was rerun. R5 v3 has four score scales per role, all `>=200`, all 1,169 eval score rows covered, and 0 id/canonical-id/state-key/normalized-state/group overlap across all six role pairs. Cal/eval share four domain families by design, so this is not whole-domain family-heldout.
+
+`KRINO_CALIBRATION_PROVENANCE_KEY` is absent on the laptop and CPU host. The preflight records presence/length only, prints and persists no value, and does not reuse the public test key. Status is `BLOCKED_OPERATOR_KEY`. `experiments/rq1_formal_calibration_plan_2026-12-22.json` registers the minimal next step: independent model selection on the `model_selection` role only; real cal/eval prediction JSONL; Noul Bernoulli temperature/binary-affine, Choice categorical temperature, Score per-rubric ordinal temperature/cumulative-link; held-out raw and calibrated NLL/Brier/ECE plus score RPS/MAE, reliability, item-cluster uncertainty and risk-coverage. No fit/apply, calibrated metric, model selection, training, GPU or new study is claimed.
+
+Clean V3 (`a27205b9...`) is the deterministic benchmark-family-allowed subset of frozen V2 (`c4c07861...`): 62,421 of 234,285 rows, exact hash independently reproduced, all `allowed/project_synthetic` under denylist `e9a9df6b...`. Literal V2 ancestry is recorded, not treated as V2 contamination; no V2 plan or leaky split label is reused. Gate PASS is not training admission: clean training handoff is `prepared_not_started`, `integrated_v3wave2_r1` is `accepted=false`, and clean V2 salvage has `eligible=0`. Inference-only evaluation on the R5 v3 eval plan, JevBench public and authored references remains independent of the V3 training licence block; `dev_800` and `heldout_6400` remain V2-derived and invalid for V3 selection/eval.
+
 ## 2. Zero-shot closeout summary (details: note 324)
 
 - **Model/revision coverage:** three 19-benchmark checkpoints in note 33 (MiniCPM5-2B-Base, Ministral-3-3B-Base-2512, MiniCPM3-4B), 12 readout cells in note 35 (including Qwen3-4B-Base, Phi-4-mini-instruct, Qwen3-Reranker-4B, Qwen3-4B), and Qwen3-0.6B-Base revision `da87bfb6…` in note 315 with both readouts.

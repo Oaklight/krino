@@ -210,3 +210,9 @@ the issue they answer.
 - `figures/` — the standalone figures and their build files.
 - `docs_en/` — the published MkDocs site, a curated subset.
 - The arXiv-style report is maintained outside this repository.
+
+### RQ1 formal calibration next stage
+
+| note | date | what it settles | status |
+|---|---|---|---|
+| `356-rq1-formal-calibration-preflight-and-next-plan.md` | 2026-12-22 | exact R5 v3 full and NC task-scoped artifacts re-verified without rerunning gates; R5 score coverage and role disjointness; operator key absent; minimal fit/apply/eval plan; clean-V3 V2-subset lineage and independent eval path | preflight verified; fit/apply blocked on operator key + real predictions |
