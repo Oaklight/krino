@@ -65,13 +65,23 @@ def main() -> int:
             "--out",
             str(output / "final_matched_scale_comparison.json"),
         )
-        expected = RESULTS / "final_matched_scale_comparison.json"
-        actual = output / "final_matched_scale_comparison.json"
 
         def normalize(path: Path) -> str:
             return path.read_text().replace(str(output), str(RESULTS))
 
-        assert normalize(actual) == expected.read_text(), "stale primary comparison"
+        for name in (
+            "final_matched_4b_06b.verify.json",
+            "final_4b_pairwise.verify.json",
+            "final_06b_pairwise.verify.json",
+            "final_matched_scale_comparison.json",
+        ):
+            expected = RESULTS / name
+            actual = output / name
+            assert expected.is_file(), (expected, "missing committed report")
+            assert normalize(actual) == expected.read_text(), (
+                expected,
+                "stale committed report",
+            )
     run(
         relative(ROOT / "independent_recompute.py"), "--root", relative(ROOT), "--check"
     )

@@ -11,8 +11,116 @@
     "status": "PASS",
     "runs": 12,
     "state_history_metadata_exact": true,
+    "direct_tensor_storage_comparisons": [
+      {
+        "scale": "06b",
+        "representation": "marker_causal",
+        "seed": 42,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "06b",
+        "representation": "marker_causal",
+        "seed": 43,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "06b",
+        "representation": "marker_local",
+        "seed": 42,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "06b",
+        "representation": "marker_local",
+        "seed": 43,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "06b",
+        "representation": "tree",
+        "seed": 42,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "06b",
+        "representation": "tree",
+        "seed": 43,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "4b",
+        "representation": "marker_causal",
+        "seed": 42,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "4b",
+        "representation": "marker_causal",
+        "seed": 43,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "4b",
+        "representation": "marker_local",
+        "seed": 42,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "4b",
+        "representation": "marker_local",
+        "seed": 43,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "4b",
+        "representation": "tree",
+        "seed": 42,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      },
+      {
+        "scale": "4b",
+        "representation": "tree",
+        "seed": 43,
+        "tensor_storage_exact": true,
+        "metadata_except_wall_s_exact": true
+      }
+    ],
     "file_bytes_identical": false,
     "reason": "wall_s differs; model state, history, and registered metadata match"
   },
-  "scope": "Checkpoint-backed evaluation and CPU head regeneration are reproducible from committed artifacts. GPU hidden-state extraction was not rerun in this verification."
+  "runner_source_layout_verified": true,
+  "clean_layout_check": {
+    "schema": "krino.preserved_runner_layout/v1",
+    "status": "PASS",
+    "source_snapshot": "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7",
+    "scope": "Reduced to transitive imports of the two preserved runners plus package markers; unrelated historical modules excluded to avoid private infrastructure text.",
+    "clean_copy_command_scope": "CPU train marker_local seed 42 for both runners from copied provenance directory",
+    "runners": {
+      "4b": {
+        "path": "code/extract_train_4b.py",
+        "sha256": "9aca4ebcd1239ecbd57646f795030a2c4d723c7b6ba92e6b6bf6a8b061ef4417",
+        "clean_layout_train": "PASS"
+      },
+      "06b": {
+        "path": "code/extract_train_eval_06b.py",
+        "sha256": "44a30cd52fe15cf1d6d02e8eb9f65154168d3b3a95af4636317e62455f808add",
+        "clean_layout_train": "PASS"
+      }
+    },
+    "gpu_extraction_rerun": false,
+    "note": "This is a packaging/layout verification, not a new scientific run. Original final grids were not repeated."
+  },
+  "scope": "Checkpoint-backed evaluation and CPU head regeneration are reproducible from committed artifacts. Original/retrained tensor storage and metadata are compared directly, not trusted from report flags. GPU hidden-state extraction was not rerun in this verification."
 }
