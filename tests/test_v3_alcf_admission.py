@@ -160,6 +160,8 @@ def test_distinct_solver_filter_rejects_same_model_lineage():
 
 def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     import hashlib
+
+    import pytest
     prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
               "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
               "records":[{"zone":"Europe/Oslo"}], "want_label":True}
@@ -179,15 +181,89 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     (tmp_path/"references.json").write_text(json.dumps({ref.name:hashlib.sha256(ref.read_bytes()).hexdigest()}))
     policy = tmp_path/"policy.json"
     policy.write_text(json.dumps(A.decision_record()))
-    rc = G.main(["finalize", "--dir",str(tmp_path), "--dedup-corpus",str(corpus),
-                 "--dedup-manifest",str(tmp_path/"dedup.json"), "--reference-dir",str(refs),
-                 "--reference-manifest",str(tmp_path/"references.json"),
-                 "--admission-manifest",str(policy), "--require-distinct-solver",
-                 "--quotas","choice=9,noul=6,score=5"])
-    assert rc == 0
-    manifest = json.loads((tmp_path/"manifest.json").read_text())
-    assert manifest["admission"]["checked"] is True
-    assert manifest["target_quotas"] == {"choice":9,"noul":6,"score":5}
-    assert manifest["quota_shortfalls"] == {"choice":9,"noul":5,"score":5}
-    assert manifest["selected_by_type"] == {"noul":1}
-    assert manifest["ngram_leakage_scan"]["checked"] is True
+    with pytest.raises(SystemExit, match="independent protected gate failed"):
+        G.main(["finalize", "--dir",str(tmp_path), "--dedup-corpus",str(corpus),
+                "--dedup-manifest",str(tmp_path/"dedup.json"), "--reference-dir",str(refs),
+                "--reference-manifest",str(tmp_path/"references.json"),
+                "--admission-manifest",str(policy), "--require-distinct-solver",
+                "--quotas","choice=9,noul=6,score=5"])
+    assert not (tmp_path/"rows.jsonl").exists()
+
+
+def test_two_model_routing_is_normalized_and_quality_gated():
+    weights = G.routing_weights(("ergo", "nemochonk-flash"))
+    for table in weights.values():
+        assert sum(table.values()) == 1.0
+        assert len(G._assign(20, table, __import__("random").Random(1))) == 20
+    with __import__("pytest").raises(ValueError, match="no verified"):
+        G.routing_weights(("muse-spark-open",))
+
+
+def test_ledger_replay_rejects_changed_request_parameters(tmp_path):
+    import asyncio
+
+    import pytest
+
+    from data.generator_bakeoff.client import CallResult
+    from data.generator_bakeoff.run import Budget, CallStore, _call
+    class Client:
+        async def chat(self, model, text, *, max_tokens, temperature, extra=None):
+            return CallResult(ok=True, content="new")
+    async def go():
+        store = CallStore(tmp_path/"calls.jsonl")
+        await _call(Client(), store, Budget(100), key="gen|p|m", phase="gen", task="noul",
+                    prompt_id="p", model="m", text="old", max_tokens=10, temperature=0)
+        with pytest.raises(ValueError, match="different request parameters"):
+            await _call(Client(), store, Budget(100), key="gen|p|m", phase="gen", task="noul",
+                        prompt_id="p", model="m", text="new", max_tokens=10, temperature=0)
+    asyncio.run(go())
+
+
+def test_hash_manifest_missing_entry_is_refused(tmp_path):
+    import pytest
+    corpus = tmp_path/"corpus.jsonl"
+    corpus.write_text('{"id":"old", "state":"s", "question":{"type":"noul","instructions":"q"}, "label":true}\n')
+    with pytest.raises(ValueError, match="missing from hash manifest"):
+        G.dedup_against_corpora([], [corpus], log=lambda *_:None, expected_hashes={})
+    refs = tmp_path/"refs"; refs.mkdir()
+    ref = refs/"ref.jsonl"; ref.write_text('{"state":"s", "question":{"instructions":"q"}}\n')
+    with pytest.raises(ValueError, match="missing from hash manifest"):
+        G.ngram_leak([], refs, expected_hashes={})
+
+
+def test_wave2_parent_hash_is_required(tmp_path):
+    import pytest
+    source = tmp_path/"parent.json"
+    source.write_text(json.dumps({"accepted":False,"files_sha256":{"train.jsonl":"0"*64,"dev.jsonl":"1"*64}}))
+    train = tmp_path/"train.jsonl"; train.write_text(json.dumps(row())+"\n")
+    dev = tmp_path/"dev.jsonl"; dev.write_text("")
+    with pytest.raises(SystemExit, match="input hash does not match"):
+        A.main(["filter-wave2", "--input",str(train), "--input",str(dev),
+                "--source-manifest",str(source), "--out",str(tmp_path/"out")])
+
+
+def test_run_require_alcf_plan_has_gateway_argument(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+    policy = tmp_path/"policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    prompts = tmp_path/"prompts.jsonl"
+    prompts.write_text(json.dumps({"prompt_id":"p", "domain":"zone", "generator":"nemochonk-flash", "solver":"ergo"})+"\n")
+    with pytest.raises(SystemExit, match="gateway-evidence"):
+        SC.main(["run", "--prompts",str(prompts), "--dir",str(tmp_path/"out"),
+                 "--admission-manifest",str(policy), "--require-alcf-plan"])
+
+
+def test_noul_shortfall_is_not_filled_with_majority_class():
+    rows = []
+    for i in range(20):
+        rows.append({"id":f"t{i}", "label":True, "question":{"type":"noul"}})
+    for i in range(100):
+        rows.append({"id":f"f{i}", "label":False, "question":{"type":"noul"}})
+    old = G.QUOTAS.copy()
+    try:
+        G.QUOTAS["noul"] = 60
+        selected = G.select_quota(rows)
+        assert Counter(r["label"] for r in selected) == {True:20, False:20}
+    finally:
+        G.QUOTAS.update(old)

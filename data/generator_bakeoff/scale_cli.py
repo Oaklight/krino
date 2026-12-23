@@ -56,6 +56,7 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
             pool = S.load_zone_pool(rng, 100000, year=zone_year)
         pools[domain] = [r for r in pool if json.dumps(r, sort_keys=True, ensure_ascii=False) not in excluded[domain]]
     cursor = {d: 0 for d in pools}
+    used_records = {d: set() for d in pools}
     weights = G.routing_weights(generators)
     domains = list(domain_weights)
     prompts: list[dict[str, Any]] = []
@@ -72,20 +73,27 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
             diff = "hard" if (i // 6) % 2 else "easy"
             k = P.N_RECORDS[size]
             pool = pools[domain]
-            start = cursor[domain] % max(1, len(pool) - k)
+            if len(pool) < k or cursor[domain] + k > len(pool):
+                raise ValueError(f"insufficient fresh {domain} records for {per_task}; expand the source pool")
+            start = cursor[domain]
             cursor[domain] += k
+            selected_records = pool[start:start + k]
+            identities = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in selected_records]
+            if len(set(identities)) != len(identities) or used_records[domain].intersection(identities):
+                raise ValueError(f"source record reuse detected in {domain} at prompt {i}")
+            used_records[domain].update(identities)
             option_count = 4
             if task == "choice" and generators and len(generators) == 1:
                 option_count = (4, 8, 32)[i % 3]
             p = {"prompt_id": f"{task}:{domain}-{size}-{diff}-{prefix}{i:05d}", "task": task, "source_id": f"{domain}-{prefix}{i:05d}",
                  "domain": domain, "size": size, "difficulty": diff, "instr_len": "short" if i % 2 == 0 else "long",
-                 "state": S.render_state(domain, pool[start:start + k], size, rng), "records": pool[start:start + k],
+                 "state": S.render_state(domain, selected_records, size, rng), "records": selected_records,
                  "fields": P._field_names(domain), "generator": gens[i], "option_count": option_count,
                  "generation_effort": generation_effort}
             if task == "noul":
                 p["want_label"] = bool(i % 2)
             prompts.append(p)
-    wraps = {d: max(0, cursor[d] - len(pools[d])) for d in pools}
+    wraps = {d: len(used_records[d]) - cursor[d] for d in pools}
     if any(wraps.values()):
         raise ValueError(f"source pool reuse is forbidden: {wraps}")
     build_scale_prompts.last_pool_sizes = {d: len(p) for d, p in pools.items()}  # type: ignore[attr-defined]
@@ -130,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--executor-workers", type=int, default=0, help="Explicit HTTP executor size; required above 32 workers")
     rn.add_argument("--admission-manifest", help="Pinned owner decision required before any generation call")
     rn.add_argument("--require-alcf-plan", action="store_true", help="Refuse non-ALCF models or unresolved source domains")
+    rn.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
     rn.add_argument("--shard", type=int)
     rn.add_argument("--shards", type=int, default=1)
     mg = sub.add_parser("merge")
@@ -199,10 +208,9 @@ def main(argv: list[str] | None = None) -> int:
             ALCF_GENERATORS,
             validate_gateway_evidence,
         )
-        if a.alcf_only:
-            if not a.gateway_evidence:
-                raise SystemExit("--gateway-evidence is required for --alcf-only")
-            validate_gateway_evidence(Path(a.gateway_evidence))
+        if not a.gateway_evidence:
+            raise SystemExit("--gateway-evidence is required with --require-alcf-plan")
+        validate_gateway_evidence(Path(a.gateway_evidence))
         bad = [p["prompt_id"] for p in prompts if p.get("domain") not in ALCF_DOMAIN_WEIGHTS
                or p.get("generator") not in ALCF_GENERATORS or p.get("solver") not in ALCF_GENERATORS]
         if bad:

@@ -33,6 +33,14 @@ SOLVE_TEMPERATURE = 0.0
 MAX_CONTENT_CHARS = 6000
 
 
+def request_fingerprint(text: str, max_tokens: int, temperature: float, extra: dict[str, Any] | None) -> str:
+    """Bind replay to the effective prompt and generation request, not only its key."""
+    import hashlib
+    payload = {"text": text, "max_tokens": max_tokens, "temperature": temperature,
+               "request_extra": {k: v for k, v in (extra or {}).items() if k == "reasoning_effort"}}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
 class CallStore:
     """Append-only JSONL of gateway calls, with replay by key."""
 
@@ -66,6 +74,9 @@ class Budget:
 async def _call(client, store, budget, *, key, phase, task, prompt_id, model, text, max_tokens, temperature, extra=None):
     cached = store.get(key)
     if cached:
+        request_fp = request_fingerprint(text, max_tokens, temperature, extra)
+        if cached.get("request_sha256") != request_fp:
+            raise ValueError(f"ledger key {key!r} exists with different request parameters; use a new prompt id or ledger")
         return cached
     if budget.exhausted():
         return {"key": key, "ok": False, "error": "token_budget", "attempts": 0, "content": ""}
@@ -81,6 +92,7 @@ async def _call(client, store, budget, *, key, phase, task, prompt_id, model, te
         "attempts": res.attempts, "attempt_log": res.attempt_log, "finish_reason": res.finish_reason,
         "prompt_tokens": res.prompt_tokens, "completion_tokens": res.completion_tokens,
         "reasoning_tokens": res.reasoning_tokens, "latency_s": round(res.latency_s, 3),
+        "request_sha256": request_fingerprint(text, max_tokens, temperature, extra),
         "content": res.content[:MAX_CONTENT_CHARS], **(extra or {}),
     }
     store.put(rec)
