@@ -484,9 +484,87 @@ def recompute_rq2_highk(root: Path) -> dict:
             "missing_specs": inv.get("n_missing_specs"),
             "mapping_mismatches": len(inv_errors),
         }
+    checkpoint_inventory = None
+    checkpoint_path = base / "checkpoint_inventory.json"
+    if checkpoint_path.exists():
+        cp = json.loads(checkpoint_path.read_text())
+        cp_errors = []
+        cp_body = {k: v for k, v in cp.items() if k != "manifest_sha256"}
+        cp_self = hashlib.sha256(
+            json.dumps(
+                cp_body, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+            ).encode()
+        ).hexdigest()
+        if cp.get("schema") != "krino.rq2.checkpoint_inventory/1":
+            cp_errors.append("schema")
+        if cp.get("manifest_sha256") != cp_self:
+            cp_errors.append("self hash")
+        cp_entries = cp.get("entries") or []
+        if cp.get("n_checkpoints") != len(cp_entries) or len(cp_entries) != 16:
+            cp_errors.append("entry count")
+        cp_by_key = {}
+        for e in cp_entries:
+            key = (e.get("seed"), e.get("arm"))
+            if key in cp_by_key:
+                cp_errors.append(f"duplicate {key}")
+            cp_by_key[key] = e
+            if e.get("bytes") != 5263651:
+                cp_errors.append(f"bytes {key}")
+        raw_entries = []
+        if inventory_path.exists():
+            raw_entries = json.loads(inventory_path.read_text()).get("entries") or []
+        raw_adapter = {}
+        for e in raw_entries:
+            raw_adapter.setdefault((e["seed"], e["arm"]), set()).add(
+                e["adapter_sha256"]
+            )
+        for (seed, arm), hashes_for_cell in sorted(raw_adapter.items()):
+            if seed not in (42, 43) or arm == "panel2_codeshuf":
+                continue
+            e = cp_by_key.get((seed, arm))
+            if e is None:
+                cp_errors.append(f"missing {(seed, arm)}")
+                continue
+            if len(hashes_for_cell) != 1:
+                cp_errors.append(f"ambiguous raw adapter {(seed, arm)}")
+                continue
+            if e.get("sha256") != next(iter(hashes_for_cell)):
+                cp_errors.append(f"adapter sha {(seed, arm)}")
+            if e.get("study") != "highk_baseline":
+                cp_errors.append(f"study {(seed, arm)}")
+            if e.get("root") != "scratch/pbtrain":
+                cp_errors.append(f"root {(seed, arm)}")
+            if e.get("path") != f"ig_run_d309efd_s{seed}/{arm}/adapter.pt":
+                cp_errors.append(f"path {(seed, arm)}")
+        for t in trains:
+            key = (t["seed"], t["arm"])
+            e = cp_by_key.get(key)
+            if e is None:
+                cp_errors.append(f"missing train {key}")
+                continue
+            if e.get("sha256") != t.get("adapter_sha256"):
+                cp_errors.append(f"train sha {key}")
+            if e.get("study") != "highk_repeat":
+                cp_errors.append(f"train study {key}")
+            if e.get("root") != "scratch/rq2_scale_20261221":
+                cp_errors.append(f"train root {key}")
+            if e.get("path") != f"train/s{t['seed']}/{t['arm']}/adapter.pt":
+                cp_errors.append(f"train path {key}")
+            if t.get("status") != "ok":
+                cp_errors.append(f"train status {key}")
+        if cp_errors:
+            mismatches.extend(f"checkpoint inventory: {x}" for x in cp_errors)
+        checkpoint_inventory = {
+            "path": "results/rq2_highk_20261221/checkpoint_inventory.json",
+            "sha256": hashes[checkpoint_path.name],
+            "n_checkpoints": cp.get("n_checkpoints"),
+            "total_bytes": sum(e.get("bytes", 0) for e in cp_entries),
+            "validation_errors": len(cp_errors),
+        }
     return {
         "artifact_hashes": hashes,
         "raw_inventory": raw_inventory,
+        "checkpoint_inventory": checkpoint_inventory,
         "cells": {
             "total": len(cells),
             "status_counts": dict(status_counts),

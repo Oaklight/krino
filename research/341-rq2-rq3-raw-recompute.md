@@ -42,7 +42,13 @@ not via the collector:
   refusals at 0 score rows. Total 205,512 item rows. The 18 uncollected repeat
   specs are listed as missing, not as results. This is a host-side inventory
   and cell-mapping check; the committed test verifies the inventory bytes and
-  mapping, not the host raw bytes.
+  mapping, not the host raw bytes. The 16 high-K adapters are also
+  inventoried in `results/rq2_highk_20261221/checkpoint_inventory.json`;
+  `experiments/rq2_checkpoint_verification_2026-12-23.json` records 28/28
+  high-K plus P0-A adapter files matching their committed SHA-256
+  (5,263,651 bytes each; 147,382,228 total; 0 mismatch).
+  `tests/test_rq2_checkpoint_inventory.py` pins those inventory and
+  verification records; it does not read the host adapters.
 
 ## 2. RQ2 architecture scaling (321/322)
 

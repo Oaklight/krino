@@ -47,6 +47,13 @@ def test_recompute_script_matches_committed_record(tmp_path):
         "missing_specs": 18,
         "mapping_mismatches": 0,
     }
+    assert fresh["rq2_highk"]["checkpoint_inventory"] == {
+        "path": "results/rq2_highk_20261221/checkpoint_inventory.json",
+        "sha256": "88b54e69e60c6b631dcac18c16646b341841c1750da9d6f74d2570d75bb7740f",
+        "n_checkpoints": 16,
+        "total_bytes": 84218416,
+        "validation_errors": 0,
+    }
     assert fresh["rq2_highk"]["runs"] == {
         "all_completed_rc0": True,
         "completed": 106,

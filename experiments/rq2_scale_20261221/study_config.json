@@ -7,10 +7,14 @@
  ],
  "artifacts": {
   "cells": "results/rq2_highk_20261221/cells.json",
+  "checkpoint_inventory": "results/rq2_highk_20261221/checkpoint_inventory.json",
+  "checkpoint_verification": "experiments/rq2_checkpoint_verification_2026-12-23.json",
+  "highk_raw_per_item_manifest": "results/rq2_highk_20261221/highk_raw_per_item_manifest.json",
   "manifest": "results/rq2_highk_20261221/manifest.json",
   "paired_battery": "results/rq2_highk_20261221/paired_battery.json",
   "paired_canonical": "results/rq2_highk_20261221/paired_canonical.json",
   "per_item_canonical": "results/rq2_highk_20261221/per_item_canonical.jsonl",
+  "round4_independent_audit": "experiments/rq2_round4_recollect_independent_2026-12-22.json",
   "runs_ledger": "results/rq2_highk_20261221/runs.tsv",
   "trains": "results/rq2_highk_20261221/trains.json"
  },
@@ -102,9 +106,9 @@
  },
  "limits": [
   "all EXPLORATORY; not formal evidence",
-  "panel2 K512 refused by 304 single-token code capacity",
+  "panel2 K512 refused by 304 space-prefixed single-token codes; 9,901 bare-form codes were not tested, so this is not a tokenizer-wide capacity claim",
   "tree K512 s42 hit 60-min budget for 100 items; status budget n_items=81, not gated",
-  "tree K512 seeds 42/43 budget-partial (81/82 items); aligned full-100 reruns launched 00:05:51 UTC and running",
+  "tree K512 seeds 42/43 budget-partial (81/82 items) preserved as historical cells; aligned full-100 reruns completed 4/4 rc=0 with 2,400 rows each",
   "repeat seeds evaluated at K=128 (all arms) and K=512 (marker/chain/panel2 only); baseline seeds42/43 supply K=8..256",
   "matched rows manifest leakage_gate UNVERIFIED; no PASS manifest found on host; non-smoke refused",
   "legacy 321/322 choice cells also have exploratory=false despite UNVERIFIED manifest; treat as exploratory",
@@ -178,12 +182,14 @@
   "val_rows": 46
  },
  "panel2_k512_capacity": {
+  "bare_form_codes_untested": 9901,
   "cells": 4,
   "item_rows": 0,
   "max_single_token_codes_space": 304,
-  "note": "capacity refusal; no matched Panel-2 K=512 measurement; K=256 repeat probes include Panel-2 at feasible K",
+  "note": "capacity refusal in the space-prefixed code form used by this study; no matched Panel-2 K=512 measurement; K=256 repeat probes include Panel-2 at feasible K",
   "per_item_bytes": 1103,
   "requested_k": 512,
+  "scope_note": "The 304-code limit is specific to the space-prefixed form; the tokenizer has 9,901 bare-form single-token codes, which were not tested. This is not a tokenizer-wide capacity claim.",
   "status": "refused"
  },
  "probe": {
@@ -210,6 +216,33 @@
   "n_random": 10,
   "per_item_output": true,
   "per_item_schema": "krino.position_bias.per_item/1"
+ },
+ "registry": {
+  "checkpoint_inventory": {
+   "n_checkpoints": 16,
+   "path": "results/rq2_highk_20261221/checkpoint_inventory.json",
+   "sha256": "88b54e69e60c6b631dcac18c16646b341841c1750da9d6f74d2570d75bb7740f"
+  },
+  "checkpoint_verification": {
+   "n_expected": 28,
+   "n_matching": 28,
+   "n_mismatches": 0,
+   "path": "experiments/rq2_checkpoint_verification_2026-12-23.json",
+   "sha256": "c276861a81bbe159c43666e29c04d1d6dc47f66d96f141c58c53b4bb9a5fe177"
+  },
+  "highk_raw_per_item_manifest": {
+   "cells": 98,
+   "item_rows": 205512,
+   "path": "results/rq2_highk_20261221/highk_raw_per_item_manifest.json",
+   "sha256": "eb8480396698b6088a59e9ad39e67c36d01358302511c8efcbf2ad933ef84d99"
+  },
+  "round4_recollect_audit": {
+   "aliases_remaining": 0,
+   "cells": 98,
+   "paired_contrasts": 150,
+   "path": "experiments/rq2_round4_recollect_independent_2026-12-22.json",
+   "unique_ok": 84
+  }
  },
  "round2_results": {
   "all_rc0": true,
@@ -364,6 +397,7 @@
     "probe_seed": 0
    }
   ],
+  "completed_utc": "2026-12-22T04:47:55Z",
   "diagnosis": {
    "G1_flip": 44,
    "G2_primacy": 32,
@@ -374,6 +408,7 @@
    "all_gate_fail": true,
    "n_ok_cells": 44
   },
+  "finished_note": "All 20 round-2 jobs completed rc=0; all 20 cells status=ok, all gate FAIL. The active/queued lists above are the launch snapshot, retained as history.",
   "gpus": "0-3",
   "n_jobs": 20,
   "queued": {
@@ -392,9 +427,35 @@
    ],
    "order_s1_k512_marker_chain": 4
   },
+  "round2_results": {
+   "all_rc0": true,
+   "gate_fail": 20,
+   "length_k256_cells": 8,
+   "length_tree_flip_delta": [
+    [
+     0.066,
+     0.182
+    ],
+    [
+     0.009,
+     0.124
+    ]
+   ],
+   "n_jobs": 20,
+   "ok_cells": 20,
+   "order_delta_acc_range": [
+    -0.018,
+    0.013
+   ],
+   "order_delta_flip_range": [
+    -0.006,
+    0.014
+   ],
+   "order_seed1_cells": 12
+  },
   "runner_pid": 2814702,
   "started_utc": "2026-12-22T04:06:51Z",
-  "status": "RUNNING"
+  "status": "completed"
  },
  "schema": "krino.rq2.study_config/1",
  "study_id": "rq2_highk_repeat_2026-12-21",
@@ -441,5 +502,21 @@
    "smoke": true,
    "steps": 200
   }
+ },
+ "tree_full_k512": {
+  "all_rc0": true,
+  "cells": [
+   "tree_full_s42/list_score_cand_tree/k512",
+   "tree_full_s43/list_score_cand_tree/k512",
+   "tree_full_s44/list_score_cand_tree/k512",
+   "tree_full_s45/list_score_cand_tree/k512"
+  ],
+  "cells_ok": 4,
+  "gate_status": "FAIL",
+  "n_items": 100,
+  "note": "Aligned full-100 reruns supersede the historical 81/82-item budget partials; both remain preserved in the raw inventory.",
+  "orders": 24,
+  "per_item_rows": 2400,
+  "status": "completed"
  }
 }
