@@ -440,7 +440,8 @@
     "results/rq2_highk_20261221/paired_canonical.json",
     "results/rq2_highk_20261221/runs.tsv",
     "results/rq2_highk_20261221/trains.json",
-    "results/rq2_highk_20261221/manifest.json"
+    "results/rq2_highk_20261221/manifest.json",
+    "results/rq2_highk_20261221/highk_raw_per_item_manifest.json"
    ],
    "configs": [
     "experiments/rq2_scale_20261221/study_config.json",
@@ -450,14 +451,15 @@
    ],
    "stats": [
     "research/328-rq2-highk-repeat-order-2026-12-21.md",
-    "recompute after fixed recollect: 98 cells (84 unique ok / 12 refused including 8 pool_exhausted / 2 budget), 8,563 compact rows, 84/84 unique ok cells verified, 150/150 paired-battery contrasts, 106 runs all rc0; 122 canonical comparisons unchanged; 8 former K=304 aliases removed; 8 order_s1_k304 + 4 codeshuf K=256/K=304 collected",
-    "artifact hashes: cells adecf4cb..., manifest cc912f85..., paired_battery 23357dc8..., paired_canonical 8c36d123..., per_item b513f1d6..., runs 12825aca..., trains 5d094273...",
+    "recompute after fixed recollect: 98 cells (84 unique ok / 12 refused including 8 pool_exhausted / 2 budget), 8,563 compact rows, 84/84 unique ok cells verified, 150/150 paired-battery contrasts, 106 runs all rc0; 122 canonical comparisons unchanged; 8 former K=304 aliases removed; 8 order_s1_k304 + 4 codeshuf K=256/K=304 collected; canonical raw inventory `highk_raw_per_item_manifest.json` sha eb848039... maps all 98 raw files/205,512 item rows to 98 cells with 0 SHA/row mismatch (84 ok x 2,400 rows = 201,600; 2 budget partial 1,944/1,968; 12 meta-only refusals 0 rows); 18 uncollected repeat specs remain missing, not measured",
+    "artifact hashes: cells adecf4cb..., manifest cc912f85..., paired_battery 23357dc8..., paired_canonical 8c36d123..., per_item b513f1d6..., runs 12825aca..., trains 5d094273...; highk_raw_per_item_manifest eb848039...",
     "round-2 20/20 rc0; round-3 K304 8 lf1 ok +8 lf4 pool_exhausted; round-4 K304 order-seed-1 8 cells and Panel-2 code-shuffle 4 cells K=256/K=304 collected 12/12 rc0; order_s1 and codeshuf paired contrasts added: K304 order seed1 small/no gate rescue; panel2_codeshuf worsens acc (K304 .031/.032 vs .080/.084) and flip .992/.992 vs .973/.974"
    ],
    "threats": [
     "EXPLORATORY only: matched rows manifest UNVERIFIED; all probes --smoke; no leakage PASS; 100 items; raw full per-item logs host-only, compact per-item rows committed; no formal/P2/V3 claim",
     "collector alias bug (8 duplicate cells in 94/80 count) fixed and recomputed: 98 cells / 84 unique ok / 8,563 rows; old 86/72 and 94/80 counts are superseded; panel2_codeshuf is a code-to-slot shuffle diagnostic, not a mitigation; K304 order seed1 does not change gate outcomes; K304 lf4 pool_exhausted refused, not measured",
-    "Panel-2 K=512 capacity refusal (304 codes); tree K512 seeds 42/43 budget partial historical; K=256 lf4 may worsen Tree flip; canonical-order tests slot-sensitive; identical IDs n=100 across seeds: seed SDs are training-repeat variance, not independent item samples"
+    "Panel-2 K=512 capacity refusal (304 codes); tree K512 seeds 42/43 budget partial historical; K=256 lf4 may worsen Tree flip; canonical-order tests slot-sensitive; identical IDs n=100 across seeds: seed SDs are training-repeat variance, not independent item samples",
+    "Canonical raw manifest tests verify the committed inventory and cell mapping only; host per-item bytes are not redistributed. Budget cells are 81/82 items and not gated; capacity/pool refusals are meta-only (0 item rows), not zero accuracy."
    ],
    "evidence_refs": [
     {
@@ -491,6 +493,14 @@
     {
      "kind": "path",
      "target": "research/346-rq2-round2-rq3-ordersk-r5-redesign-review.md"
+    },
+    {
+     "kind": "path",
+     "target": "results/rq2_highk_20261221/highk_raw_per_item_manifest.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_rq2_highk_raw_manifest.py"
     }
    ]
   },
