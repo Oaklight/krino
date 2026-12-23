@@ -70,9 +70,14 @@ All 11,229 eval rows are primary: no duplicate-option rows, no
 | score | 1,169 | Brier | 0.95702 |
 | score | 1,169 | level ECE | 0.14933 |
 
-Score expected-level mean is 2.503 vs gold 1.806. Per-rubric expected-level
-max absolute bias is 2.073 for the pooled L5 group. The four rubric groups
-have 294/300/281/294 rows and no singleton group.
+Score expected-level mean is 2.503 vs gold 1.806. The four rubric groups have
+294/300/281/294 rows and no singleton group. Per-rubric threshold-average ECE
+varies substantially: `L5-39107120257f` 0.0617 (n=294), `L5-e7e3f188b67b`
+0.0898 (n=294), `L5-876dd7c086d7` 0.2222 (n=281), and `L5-7fa5fdbe28ff`
+0.4378 (n=300). The corresponding per-rubric expected-level max absolute
+biases are 0.924, 0.811, 1.838 and 2.209. Pooling score reliability across
+rubrics would hide this spread; the per-rubric values are in
+`r5_v3_raw_eval_result.json`.
 
 `flip_canon_vs_rev` and `order_tv_mean` are 0.0 because this pointwise readout
 scores each option independently, so `scores_rev` is identical by construction.
@@ -124,7 +129,9 @@ Risk-coverage (canonical order): choice label-error AURC 0.65011; noul
   1.806) are weak baseline behavior. They must not be presented as an accepted
   model result.
 - The interval is item-level, not cluster-level. The order-invariance metrics
-  are 0 by construction.
+  are 0 by construction. Per-rubric score reliability is descriptive and
+  heterogeneous (threshold-average ECE 0.062 to 0.438); it must not be read as
+  a single pooled score-calibration number.
 - No new training, no duplicate full runs, no V2/V3 admission change, no
   licence decision.
 

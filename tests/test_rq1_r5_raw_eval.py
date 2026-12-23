@@ -220,7 +220,34 @@ def test_verification_test_count_matches_current_file():
             ROOT / "experiments/rq1_r5_raw_eval_independent_verify_2026-12-23.json"
         ).read_text(encoding="utf-8")
     )
-    this_file = Path(__file__).read_text(encoding="utf-8")
-    count = this_file.count("\ndef test_")
+    import ast
+
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    count = sum(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("test_")
+        for node in tree.body
+    )
     assert f"tests/test_rq1_r5_raw_eval.py {count} passed" in audit["checks"]["tests"]
     assert "not repo-verifiable" in audit["checks"]["host_state_claims"]
+
+
+def test_result_per_rubric_reliability_matches_raw_metrics():
+    """Per-rubric ordinal reliability must not be collapsed to the pooled L5 row."""
+    result = json.loads(RESULT.read_text(encoding="utf-8"))
+    raw = json.loads(RAW.read_text(encoding="utf-8"))
+    by_rubric = result["uncertainty"]["score_ordinal_reliability"]["by_rubric"]
+    raw_rubric = raw["contract_checks"]["score_ordinal_reliability"]["by_rubric"]
+    assert set(by_rubric) == set(raw_rubric)
+    assert len(by_rubric) == 4
+    for rid, entry in by_rubric.items():
+        assert entry["threshold_avg_ece"] == raw_rubric[rid]["threshold_avg_ece"]
+        assert (
+            entry["expected_level_max_abs_bias"]
+            == raw_rubric[rid]["expected_level_reliability"]["max_abs_bias"]
+        )
+        assert entry["n"] == raw_rubric[rid]["n"]
+    assert by_rubric["L5-39107120257f"]["n"] == 294
+    assert by_rubric["L5-7fa5fdbe28ff"]["n"] == 300
+    assert by_rubric["L5-876dd7c086d7"]["n"] == 281
+    assert by_rubric["L5-e7e3f188b67b"]["n"] == 294
