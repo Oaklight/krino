@@ -21,6 +21,11 @@ next-stage RQ1 formal calibration pilot:
 
 The script is torch-free and writes one deterministic JSON report.  It does not
 call a model, run a gate, train, allocate a GPU, or create a calibrated metric.
+
+Exit status is 0 for both ``READY`` and ``BLOCKED_OPERATOR_KEY`` because the
+preflight itself completed; the machine-readable ``status``/``failures`` fields
+carry the blocker.  Missing/unreadable artifacts return 2.  Callers must read
+the JSON status, not only the exit code.
 """
 
 from __future__ import annotations

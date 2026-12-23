@@ -158,9 +158,10 @@ leakage/provenance only.
   absent key.
 - `experiments/rq1_formal_calibration_plan_2026-12-22.json` — the registered
   minimal plan above.
-- `tests/test_rq1_calibration_preflight.py` — 6 tests covering the blocked-key
+- `tests/test_rq1_calibration_preflight.py` — 7 tests covering the blocked-key
   state, both gate scopes, R5 coverage, lineage/admission separation,
-  independent eval path and plan bindings.
+  independent eval path and plan bindings, plus a regression test that the
+  registered plan's per-scale counts equal the preflight artifact.
 
 Commands/results:
 
@@ -168,4 +169,8 @@ Commands/results:
   on the CPU host → `BLOCKED_OPERATOR_KEY`, 1 failure, exit 0; gates not
   rerun.
 - `python3 -m pytest tests/test_rq1_calibration_preflight.py -q` →
-  `6 passed`.
+  `7 passed`.
+
+## 8. Review correction
+
+Clementine's independent review (PR #432, review 6474402113) found one real transcription error in the registered plan: `verified_preconditions.r5_score_coverage.eval_scales.L5-39107120257f` was 297, while the preflight report, the R5 resolution report, and the independent CPU-host count all give 294. The four eval scale counts are 294/300/281/294, summing to the 1,169 eval score rows; 297 made the sum 1,172 and contradicted the adjacent `eval_rows`/`eval_rows_covered` fields. Corrected to 294 and added `test_plan_scale_counts_match_preflight_and_sum_to_eval_rows`, which asserts plan scale counts equal the preflight artifact and sum to 1,169 (eval) and 1,199 (calibration). The script docstring now also states that exit code 0 covers `READY` and `BLOCKED_OPERATOR_KEY`, so callers must read the JSON `status`/`failures` fields; missing artifacts return 2. The review's non-blocking lineage note is already handled by §6.
