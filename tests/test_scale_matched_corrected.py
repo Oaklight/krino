@@ -16,16 +16,16 @@ torch = pytest.importorskip("torch")
 
 CODE_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ROOT = CODE_ROOT / "experiments" / "matched_scale_corrected_20261223"
+# The executed runner pins imports by mutating process-global import state.
+# Save and restore pytest's state after loading it so collection of this file
+# cannot change module identity or monkeypatch targets in unrelated tests.
+_ORIGINAL_META_PATH = list(sys.meta_path)
+_ORIGINAL_GLOBAL_MODULES = {
+    name: module
+    for name, module in sys.modules.items()
+    if name == "model" or name.startswith("model.")
+}
 sys.path.insert(0, str(CODE_ROOT))
-# Remove any editable-install finder that could redirect the pinned package.
-sys.meta_path[:] = [
-    finder
-    for finder in sys.meta_path
-    if "editable" not in type(finder).__module__.lower()
-]
-for name in list(sys.modules):
-    if name == "model" or name.startswith("model."):
-        del sys.modules[name]
 MODULE_PATH = Path(
     os.environ.get(
         "KRINO_MATCHED_RUNNER",
@@ -42,6 +42,14 @@ from model.scripts import lmhead_pilot as lp
 
 assert Path(lh.__file__).is_relative_to(CODE_ROOT), lh.__file__
 assert Path(lp.__file__).is_relative_to(CODE_ROOT), lp.__file__
+
+# Restore the import environment before any other test module is collected.
+# Keep the directly imported lh/lp/matched references used by this file.
+sys.meta_path[:] = _ORIGINAL_META_PATH
+for name in list(sys.modules):
+    if name == "model" or name.startswith("model."):
+        del sys.modules[name]
+sys.modules.update(_ORIGINAL_GLOBAL_MODULES)
 
 
 class FakeReader:
