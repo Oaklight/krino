@@ -19,7 +19,6 @@ import math
 import random
 import re
 import statistics
-import sys
 import time
 import urllib.error
 from collections import Counter, defaultdict
@@ -30,8 +29,9 @@ from data.generator_bakeoff import prompts as P
 from data.generator_bakeoff import sources as S
 from data.generator_bakeoff import verify as V
 from data.generator_bakeoff.client import GatewayClient
-from data.v3.gateway import GATEWAY_HOST, TunnelTransport
+from data.v3 import gates as VG
 from data.v3 import option_shuffle as OS
+from data.v3.gateway import GATEWAY_HOST, TunnelTransport
 from data.v3.generators import ACTIVE, require_active_generator
 
 SEED = 20261220
@@ -218,7 +218,13 @@ def load_calls(files: list[Path]) -> tuple[dict[str, dict], dict[str, int]]:
 
 async def generate(prompts, out_dir: Path, api_key: str, *, shard: tuple[int, int] = (0, 1), start: int = 8, cap: int = 32,
                    log=print) -> dict[str, Any]:
-    from data.generator_bakeoff.run import Budget, CallStore, _call, final_generation, needs_repair
+    from data.generator_bakeoff.run import (
+        Budget,
+        CallStore,
+        _call,
+        final_generation,
+        needs_repair,
+    )
     k, n = shard
     mine = [p for p in prompts if shard_of(p["prompt_id"], n) == k]
     own = out_dir / ("calls.jsonl" if n == 1 else f"calls.shard{k}of{n}.jsonl")
@@ -416,11 +422,13 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
             q = {"type": "score", "instructions": v["question"] + " Choose the level that contains the answer.",
                  "criteria": level_criteria(n)}
             label = float(level)
-        rows.append({"id": rid, "state": p["state"], "question": q, "label": label, "source": "v3gen", "split": "train",
-                     "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
+        row = {"id": rid, "state": p["state"], "question": q, "label": label, "source": "v3gen", "split": "train",
+               "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
                      "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
                      "policy": POLICY, "seed": SEED, "option_count": len(q["criteria"]) if task == "choice" else None,
-                     "generation_effort": p.get("generation_effort"), **extra})
+               "generation_effort": p.get("generation_effort"), **extra}
+        row["cluster_id"] = VG.cluster_id(row)
+        rows.append(row)
     return rows
 
 
@@ -609,7 +617,6 @@ def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes:
 
 
 def main(argv=None) -> int:
-    from data.generator_bakeoff.run import CallStore
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["build", "generate", "finalize"])
     ap.add_argument("--dir", required=True)
@@ -685,7 +692,13 @@ def main(argv=None) -> int:
         rej = rej + corpus_rej
     admission_info = {"checked": False}
     if a.admission_manifest:
-        from data.v3.admission import decision_record, filter_rows, require_pinned_decision, sha256, validate_gateway_evidence
+        from data.v3.admission import (
+            decision_record,
+            filter_rows,
+            require_pinned_decision,
+            sha256,
+            validate_gateway_evidence,
+        )
         policy_path = Path(a.admission_manifest)
         policy = json.loads(policy_path.read_text())
         expected = decision_record()

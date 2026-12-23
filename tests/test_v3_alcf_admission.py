@@ -5,6 +5,7 @@ from data.generator_bakeoff import prompts as P
 from data.generator_bakeoff import scale_cli as SC
 from data.generator_bakeoff import verify as V
 from data.v3 import admission as A
+from data.v3 import gates as VG
 from data.v3 import gen_stage as G
 from data.v3 import option_shuffle as OS
 
@@ -312,3 +313,12 @@ def test_finalize_requires_evidence_manifests(tmp_path):
     with pytest.raises(SystemExit, match="dedup-manifest"):
         G.main(["finalize", "--dir",str(tmp_path), "--admission-manifest",str(policy),
                 "--dedup-corpus","x", "--reference-dir","y"])
+
+
+def test_generated_rows_carry_training_cluster_for_protected_gate():
+    prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
+              "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy"}
+    accepted = [{"prompt":prompt, "verdict":{"question":"Is it present?", "gold":True}, "repaired":False}]
+    rows = G.to_rows(accepted)
+    assert rows[0]["cluster_id"].startswith("g:")
+    assert rows[0]["cluster_id"] == VG.cluster_id(rows[0])
