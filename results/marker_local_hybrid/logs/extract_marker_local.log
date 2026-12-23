@@ -1,0 +1,9 @@
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 311/311 [00:00<00:00, 8137.73it/s]
+candidate-end representation mismatch on 3 rows
+ERROR conda.cli.main_run:execute(149): `conda run python -m model.scripts.marker_local_extract --rows /home/pding/scratch/marker_local_hybrid/rows_split4.jsonl --model Qwen/Qwen3-0.6B --device cuda:0 --dtype bfloat16 --representation marker_local --out /home/pding/scratch/marker_local_hybrid/cache/marker_local --parity-items 8` failed. (See above for error)
+wrote /home/pding/scratch/marker_local_hybrid/cache/marker_local/states_test_K4_natural.npz 139 (139, 4, 1024)
+wrote /home/pding/scratch/marker_local_hybrid/cache/marker_local/states_train_K4_natural.npz 263 (263, 4, 1024)
+wrote /home/pding/scratch/marker_local_hybrid/cache/marker_local/states_val_K4_natural.npz 46 (46, 4, 1024)
+parity max 0.90625

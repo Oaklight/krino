@@ -1,0 +1,71 @@
+{
+  "head": "scalar",
+  "history": [
+    {
+      "epoch": 1,
+      "train_nll": 1.2372565618486004,
+      "selection_split": "val",
+      "nll": 1.0596315964408543,
+      "accuracy": 0.5434782608695652,
+      "n": 46
+    },
+    {
+      "epoch": 2,
+      "train_nll": 1.0521454140260647,
+      "selection_split": "val",
+      "nll": 0.9475143266760785,
+      "accuracy": 0.6521739130434783,
+      "n": 46
+    },
+    {
+      "epoch": 3,
+      "train_nll": 0.9703166187942708,
+      "selection_split": "val",
+      "nll": 0.8907425092614215,
+      "accuracy": 0.6521739130434783,
+      "n": 46
+    },
+    {
+      "epoch": 4,
+      "train_nll": 0.9299500833899349,
+      "selection_split": "val",
+      "nll": 0.8555023359215778,
+      "accuracy": 0.6739130434782609,
+      "n": 46
+    },
+    {
+      "epoch": 5,
+      "train_nll": 0.9027488471890583,
+      "selection_split": "val",
+      "nll": 0.8330491107443104,
+      "accuracy": 0.6739130434782609,
+      "n": 46
+    }
+  ],
+  "selected_epoch": 5,
+  "selection_nll": 0.8330491107443104,
+  "selection_split": "val",
+  "final_split": "test",
+  "eval": {
+    "nll": 0.9787664550671474,
+    "accuracy": 0.539568345323741,
+    "n": 139
+  },
+  "wall_s": 1.1,
+  "provenance": {
+    "cache": "<host>/scratch/marker_local_hybrid/cache/marker_local",
+    "representation": "marker_local",
+    "seed": 43,
+    "rows_sha256": "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce",
+    "train_rows": 263,
+    "selection_rows": 46,
+    "final_rows": 139,
+    "optimizer": "AdamW",
+    "lr": 0.001,
+    "weight_decay": 0.01,
+    "batch": 64,
+    "epochs_max": 5,
+    "selection_split": "val",
+    "final_split": "test"
+  }
+}

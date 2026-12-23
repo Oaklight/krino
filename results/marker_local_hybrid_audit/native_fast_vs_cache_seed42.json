@@ -1,0 +1,21 @@
+{
+ "rows": 139,
+ "state_max": {
+  "fast_vs_cache": 1.5,
+  "dense_vs_cache": 0.0,
+  "fast_vs_dense": 1.5
+ },
+ "state_exact_rows": {
+  "fast_vs_cache": 0,
+  "dense_vs_cache": 139,
+  "fast_vs_dense": 0
+ },
+ "pred_counts": {
+  "fast_vs_cache_pred": 25,
+  "dense_vs_cache_pred": 0,
+  "fast_vs_dense_pred": 25,
+  "local_vs_candend_fast_pred": 4,
+  "local_vs_candend_dense_pred": 0
+ },
+ "note": "native K=4; seed42 heads; 4 heads x 139 rows; dense extraction matches cache exactly, shared-prefix fast path does not"
+}

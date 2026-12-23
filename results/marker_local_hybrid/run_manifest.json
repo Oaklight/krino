@@ -1,0 +1,61 @@
+{
+  "host_role": "GPU host (sanitised name only; see machines.md)",
+  "worktree": "test/marker-tree-hybrid",
+  "base_commit": "27884e247e424587eb281c1eff2f47031429b49b",
+  "rows": {
+    "path": "rows_split4.jsonl (host copy of results/p0c_isolated_set/rows_split4.jsonl)",
+    "sha256": "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce",
+    "rows": 448,
+    "train": 263,
+    "val": 46,
+    "test": 139
+  },
+  "model": {
+    "extraction_and_heads": "Qwen/Qwen3-0.6B",
+    "latency_only": "Qwen/Qwen3-Reranker-0.6B"
+  },
+  "commands": {
+    "extract": "python -m model.scripts.marker_local_extract --rows rows_split4.jsonl --model Qwen/Qwen3-0.6B --device cuda:0 --dtype bfloat16 --representation {marker_local|cand_tree_candidate_end} --out cache/<rep> --parity-items 8",
+    "train": "python -m model.scripts.marker_local_train --cache cache/<rep> --head {scalar|set} --out runs/<rep>_<head>_s<seed>.pt --epochs 5 --batch 64 --lr 1e-3 --seed {42|43} --selection-split val --final-split test --representation <rep> --rows-sha256 5bf8ed0d...",
+    "eval_dense": "python -u -m model.scripts.marker_local_eval_new --rows rows_split4.jsonl --diagnostic-split test --model Qwen/Qwen3-0.6B --device cuda:0 --dtype bfloat16 --ks native,32,256 --distractors {random|hard} --local-scalar runs/marker_local_scalar_s<seed>.pt --local-set runs/marker_local_set_s<seed>.pt --candend-scalar runs/cand_tree_candidate_end_scalar_s<seed>.pt --candend-set runs/cand_tree_candidate_end_set_s<seed>.pt --out evals/new_s<seed>_<dist>.json",
+    "merge": "python -m model.scripts.marker_local_merge --new evals/new_s<seed>_<dist>.json --p0c results/p0c_isolated_set/repair --p0c-isolated results/p0c_isolated_set/valselect --out evals/merged_new_s<seed>_<dist>.json",
+    "latency": "python -m model.scripts.bench_latency_matrix --mode matrix --model Qwen/Qwen3-Reranker-0.6B --device cuda:0 --dtype bfloat16 --arms marker_local,marker_local_dense,list_score_cand_tree,marker_causal,native_prefixkv --ctx 1024 --opt 64 --ks 8,32,256 --cell-budget-s 20 --min-reps 5 --max-reps 20 --code-commit 27884e247e424587eb281c1eff2f47031429b49b --output latency/matrix.jsonl",
+    "verify": "python results/marker_local_hybrid_verify.py results/marker_local_hybrid"
+  },
+  "pids": {
+    "extract_marker_local": {"pid": 1228024, "gpu": 0, "rc": 0},
+    "extract_cand_tree_candidate_end": {"pid": 1237319, "gpu": 1, "rc": 0},
+    "train_marker_local_scalar_s42": {"pid": 1245719, "rc": 0},
+    "train_marker_local_scalar_s43": {"pid": 1246021, "rc": 0},
+    "train_marker_local_set_s42": {"pid": 1246390, "rc": 0},
+    "train_marker_local_set_s43": {"pid": 1246707, "rc": 0},
+    "train_candend_scalar_s42": {"pid": 1249210, "rc": 0},
+    "train_candend_scalar_s43": {"pid": 1249570, "rc": 0},
+    "train_candend_set_s42": {"pid": 1249900, "rc": 0},
+    "train_candend_set_s43": {"pid": 1250201, "rc": 0},
+    "latency_final": {"pid": 1273960, "gpu": 0, "rc": 0},
+    "eval_dense_s42_random": {"pid": 1432205, "gpu": 0, "rc": 0},
+    "eval_dense_s42_hard": {"pid": 1432206, "gpu": 1, "rc": 0},
+    "eval_dense_s43_random": {"pid": 1432207, "gpu": 2, "rc": 0},
+    "eval_dense_s43_hard": {"pid": 1432208, "gpu": 3, "rc": 0}
+  },
+  "outputs": {
+    "raw_per_item": "results/marker_local_hybrid/raw/*.jsonl",
+    "merged_metrics": "results/marker_local_hybrid/evals/merged_new_s*.json",
+    "latency": "results/marker_local_hybrid/latency/summary.json",
+    "extraction_parity": "results/marker_local_hybrid/cache/extraction_parity.json",
+    "candidate_end_control": "results/marker_local_hybrid/cache/candidate_end_control_parity.json",
+    "p0c_vs_candidate_end": "results/marker_local_hybrid/cache/p0c_isolated_vs_candidate_end.json",
+    "k_invariance": "results/marker_local_hybrid/cache/k_invariance.json",
+    "fast_vs_dense_failure": "results/marker_local_hybrid/cache/fast_vs_dense_verification.json",
+    "k256_fast_vs_dense": "results/marker_local_hybrid/cache/k256_fast_vs_dense.json",
+    "cache_summaries": "results/marker_local_hybrid/cache/*/cache_summary.json",
+    "train_logs": "results/marker_local_hybrid/runs/*.json and logs/",
+    "independent_verifier": "results/marker_local_hybrid_verify.py"
+  },
+  "invalid_runs": {
+    "fast_shared_prefix_evals": "removed before commit; recorded in research/418 and note 419. Dense extraction matches the training cache 139/139; fast matches 0/139 and changes 25/556 predictions.",
+    "p0c_baseline_rerun": "stopped with no output; not a replication. The merge uses the committed repaired/valselect artifacts.",
+    "duplicate_local_heads": "same cache/hyperparameters as marker_local_*; quarantined on the host and excluded from evidence."
+  }
+}

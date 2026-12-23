@@ -35,6 +35,8 @@ INFER_ARMS = (
     "native_prefixkv",
     "panel2",
     "marker_causal",
+    "marker_local",
+    "marker_local_dense",
     "list_score_chain",
     "list_score_tree",
     "list_score_cand_tree",
@@ -50,6 +52,8 @@ _NATIVE_WRAPPER = 95
 _PER_CAND = {
     "panel2": 6,
     "marker_causal": 20,
+    "marker_local": 20,
+    "marker_local_dense": 20,
     "list_score_chain": 14,
     "list_score_tree": 14,
     "list_score_cand_tree": 14,
@@ -330,6 +334,13 @@ def split_layout_tokens(layout: lh.Layout, spans: Sequence[tuple[int, int]]) -> 
     total = spans[-1][1] if spans else 0
     if layout.arm == "panel2":
         return {"prefill_tokens": total, "suffix_tokens": 0, "total_tokens": total}
+    if layout.arm in ("marker_local", "marker_local_dense"):
+        prefill = spans[0][1]
+        return {
+            "prefill_tokens": prefill,
+            "suffix_tokens": total - prefill,
+            "total_tokens": total,
+        }
     slot_set = set(layout.slot_indices())
     if layout.arm == "marker_causal":
         suffix = 0
