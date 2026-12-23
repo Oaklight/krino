@@ -659,19 +659,23 @@ def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes:
                                "source_id": "v3gen", "source_family": "synthetic_generated", "origin_split": row.get("split", "train"),
                                "label": row.get("label"), "text": row["state"], "item_sha256": ha.item_sha256(row)})
     parsed = lg.parse_rows(json.dumps(r) for r in candidate_rows + reference_rows)
+    candidate_parsed = lg.parse_rows(json.dumps(r) for r in candidate_rows)
     train = [r for r in parsed if r.pool == "train"]
     other = [r for r in parsed if r.pool != "train"]
     exact = lg.check_exact(parsed)
+    candidate_exact = lg.check_exact(candidate_parsed)
     cross_pool_exact = int(exact["detail"]["cross_pool_pairs"])
     within_pool_exact = int(exact["detail"]["within_pool_pairs"])
+    candidate_within_exact = int(candidate_exact["detail"]["within_pool_pairs"])
+    reference_only_exact = within_pool_exact - candidate_within_exact
     near = lg.check_near(parsed, {"near_jaccard": 0.7, "near_shingle_chars": 5})
     item_hits = [r["id"] for r in rows if ha.item_sha256(r) in protected_items]
-    candidate_within_exact = within_pool_exact
     violations = cross_pool_exact + candidate_within_exact + int(near["violations"]) + len(item_hits)
     if not train or not other:
         return {"checked": False, "violations": 1, "reason": "train and comparison pools must both be non-empty"}
     return {"checked": bool(rows) and bool(protected_items), "violations": violations,
-            "cross_pool_exact_overlap": cross_pool_exact, "within_pool_exact_duplicates": within_pool_exact,
+            "cross_pool_exact_overlap": cross_pool_exact, "candidate_within_pool_exact_duplicates": candidate_within_exact,
+            "reference_only_exact_duplicates_diagnostic": reference_only_exact,
             "near_duplicate": near["violations"],
             "protected_item_hits": item_hits, "protected_item_hashes": len(protected_items),
             "train_rows": len(train), "reference_rows": len(other),

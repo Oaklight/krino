@@ -379,3 +379,48 @@ def test_large_default_assignment_has_exact_length():
     weights = G.routing_weights()["choice"]
     assert abs(sum(weights.values()) - 1.0) < 1e-9
     assert len(G._assign(10238, weights, random.Random(1))) == 10238
+
+
+def _gate_candidate(state="completely different candidate state"):
+    return {"id":"clean", "split":"train", "cluster_id":"g:clean", "state":state,
+            "question":{"type":"noul", "instructions":"Is this clean?", "criteria":None}, "label":True}
+
+
+def _gate_reference(state="reference state one"):
+    return {"state":state, "question":{"type":"noul", "instructions":"Reference one?", "criteria":None}, "label":False}
+
+
+def test_reference_only_duplicate_does_not_block_clean_candidate(tmp_path):
+    import hashlib
+    refs = tmp_path/"refs"; refs.mkdir()
+    path = refs/"r.jsonl"
+    reference = _gate_reference()
+    path.write_text(json.dumps(reference)+"\n"+json.dumps(reference)+"\n")
+    report = G.independent_protected_gate([_gate_candidate()], refs, {path.name:hashlib.sha256(path.read_bytes()).hexdigest()})
+    assert report["checked"] is True and report["violations"] == 0
+    assert report["reference_only_exact_duplicates_diagnostic"] == 1
+    assert report["candidate_within_pool_exact_duplicates"] == 0
+
+
+def test_candidate_reference_overlap_still_blocks(tmp_path):
+    import hashlib
+    refs = tmp_path/"refs"; refs.mkdir()
+    path = refs/"r.jsonl"
+    reference = _gate_reference("shared protected state")
+    path.write_text(json.dumps(reference)+"\n")
+    candidate = _gate_candidate("shared protected state")
+    report = G.independent_protected_gate([candidate], refs, {path.name:hashlib.sha256(path.read_bytes()).hexdigest()})
+    assert report["violations"] >= 1
+    assert report["protected_item_hits"] == ["clean"] or report["cross_pool_exact_overlap"] >= 1
+
+
+def test_candidate_within_pool_duplicate_still_blocks(tmp_path):
+    import hashlib
+    refs = tmp_path/"refs"; refs.mkdir()
+    path = refs/"r.jsonl"
+    path.write_text(json.dumps(_gate_reference())+"\n")
+    first = _gate_candidate()
+    second = dict(first, id="second", cluster_id="g:second")
+    report = G.independent_protected_gate([first, second], refs, {path.name:hashlib.sha256(path.read_bytes()).hexdigest()})
+    assert report["candidate_within_pool_exact_duplicates"] == 1
+    assert report["violations"] >= 1
