@@ -33,11 +33,11 @@ SOLVE_TEMPERATURE = 0.0
 MAX_CONTENT_CHARS = 6000
 
 
-def request_fingerprint(text: str, max_tokens: int, temperature: float, extra: dict[str, Any] | None) -> str:
+def request_fingerprint(text: str, max_tokens: int, temperature: float, extra: dict[str, Any] | None, *, model: str | None = None, phase: str | None = None) -> str:
     """Bind replay to the effective prompt and generation request, not only its key."""
     import hashlib
     payload = {"text": text, "max_tokens": max_tokens, "temperature": temperature,
-               "request_extra": dict(extra or {})}
+               "request_extra": dict(extra or {}), "model": model, "phase": phase}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -74,7 +74,7 @@ class Budget:
 async def _call(client, store, budget, *, key, phase, task, prompt_id, model, text, max_tokens, temperature, extra=None):
     cached = store.get(key)
     if cached:
-        request_fp = request_fingerprint(text, max_tokens, temperature, extra)
+        request_fp = request_fingerprint(text, max_tokens, temperature, extra, model=model, phase=phase)
         if cached.get("request_sha256") != request_fp:
             raise ValueError(f"ledger key {key!r} exists with different request parameters; use a new prompt id or ledger")
         return cached
@@ -92,7 +92,7 @@ async def _call(client, store, budget, *, key, phase, task, prompt_id, model, te
         "attempts": res.attempts, "attempt_log": res.attempt_log, "finish_reason": res.finish_reason,
         "prompt_tokens": res.prompt_tokens, "completion_tokens": res.completion_tokens,
         "reasoning_tokens": res.reasoning_tokens, "latency_s": round(res.latency_s, 3),
-        "request_sha256": request_fingerprint(text, max_tokens, temperature, extra),
+        "request_sha256": request_fingerprint(text, max_tokens, temperature, extra, model=model, phase=phase),
         "content": res.content[:MAX_CONTENT_CHARS], **(extra or {}),
     }
     store.put(rec)

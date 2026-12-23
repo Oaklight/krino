@@ -236,7 +236,7 @@ def validate_request_fingerprints(prompts: list[dict[str, Any]], records: dict[s
             max_tokens, temperature, request_extra = 1500, 0.0, {"generator": model}
         else:
             raise ValueError(f"unknown ledger phase: {phase}")
-        expected = request_fingerprint(text, max_tokens, temperature, request_extra)
+        expected = request_fingerprint(text, max_tokens, temperature, request_extra, model=record.get("model"), phase=phase)
         if record.get("request_sha256") != expected:
             raise ValueError(f"ledger request fingerprint mismatch: {key}")
         checked[phase] += 1

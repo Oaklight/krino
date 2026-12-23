@@ -169,13 +169,13 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     (tmp_path/"prompts.jsonl").write_text(json.dumps(prompt)+"\n")
     from data.generator_bakeoff.run import request_fingerprint
     generation_text = G.gen_text(prompt)
-    generation_fp = request_fingerprint(generation_text, G.P_MAX, 0.7, None)
+    generation_fp = request_fingerprint(generation_text, G.P_MAX, 0.7, None, model="nemochonk-flash", phase="gen")
     records = [
         {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
-         "request_sha256":generation_fp, "content":json.dumps({
+         "request_sha256":generation_fp, "model":"nemochonk-flash", "content":json.dumps({
             "question":"Is the zone present?", "label":True, "check":"len(records) > 0"})},
         {"key":"solve|noul:p0|nemochonk-flash|ergo", "ok":True, "phase":"solve", "prompt_id":"noul:p0",
-         "request_sha256":request_fingerprint(P.build_solve_prompt("noul", "s", {"question":"Is the zone present?", "gold":True}), 1500, 0.0, {"generator":"nemochonk-flash"}),
+         "model":"ergo", "request_sha256":request_fingerprint(P.build_solve_prompt("noul", "s", {"question":"Is the zone present?", "gold":True}), 1500, 0.0, {"generator":"nemochonk-flash"}, model="ergo", phase="solve"),
          "content":'{"answer":true}'},
     ]
     (tmp_path/"calls.jsonl").write_text("".join(json.dumps(r)+"\n" for r in records))
