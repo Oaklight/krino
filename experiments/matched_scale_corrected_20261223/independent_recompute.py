@@ -38,7 +38,9 @@ def accuracy(item: dict[str, Any], arm: str) -> float:
     ) / len(orders)
 
 
-def recompute_comparisons(root: Path, payloads: dict[str, Any]) -> dict[str, Any]:
+def recompute_comparisons(
+    root: Path, payloads: dict[str, Any]
+) -> tuple[dict[str, Any], Path]:
     results = root / "results"
     comparison_path = results / "final_matched_scale_comparison.json"
     report = json.loads(comparison_path.read_text())
@@ -152,11 +154,12 @@ def recompute_comparisons(root: Path, payloads: dict[str, Any]) -> dict[str, Any
         "checks": checks,
     }
     path = results / "final_matched_scale_independent_recompute.json"
-    path.write_text(json.dumps(output, indent=2) + "\n")
-    return output
+    return output, path
 
 
-def recompute_protected_overlap(root: Path, payloads: dict[str, Any]) -> dict[str, Any]:
+def recompute_protected_overlap(
+    root: Path, payloads: dict[str, Any], source_rows: list[dict[str, Any]]
+) -> tuple[dict[str, Any], Path]:
     results = root / "results"
     manifest_path = root / "data" / "source_identity_manifest.json"
     manifest = json.loads(manifest_path.read_text())
@@ -203,51 +206,94 @@ def recompute_protected_overlap(root: Path, payloads: dict[str, Any]) -> dict[st
                 "status": "PASS",
             }
         )
+    test_gold = {
+        row["texts"][row["gold"]] for row in source_rows if row["split"] == "test"
+    }
+    test_options = {
+        text for row in source_rows if row["split"] == "test" for text in row["texts"]
+    }
+    assert len(source_rows) == 448
+    assert len(test_gold) <= 139
+    for artifact, name in zip(artifacts, EXPECTED_RAW_SHA256, strict=True):
+        payload = payloads[name]
+        for k, cell in payload["cells"].items():
+            added = {text for item in cell["per_item"] for text in item["added_texts"]}
+            gold_overlap = sorted(added & test_gold)
+            option_overlap = sorted(added & test_options)
+            artifact["cells"][k]["protected_gold_text_overlap_count"] = len(
+                gold_overlap
+            )
+            artifact["cells"][k]["protected_gold_text_overlap"] = gold_overlap
+            artifact["cells"][k]["protected_any_option_text_overlap_count"] = len(
+                option_overlap
+            )
+            artifact["cells"][k]["scope"] = (
+                "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
+            )
     output = {
-        "schema": "krino.matched_scale_protected_overlap_independent/v1",
-        "status": "PASS",
+        "schema": "krino.matched_scale_protected_overlap_independent/v2",
+        "status": "PASS_WITH_CANDIDATE_TEXT_OVERLAP_DISCLOSED",
+        "scope": "Whole-row ID/content separation passes. Expanded distractors can repeat protected-test answer strings; no candidate-level separation or contamination-free claim.",
         "manifest_path": "experiments/matched_scale_corrected_20261223/data/source_identity_manifest.json",
         "manifest_sha256": digest(manifest_path),
+        "source_rows_path": "results/p0c_isolated_set/rows_split4.jsonl",
+        "source_rows_sha256": "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce",
         "test_rows": len(test_ids),
         "artifacts": artifacts,
     }
     path = results / "final_protected_overlap_independent.verify.json"
-    path.write_text(json.dumps(output, indent=2) + "\n")
-    return output
+    return output, path
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent)
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="compare without writing; fail on missing or stale reports",
+    )
+    parser.add_argument(
+        "--write", action="store_true", help="explicitly regenerate derived reports"
+    )
     args = parser.parse_args()
+    if args.check == args.write:
+        parser.error("choose exactly one of --check or --write")
     root = args.root.resolve()
+    repository = root.parents[1]
     results = root / "results"
     payloads = {}
     for name, expected in EXPECTED_RAW_SHA256.items():
         path = results / f"final_{name}.json"
         assert digest(path) == expected, (path, "raw artifact hash mismatch")
         payloads[name] = json.loads(path.read_text())
+    source_path = repository / "results" / "p0c_isolated_set" / "rows_split4.jsonl"
+    assert (
+        digest(source_path)
+        == "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce"
+    )
+    source_rows = [
+        json.loads(line)
+        for line in source_path.read_text().splitlines()
+        if line.strip()
+    ]
     outputs = [
         recompute_comparisons(root, payloads),
-        recompute_protected_overlap(root, payloads),
+        recompute_protected_overlap(root, payloads, source_rows),
     ]
-    if args.check:
-        for output, name in zip(
-            outputs,
-            (
-                "final_matched_scale_independent_recompute.json",
-                "final_protected_overlap_independent.verify.json",
-            ),
-            strict=True,
-        ):
-            path = results / name
-            assert output == json.loads(path.read_text()), (
-                path,
-                "stale derived report",
-            )
-    print("INDEPENDENT_RECOMPUTE_PASS", outputs[0]["comparisons_checked"])
-    print("PROTECTED_OVERLAP_PASS", len(outputs[1]["artifacts"]))
+    for output, path in outputs:
+        serialized = json.dumps(output, indent=2) + "\n"
+        if args.check:
+            assert path.is_file(), (path, "missing derived report")
+            assert path.read_text() == serialized, (path, "stale derived report")
+        else:
+            path.write_text(serialized)
+    print("INDEPENDENT_RECOMPUTE_PASS", outputs[0][0]["comparisons_checked"])
+    print(
+        "PROTECTED_OVERLAP_PASS_WITH_CANDIDATE_DISCLOSURE",
+        len(outputs[1][0]["artifacts"]),
+    )
+    print("MODE", "check" if args.check else "write")
     return 0
 
 

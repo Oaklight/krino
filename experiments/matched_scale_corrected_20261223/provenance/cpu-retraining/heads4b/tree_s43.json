@@ -1,0 +1,48 @@
+{
+  "head": "scalar",
+  "hidden": 2560,
+  "representation": "tree",
+  "model": "Qwen/Qwen3-Reranker-4B",
+  "model_revision": "22e683669bc0f0bd69640a1354a6d0aebcfeede5",
+  "dtype": "bfloat16",
+  "rows_sha256": "16850f5a6a3054ad1d2f4d50d1b46930af82d8ae79f9f6aa8054ee812a2c6c83",
+  "cache_sha256": "134614a75b079f49bfe21532a57bd0e517163a1a7a30b7161afa33ab696e52db",
+  "runner_sha256": "9aca4ebcd1239ecbd57646f795030a2c4d723c7b6ba92e6b6bf6a8b061ef4417",
+  "seed": 43,
+  "epochs": 5,
+  "training_split": "train",
+  "evaluation_split": "val",
+  "selection": "fixed_epochs_no_val_selection",
+  "optimizer": "AdamW",
+  "lr": 0.001,
+  "weight_decay": 0.01,
+  "batch": 64,
+  "history": [
+    {
+      "epoch": 1,
+      "train_nll": 1.084488648652124,
+      "train_rows": 263
+    },
+    {
+      "epoch": 2,
+      "train_nll": 0.7478102835412261,
+      "train_rows": 263
+    },
+    {
+      "epoch": 3,
+      "train_nll": 0.7213846389558378,
+      "train_rows": 263
+    },
+    {
+      "epoch": 4,
+      "train_nll": 0.7147927705779276,
+      "train_rows": 263
+    },
+    {
+      "epoch": 5,
+      "train_nll": 0.702807646967159,
+      "train_rows": 263
+    }
+  ],
+  "wall_s": 0.03151521738618612
+}

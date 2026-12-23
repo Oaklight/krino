@@ -208,7 +208,7 @@ the issue they answer.
 
 | note | date | what it settles | status |
 |---|---|---|---|
-| `421-corrected-matched-scale-grids.md` | 2026-12-23 | four final 0.6B/4B random/hard grids, 46 rows per cell, raw hashes and PIDs, 48 independently recomputed scale contrasts, protected-test separation and multi-input verifier correction | final grids verified; exploratory 448-row pool with unresolved admission/source-label lineage; no clean-V3/calibration/formal claim |
+| `421-corrected-matched-scale-grids.md` | 2026-12-23 | four final 0.6B/4B random/hard grids, raw hashes and PIDs, 42 unique comparisons, exact runner/cache/head lineage and CPU regeneration, candidate-overlap disclosure and non-mutating verification | final grids verified; exploratory 448-row pool with unresolved admission/source-label lineage; no clean-V3/calibration/formal claim |
 
 ## Related
 

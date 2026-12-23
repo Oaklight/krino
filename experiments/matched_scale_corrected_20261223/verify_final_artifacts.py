@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -31,40 +32,51 @@ def main() -> int:
     source = DATA / "source_train_val.jsonl"
     verifier = relative(ROOT / "verify_scale_matched_corrected.py")
     common = ["--require-final", "--source-rows", relative(source)]
-    run(
-        verifier,
-        *(relative(path) for path in raw),
-        *common,
-        "--out",
-        relative(RESULTS / "final_matched_4b_06b.verify.json"),
-    )
-    for scale in ("4b", "06b"):
+    with tempfile.TemporaryDirectory(prefix="krino-scale-verify-") as temporary:
+        output = Path(temporary)
         run(
             verifier,
-            relative(RESULTS / f"final_{scale}_random.json"),
-            relative(RESULTS / f"final_{scale}_hard.json"),
+            *(relative(path) for path in raw),
             *common,
             "--out",
-            relative(RESULTS / f"final_{scale}_pairwise.verify.json"),
+            str(output / "final_matched_4b_06b.verify.json"),
         )
-    run(
-        relative(ROOT / "compare_matched_scales.py"),
-        "--small-random",
-        relative(RESULTS / "final_06b_random.json"),
-        "--small-hard",
-        relative(RESULTS / "final_06b_hard.json"),
-        "--large-random",
-        relative(RESULTS / "final_4b_random.json"),
-        "--large-hard",
-        relative(RESULTS / "final_4b_hard.json"),
-        "--resamples",
-        "5000",
-        "--out",
-        relative(RESULTS / "final_matched_scale_comparison.json"),
-    )
+        for scale in ("4b", "06b"):
+            run(
+                verifier,
+                relative(RESULTS / f"final_{scale}_random.json"),
+                relative(RESULTS / f"final_{scale}_hard.json"),
+                *common,
+                "--out",
+                str(output / f"final_{scale}_pairwise.verify.json"),
+            )
+        run(
+            relative(ROOT / "compare_matched_scales.py"),
+            "--small-random",
+            relative(RESULTS / "final_06b_random.json"),
+            "--small-hard",
+            relative(RESULTS / "final_06b_hard.json"),
+            "--large-random",
+            relative(RESULTS / "final_4b_random.json"),
+            "--large-hard",
+            relative(RESULTS / "final_4b_hard.json"),
+            "--resamples",
+            "5000",
+            "--out",
+            str(output / "final_matched_scale_comparison.json"),
+        )
+        expected = RESULTS / "final_matched_scale_comparison.json"
+        actual = output / "final_matched_scale_comparison.json"
+
+        def normalize(path: Path) -> str:
+            return path.read_text().replace(str(output), str(RESULTS))
+
+        assert normalize(actual) == expected.read_text(), "stale primary comparison"
     run(
         relative(ROOT / "independent_recompute.py"), "--root", relative(ROOT), "--check"
     )
+    run(relative(ROOT / "unique_scale_views.py"), "--root", relative(ROOT), "--check")
+    run(relative(ROOT / "verify_provenance.py"), "--check")
     return 0
 
 

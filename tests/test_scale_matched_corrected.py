@@ -361,12 +361,27 @@ def test_all_46_val_rows_have_at_least_two_unique_orders():
         if line.strip()
     ]
     assert len(rows) == 46
-    duplicate_rows = 0
+    duplicate_ids = []
     for source in rows:
-        orders = matched.make_orders(4, f"orders:{source['id']}:native:random")
+        order_seed = f"{source['id']}:native:shared-native-orders"
+        orders = matched.make_orders(len(source["texts"]), order_seed)
         assert len(orders) >= 2
-        duplicate_rows += len(orders) < 3
-    assert duplicate_rows == 1
+        if len(orders) < 3:
+            duplicate_ids.append(source["id"])
+    assert duplicate_ids == [
+        "v3gen-choice-pkg-9f638a4038e0",
+        "v3gen-choice-unicode-c727aeb7c87f",
+    ]
+    for name in ("4b_random", "4b_hard", "06b_random", "06b_hard"):
+        payload = json.loads(
+            (PACKAGE_ROOT / "results" / f"final_{name}.json").read_text()
+        )
+        actual = [
+            item["id"]
+            for item in payload["cells"]["native"]["per_item"]
+            if len(item["orders"]) < 3
+        ]
+        assert actual == duplicate_ids
 
 
 def test_native_order_seed_is_shared_across_distractor_modes():
