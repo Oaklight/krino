@@ -1,0 +1,365 @@
+{
+  "schema": "krino.matched_scale_independent_recompute/v1",
+  "status": "PASS",
+  "method": "Separate raw-JSON implementation; no import of compare_matched_scales.py",
+  "comparisons_checked": 48,
+  "resamples": 5000,
+  "inputs": {
+    "4b_random": {
+      "path": "experiments/matched_scale_corrected_20261223/results/final_4b_random.json",
+      "sha256": "f02d4570aad88b4017da93bf4e725f3e8d1353a97591218a09d08ec1f6caec49"
+    },
+    "4b_hard": {
+      "path": "experiments/matched_scale_corrected_20261223/results/final_4b_hard.json",
+      "sha256": "c4510f93d4584d5c3d26180f67f51a86252820d9e9c87d3d7917e030c6c719f8"
+    },
+    "06b_random": {
+      "path": "experiments/matched_scale_corrected_20261223/results/final_06b_random.json",
+      "sha256": "ef29f0f8a0c8cb98d86141bf1367841a0e26d7f22bc1390abcb875218e33c425"
+    },
+    "06b_hard": {
+      "path": "experiments/matched_scale_corrected_20261223/results/final_06b_hard.json",
+      "sha256": "9ebc4d0bd5f480226cbbe01a1a40c864f2706108aaccd75c0fe880f16904598f"
+    }
+  },
+  "comparison_path": "experiments/matched_scale_corrected_20261223/results/final_matched_scale_comparison.json",
+  "comparison_sha256": "b3d35cad1a4cd3c02126f13d1fd09c1ae313a8787a5736c57d9b7b755f89abaf",
+  "checks": [
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "42",
+      "arm": "marker_local_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "42",
+      "arm": "marker_causal_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "42",
+      "arm": "tree_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "42",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "43",
+      "arm": "marker_local_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "43",
+      "arm": "marker_causal_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "43",
+      "arm": "tree_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "native",
+      "seed": "43",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "42",
+      "arm": "marker_local_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "42",
+      "arm": "marker_causal_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "42",
+      "arm": "tree_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "42",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "43",
+      "arm": "marker_local_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "43",
+      "arm": "marker_causal_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "43",
+      "arm": "tree_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "32",
+      "seed": "43",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "42",
+      "arm": "marker_local_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "42",
+      "arm": "marker_causal_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "42",
+      "arm": "tree_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "42",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "43",
+      "arm": "marker_local_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "43",
+      "arm": "marker_causal_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "43",
+      "arm": "tree_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "random",
+      "K": "256",
+      "seed": "43",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "42",
+      "arm": "marker_local_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "42",
+      "arm": "marker_causal_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "42",
+      "arm": "tree_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "42",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "43",
+      "arm": "marker_local_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "43",
+      "arm": "marker_causal_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "43",
+      "arm": "tree_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "native",
+      "seed": "43",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "42",
+      "arm": "marker_local_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "42",
+      "arm": "marker_causal_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "42",
+      "arm": "tree_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "42",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "43",
+      "arm": "marker_local_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "43",
+      "arm": "marker_causal_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "43",
+      "arm": "tree_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "32",
+      "seed": "43",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "42",
+      "arm": "marker_local_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "42",
+      "arm": "marker_causal_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "42",
+      "arm": "tree_s42",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "42",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "43",
+      "arm": "marker_local_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "43",
+      "arm": "marker_causal_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "43",
+      "arm": "tree_s43",
+      "status": "PASS"
+    },
+    {
+      "distractors": "hard",
+      "K": "256",
+      "seed": "43",
+      "arm": "native_pointwise",
+      "status": "PASS"
+    }
+  ]
+}
