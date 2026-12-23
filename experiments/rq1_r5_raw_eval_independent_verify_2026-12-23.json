@@ -4,7 +4,7 @@
   "predictions_sha256": "67bdd7e0e7315523313b66c8f3d4edf6be47a5e4ae09380e0ccd2c8b3b653f16",
   "provenance_sha256": "5db762d28b0f119ac40a0ca55d5e9b89793ac5a623ec5bebefc6b14877f8b6bd",
   "raw_metrics_sha256": "3bd96ff3927323fe820581c9143aa64472f56aa2eb4866df04c0ed08d4d81d02",
-  "result_sha256": "b4f2dc0cb6c3ff114f1feb32aa6ef7539efafe30af67743a3c82802f757dd0ef"
+  "result_sha256": "6477809c9901e2b2411298387b9525571fde2db61e3da966d1c4e8a38c501d67"
  },
  "checks": {
   "bootstrap": "Result uncertainty.item_bootstrap.metrics equals bootstrap.json; noul.acc mean 0.507315 [0.496452, 0.518528].",
@@ -12,11 +12,13 @@
   "gpu_process_evidence": "GPU 0 requested in #dev-krino 1798009566.033889; hybrid lane on GPU 1 only; run PID 1293074 exited; GPU 0 returned to 4 MiB / 0% after the run.",
   "host_state_claims": "The Slack ts and run PID in gpu_process_evidence describe the execution environment and are not repo-verifiable; they are retained as recorded provenance, not independent evidence. The repo-verifiable facts are the prediction/provenance hashes, plan binding, prompt reconstruction, metric recompute, bounded-run smoke equality, and tests.",
   "noul_independent": "n=7828 acc=0.5072815533980582 NLL=0.8386382160740644 Brier=0.2989574729291694 ECE=0.18297795642828996",
+  "per_rubric_independent_recompute": "Per-rubric threshold_avg_ece and expected-level max_abs_bias recomputed with contract_checks.ordinal_threshold_reliability/expected_level_reliability from prediction rows: L5-39107120257f 0.0616866/0.9242082 (n=294), L5-7fa5fdbe28ff 0.4377545/2.2094189 (n=300), L5-876dd7c086d7 0.2222470/1.8379596 (n=281), L5-e7e3f188b67b 0.0897525/0.8108224 (n=294); matches the result artifact.",
+  "per_rubric_reliability": "Per-rubric ordinal reliability is preserved (4 rubrics, threshold_avg_ece 0.0617/0.4378/0.2222/0.0898, expected-level max abs bias 0.924/2.209/1.838/0.811); pooled L5 row is not used as a single score calibration claim.",
   "prediction_coverage": "11,229 unique ids; exact id set match with plan; noul 7,828, choice 2,232, score 1,169; 0 duplicate predictions; scores_rev identical by construction.",
   "prompt_reconstruction": "All 11,229 eval items: stored suffix (noul) and prefix+suffix (choice/score) match the gate-parsed plan; gold/q_type/prompt counts match; 0 errors.",
   "raw_metric_recompute": "Independent implementation using gate/output_semantics primitives; max abs diff 8.88e-16 vs committed raw metrics for accuracy, NLL, Brier, ECE, RPS and level MAE.",
   "run_boundedness": "One full run only; batch 16 and 32 smoke predictions byte-identical (d3ee91f1...); full run predictions 67bdd7e0...; no duplicate full run.",
-  "tests": "tests/test_rq1_r5_raw_eval.py 10 passed; full suite 2877 passed, 67 skipped; test_no_home_paths 18 passed; ruff/format/ty pass"
+  "tests": "tests/test_rq1_r5_raw_eval.py 11 passed; full suite 2879 passed, 67 skipped; test_no_home_paths 18 passed; ruff/format/ty pass"
  },
  "date": "2026-12-23",
  "head": "5059da59a1809ce07a313a35e2d0a1dcf48a0c9c",
