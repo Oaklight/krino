@@ -5,10 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "experiments" / "matched_scale_corrected_20261223"
@@ -264,3 +267,33 @@ def test_cross_python_ulp_difference_is_tolerated(tmp_path):
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_scale_contract_collection_preserves_model_module_identity():
+    code = f"""
+import sys
+sys.path.insert(0, {str(ROOT)!r})
+import model.scripts.train_residual as residual
+import model.scripts.train_listwise as listwise
+before = (residual, residual.split_items, residual.file_sha256)
+import tests.test_scale_matched_corrected
+import model.scripts.train_residual as after_residual
+import model.scripts.train_listwise as after_listwise
+assert after_residual is before[0]
+assert after_residual.split_items is before[1]
+assert after_residual.file_sha256 is before[2]
+assert after_listwise.split_items is before[1]
+print('IMPORT_STATE_RESTORED')
+"""
+    completed = subprocess.run(
+        [sys.executable, "-I", "-c", code],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0 and "No module named 'torch'" in completed.stderr:
+        pytest.skip("torch is not installed")
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "IMPORT_STATE_RESTORED" in completed.stdout
