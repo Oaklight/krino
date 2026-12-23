@@ -22,7 +22,7 @@ The target is 20,000 valid rows: Choice 9,000, Noul 6,000, Score 5,000 (45/30/25
 
 New ALCF plans exclude `pkg`. The first pilot uses `nemochonk-flash` for generation and solving, 54 prompts, 16 workers, initial per-model concurrency 8, and cap 16. The cap is bounded by the earlier measurements; real-prompt throughput and errors are recorded before scaling. The CLI default per-model cap is now 32, and more than 32 workers requires an explicit HTTP executor.
 
-Choice prompts include matched K=4, K=8, and K=32 cells. Schema verification requires the requested contiguous keys, program evaluation still determines gold, exactly one option must match, and option positions are balanced programmatically. Same-model solving is an explicit pilot constraint, not a claim of solver independence; later increments should use a different confirmed ALCF solver where the routing evidence supports it.
+Choice prompts include matched K=4, K=8, and K=32 cells. Schema verification requires the requested keys, program evaluation still determines gold, exactly one option must match, and option positions are balanced programmatically after admission and quota truncation. Same-model solving is an explicit pilot constraint, not a claim of solver independence; later increments should use a different confirmed ALCF solver where the routing evidence supports it.
 
 Production generation and finalization require the exact pinned owner-decision JSON. Finalization requires corpus dedup, protected-reference scanning, and admission filtering. Protected n-gram hits stop finalization. Existing exact/near dedup and program-gold checks are unchanged.
 
@@ -43,3 +43,19 @@ The next plan therefore excludes all source records in 5,160 prior prompts and r
 The first increment launch refused an old decision JSON before making calls. The refreshed owner-decision JSON sha256 is `383964cc05bf26d57206294c547e7e852fc0105cc8465fbc7c164698304feb9a`. Actual increment generation and finalization results remain separate artifacts; no valid-row total is inferred from prompts or gold-verified calls.
 
 R5 protection uses the exact clean corpus and full/task-scoped plan hashes. All seven checked files matched their committed manifests before staging. Role files were copied read-only into the run’s protected-reference directory; no R5 role or plan was changed.
+
+## Independent review correction and gate semantics
+
+The first independent code review found ten issues. Commit `adf5469a` fixes the run-parser attribute error, normalizes two-model routing while preserving the verified-quality threshold, binds ledger replay to a request fingerprint, detects source-record identity reuse, requires exact relative-path hash-manifest entries, applies admission before quota selection, supports both parent-manifest hash layouts, propagates high effort to repair calls, reports Noul shortfalls instead of majority-class filling, and removes internal host/process identifiers from this public note.
+
+The first wave2 child gate attempt incorrectly deduplicated each protected reference pool separately and failed 33 reference-reference exact pairs. Reusing the established driver’s shared external-pool deduplication produced PASS on all seven checks for the same 876 child rows, report sha256 `fae18f6c666dda044123ae357166c238146af85c56b446ee886587f6fe0a160d`, with zero protected-item hits. This is leakage evidence only, not registry acceptance or redistribution clearance.
+
+Increment 1 generated 162/162 prompts with 126 gold-verified items and 339/339 successful calls. Its first finalization rejected all 102 candidates under a new any-8-word scan. Investigation showed the matches were fixed Unicode rendering phrases shared with earlier V3 rows, not reused source-record IDs. That scan is retained as a diagnostic, not used as the acceptance rule. Finalization now applies the established exact/near state comparisons and full-item protected hashes, and fails closed if those checks cannot run. This screens textual overlap, not memorization, and requires the training cluster ID rather than substituting a row ID. The any-8-word template scan is emitted only as `non_gating_template_ngram_diagnostic`. No increment-1 row is claimed as valid or accepted.
+
+Verification after the review fixes: local full suite 2,903 passed, 69 skipped; exact PR head `adf5469a` on Python 3.10 passed 181 focused tests. Current CI and independent reviewer status are tracked on PR #441, not inferred from the earlier head.
+
+## Second independent review corrections
+
+Milo and Clementine reviewed `adf5469a`; neither gave merge sign-off. Their concerns are addressed in the following uncommitted-at-review-time changes: post-quota per-K position balancing, explicit non-gating diagnostic naming, gate scope and cluster documentation, gateway evidence carried from run into finalize, an independent canonical owner-decision pin (`81780e46445204d9105402d4800674d9dcf07b3ae98deeab1c144dcb0da1ce06`), separate cross-pool exact violations from within-pool duplicate diagnostics, Unicode notice verification before attachment, and explicit `accepted:false` plus acceptance scope in finalize manifests. Within-pool exact duplicates are reported separately and do not count as protected intrusion; cross-pool exact pairs, near duplicates, and protected-item hits still fail.
+
+The earlier `adf5469a` CI run passed all lanes. These later corrections require a new head, new CI, and renewed independent review; no approval is inferred from the earlier reviews.

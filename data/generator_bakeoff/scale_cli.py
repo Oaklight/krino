@@ -191,13 +191,22 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(man))
         return 0
 
-    from data.v3.admission import decision_record
+    from data.v3.admission import (
+        decision_record,
+        require_pinned_decision,
+        validate_gateway_evidence,
+    )
     if not a.admission_manifest:
         raise SystemExit("--admission-manifest is required before generation")
     policy_path = Path(a.admission_manifest)
     import json as _json
-    if _json.loads(policy_path.read_text()) != decision_record():
+    policy = _json.loads(policy_path.read_text())
+    if policy != decision_record():
         raise SystemExit("admission manifest does not match the pinned ALCF owner decision")
+    require_pinned_decision(policy)
+    gateway_evidence = validate_gateway_evidence(Path(a.gateway_evidence)) if a.gateway_evidence else None
+    if a.require_alcf_plan and gateway_evidence is None:
+        raise SystemExit("--gateway-evidence is required with --require-alcf-plan")
     key = os.environ.get("LLM_API_KEY")
     if not key:
         raise SystemExit("LLM_API_KEY not set (pass it through the environment; it is never written to disk)")
@@ -208,9 +217,8 @@ def main(argv: list[str] | None = None) -> int:
             ALCF_GENERATORS,
             validate_gateway_evidence,
         )
-        if not a.gateway_evidence:
+        if gateway_evidence is None:
             raise SystemExit("--gateway-evidence is required with --require-alcf-plan")
-        validate_gateway_evidence(Path(a.gateway_evidence))
         bad = [p["prompt_id"] for p in prompts if p.get("domain") not in ALCF_DOMAIN_WEIGHTS
                or p.get("generator") not in ALCF_GENERATORS or p.get("solver") not in ALCF_GENERATORS]
         if bad:
@@ -225,6 +233,10 @@ def main(argv: list[str] | None = None) -> int:
                                timeout_s=a.timeout, metrics=metrics)
     tc._timeout = a.timeout
     spec = scale.Spec(G.gen_text, G.P_MAX)
+    run_evidence = {"owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
+                    "owner_decision_file_sha256": __import__("hashlib").sha256(policy_path.read_bytes()).hexdigest(),
+                    "gateway_evidence": gateway_evidence}
+    (Path(a.dir) / "generation_admission_evidence.json").write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
     shard = "all" if a.shard is None else f"{a.shard}/{a.shards}"
     async def run_with_executor():
         if a.executor_workers:

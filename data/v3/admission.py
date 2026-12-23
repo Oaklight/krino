@@ -19,6 +19,7 @@ from typing import Any
 from data.v3.generators import ACTIVE
 
 DECISION_DATE = "2026-12-23"
+DECISION_CANONICAL_SHA256 = "81780e46445204d9105402d4800674d9dcf07b3ae98deeab1c144dcb0da1ce06"
 ALCF_GENERATORS = frozenset(ACTIVE)
 DISABLED_ALCF_GENERATORS = frozenset({"inkling"})
 ALCF_DOMAIN_WEIGHTS = {"unicode": 0.80, "zone": 0.20}
@@ -46,6 +47,17 @@ def validate_gateway_evidence(path: Path) -> dict[str, Any]:
     if not ALCF_GENERATORS <= hosted:
         raise ValueError(f"active ALCF generators missing from hosting evidence: {sorted(ALCF_GENERATORS - hosted)}")
     return {"path": str(path), "sha256": sha256(path), "alcf_hosted_ids": sorted(hosted)}
+
+
+def canonical_decision_sha256(record: dict[str, Any]) -> str:
+    payload = json.dumps(record, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def require_pinned_decision(record: dict[str, Any]) -> None:
+    """Compare the supplied decision with an independent constant pin."""
+    if canonical_decision_sha256(record) != DECISION_CANONICAL_SHA256:
+        raise ValueError("owner decision does not match the independent canonical sha256 pin")
 
 
 def decision_record() -> dict[str, Any]:
@@ -80,8 +92,6 @@ def admission_reason(row: dict[str, Any]) -> str | None:
             return f"lineage_unconfirmed:{field}"
     if row.get("provenance") != "program_gold":
         return "gold_not_program_verified"
-    if row.get("domain") == "unicode" and not row.get("unicode_notice"):
-        return "unicode_notice_missing"
     return None
 
 
@@ -90,9 +100,14 @@ def filter_rows(rows: Iterable[dict[str, Any]], *, require_distinct_solver: bool
     accepted, rejected = [], []
     for original in rows:
         row = dict(original)
-        if row.get("domain") == "unicode":
-            row["unicode_notice"] = "data/v3/evidence/UNICODE-LICENSE.txt"
         reason = admission_reason(row)
+        if reason is None and row.get("domain") == "unicode":
+            notice = Path(__file__).with_name("evidence") / "UNICODE-LICENSE.txt"
+            if not notice.is_file() or not notice.read_text(encoding="utf-8").strip():
+                reason = "unicode_notice_missing"
+            else:
+                row["unicode_notice"] = "data/v3/evidence/UNICODE-LICENSE.txt"
+                row["unicode_notice_sha256"] = sha256(notice)
         if reason is None and require_distinct_solver and row.get("solver") == row.get("generator"):
             reason = "solver_not_independent"
         if reason:
