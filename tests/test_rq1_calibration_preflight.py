@@ -102,3 +102,15 @@ def test_formal_plan_binds_hashes_and_blocks():
         "leakage/provenance only"
     )
     assert plan["calibration_fit"]["prereg_minimums"]["min_score_scale_items"] == 200
+
+
+def test_plan_scale_counts_match_preflight_and_sum_to_eval_rows():
+    """Regression for review finding: 297 vs 294 in the registered plan."""
+    plan = json.loads(PLAN.read_text(encoding="utf-8"))
+    pre = json.loads(PRE.read_text(encoding="utf-8"))
+    coverage = plan["verified_preconditions"]["r5_score_coverage"]
+    assert coverage["calibration_scales"] == pre["score_scales"]["calibration"]
+    assert coverage["eval_scales"] == pre["score_scales"]["eval"]
+    assert sum(coverage["eval_scales"].values()) == coverage["eval_rows"] == 1169
+    assert coverage["eval_scales_sum_check"] == 1169
+    assert sum(coverage["calibration_scales"].values()) == 1199
