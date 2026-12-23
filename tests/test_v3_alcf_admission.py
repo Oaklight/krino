@@ -451,21 +451,53 @@ def test_legacy_fingerprint_backfill_is_explicit_and_verified(tmp_path):
         assert result["content"] == "old" and client.calls == 0
         assert result["request_sha256"] == request_fingerprint("current", 10, 0, None, model="m", phase="gen")
         assert result["fingerprint_provenance"] == "backfilled-from-current-request/v1"
+        lines = (tmp_path/"calls.jsonl").read_text().splitlines()
+        assert len(lines) == 1
         reread = CallStore(tmp_path/"calls.jsonl").records["gen|p|m"]
         assert reread["request_sha256"] == result["request_sha256"]
+        with (tmp_path/"calls.jsonl").open("a") as handle:
+            handle.write(json.dumps({"key":"gen|p|m", "ok":True, "content":"old"})+"\n")
+        duplicate = CallStore(tmp_path/"calls.jsonl")
+        before = (tmp_path/"calls.jsonl").read_bytes()
+        with pytest.raises(ValueError, match="one missing fingerprint"):
+            await _call(client, duplicate, Budget(100), key="gen|p|m", phase="gen", task="noul",
+                        prompt_id="p", model="m", text="current", max_tokens=10, temperature=0,
+                        backfill_legacy=True)
+        assert (tmp_path/"calls.jsonl").read_bytes() == before
     asyncio.run(go())
 
 
-def test_validate_fingerprints_backfill_requires_opt_in(tmp_path):
+def test_safe_store_backfill_reopens_append_descriptor(tmp_path):
+    import asyncio
+
+    from data.generator_bakeoff.run import Budget, _call
+
+    path = tmp_path / "calls.jsonl"
+    path.write_text(json.dumps({"key":"gen|p|m", "ok":True, "content":"old"})+"\n")
+    from data.generator_bakeoff.scale import SafeStore
+
+    store = SafeStore(path)
+    try:
+        asyncio.run(_call(None, store, Budget(100), key="gen|p|m", phase="gen", task="noul",
+                          prompt_id="p", model="m", text="current", max_tokens=10, temperature=0,
+                          backfill_legacy=True))
+        store.put({"key":"gen|q|m", "ok":True, "content":"next"})
+    finally:
+        store.close()
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [record["key"] for record in records] == ["gen|p|m", "gen|q|m"]
+    assert all(record.get("request_sha256") for record in records[:1])
+
+
+def test_finalize_fingerprint_validation_never_backfills_legacy(tmp_path):
     import pytest
+
     prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
               "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
               "records":[{"zone":"Europe/Oslo"}], "want_label":True, "instr_len":"short", "fields":["zone"]}
     record = {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
               "model":"nemochonk-flash", "content":json.dumps({"question":"Is the zone present?", "label":True, "check":"len(records) > 0"})}
+    original = dict(record)
     with pytest.raises(ValueError, match="fingerprint mismatch"):
         G.validate_request_fingerprints([prompt], {record["key"]:record})
-    report = G.validate_request_fingerprints([prompt], {record["key"]:record}, backfill_legacy=True)
-    assert report["checked"] and report["legacy_backfill"]
-    assert report["records_verified_by_phase"]["backfilled"] == 1
-    assert record["fingerprint_provenance"] == "backfilled-from-current-request/v1"
+    assert record == original

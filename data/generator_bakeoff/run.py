@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,61 @@ def request_fingerprint(text: str, max_tokens: int, temperature: float, extra: d
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
+def atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Replace one artifact without exposing partial bytes to readers."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def compact_legacy_backfills(
+    files: list[Path], updates: dict[str, dict[str, Any]]
+) -> dict[Path, bytes]:
+    """Return ledger bytes with verified successful records replaced in place.
+
+    Failed attempts remain unchanged history. A key may therefore occur more
+    than once, but only its successful legacy record is eligible for migration.
+    Conflicting successful history fails before any file is written.
+    """
+    output: dict[Path, bytes] = {}
+    seen: set[str] = set()
+    for path in files:
+        records: list[dict[str, Any]] = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            key = record["key"]
+            updated = updates.get(key)
+            if updated is None or not record.get("ok"):
+                records.append(record)
+                continue
+            expected_fp = updated.get("request_sha256")
+            if key in seen or not expected_fp or record.get("request_sha256") is not None:
+                raise ValueError(f"legacy backfill requires one missing fingerprint for successful ledger key: {key}")
+            comparable = dict(record)
+            comparable["request_sha256"] = expected_fp
+            comparable["fingerprint_provenance"] = "backfilled-from-current-request/v1"
+            if comparable != updated:
+                raise ValueError(f"conflicting legacy records for ledger key: {key}")
+            records.append(updated)
+            seen.add(key)
+        output[path] = "".join(
+            json.dumps(record, ensure_ascii=False) + "\n" for record in records
+        ).encode()
+    if seen != set(updates):
+        raise ValueError(f"legacy ledger keys missing during backfill: {sorted(set(updates) - seen)}")
+    return output
+
+
 class CallStore:
     """Append-only JSONL of gateway calls, with replay by key."""
 
@@ -62,6 +119,13 @@ class CallStore:
         with open(self.path, "a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
+    def backfill_legacy_record(self, key: str, updated: dict[str, Any]) -> dict[str, Any]:
+        """Atomically replace one verified legacy record without appending a pair."""
+        output = compact_legacy_backfills([self.path], {key: updated})
+        atomic_write_bytes(self.path, output[self.path])
+        self.records[key] = updated
+        return updated
+
 
 class Budget:
     def __init__(self, max_completion_tokens: int) -> None:
@@ -76,10 +140,11 @@ async def _call(client, store, budget, *, key, phase, task, prompt_id, model, te
     if cached:
         request_fp = request_fingerprint(text, max_tokens, temperature, extra, model=model, phase=phase)
         if cached.get("request_sha256") is None and backfill_legacy:
-            cached["request_sha256"] = request_fp
-            cached["fingerprint_provenance"] = "backfilled-from-current-request/v1"
-            store.put(cached)
-        elif cached.get("request_sha256") != request_fp:
+            updated = dict(cached)
+            updated["request_sha256"] = request_fp
+            updated["fingerprint_provenance"] = "backfilled-from-current-request/v1"
+            return store.backfill_legacy_record(key, updated)
+        if cached.get("request_sha256") != request_fp:
             raise ValueError(f"ledger key {key!r} exists with different request parameters; use a new prompt id or ledger")
         return cached
     if budget.exhausted():

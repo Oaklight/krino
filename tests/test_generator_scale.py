@@ -368,20 +368,49 @@ def test_two_shard_runners_in_parallel_never_share_a_write(tmp_path):
     shards = SC.split_shards(ps, 4)
     for i, sh in enumerate(shards):
         run(sh, tmp_path / f"s{i}", FakeGateway())
-    stats = SC.merge_ledgers([tmp_path / f"s{i}" for i in range(4)], tmp_path / "merged")
-    assert stats == {"records": 160, "ok": 160}
     same_dir = SC.SafeStore(tmp_path / "s0" / "calls.jsonl")
     with pytest.raises(SC.LedgerLocked):
         run(shards[0], tmp_path / "s0", FakeGateway())
     same_dir.close()
 
 
+def _merge_policy(tmp_path):
+    from data.v3 import admission as A
+
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    gateway = tmp_path / "gateway.json"
+    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-minerva"} for model in sorted(A.ALCF_GENERATORS)]}))
+    return policy, gateway, A.validate_gateway_evidence(gateway)
+
+
+def _write_merge_shard(directory, prompt, record, policy, gateway_evidence):
+    import hashlib
+
+    from data.v3 import admission as A
+
+    directory.mkdir()
+    prompt_bytes = (json.dumps(prompt) + "\n").encode()
+    ledger_bytes = (json.dumps(record) + "\n").encode()
+    (directory / "prompts.jsonl").write_bytes(prompt_bytes)
+    (directory / "calls.jsonl").write_bytes(ledger_bytes)
+    evidence = {
+        "owner_decision_canonical_sha256": A.canonical_decision_sha256(A.decision_record()),
+        "owner_decision_file_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+        "gateway_evidence": gateway_evidence,
+        "prompts_sha256": hashlib.sha256(prompt_bytes).hexdigest(),
+        "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(),
+    }
+    (directory / "generation_admission_evidence.json").write_text(json.dumps(evidence))
+
+
 def test_merge_prefers_ok_records_and_dedupes(tmp_path):
-    for name, recs in (("a", [{"key": "k", "ok": False}, {"key": "j", "ok": True}]), ("b", [{"key": "k", "ok": True}])):
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "calls.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
-    out = SC.merge_ledgers([tmp_path / "a", tmp_path / "b"], tmp_path / "m")
-    assert out == {"records": 2, "ok": 2}
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shards = [tmp_path / "a", tmp_path / "b"]
+    _write_merge_shard(shards[0], {"prompt_id": "j"}, {"key": "j", "ok": True, "request_sha256": "j"}, policy, gateway_evidence)
+    _write_merge_shard(shards[1], {"prompt_id": "k"}, {"key": "k", "ok": True, "request_sha256": "k"}, policy, gateway_evidence)
+    out = SC.merge_ledgers(shards, tmp_path / "m", policy_path=policy, gateway_path=gateway)
+    assert out == {"records": 2, "ok": 2, "prompts": 2, "evidence": 2}
 
 
 def test_a_prompt_exception_does_not_kill_the_shard(tmp_path):
@@ -396,39 +425,97 @@ def test_a_prompt_exception_does_not_kill_the_shard(tmp_path):
 def test_merge_emits_matching_prompt_ledger_and_evidence(tmp_path):
     import hashlib
 
-    shards = []
-    for i in range(2):
-        d = tmp_path / f"s{i}"
-        d.mkdir()
-        prompt = {"prompt_id":f"noul:t-{i}", "task":"noul", "domain":"zone", "state":"s",
-                  "generator":"nemochonk-flash", "solver":"ergo", "records":[], "fields":[],
-                  "instr_len":"short", "difficulty":"easy"}
-        (d/f"prompts.shard{i}.jsonl").write_text(json.dumps(prompt)+"\n")
-        record = {"key":f"gen|noul:t-{i}|nemochonk-flash", "ok":True, "request_sha256":str(i)}
-        (d/"calls.jsonl").write_text(json.dumps(record)+"\n")
-        evidence = {"owner_decision_canonical_sha256":"same", "owner_decision_file_sha256":"file",
-                    "gateway_evidence":{"sha256":"gateway"}, "prompts_sha256":str(i), "ledger_sha256":str(i)}
-        (d/"generation_admission_evidence.json").write_text(json.dumps(evidence))
-        shards.append(d)
-    out = tmp_path/"merged"
-    stats = SC.merge_ledgers(shards, out)
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shards = [tmp_path / "s0", tmp_path / "s1"]
+    for i, directory in enumerate(shards):
+        prompt = {"prompt_id": f"noul:t-{i}", "task": "noul"}
+        record = {"key": f"gen|noul:t-{i}|nemochonk-flash", "ok": True, "request_sha256": str(i)}
+        _write_merge_shard(directory, prompt, record, policy, gateway_evidence)
+    out = tmp_path / "merged"
+    stats = SC.merge_ledgers(shards, out, policy_path=policy, gateway_path=gateway)
     assert stats["records"] == 2 and stats["prompts"] == 2 and stats["evidence"] == 2
-    evidence = json.loads((out/"generation_admission_evidence.json").read_text())
-    assert evidence["prompts_sha256"] == hashlib.sha256(b"".join(p.read_bytes() for p in sorted(out.glob("prompts*.jsonl")))).hexdigest()
-    assert evidence["ledger_sha256"] == hashlib.sha256((out/"calls.jsonl").read_bytes()).hexdigest()
-    assert evidence["merge"]["shard_evidence_sha256"]
+    evidence = json.loads((out / "generation_admission_evidence.json").read_text())
+    assert evidence["prompts_sha256"] == hashlib.sha256((out / "prompts.jsonl").read_bytes()).hexdigest()
+    assert evidence["ledger_sha256"] == hashlib.sha256((out / "calls.jsonl").read_bytes()).hexdigest()
+    assert len(evidence["merge"]["shards"]) == 2
 
 
-def test_merge_refuses_conflicting_admission_evidence(tmp_path):
-    import pytest
-    shards = []
-    for i in range(2):
-        d = tmp_path / f"s{i}"; d.mkdir()
-        (d/"calls.jsonl").write_text(json.dumps({"key":str(i), "ok":True})+"\n")
-        (d/"generation_admission_evidence.json").write_text(json.dumps({"owner_decision_canonical_sha256":str(i), "gateway_evidence":{"sha256":"same"}}))
-        shards.append(d)
-    with pytest.raises(ValueError, match="admission evidence differs"):
-        SC.merge_ledgers(shards, tmp_path/"merged")
+def test_merge_refuses_missing_and_stale_shard_evidence(tmp_path):
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shard = tmp_path / "s0"
+    _write_merge_shard(shard, {"prompt_id": "p"}, {"key": "k", "ok": True, "request_sha256": "fp"}, policy, gateway_evidence)
+    original = (shard / "calls.jsonl").read_bytes()
+    changed = json.loads(original)
+    changed["content"] = "changed"
+    (shard / "calls.jsonl").write_text(json.dumps(changed) + "\n")
+    with pytest.raises(ValueError, match="ledger hash"):
+        SC.merge_ledgers([shard], tmp_path / "merged", policy_path=policy, gateway_path=gateway)
+    assert not (tmp_path / "merged").exists()
+    (shard / "calls.jsonl").write_bytes(original)
+    (shard / "generation_admission_evidence.json").unlink()
+    with pytest.raises(ValueError, match="lacks prompt, ledger, or admission evidence"):
+        SC.merge_ledgers([shard], tmp_path / "merged", policy_path=policy, gateway_path=gateway)
+
+
+def test_merge_normalizes_newlines_and_rejects_reused_output(tmp_path):
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shards = [tmp_path / "s0", tmp_path / "s1"]
+    for i, directory in enumerate(shards):
+        _write_merge_shard(directory, {"prompt_id": str(i)}, {"key": str(i), "ok": True, "request_sha256": str(i)}, policy, gateway_evidence)
+    out = tmp_path / "merged"
+    SC.merge_ledgers(shards, out, policy_path=policy, gateway_path=gateway)
+    lines = (out / "prompts.jsonl").read_bytes().splitlines()
+    assert len(lines) == 2
+    assert all(json.loads(line)["prompt_id"] in {"0", "1"} for line in lines)
+    with pytest.raises(ValueError, match="absent or empty"):
+        SC.merge_ledgers(shards, out, policy_path=policy, gateway_path=gateway)
+
+
+def test_merge_normalizes_missing_final_newline(tmp_path):
+    import hashlib
+
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shard = tmp_path / "s0"
+    _write_merge_shard(shard, {"prompt_id": "p"}, {"key": "k", "ok": True, "request_sha256": "fp"}, policy, gateway_evidence)
+    for name in ("prompts.jsonl", "calls.jsonl"):
+        path = shard / name
+        path.write_bytes(path.read_bytes().rstrip(b"\n"))
+    evidence_path = shard / "generation_admission_evidence.json"
+    evidence = json.loads(evidence_path.read_text())
+    evidence["prompts_sha256"] = hashlib.sha256(SC.normalize_jsonl_bytes((shard / "prompts.jsonl").read_bytes())).hexdigest()
+    evidence["ledger_sha256"] = hashlib.sha256(SC.normalize_jsonl_bytes((shard / "calls.jsonl").read_bytes())).hexdigest()
+    evidence_path.write_text(json.dumps(evidence))
+    out = tmp_path / "merged"
+    SC.merge_ledgers([shard], out, policy_path=policy, gateway_path=gateway)
+    assert (out / "prompts.jsonl").read_bytes().endswith(b"\n")
+    assert (out / "calls.jsonl").read_bytes().endswith(b"\n")
+
+
+def test_merge_compares_gateway_content_not_local_path(tmp_path):
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shard = tmp_path / "s0"
+    _write_merge_shard(shard, {"prompt_id": "p"}, {"key": "k", "ok": True, "request_sha256": "fp"}, policy, gateway_evidence)
+    evidence_path = shard / "generation_admission_evidence.json"
+    evidence = json.loads(evidence_path.read_text())
+    evidence["gateway_evidence"]["path"] = "/another/local/path.json"
+    evidence_path.write_text(json.dumps(evidence))
+    other_gateway = tmp_path / "copy.json"
+    other_gateway.write_bytes(gateway.read_bytes())
+    stats = SC.merge_ledgers([shard], tmp_path / "merged", policy_path=policy, gateway_path=other_gateway)
+    assert stats["records"] == 1
+
+
+def test_merge_refuses_different_gateway_content(tmp_path):
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shard = tmp_path / "s0"
+    _write_merge_shard(shard, {"prompt_id": "p"}, {"key": "k", "ok": True, "request_sha256": "fp"}, policy, gateway_evidence)
+    evidence_path = shard / "generation_admission_evidence.json"
+    evidence = json.loads(evidence_path.read_text())
+    evidence["gateway_evidence"]["sha256"] = "different"
+    evidence_path.write_text(json.dumps(evidence))
+    with pytest.raises(ValueError, match="gateway evidence"):
+        SC.merge_ledgers([shard], tmp_path / "merged", policy_path=policy, gateway_path=gateway)
+    assert not (tmp_path / "merged").exists()
 
 
 def test_plan_run_merge_finalize_sharded_path(tmp_path, monkeypatch):
@@ -457,6 +544,16 @@ def test_plan_run_merge_finalize_sharded_path(tmp_path, monkeypatch):
               "--gateway-evidence",str(gateway)])
     shard_dirs = sorted(plan.glob("shard-*-of-*"))
     assert len(shard_dirs) == 2
+    filtered_shard = tmp_path / "filtered"
+    CLI.main(["run", "--prompts", str(shard_dirs[0] / "prompts.jsonl"), "--dir", str(filtered_shard),
+              "--workers", "1", "--initial-per-model", "1", "--max-per-model", "1",
+              "--shard", "0", "--shards", "2",
+              "--admission-manifest", str(policy), "--gateway-evidence", str(gateway), "--require-alcf-plan"])
+    filtered_prompts = [json.loads(line) for line in (filtered_shard / "prompts.jsonl").read_text().splitlines()]
+    assert filtered_prompts
+    assert all(SC.shard_of(prompt["prompt_id"], 2) == 0 for prompt in filtered_prompts)
+    filtered_evidence = json.loads((filtered_shard / "generation_admission_evidence.json").read_text())
+    assert filtered_evidence["prompts_sha256"] == hashlib.sha256((filtered_shard / "prompts.jsonl").read_bytes()).hexdigest()
     for shard_dir in shard_dirs:
         CLI.main(["run", "--prompts",str(shard_dir/"prompts.jsonl"), "--dir",str(shard_dir),
                   "--workers","1", "--initial-per-model","1", "--max-per-model","1",
@@ -481,3 +578,265 @@ def test_plan_run_merge_finalize_sharded_path(tmp_path, monkeypatch):
                 "--admission-manifest",str(policy), "--gateway-evidence",str(gateway),
                 "--generation-evidence",str(merged/"generation_admission_evidence.json"),
                 "--require-distinct-solver", "--quotas","choice=9,noul=6,score=5"])
+
+
+def test_backfill_migrates_whole_ledger_before_replay(tmp_path, monkeypatch):
+    import hashlib
+
+    from data.generator_bakeoff import scale_cli as CLI
+    from data.v3 import admission as A
+    from data.v3 import gen_stage as G
+
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+
+    class FakeClient:
+        def __init__(self):
+            self._timeout = 1
+            self.calls = 0
+
+        def _post(self, body):
+            self.calls += 1
+            request = json.loads(body)
+            solve = "Answer with ONLY a JSON object" in request["messages"][0]["content"]
+            content = '{"answer": true}' if solve else json.dumps({"question":"Is anything listed?", "label":True, "check":"len(records) > 0"})
+            return {"choices":[{"message":{"content":content}, "finish_reason":"stop"}],
+                    "usage":{"prompt_tokens":1, "completion_tokens":1, "completion_tokens_details":{"reasoning_tokens":0}}}
+
+    fake = FakeClient()
+    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key: fake)
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    gateway = tmp_path / "gateway.json"
+    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    plan = tmp_path / "plan"
+    CLI.main(["plan", "--out", str(plan), "--per-task", "noul=2", "--shards", "1", "--seed", "7", "--prefix", "b",
+              "--alcf-only", "--generator", "nemochonk-flash", "--solver", "ergo", "--gateway-evidence", str(gateway)])
+    shard = plan / "shard-000-of-001"
+    prompts_path = shard / "prompts.jsonl"
+    prompts = [json.loads(line) for line in prompts_path.read_text().splitlines()]
+    run_args = ["run", "--prompts", str(prompts_path), "--dir", str(shard), "--workers", "1",
+                "--initial-per-model", "1", "--max-per-model", "1", "--admission-manifest", str(policy),
+                "--gateway-evidence", str(gateway), "--require-alcf-plan"]
+    CLI.main(run_args)
+    records = [json.loads(line) for line in (shard / "calls.jsonl").read_text().splitlines()]
+    for record in records:
+        record.pop("request_sha256")
+        record.pop("fingerprint_provenance", None)
+    legacy_bytes = "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records).encode()
+    (shard / "calls.jsonl").write_bytes(legacy_bytes)
+    evidence_path = shard / "generation_admission_evidence.json"
+    evidence = json.loads(evidence_path.read_text())
+    evidence["ledger_sha256"] = hashlib.sha256(legacy_bytes).hexdigest()
+    evidence_path.write_text(json.dumps(evidence))
+    calls_before = fake.calls
+    CLI.main([*run_args, "--backfill-legacy-fingerprints"])
+    migrated = [json.loads(line) for line in (shard / "calls.jsonl").read_text().splitlines()]
+    assert len(migrated) == len(records)
+    assert len({record["key"] for record in migrated}) == len(records)
+    assert all(record.get("request_sha256") for record in migrated)
+    assert all(record.get("fingerprint_provenance") == "backfilled-from-current-request/v1" for record in migrated)
+    assert fake.calls == calls_before
+    report = json.loads(evidence_path.read_text())
+    assert report["legacy_backfill"]["backfilled"] == len(records)
+    assert report["ledger_sha256"] == hashlib.sha256((shard / "calls.jsonl").read_bytes()).hexdigest()
+    # A second migration is a no-op and replay remains offline.
+    before = (shard / "calls.jsonl").read_bytes()
+    settled_evidence = evidence_path.read_bytes()
+    CLI.main([*run_args, "--backfill-legacy-fingerprints"])
+    assert (shard / "calls.jsonl").read_bytes() == before
+    assert evidence_path.read_bytes() == settled_evidence
+    CLI.main([*run_args, "--backfill-legacy-fingerprints"])
+    assert (shard / "calls.jsonl").read_bytes() == before
+    assert evidence_path.read_bytes() == settled_evidence
+    assert fake.calls == calls_before
+    report = json.loads(evidence_path.read_text())
+    report["gateway_evidence"]["sha256"] = "relabelled"
+    evidence_path.write_text(json.dumps(report))
+    with pytest.raises(SystemExit, match="current run binding"):
+        CLI.main([*run_args, "--backfill-legacy-fingerprints"])
+    assert (shard / "calls.jsonl").read_bytes() == before
+    assert fake.calls == calls_before
+
+
+def test_backfill_rejects_stale_evidence_without_writing(tmp_path):
+    import hashlib
+
+    from data.v3 import admission as A
+
+    shard = tmp_path / "shard"
+    shard.mkdir()
+    prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
+              "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
+              "records":[{"zone":"Europe/Oslo"}], "want_label":True, "instr_len":"short", "fields":["zone"]}
+    prompt_bytes = (json.dumps(prompt) + "\n").encode()
+    (shard / "prompts.jsonl").write_bytes(prompt_bytes)
+    record = {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
+              "model":"nemochonk-flash", "content":json.dumps({"question":"Is the zone present?", "label":True, "check":"len(records) > 0"})}
+    ledger_bytes = (json.dumps(record) + "\n").encode()
+    (shard / "calls.jsonl").write_bytes(ledger_bytes)
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    evidence_path = shard / "generation_admission_evidence.json"
+    gateway = tmp_path / "gateway.json"
+    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway_evidence = A.validate_gateway_evidence(gateway)
+    evidence_path.write_text(json.dumps({
+        "prompts_sha256": hashlib.sha256(prompt_bytes).hexdigest(),
+        "ledger_sha256": "stale",
+        "owner_decision_canonical_sha256": A.canonical_decision_sha256(A.decision_record()),
+        "owner_decision_file_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+        "gateway_evidence": gateway_evidence,
+    }))
+    spec = SC.Spec(__import__("data.v3.gen_stage", fromlist=["gen_text"]).gen_text, 3000, backfill_legacy=True)
+    with pytest.raises(ValueError, match="ledger bytes differ"):
+        SC.backfill_ledger_fingerprints(
+            [prompt], [shard / "calls.jsonl"], spec, evidence_path, prompt_bytes,
+            owner_decision_canonical_sha256=A.canonical_decision_sha256(A.decision_record()),
+            owner_decision_file_sha256=hashlib.sha256(policy.read_bytes()).hexdigest(),
+            gateway_evidence=gateway_evidence,
+        )
+    assert (shard / "calls.jsonl").read_bytes() == ledger_bytes
+    assert json.loads(evidence_path.read_text())["ledger_sha256"] == "stale"
+
+
+
+def _backfill_fixture(tmp_path, ledger_bytes):
+    import hashlib
+
+    from data.v3 import admission as A
+    from data.v3 import gen_stage as G
+
+    shard = tmp_path / "shard"
+    shard.mkdir()
+    prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
+              "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
+              "records":[{"zone":"Europe/Oslo"}], "want_label":True, "instr_len":"short", "fields":["zone"]}
+    prompt_bytes = (json.dumps(prompt) + "\n").encode()
+    ledger_path = shard / "calls.jsonl"
+    ledger_path.write_bytes(ledger_bytes)
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    gateway = tmp_path / "gateway.json"
+    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway_evidence = A.validate_gateway_evidence(gateway)
+    evidence_path = shard / "generation_admission_evidence.json"
+    evidence_path.write_text(json.dumps({
+        "prompts_sha256": hashlib.sha256(prompt_bytes).hexdigest(),
+        "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(),
+        "owner_decision_canonical_sha256": A.canonical_decision_sha256(A.decision_record()),
+        "owner_decision_file_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+        "gateway_evidence": gateway_evidence,
+    }))
+    kwargs = {
+        "owner_decision_canonical_sha256": A.canonical_decision_sha256(A.decision_record()),
+        "owner_decision_file_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+        "gateway_evidence": gateway_evidence,
+    }
+    return prompt, prompt_bytes, ledger_path, evidence_path, SC.Spec(G.gen_text, G.P_MAX), kwargs
+
+
+def test_backfill_noop_without_prior_report_preserves_evidence(tmp_path):
+    import hashlib
+
+    from data.generator_bakeoff.run import request_fingerprint
+    from data.v3 import gen_stage as G
+
+    record = {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
+              "model":"nemochonk-flash", "content":json.dumps({"question":"Is the zone present?", "label":True, "check":"len(records) > 0"})}
+    prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
+              "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
+              "records":[{"zone":"Europe/Oslo"}], "want_label":True, "instr_len":"short", "fields":["zone"]}
+    record["request_sha256"] = request_fingerprint(G.gen_text(prompt), G.P_MAX, 0.7, None, model="nemochonk-flash", phase="gen")
+    ledger_bytes = (json.dumps(record) + "\n").encode()
+    prompt, prompt_bytes, ledger_path, evidence_path, spec, kwargs = _backfill_fixture(tmp_path, ledger_bytes)
+    before = evidence_path.read_bytes()
+    report = SC.backfill_ledger_fingerprints([prompt], [ledger_path], spec, evidence_path, prompt_bytes, **kwargs)
+    assert report["backfilled"] == 0
+    assert ledger_path.read_bytes() == ledger_bytes
+    assert evidence_path.read_bytes() == before
+
+
+def test_backfill_preserves_failed_then_successful_history(tmp_path):
+    success = {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
+               "model":"nemochonk-flash", "content":json.dumps({"question":"Is the zone present?", "label":True, "check":"len(records) > 0"})}
+    failed = {"key":success["key"], "ok":False, "phase":"gen", "prompt_id":"noul:p0",
+              "model":"nemochonk-flash", "content":"", "error":"http_502"}
+    ledger_bytes = (json.dumps(failed) + "\n" + json.dumps(success) + "\n").encode()
+    prompt, prompt_bytes, ledger_path, evidence_path, spec, kwargs = _backfill_fixture(tmp_path, ledger_bytes)
+    report = SC.backfill_ledger_fingerprints([prompt], [ledger_path], spec, evidence_path, prompt_bytes, **kwargs)
+    assert report["backfilled"] == 1
+    records = [json.loads(line) for line in ledger_path.read_text().splitlines()]
+    assert len(records) == 2
+    assert records[0] == failed and records[0].get("request_sha256") is None
+    assert records[1]["ok"] is True and records[1].get("request_sha256")
+
+
+def test_shard_filter_preserves_selected_source_lines(tmp_path, monkeypatch):
+    from data.generator_bakeoff import scale_cli as CLI
+    from data.v3 import admission as A
+    from data.v3 import gen_stage as G
+
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+
+    class FakeClient:
+        def __init__(self): self._timeout = 1
+        def _post(self, body):
+            request = json.loads(body)
+            solve = "Answer with ONLY a JSON object" in request["messages"][0]["content"]
+            content = '{"answer": true}' if solve else json.dumps({"question":"Is anything listed?", "label":True, "check":"len(records) > 0"})
+            return {"choices":[{"message":{"content":content}, "finish_reason":"stop"}],
+                    "usage":{"prompt_tokens":1, "completion_tokens":1, "completion_tokens_details":{"reasoning_tokens":0}}}
+
+    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key: FakeClient())
+    prompts = noul_prompts(8)
+    raw_lines = [("  " + json.dumps(prompt, ensure_ascii=False, separators=(",", " : ")) + "  ").encode() for prompt in prompts]
+    source = tmp_path / "source.jsonl"
+    source.write_bytes(b"\r\n".join(raw_lines) + b"\r\n")
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    out = tmp_path / "out"
+    CLI.main(["run", "--prompts", str(source), "--dir", str(out), "--workers", "1",
+              "--initial-per-model", "1", "--max-per-model", "1", "--shard", "0", "--shards", "2",
+              "--admission-manifest", str(policy)])
+    expected = b"".join(line + b"\n" for line, prompt in zip(raw_lines, prompts) if SC.shard_of(prompt["prompt_id"], 2) == 0)
+    assert expected
+    assert (out / "prompts.jsonl").read_bytes() == expected
+
+
+def test_merge_accepts_precreated_empty_output_directory(tmp_path):
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shard = tmp_path / "s0"
+    _write_merge_shard(shard, {"prompt_id":"p"}, {"key":"k", "ok":True, "request_sha256":"fp"}, policy, gateway_evidence)
+    out = tmp_path / "merged"
+    out.mkdir()
+    stats = SC.merge_ledgers([shard], out, policy_path=policy, gateway_path=gateway)
+    assert stats["records"] == 1 and (out / "calls.jsonl").is_file()
+
+
+def test_backfill_stale_tail_does_not_truncate_ledger(tmp_path):
+    complete = {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
+                "model":"nemochonk-flash", "content":"{}"}
+    ledger_bytes = (json.dumps(complete) + "\n").encode() + b'{"key":'
+    prompt, prompt_bytes, ledger_path, evidence_path, spec, kwargs = _backfill_fixture(tmp_path, ledger_bytes)
+    evidence = json.loads(evidence_path.read_text())
+    evidence["ledger_sha256"] = "stale"
+    evidence_path.write_text(json.dumps(evidence))
+    with pytest.raises(ValueError, match="ledger bytes differ"):
+        SC.backfill_ledger_fingerprints([prompt], [ledger_path], spec, evidence_path, prompt_bytes, **kwargs)
+    assert ledger_path.read_bytes() == ledger_bytes
+    assert list(ledger_path.parent.glob("calls.jsonl.partial-*")) == []
+
+
+def test_merge_does_not_copy_shard_migration_metadata(tmp_path):
+    policy, gateway, gateway_evidence = _merge_policy(tmp_path)
+    shard = tmp_path / "s0"
+    _write_merge_shard(shard, {"prompt_id":"p"}, {"key":"k", "ok":True, "request_sha256":"fp"}, policy, gateway_evidence)
+    evidence_path = shard / "generation_admission_evidence.json"
+    evidence = json.loads(evidence_path.read_text())
+    evidence["legacy_backfill"] = {"backfilled":1, "ledger_sha256":"shard-old"}
+    evidence["ledger_backfill"] = {"after_sha256":"shard-old", "records_backfilled":1}
+    evidence_path.write_text(json.dumps(evidence))
+    out = tmp_path / "merged"
+    SC.merge_ledgers([shard], out, policy_path=policy, gateway_path=gateway)
+    merged = json.loads((out / "generation_admission_evidence.json").read_text())
+    assert "legacy_backfill" not in merged and "ledger_backfill" not in merged

@@ -2,7 +2,7 @@
 
     python -m data.generator_bakeoff.scale_cli plan  --out DIR --per-task choice=400,noul=160,score=160 --shards 8 --prefix x
     python -m data.generator_bakeoff.scale_cli run   --prompts FILE --dir DIR --workers 64 [--shard I --shards N]
-    python -m data.generator_bakeoff.scale_cli merge --dirs D0 D1 ... --out DIR
+    python -m data.generator_bakeoff.scale_cli merge --dirs D0 D1 ... --out DIR --admission-manifest FILE --gateway-evidence FILE
 
 ``plan`` and ``run`` import ``data.v3.gen_stage`` (the production stage) for prompt text, routing and
 the tunnel transport; ``merge`` and the runner itself do not.  The API key is read from the
@@ -157,32 +157,14 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     if a.cmd == "merge":
-        from data.v3.admission import (
-            decision_record,
-            require_pinned_decision,
-            validate_gateway_evidence,
-        )
         if not a.admission_manifest or not a.gateway_evidence:
             raise SystemExit("merge requires --admission-manifest and --gateway-evidence")
-        policy_path = Path(a.admission_manifest)
-        policy = json.loads(policy_path.read_text())
-        if policy != decision_record():
-            raise SystemExit("admission manifest does not match the pinned ALCF owner decision")
-        require_pinned_decision(policy)
-        gateway = validate_gateway_evidence(Path(a.gateway_evidence))
-        out = Path(a.out)
-        stats = scale.merge_ledgers([Path(d) for d in a.dirs], out)
-        prompt_files = sorted(out.glob("prompts*.jsonl"))
-        shard_evidence_path = out / "generation_admission_evidence.json"
-        shard_evidence = json.loads(shard_evidence_path.read_text()) if shard_evidence_path.exists() else {}
-        evidence = {"prompts_sha256": hashlib.sha256(b"".join(path.read_bytes() for path in prompt_files)).hexdigest(),
-                    "ledger_sha256": hashlib.sha256((out / "calls.jsonl").read_bytes()).hexdigest(),
-                    "owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
-                    "owner_decision_file_sha256": hashlib.sha256(policy_path.read_bytes()).hexdigest(),
-                    "gateway_evidence": gateway,
-                    "merge": shard_evidence.get("merge", {"shard_directories": [str(Path(d)) for d in a.dirs]}),
-                    "evidence_provenance": "cli-validated-merged-evidence/v1"}
-        (out / "generation_admission_evidence.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
+        stats = scale.merge_ledgers(
+            [Path(path) for path in a.dirs],
+            Path(a.out),
+            policy_path=Path(a.admission_manifest),
+            gateway_path=Path(a.gateway_evidence),
+        )
         print(json.dumps(stats))
         return 0
 
@@ -241,13 +223,19 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("admission manifest does not match the pinned ALCF owner decision")
     require_pinned_decision(policy)
     gateway_evidence = validate_gateway_evidence(Path(a.gateway_evidence)) if a.gateway_evidence else None
+    if a.backfill_legacy_fingerprints and gateway_evidence is None:
+        raise SystemExit("--gateway-evidence is required for legacy backfill")
     if a.require_alcf_plan and gateway_evidence is None:
         raise SystemExit("--gateway-evidence is required with --require-alcf-plan")
     key = os.environ.get("LLM_API_KEY")
     if not key:
         raise SystemExit("LLM_API_KEY not set (pass it through the environment; it is never written to disk)")
-    prompt_bytes = Path(a.prompts).read_bytes()
-    prompts = [json.loads(l) for l in prompt_bytes.splitlines() if l.strip()]
+    source_bytes = Path(a.prompts).read_bytes()
+    prompt_bytes = scale.normalize_jsonl_bytes(source_bytes, source=a.prompts)
+    source_lines = source_bytes.splitlines()
+    prompts = [json.loads(line) for line in prompt_bytes.decode().splitlines()]
+    if len(source_lines) != len(prompts):
+        raise SystemExit("blank JSONL lines are not supported for exact shard evidence")
     if a.require_alcf_plan:
         from data.v3.admission import (
             ALCF_DOMAIN_WEIGHTS,
@@ -261,8 +249,12 @@ def main(argv: list[str] | None = None) -> int:
         if bad:
             raise SystemExit(f"non-ALCF or unresolved-source prompts refused: {bad[:5]}")
     if a.shard is not None:
-        prompts = [p for p in prompts if scale.shard_of(p["prompt_id"], a.shards) == a.shard]
-        prompt_bytes = b"".join((json.dumps(p, ensure_ascii=False) + "\n").encode() for p in prompts)
+        selected = [(line, prompt) for line, prompt in zip(source_lines, prompts)
+                    if scale.shard_of(prompt["prompt_id"], a.shards) == a.shard]
+        prompts = [prompt for _, prompt in selected]
+        prompt_bytes = b"".join(line + b"\n" for line, _ in selected)
+    if not prompts:
+        raise SystemExit("no prompts selected; refusing to start an empty generation run")
     if a.workers > 32 and not a.executor_workers:
         raise SystemExit("--executor-workers is required above 32 workers")
     tc = G.TunnelGatewayClient(key)
@@ -272,13 +264,52 @@ def main(argv: list[str] | None = None) -> int:
     tc._timeout = a.timeout
     spec = scale.Spec(G.gen_text, G.P_MAX, backfill_legacy=a.backfill_legacy_fingerprints)
     Path(a.dir).mkdir(parents=True, exist_ok=True)
+    prompt_path = Path(a.dir) / "prompts.jsonl"
+    if prompt_path.exists() and hashlib.sha256(prompt_path.read_bytes()).hexdigest() != hashlib.sha256(prompt_bytes).hexdigest():
+        raise SystemExit("run directory already contains different prompt bytes")
+    prompt_path.write_bytes(prompt_bytes)
     ledger_files = sorted(Path(a.dir).glob("calls*.jsonl"))
-    run_evidence = {"prompts_sha256": __import__("hashlib").sha256(prompt_bytes).hexdigest(),
-                    "ledger_sha256": __import__("hashlib").sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest() if ledger_files else None,
+    run_evidence = {"prompts_sha256": hashlib.sha256(prompt_bytes).hexdigest(),
+                    "ledger_sha256": hashlib.sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest() if ledger_files else None,
                     "owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
-                    "owner_decision_file_sha256": __import__("hashlib").sha256(policy_path.read_bytes()).hexdigest(),
+                    "owner_decision_file_sha256": hashlib.sha256(policy_path.read_bytes()).hexdigest(),
                     "gateway_evidence": gateway_evidence}
-    (Path(a.dir) / "generation_admission_evidence.json").write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
+    evidence_path = Path(a.dir) / "generation_admission_evidence.json"
+    if a.backfill_legacy_fingerprints and ledger_files:
+        assert gateway_evidence is not None
+        if not evidence_path.is_file():
+            raise SystemExit("legacy backfill requires existing generation evidence")
+        previous_evidence = json.loads(evidence_path.read_text())
+        previous_report = previous_evidence.pop("legacy_backfill", None)
+        previous_provenance = previous_evidence.pop("ledger_backfill", None)
+        previous_ledger_hash = previous_evidence.pop("ledger_sha256", None)
+        current_ledger_hash = run_evidence["ledger_sha256"]
+        current_binding = {k: v for k, v in run_evidence.items() if k != "ledger_sha256"}
+        if previous_evidence != current_binding:
+            raise SystemExit("existing generation evidence differs from the current run binding")
+        if previous_report is not None or previous_provenance is not None:
+            if not isinstance(previous_report, dict) or not isinstance(previous_provenance, dict):
+                raise SystemExit("existing legacy backfill evidence is incomplete")
+            if previous_ledger_hash != current_ledger_hash or previous_report.get("ledger_sha256") != current_ledger_hash or previous_provenance.get("after_sha256") != current_ledger_hash:
+                raise SystemExit("existing legacy backfill evidence does not match the current ledger")
+            if previous_report.get("backfilled") != previous_provenance.get("records_backfilled") or previous_report.get("already_verified") != previous_provenance.get("records_already_verified"):
+                raise SystemExit("existing legacy backfill counts are inconsistent")
+        backfill = scale.backfill_ledger_fingerprints(
+            prompts, ledger_files, spec, evidence_path, prompt_bytes,
+            owner_decision_canonical_sha256=run_evidence["owner_decision_canonical_sha256"],
+            owner_decision_file_sha256=run_evidence["owner_decision_file_sha256"],
+            gateway_evidence=gateway_evidence,
+        )
+        if backfill["backfilled"] == 0:
+            # A no-op resume preserves settled evidence. With no prior report,
+            # the pre-run evidence already has the current ledger hash.
+            run_evidence = json.loads(evidence_path.read_text())
+        else:
+            run_evidence = json.loads(evidence_path.read_text())
+            run_evidence["legacy_backfill"] = backfill
+            evidence_path.write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
+    else:
+        evidence_path.write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
     shard = "all" if a.shard is None else f"{a.shard}/{a.shards}"
     async def run_with_executor():
         if a.executor_workers:
@@ -290,8 +321,11 @@ def main(argv: list[str] | None = None) -> int:
         return await scale.run_shard(prompts, Path(a.dir), client, spec, shard=shard)
     res = asyncio.run(run_with_executor())
     ledger_files = sorted(Path(a.dir).glob("calls*.jsonl"))
-    run_evidence["ledger_sha256"] = __import__("hashlib").sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest()
-    (Path(a.dir) / "generation_admission_evidence.json").write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
+    final_ledger_hash = hashlib.sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest()
+    run_evidence = json.loads(evidence_path.read_text())
+    if run_evidence["ledger_sha256"] != final_ledger_hash:
+        run_evidence["ledger_sha256"] = final_ledger_hash
+        evidence_path.write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
     print(json.dumps({k: res[k] for k in ("shard", "prompts_total", "prompts_done", "prompts_failed", "gold_verified_items", "requests_total",
                                            "requests_per_s_overall", "gold_verified_per_min_overall", "elapsed_s")}))
     return 0
