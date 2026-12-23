@@ -136,7 +136,7 @@ def test_evidence_documents_quarantine_the_factorial():
         "research/413-p0c-isolated-set-factorial-results.md": "representation mismatch",
         "research/414-p0c-val-selection-correction.md": "representation mismatch",
         "research/350-p0c-val-only-verification.md": "representation mismatch",
-        "research/415-p0c-representation-parity-correction.md": "shared extractor",
+        "research/415-p0c-representation-parity-correction.md": "shared helper",
         "research/416-p0c-repaired-tree-slot-results.md": "Corrected results",
         "research/417-p0c-representation-mismatch-invalidation.md": "stop rule fires",
     }
@@ -301,3 +301,25 @@ def test_repaired_eval_preserves_isolated_predictions():
                     assert [it[arm] for it in repaired["per_item"][k]] == [
                         it[arm] for it in old["per_item"][k]
                     ]
+
+
+def test_merged_repair_artifacts_match_independent_recompute():
+    """The merged repair files match the owner commit and raw recompute."""
+    for rel, want in REPAIR_FILES.items():
+        assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == want, rel
+        assert hashlib.sha256(_git_bytes(REPAIR_COMMIT, rel)).hexdigest() == want
+    repaired = json.loads(
+        (ROOT / "results/p0c_isolated_set/repair/eval_s42_hard.json").read_text()
+    )
+    assert repaired["metrics"]["native"]["scalar_causal"]["correct"] == 54
+    assert repaired["metrics"]["native"]["set_causal"]["correct"] == 64
+    assert repaired["metrics"]["native"]["scalar_isolated"]["correct"] == 40
+    assert repaired["metrics"]["native"]["set_isolated"]["correct"] == 41
+
+
+def test_stop_rule_reading_is_registered():
+    """The plan must record the stop before any new architecture."""
+    plan = (ROOT / "paper/next-phase-experiments.md").read_text(encoding="utf-8")
+    assert "stop rule fires" in plan
+    assert "Stop before widening architecture" in plan
+    assert "54/59" in plan and "64/62" in plan

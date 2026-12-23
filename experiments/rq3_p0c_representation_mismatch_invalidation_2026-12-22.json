@@ -20,9 +20,9 @@
  },
  "date": "2026-12-23",
  "disposition": {
-  "causal_arms": "INVALID for inference and for any factorial contrast; the trained heads remain valid only as heads fitted on Panel-2 option-end states",
+  "causal_arms": "original causal arms INVALID for inference and for any factorial contrast; the repaired causal heads at 46632a2f are valid exploratory cells",
   "factorial_2x2": "INVALIDATED in original form; repaired 2x2 at 46632a2f is valid as an exploratory diagnostic but does not establish an isolated accuracy gain",
-  "isolated_arms": "descriptive only; representation matches between training and evaluation",
+  "isolated_arms": "descriptive only; representation matches between training and evaluation; order-agreement observation survives the repair",
   "raw_evidence": "preserved unchanged; invalid status is about the train/evaluation representation mapping, not arithmetic",
   "repair": "complete and independently verified at 46632a2f: code fix e98d3740, tree extraction, 4 causal val-only refits and 4 matched evals; preregistered stop rule fires",
   "code_fix": "owner branch experiment/rq2-isolated-set-head e98d3740 adds model/evaluation/state_extraction.py and routes extract_p0c_states.py and p0c_equiv_eval.py through slot_hidden_states; --mask tree now produces tree states and a layout/mask mismatch raises",
@@ -135,7 +135,7 @@
   },
   "reproduce": "python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q"
  },
- "report_sha256": "a3e17cc8b6e43c0615eb16eb9f4a5ca5a22461879b56601319e6d5002a6ba9c1",
+ "report_sha256": "c36867b31bac297c448079c452f69057868c54b85229f1ead8e09eb689fac9e7",
  "reviewer": "independent architecture reviewer (CPU-only)",
  "schema": "krino.p0c_representation_mismatch_invalidation/1",
  "scope": "Invalidation of the P0-C causal arms and 2x2 factorial in notes 350/413/414 and the evidence index/ledger/registered plan; based on a CPU replay of the saved heads plus committed-artifact anchors. No GPU, no training, no modification of raw evidence.",
