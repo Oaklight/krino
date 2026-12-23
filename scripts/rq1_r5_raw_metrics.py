@@ -69,7 +69,11 @@ def build_report(
     if missing:
         raise ValueError(f"missing predictions for {len(missing)} plan items")
     plan_primary = {
-        rid: {"texts": list(item["texts"]), "gold": int(item["gold"])}
+        rid: {
+            "texts": list(item["texts"]),
+            "gold": int(item["gold"]),
+            "source": str(item.get("source", "?")),
+        }
         for rid, item in items.items()
     }
     by_id = {str(p["id"]): p for p in predictions}

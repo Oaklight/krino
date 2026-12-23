@@ -6,7 +6,7 @@
   "provenance": "results/calibration/rq1_raw_eval/r5_v3_eval_provenance.json",
   "provenance_sha256": "5db762d28b0f119ac40a0ca55d5e9b89793ac5a623ec5bebefc6b14877f8b6bd",
   "raw_metrics": "results/calibration/rq1_raw_eval/r5_v3_raw_metrics.json",
-  "raw_metrics_sha256": "3bd96ff3927323fe820581c9143aa64472f56aa2eb4866df04c0ed08d4d81d02"
+  "raw_metrics_sha256": "a8ba190a17da45b7128f3d46e7559d2a0f7bc84673ca5442b40a6be4e89a7459"
  },
  "date": "2026-12-23",
  "execution": {
@@ -177,48 +177,52 @@
    "by_rubric": {
     "L5-39107120257f": {
      "descriptive_only": false,
+     "descriptive_only_note": "descriptive_only means n<2 in this rubric group (per contract checker); it is not a calibration-quality claim",
      "expected_level_max_abs_bias": 0.9242082067490787,
      "level_count": 5,
      "n": 294,
      "sources": [
-      "?"
+      "synthetic"
      ],
      "threshold_avg_ece": 0.06168661646306488
     },
     "L5-7fa5fdbe28ff": {
      "descriptive_only": false,
+     "descriptive_only_note": "descriptive_only means n<2 in this rubric group (per contract checker); it is not a calibration-quality claim",
      "expected_level_max_abs_bias": 2.2094188921227245,
      "level_count": 5,
      "n": 300,
      "sources": [
-      "?"
+      "synthetic"
      ],
      "threshold_avg_ece": 0.43775445637049193
     },
     "L5-876dd7c086d7": {
      "descriptive_only": false,
+     "descriptive_only_note": "descriptive_only means n<2 in this rubric group (per contract checker); it is not a calibration-quality claim",
      "expected_level_max_abs_bias": 1.8379596329870747,
      "level_count": 5,
      "n": 281,
      "sources": [
-      "?"
+      "synthetic"
      ],
      "threshold_avg_ece": 0.22224695213156698
     },
     "L5-e7e3f188b67b": {
      "descriptive_only": false,
+     "descriptive_only_note": "descriptive_only means n<2 in this rubric group (per contract checker); it is not a calibration-quality claim",
      "expected_level_max_abs_bias": 0.8108224482701571,
      "level_count": 5,
      "n": 294,
      "sources": [
-      "?"
+      "synthetic"
      ],
      "threshold_avg_ece": 0.08975254254842199
     }
    },
    "n_rubric_groups": 4,
    "n_singleton_rubric_groups": 0,
-   "sources_note": "prediction records carry no source field; per-rubric sources are reported as '?' by the contract checker"
+   "sources_note": "prediction records carry no source field; the metrics builder now passes the plan's source into the contract checker, so per-rubric sources are the plan source ('synthetic') rather than '?'"
   }
  }
 }

@@ -117,7 +117,7 @@ Risk-coverage (canonical order): choice label-error AURC 0.65011; noul
   independent prompt, metric, bootstrap, bounded-run and process checks.
 - Batch 16 vs batch 32 smoke predictions are byte-identical (`d3ee91f1…`), so
   batching does not change the scores for this readout.
-- Tests: `tests/test_rq1_r5_raw_eval.py` 11 passed. Full suite 2879 passed,
+- Tests: `tests/test_rq1_r5_raw_eval.py` 13 passed. Full suite 2881 passed,
   67 skipped.
 
 ## Limits
@@ -129,9 +129,12 @@ Risk-coverage (canonical order): choice label-error AURC 0.65011; noul
   1.806) are weak baseline behavior. They must not be presented as an accepted
   model result.
 - The interval is item-level, not cluster-level. The order-invariance metrics
-  are 0 by construction. Per-rubric score reliability is descriptive and
-  heterogeneous (threshold-average ECE 0.062 to 0.438); it must not be read as
-  a single pooled score-calibration number.
+  are 0 by construction. Per-rubric score reliability is heterogeneous
+  (threshold-average ECE 0.062 to 0.438); it must not be read as a single
+  pooled score-calibration number. `descriptive_only` is the contract checker's
+  `n < 2` flag, not a calibration-quality claim. The metrics builder now passes
+  the plan source into the checker, so per-rubric `sources` are `synthetic`;
+  the earlier `?` placeholder was a metadata-plumbing defect and is fixed.
 - No new training, no duplicate full runs, no V2/V3 admission change, no
   licence decision.
 

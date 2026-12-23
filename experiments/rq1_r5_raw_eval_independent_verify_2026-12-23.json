@@ -3,22 +3,33 @@
   "bootstrap_sha256": "dbef4dbc31ae22ef7e877b2199b35cbf29b0aea9bdd8182573a8b837e6e38535",
   "predictions_sha256": "67bdd7e0e7315523313b66c8f3d4edf6be47a5e4ae09380e0ccd2c8b3b653f16",
   "provenance_sha256": "5db762d28b0f119ac40a0ca55d5e9b89793ac5a623ec5bebefc6b14877f8b6bd",
-  "raw_metrics_sha256": "3bd96ff3927323fe820581c9143aa64472f56aa2eb4866df04c0ed08d4d81d02",
-  "result_sha256": "6477809c9901e2b2411298387b9525571fde2db61e3da966d1c4e8a38c501d67"
+  "raw_metrics_prefixed_source_fixture_sha256": "05dcd4966b855208e7de724957beb4ea1bc93cc0f74bfcbed25f1fabe539ee5b",
+  "raw_metrics_sha256": "a8ba190a17da45b7128f3d46e7559d2a0f7bc84673ca5442b40a6be4e89a7459",
+  "result_sha256": "a0e48f1614b68335b5db6b67078311ff95e692da69c79dd8c66d354e90a594dc"
  },
  "checks": {
   "bootstrap": "Result uncertainty.item_bootstrap.metrics equals bootstrap.json; noul.acc mean 0.507315 [0.496452, 0.518528].",
   "cpu_feasibility": "CPU-host float32 smoke 64 items: 0.886 prompts/s (~7.2 h full); GPU batch 16 19.4, batch 32 31.1, full 63.7 prompts/s.",
   "gpu_process_evidence": "GPU 0 requested in #dev-krino 1798009566.033889; hybrid lane on GPU 1 only; run PID 1293074 exited; GPU 0 returned to 4 MiB / 0% after the run.",
   "host_state_claims": "The Slack ts and run PID in gpu_process_evidence describe the execution environment and are not repo-verifiable; they are retained as recorded provenance, not independent evidence. The repo-verifiable facts are the prediction/provenance hashes, plan binding, prompt reconstruction, metric recompute, bounded-run smoke equality, and tests.",
+  "metric_identity": "regenerated raw metrics differ from the prior artifact only in per-rubric sources metadata (synthetic vs '?'); all per-task metric values and per-rubric reliability values are byte-identical",
   "noul_independent": "n=7828 acc=0.5072815533980582 NLL=0.8386382160740644 Brier=0.2989574729291694 ECE=0.18297795642828996",
   "per_rubric_independent_recompute": "Per-rubric threshold_avg_ece and expected-level max_abs_bias recomputed with contract_checks.ordinal_threshold_reliability/expected_level_reliability from prediction rows: L5-39107120257f 0.0616866/0.9242082 (n=294), L5-7fa5fdbe28ff 0.4377545/2.2094189 (n=300), L5-876dd7c086d7 0.2222470/1.8379596 (n=281), L5-e7e3f188b67b 0.0897525/0.8108224 (n=294); matches the result artifact.",
   "per_rubric_reliability": "Per-rubric ordinal reliability is preserved (4 rubrics, threshold_avg_ece 0.0617/0.4378/0.2222/0.0898, expected-level max abs bias 0.924/2.209/1.838/0.811); pooled L5 row is not used as a single score calibration claim.",
   "prediction_coverage": "11,229 unique ids; exact id set match with plan; noul 7,828, choice 2,232, score 1,169; 0 duplicate predictions; scores_rev identical by construction.",
   "prompt_reconstruction": "All 11,229 eval items: stored suffix (noul) and prefix+suffix (choice/score) match the gate-parsed plan; gold/q_type/prompt counts match; 0 errors.",
   "raw_metric_recompute": "Independent implementation using gate/output_semantics primitives; max abs diff 8.88e-16 vs committed raw metrics for accuracy, NLL, Brier, ECE, RPS and level MAE.",
+  "rubric_sources": "metrics builder preserves plan source metadata into the contract checker; per-rubric sources are ['synthetic'] (previously '?' because plan_primary dropped source). descriptive_only is the contract checker's n<2 flag, not a calibration-quality claim.",
   "run_boundedness": "One full run only; batch 16 and 32 smoke predictions byte-identical (d3ee91f1...); full run predictions 67bdd7e0...; no duplicate full run.",
-  "tests": "tests/test_rq1_r5_raw_eval.py 11 passed; full suite 2879 passed, 67 skipped; test_no_home_paths 18 passed; ruff/format/ty pass"
+  "source_plumbing_fix": "Regenerated raw metrics change only per-rubric sources metadata from '?' to ['synthetic']; per-task metrics, risk coverage, and all per-rubric reliability values are unchanged (field-by-field diff zero). The pre-fix comparison fixture is tests/fixtures/r5_v3_raw_metrics_prefixed_source.json.",
+  "test_counts": {
+   "file": "tests/test_rq1_r5_raw_eval.py",
+   "full_suite": "2881 passed, 67 skipped",
+   "minimum_passing_tests": 13,
+   "note": "point-in-time minimum; the file may contain more tests after this record",
+   "test_no_home_paths": "18 passed"
+  },
+  "tests": "tests/test_rq1_r5_raw_eval.py; full suite; test_no_home_paths; ruff/format/ty"
  },
  "date": "2026-12-23",
  "head": "5059da59a1809ce07a313a35e2d0a1dcf48a0c9c",
