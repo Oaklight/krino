@@ -62,4 +62,4 @@ The targeted recheck confirmed the original provenance blocker and stale-check b
 3. Compares original/retrained tensor storage and semantic metadata directly instead of trusting report flags. Altered-flag mutation coverage fails as required.
 4. Repairs nested checksum paths, includes them in the root manifest, and validates every recorded symlink target.
 
-The second targeted recheck had not yet confirmed these last changes at note update time. No external review channel was used.
+The narrow confirmation found no substantive blocker in those three areas and independently mutation-tested all four primary reports, tensor/metadata changes, and symlink targets. It noted one minor label issue: the reduced dependency tree includes later `marker_local.py` shared-prefix/parity additions from `f2e827b4b3b307cb6960dd095055bd9c9f36b355`, while the executed snapshot is `caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7`. Both revisions are now recorded in `layout-verification.json`; the reviewer confirmed the executed dense extraction functions are byte-identical and the additions are unused. No external review channel was used.

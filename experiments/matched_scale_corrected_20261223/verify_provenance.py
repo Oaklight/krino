@@ -160,7 +160,17 @@ def main() -> int:
 
     layout = load_json(PROVENANCE / "layout-verification.json")
     assert layout["status"] == "PASS"
-    assert layout["source_snapshot"] == "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7"
+    assert (
+        layout["source_revisions"]["executed_snapshot"]
+        == "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7"
+    )
+    assert (
+        layout["source_revisions"]["packaged_dependency_snapshot"]
+        == "f2e827b4b3b307cb6960dd095055bd9c9f36b355"
+    )
+    assert (
+        "do not call these additions" in layout["source_revisions"]["difference_scope"]
+    )
     assert all(
         runner["clean_layout_train"] == "PASS" for runner in layout["runners"].values()
     )

@@ -104,7 +104,7 @@
   "clean_layout_check": {
     "schema": "krino.preserved_runner_layout/v1",
     "status": "PASS",
-    "source_snapshot": "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7",
+    "source_snapshot": "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7 plus later marker_local.py shared-prefix/parity additions from f2e827b4b3b307cb6960dd095055bd9c9f36b355",
     "scope": "Reduced to transitive imports of the two preserved runners plus package markers; unrelated historical modules excluded to avoid private infrastructure text.",
     "clean_copy_command_scope": "CPU train marker_local seed 42 for both runners from copied provenance directory",
     "runners": {
@@ -120,7 +120,13 @@
       }
     },
     "gpu_extraction_rerun": false,
-    "note": "This is a packaging/layout verification, not a new scientific run. Original final grids were not repeated."
+    "note": "This is a packaging/layout verification, not a new scientific run. Original final grids were not repeated.",
+    "source_revisions": {
+      "executed_snapshot": "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7",
+      "packaged_dependency_snapshot": "f2e827b4b3b307cb6960dd095055bd9c9f36b355",
+      "difference_scope": "marker_local.py adds display_to_natural to shared_prefix_candidate_states and adds parity_metrics; preserved runners use dense candidate_states and do not call these additions. Reviewer confirmed executed extraction functions are byte-identical to caa11afe."
+    },
+    "marker_local_sha256": "a88eba7daad3a004a3b05463a33bde257721859abacefc2983cf8cae7850bb85"
   },
   "scope": "Checkpoint-backed evaluation and CPU head regeneration are reproducible from committed artifacts. Original/retrained tensor storage and metadata are compared directly, not trusted from report flags. GPU hidden-state extraction was not rerun in this verification."
 }
