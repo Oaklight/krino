@@ -336,3 +336,23 @@ def test_marker_parity_reverse_companion_error_does_not_fail_primary(monkeypatch
     assert row["status"] == "ok"
     assert row["parity_status"] == "window"
     assert "marker_local companion" in row["parity_error"]
+
+
+def test_final_parity_artifact_binds_current_source_hashes():
+    """Keep the final GPU evidence bound to the exact reviewed source."""
+    import hashlib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    artifact = json.loads(
+        (root / "results/next_prefix_parity/final_production_bf16.json").read_text()
+    )
+    meta = artifact["meta"]
+    expected = {
+        "model/evaluation/marker_local.py": meta["marker_local_sha256"],
+        "model/scripts/bench_latency_matrix.py": meta["bench_latency_sha256"],
+        "model/src/decision_model.py": meta["decision_model_sha256"],
+    }
+    for relative, recorded in expected.items():
+        actual = hashlib.sha256((root / relative).read_bytes()).hexdigest()
+        assert actual == recorded, relative
