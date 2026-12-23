@@ -117,8 +117,8 @@ Risk-coverage (canonical order): choice label-error AURC 0.65011; noul
   independent prompt, metric, bootstrap, bounded-run and process checks.
 - Batch 16 vs batch 32 smoke predictions are byte-identical (`d3ee91f1…`), so
   batching does not change the scores for this readout.
-- Tests: `tests/test_rq1_r5_raw_eval.py` 6 passed. Full suite and CI will be
-  reported at PR time.
+- Tests: `tests/test_rq1_r5_raw_eval.py` 11 passed. Full suite 2879 passed,
+  67 skipped.
 
 ## Limits
 
