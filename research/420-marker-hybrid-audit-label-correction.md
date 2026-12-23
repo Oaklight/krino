@@ -1,6 +1,6 @@
 # Marker-local audit artifact: native-only scope correction
 
-**Date:** 2026-12-23 | **Branch:** fix/marker-local-audit-consolidated
+**Date:** 2026-12-23 | **Branch:** fix/marker-local-audit-labels (consolidated #438/#439/#440)
 **Status:** correction `已完成`; independent native-K evidence `已验证`
 
 ## Finding
