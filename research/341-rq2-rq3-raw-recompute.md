@@ -34,6 +34,15 @@ not via the collector:
   per_item_canonical `b513f1d6...`, runs `12825aca...`, trains `5d094273...`.
   Earlier 70/86/94-cell hashes and counts are superseded by the raw-backed
   alias fix (note 349).
+- The host raw inventory is now committed as
+  `results/rq2_highk_20261221/highk_raw_per_item_manifest.json` (sha256
+  `eb848039...`). It maps all 98 raw per-item logs to the 98 cells with 0
+  SHA/row mismatches: 84 ok cells at 2,400 rows each (201,600), two historical
+  budget partials at 1,944/1,968 rows (not gated), and 12 capacity/pool
+  refusals at 0 score rows. Total 205,512 item rows. The 18 uncollected repeat
+  specs are listed as missing, not as results. This is a host-side inventory
+  and cell-mapping check; the committed test verifies the inventory bytes and
+  mapping, not the host raw bytes.
 
 ## 2. RQ2 architecture scaling (321/322)
 

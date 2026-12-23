@@ -37,6 +37,16 @@ def test_recompute_script_matches_committed_record(tmp_path):
     assert fresh["rq2_highk"]["paired_canonical"]["comparisons_checked"] == 122
     assert fresh["rq2_highk"]["cells"]["unique_ok_per_item_sha"] == 84
     assert fresh["rq2_highk"]["cells"]["byte_identical_alias_cells"] == 0
+    assert fresh["rq2_highk"]["raw_inventory"] == {
+        "path": "results/rq2_highk_20261221/highk_raw_per_item_manifest.json",
+        "sha256": "eb8480396698b6088a59e9ad39e67c36d01358302511c8efcbf2ad933ef84d99",
+        "cells": 98,
+        "raw_files": 98,
+        "item_rows": 205512,
+        "ok_item_rows": 201600,
+        "missing_specs": 18,
+        "mapping_mismatches": 0,
+    }
     assert fresh["rq2_highk"]["runs"] == {
         "all_completed_rc0": True,
         "completed": 106,

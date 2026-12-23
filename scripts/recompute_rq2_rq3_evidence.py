@@ -415,8 +415,78 @@ def recompute_rq2_highk(root: Path) -> dict:
         mismatches.append("paired canonical coverage")
 
     hashes = {p.name: sha256_file(p) for p in sorted(base.iterdir()) if p.is_file()}
+    raw_inventory = None
+    inventory_path = base / "highk_raw_per_item_manifest.json"
+    if inventory_path.exists():
+        inv = json.loads(inventory_path.read_text())
+        cells_by_id = {c["cell"]: c for c in cells}
+        inv_errors = []
+        if inv.get("cells_json_sha256") != hashes["cells.json"]:
+            inv_errors.append("cells.json digest")
+        if len(inv.get("entries") or []) != len(cells):
+            inv_errors.append("entry count")
+        for e in inv.get("entries") or []:
+            c = cells_by_id.get(e["cell"])
+            if c is None:
+                inv_errors.append(f"unknown cell {e['cell']}")
+                continue
+            for field in ("set", "seed", "arm", "k", "status"):
+                if e[field] != c[field]:
+                    inv_errors.append(f"{field} {e['cell']}")
+            if e["per_item_sha256"] != c["per_item_sha256"]:
+                inv_errors.append(f"per-item sha {e['cell']}")
+            if e["item_rows"] != c["per_item_rows"]:
+                inv_errors.append(f"row count {e['cell']}")
+            if e["adapter_sha256"] != c["adapter_sha256"]:
+                inv_errors.append(f"adapter sha {e['cell']}")
+            if e["config_sha256"] != c["config_sha256"]:
+                inv_errors.append(f"config sha {e['cell']}")
+            if e["rows_sha256"] != c["rows_sha256"]:
+                inv_errors.append(f"rows sha {e['cell']}")
+            if e["manifest_sha256"] != c["manifest_sha256"]:
+                inv_errors.append(f"manifest sha {e['cell']}")
+            if e["code_commit"] != c["code_commit"]:
+                inv_errors.append(f"code commit {e['cell']}")
+            if e["lines"] != e["item_rows"] + 1:
+                inv_errors.append(f"line count {e['cell']}")
+            if e["item_rows"] != sum(e["rows_by_k"].values()):
+                inv_errors.append(f"rows_by_k {e['cell']}")
+            if e["status"] == "ok":
+                if set(e["rows_by_k"]) != {e["k"]}:
+                    inv_errors.append(f"ok K rows {e['cell']}")
+                if e["item_rows"] != 2400:
+                    inv_errors.append(f"ok row count {e['cell']}")
+                if e["distinct_items"] != 100:
+                    inv_errors.append(f"ok distinct items {e['cell']}")
+                if e["orders_per_item"] != [24]:
+                    inv_errors.append(f"orders per item {e['cell']}")
+            elif e["status"] == "budget":
+                if set(e["rows_by_k"]) != {e["k"]}:
+                    inv_errors.append(f"budget K rows {e['cell']}")
+                if not 0 < e["item_rows"] < 2400:
+                    inv_errors.append(f"budget row count {e['cell']}")
+                if e["distinct_items"] != e["item_rows"] // 24:
+                    inv_errors.append(f"budget distinct items {e['cell']}")
+            else:
+                if e["rows_by_k"] or e["item_rows"] or e["distinct_items"]:
+                    inv_errors.append(f"refusal rows {e['cell']}")
+                if e["per_item_bytes"] != 1103:
+                    inv_errors.append(f"refusal meta bytes {e['cell']}")
+        if inv_errors:
+            mismatches.extend(f"raw inventory: {x}" for x in inv_errors)
+        raw_inventory = {
+            "path": "results/rq2_highk_20261221/highk_raw_per_item_manifest.json",
+            "sha256": hashes[inventory_path.name],
+            "cells": inv.get("n_cells"),
+            "raw_files": inv.get("n_files"),
+            "item_rows": inv.get("n_item_rows"),
+            "ok_item_rows": inv.get("n_ok_item_rows"),
+            "missing_specs": inv.get("n_missing_specs"),
+            "mapping_mismatches": len(inv_errors),
+        }
     return {
         "artifact_hashes": hashes,
+        "raw_inventory": raw_inventory,
         "cells": {
             "total": len(cells),
             "status_counts": dict(status_counts),
