@@ -1,8 +1,11 @@
 {
-  "schema": "krino.matched_scale_protected_overlap_independent/v1",
-  "status": "PASS",
+  "schema": "krino.matched_scale_protected_overlap_independent/v2",
+  "status": "PASS_WITH_CANDIDATE_TEXT_OVERLAP_DISCLOSED",
+  "scope": "Whole-row ID/content separation passes. Expanded distractors can repeat protected-test answer strings; no candidate-level separation or contamination-free claim.",
   "manifest_path": "experiments/matched_scale_corrected_20261223/data/source_identity_manifest.json",
   "manifest_sha256": "cc8568433a3d9c1bcb36a7d5db940e11270c92552da893428bd7e3c0d58a73e1",
+  "source_rows_path": "results/p0c_isolated_set/rows_split4.jsonl",
+  "source_rows_sha256": "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce",
   "test_rows": 139,
   "artifacts": [
     {
@@ -16,17 +19,84 @@
         "native": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 0,
+          "protected_gold_text_overlap": [],
+          "protected_any_option_text_overlap_count": 0,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "32": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 26,
+          "protected_gold_text_overlap": [
+            "0.01",
+            "1",
+            "12",
+            "13.02",
+            "3.14",
+            "5",
+            "7",
+            "Apache-2.0",
+            "BSD",
+            "BSD-2-Clause",
+            "GPL",
+            "GPL-2.0-only",
+            "GPL-2.0-or-later",
+            "GPL-3.0-or-later",
+            "ISC",
+            "Ll",
+            "Lo",
+            "Lu",
+            "MIT",
+            "Nd",
+            "No",
+            "Po",
+            "Sk",
+            "Sm",
+            "So",
+            "custom"
+          ],
+          "protected_any_option_text_overlap_count": 56,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "256": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 27,
+          "protected_gold_text_overlap": [
+            "0.01",
+            "1",
+            "12",
+            "13.02",
+            "3.14",
+            "5",
+            "7",
+            "Apache-2.0",
+            "BSD",
+            "BSD-2-Clause",
+            "GPL",
+            "GPL-2.0-only",
+            "GPL-2.0-or-later",
+            "GPL-3.0-or-later",
+            "ISC",
+            "Ll",
+            "Lo",
+            "Lu",
+            "MIT",
+            "Nd",
+            "No",
+            "Po",
+            "Sc",
+            "Sk",
+            "Sm",
+            "So",
+            "custom"
+          ],
+          "protected_any_option_text_overlap_count": 62,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         }
       },
       "status": "PASS"
@@ -42,17 +112,42 @@
         "native": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 0,
+          "protected_gold_text_overlap": [],
+          "protected_any_option_text_overlap_count": 0,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "32": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 1,
+          "protected_gold_text_overlap": [
+            "0.01"
+          ],
+          "protected_any_option_text_overlap_count": 7,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "256": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 10,
+          "protected_gold_text_overlap": [
+            "0.01",
+            "1",
+            "12",
+            "13.02",
+            "3.14",
+            "5",
+            "7",
+            "Apache-2.0",
+            "BSD",
+            "BSD-2-Clause"
+          ],
+          "protected_any_option_text_overlap_count": 32,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         }
       },
       "status": "PASS"
@@ -68,17 +163,84 @@
         "native": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 0,
+          "protected_gold_text_overlap": [],
+          "protected_any_option_text_overlap_count": 0,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "32": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 26,
+          "protected_gold_text_overlap": [
+            "0.01",
+            "1",
+            "12",
+            "13.02",
+            "3.14",
+            "5",
+            "7",
+            "Apache-2.0",
+            "BSD",
+            "BSD-2-Clause",
+            "GPL",
+            "GPL-2.0-only",
+            "GPL-2.0-or-later",
+            "GPL-3.0-or-later",
+            "ISC",
+            "Ll",
+            "Lo",
+            "Lu",
+            "MIT",
+            "Nd",
+            "No",
+            "Po",
+            "Sk",
+            "Sm",
+            "So",
+            "custom"
+          ],
+          "protected_any_option_text_overlap_count": 56,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "256": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 27,
+          "protected_gold_text_overlap": [
+            "0.01",
+            "1",
+            "12",
+            "13.02",
+            "3.14",
+            "5",
+            "7",
+            "Apache-2.0",
+            "BSD",
+            "BSD-2-Clause",
+            "GPL",
+            "GPL-2.0-only",
+            "GPL-2.0-or-later",
+            "GPL-3.0-or-later",
+            "ISC",
+            "Ll",
+            "Lo",
+            "Lu",
+            "MIT",
+            "Nd",
+            "No",
+            "Po",
+            "Sc",
+            "Sk",
+            "Sm",
+            "So",
+            "custom"
+          ],
+          "protected_any_option_text_overlap_count": 62,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         }
       },
       "status": "PASS"
@@ -94,17 +256,42 @@
         "native": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 0,
+          "protected_gold_text_overlap": [],
+          "protected_any_option_text_overlap_count": 0,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "32": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 1,
+          "protected_gold_text_overlap": [
+            "0.01"
+          ],
+          "protected_any_option_text_overlap_count": 7,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         },
         "256": {
           "items": 46,
           "test_id_overlap": [],
-          "test_content_overlap_count": 0
+          "test_content_overlap_count": 0,
+          "protected_gold_text_overlap_count": 10,
+          "protected_gold_text_overlap": [
+            "0.01",
+            "1",
+            "12",
+            "13.02",
+            "3.14",
+            "5",
+            "7",
+            "Apache-2.0",
+            "BSD",
+            "BSD-2-Clause"
+          ],
+          "protected_any_option_text_overlap_count": 32,
+          "scope": "whole-row ID/content separation PASS; candidate-text overlap reported separately, not a leakage-free claim"
         }
       },
       "status": "PASS"

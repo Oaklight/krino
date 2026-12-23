@@ -1,0 +1,18 @@
+{
+  "schema": "krino.matched_scale_provenance/verification-v1",
+  "status": "PASS",
+  "runners_verified": {
+    "4b": "9aca4ebcd1239ecbd57646f795030a2c4d723c7b6ba92e6b6bf6a8b061ef4417",
+    "06b": "44a30cd52fe15cf1d6d02e8eb9f65154168d3b3a95af4636317e62455f808add"
+  },
+  "caches_verified": 6,
+  "heads_verified": 12,
+  "cpu_retraining": {
+    "status": "PASS",
+    "runs": 12,
+    "state_history_metadata_exact": true,
+    "file_bytes_identical": false,
+    "reason": "wall_s differs; model state, history, and registered metadata match"
+  },
+  "scope": "Checkpoint-backed evaluation and CPU head regeneration are reproducible from committed artifacts. GPU hidden-state extraction was not rerun in this verification."
+}

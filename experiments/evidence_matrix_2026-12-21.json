@@ -1726,6 +1726,8 @@
    "runs": [
     "research/421-corrected-matched-scale-grids.md",
     "experiments/matched_scale_corrected_20261223/scale_matched_corrected.py",
+    "experiments/matched_scale_corrected_20261223/provenance/code/extract_train_4b.py",
+    "experiments/matched_scale_corrected_20261223/provenance/code/extract_train_eval_06b.py",
     "experiments/matched_scale_corrected_20261223/results/final_4b_random.json",
     "experiments/matched_scale_corrected_20261223/results/final_4b_hard.json",
     "experiments/matched_scale_corrected_20261223/results/final_06b_random.json",
@@ -1741,19 +1743,26 @@
     "experiments/matched_scale_corrected_20261223/data/source_identity_manifest.json",
     "experiments/matched_scale_corrected_20261223/data/train_sanitized.jsonl",
     "experiments/matched_scale_corrected_20261223/data/val_sanitized.jsonl",
+    "experiments/matched_scale_corrected_20261223/provenance/caches/",
+    "experiments/matched_scale_corrected_20261223/provenance/heads/",
     "executed source snapshot caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7"
    ],
    "stats": [
     "experiments/matched_scale_corrected_20261223/results/final_matched_scale_comparison.json",
+    "experiments/matched_scale_corrected_20261223/results/final_matched_scale_unique_views.json",
     "experiments/matched_scale_corrected_20261223/results/final_matched_scale_independent_recompute.json",
     "experiments/matched_scale_corrected_20261223/results/final_matched_4b_06b.verify.json",
-    "experiments/matched_scale_corrected_20261223/results/final_protected_overlap_independent.verify.json"
+    "experiments/matched_scale_corrected_20261223/results/final_protected_overlap_independent.verify.json",
+    "experiments/matched_scale_corrected_20261223/results/final_provenance.verify.json",
+    "experiments/matched_scale_corrected_20261223/provenance/cpu-retraining/retrain-verification.json"
    ],
    "threats": [
     "exploratory 448-row pool with unresolved admission and source-label discrepancy; val origin_split=train under registered split=val role",
-    "46 items per cell; seeds are not pooled as items; no formal scaling law",
-    "zero protected-test ID/content overlap does not establish clean-V3 or production admission",
+    "46 items per cell; 42 unique views = 36 trained-head + six native; native seeds are not independent; no formal scaling law",
+    "all 36 trained-head intervals exclude zero; two native K256 intervals include zero",
+    "whole-row protected-test ID/content overlap is zero, but expanded distractors repeat protected-test gold strings (27 random K256, 10 hard K256); no candidate-level separation or contamination-free claim",
     "original numeric exit statuses not captured; DONE logs and independent artifact verification only",
+    "CPU head regeneration exact for state/history/metadata; GPU hidden-state extraction not rerun",
     "high-K position/primacy and single-item timing caveats; separate R5 Train06b protocol not combined",
     "quarantined and diagnostic artifacts excluded"
    ],
@@ -1780,11 +1789,39 @@
     },
     {
      "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/unique_scale_views.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/verify_provenance.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/verify_final_artifacts.py"
+    },
+    {
+     "kind": "path",
      "target": "experiments/matched_scale_corrected_20261223/data/source_identity_manifest.json"
     },
     {
      "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/code/extract_train_4b.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/code/extract_train_eval_06b.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/cpu-retraining/retrain-verification.json"
+    },
+    {
+     "kind": "path",
      "target": "experiments/matched_scale_corrected_20261223/results/final_matched_scale_comparison.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_matched_scale_unique_views.json"
     },
     {
      "kind": "path",
@@ -1796,11 +1833,111 @@
     },
     {
      "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_provenance.verify.json"
+    },
+    {
+     "kind": "path",
      "target": "tests/test_scale_matched_corrected.py"
     },
     {
      "kind": "path",
      "target": "tests/test_scale_matched_artifacts.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/4b/marker_local.npz"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/4b/marker_local.metadata.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/4b/marker_local/marker_local_s42.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/4b/marker_local/marker_local_s43.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/4b/marker_causal.npz"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/4b/marker_causal.metadata.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/4b/marker_causal/marker_causal_s42.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/4b/marker_causal/marker_causal_s43.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/4b/tree.npz"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/4b/tree.metadata.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/4b/tree/tree_s42.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/4b/tree/tree_s43.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/06b/marker_local.npz"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/06b/marker_local.metadata.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/06b/marker_local/marker_local_s42.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/06b/marker_local/marker_local_s43.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/06b/marker_causal.npz"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/06b/marker_causal.metadata.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/06b/marker_causal/marker_causal_s42.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/06b/marker_causal/marker_causal_s43.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/06b/tree.npz"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/caches/06b/tree.metadata.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/06b/tree/tree_s42.pt"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/provenance/heads/06b/tree/tree_s43.pt"
     },
     {
      "kind": "path",

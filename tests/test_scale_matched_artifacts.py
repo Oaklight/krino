@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -49,7 +50,7 @@ def test_independent_recomputation_and_protected_overlap():
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "INDEPENDENT_RECOMPUTE_PASS 48" in completed.stdout
-    assert "PROTECTED_OVERLAP_PASS 4" in completed.stdout
+    assert "PROTECTED_OVERLAP_PASS_WITH_CANDIDATE_DISCLOSURE 4" in completed.stdout
 
 
 def test_primary_verifier_recomputes_committed_reports(tmp_path):
@@ -81,3 +82,100 @@ def test_primary_verifier_recomputes_committed_reports(tmp_path):
         for artifact in report["inputs"]
         for cell in artifact["cells"].values()
     )
+
+
+def test_check_rejects_missing_and_stale_reports_without_writing(tmp_path):
+    package = tmp_path / "package"
+    shutil.copytree(PACKAGE, package)
+    repository = tmp_path / "repository"
+    (repository / "experiments").mkdir(parents=True)
+    (repository / "results" / "p0c_isolated_set").mkdir(parents=True)
+    shutil.copy2(
+        ROOT / "results" / "p0c_isolated_set" / "rows_split4.jsonl",
+        repository / "results" / "p0c_isolated_set" / "rows_split4.jsonl",
+    )
+    package = repository / "experiments" / PACKAGE.name
+    shutil.copytree(PACKAGE, package)
+    script = package / "independent_recompute.py"
+
+    def run_check():
+        return subprocess.run(
+            [sys.executable, "-I", str(script), "--root", str(package), "--check"],
+            cwd=repository,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    target = package / "results" / "final_matched_scale_independent_recompute.json"
+    original = target.read_bytes()
+    target.unlink()
+    missing = run_check()
+    assert missing.returncode != 0
+    assert not target.exists(), "--check recreated a missing report"
+
+    target.write_bytes(original)
+    target.write_text("{}", encoding="utf-8")
+    stale = run_check()
+    assert stale.returncode != 0
+    assert target.read_text() == "{}", "--check overwrote a stale report"
+
+
+def test_unique_view_report_has_no_duplicate_native_seed_dimension():
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(PACKAGE / "unique_scale_views.py"),
+            "--root",
+            str(PACKAGE),
+            "--check",
+        ],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    report = json.loads((RESULTS / "final_matched_scale_unique_views.json").read_text())
+    assert len(report["comparisons"]) == 42
+    assert report["trained_head_comparisons"] == 36
+    assert report["native_comparisons"] == 6
+    assert report["trained_intervals_including_zero"] == 0
+    assert report["native_intervals_including_zero"] == 2
+
+
+def test_candidate_overlap_is_disclosed_not_hidden():
+    report = json.loads(
+        (RESULTS / "final_protected_overlap_independent.verify.json").read_text()
+    )
+    assert report["status"] == "PASS_WITH_CANDIDATE_TEXT_OVERLAP_DISCLOSED"
+    for artifact in report["artifacts"]:
+        mode = "random" if "random" in artifact["artifact"] else "hard"
+        expected = 27 if mode == "random" else 10
+        cell = artifact["cells"]["256"]
+        assert cell["test_content_overlap_count"] == 0
+        assert cell["protected_gold_text_overlap_count"] == expected
+        assert len(cell["protected_gold_text_overlap"]) == expected
+
+
+def test_runner_cache_checkpoint_provenance_and_cpu_regeneration():
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(PACKAGE / "verify_provenance.py"),
+            "--check",
+        ],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "PROVENANCE_PASS 6 caches 12 heads" in completed.stdout
+    assert "CPU_RETRAIN_PASS 12 heads" in completed.stdout
+    report = json.loads((RESULTS / "final_provenance.verify.json").read_text())
+    assert report["status"] == "PASS"
+    assert report["cpu_retraining"]["state_history_metadata_exact"] is True
+    assert report["cpu_retraining"]["file_bytes_identical"] is False
