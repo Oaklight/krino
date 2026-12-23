@@ -1,6 +1,6 @@
 # Marker-local audit artifact: native-only scope correction
 
-**Date:** 2026-12-23 | **Branch:** fix/marker-local-audit-labels
+**Date:** 2026-12-23 | **Branch:** fix/marker-local-audit-consolidated
 **Status:** correction `已完成`; independent native-K evidence `已验证`
 
 ## Finding
@@ -37,7 +37,17 @@ K=32/256 evidence comes only from the dense evaluator's raw per-item JSONL
 `results/marker_local_hybrid_verify.py` recomputes. Those artifacts are
 unchanged by this correction.
 
+## Consolidation
+
+PR #438 and PR #439 are consolidated into one correction. The artifact is
+native-only in both blocks, note 420 records the whole-file scope, and note
+419 records the original labeling error and the valid high-K artifacts. The
+evidence matrix, evidence index and ledger point to this artifact and to the
+dense K=32/256 evidence.
+
 ## Review
 
 PR #439's first review correctly rejected the metrics-only fix. The second
-version restricts the whole artifact to its actual native-K scope.
+version restricts the whole artifact to its actual native-K scope. The
+consolidated PR keeps that correction, adds the evidence-index/ledger entry,
+and adds a regression test that rejects any K-labelled new-arm cell.
