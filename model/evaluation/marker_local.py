@@ -222,6 +222,7 @@ def shared_prefix_candidate_states(
     check_boundary: bool = False,
     suffix_width: int | None = None,
     prefix_bucket: int | None = None,
+    display_to_natural: Sequence[int] | None = None,
 ) -> Any:
     """Candidate-end states through one shared-prefix pass.
 
@@ -239,8 +240,15 @@ def shared_prefix_candidate_states(
         Use :func:`candidate_states` for any trained-head evaluation unless
         parity is re-established in the target precision and shape.
 
+    Args:
+        display_to_natural: Optional display-order mapping.  When provided,
+            suffixes are computed in display order and returned in that same
+            order, matching :func:`candidate_states`.  The historical default
+            returns natural order and is retained for existing latency callers.
+
     Returns:
-        ``(K, H)`` states in natural candidate order.
+        ``(K, H)`` states in natural order by default, or display order when
+        ``display_to_natural`` is provided.
     """
     import torch
 
@@ -253,8 +261,15 @@ def shared_prefix_candidate_states(
 
     head = head_text(state, instructions)
     prefix = reader.enc(head)
+    order = (
+        list(range(len(texts)))
+        if display_to_natural is None
+        else list(display_to_natural)
+    )
+    if sorted(order) != list(range(len(texts))):
+        raise ValueError("display_to_natural must be a permutation of candidates")
     suffixes = []
-    for natural in range(len(texts)):
+    for natural in order:
         suffix = candidate_text(ids, texts, natural)
         if check_boundary and reader.enc(head + suffix) != prefix + reader.enc(suffix):
             raise ValueError(
@@ -341,6 +356,54 @@ def shared_prefix_candidate_states(
                 cache.crop(cache.get_seq_length() - width)
         del group_cache, out
     return torch.cat(pieces, dim=0)[: len(suffixes)]
+
+
+def parity_metrics(reference: Any, candidate: Any) -> dict[str, Any]:
+    """Measure original-dtype equality and float32 error for aligned states.
+
+    Args:
+        reference: Dense-reference states in candidate display order.
+        candidate: Candidate states in the same order and shape.
+
+    Returns:
+        Exact/tolerance measurements.  No tolerance is declared acceptable here.
+
+    Raises:
+        ValueError: If state shapes differ or values are not finite.
+    """
+    import torch
+
+    if reference.shape != candidate.shape:
+        raise ValueError(
+            f"parity shape mismatch: {reference.shape} != {candidate.shape}"
+        )
+    if reference.dtype != candidate.dtype:
+        raise ValueError(
+            f"parity dtype mismatch: {reference.dtype} != {candidate.dtype}"
+        )
+    if reference.ndim != 2 or reference.shape[0] == 0 or reference.shape[1] == 0:
+        raise ValueError("parity expects a nonempty (K, H) state matrix")
+    reference_float = reference.float()
+    candidate_float = candidate.float()
+    if not bool(torch.isfinite(reference_float).all()) or not bool(
+        torch.isfinite(candidate_float).all()
+    ):
+        raise ValueError("parity states must be finite")
+    difference = (reference_float - candidate_float).abs()
+    per_row = difference.max(dim=-1).values
+    equal_rows = (reference == candidate).all(dim=-1)
+    return {
+        "reference_dtype": str(reference.dtype),
+        "candidate_dtype": str(candidate.dtype),
+        "exact": bool(torch.equal(reference, candidate)),
+        "exact_rows": int(equal_rows.sum()),
+        "rows": int(reference.shape[0]),
+        "exact_elements": int((reference == candidate).sum()),
+        "elements": int(reference.numel()),
+        "max_abs": float(difference.max()),
+        "mean_abs": float(difference.mean()),
+        "per_row_max_abs": [float(value) for value in per_row.cpu()],
+    }
 
 
 @dataclass(frozen=True)

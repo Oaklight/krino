@@ -186,15 +186,14 @@ def run_marker_local(r: TimedReader, inp: Inp, check: bool = False) -> dict[str,
     """Candidate-local marker states through one shared-prefix pass.
 
     This is the efficient form of the proposed Marker+Tree local encoding.
-    The dense one-sequence version is a correctness reference only; it is not
-    timed here because materialising a ``(T, T)`` additive mask is the cost
-    the shared-prefix path exists to avoid.
+    The dense one-sequence version remains the correctness reference.  The
+    matrix times both paths and records their score parity separately.
     """
     k = len(inp.texts)
     ids_ = lh.stable_ids(k)
     hidden = ml.shared_prefix_candidate_states(
         lp, r, inp.state, inp.instr, inp.texts, ids_, chunk=16,
-        check_boundary=check,
+        check_boundary=check, display_to_natural=list(range(k)),
     )
     margins = r.margin(hidden, r.yes_sp, r.no_sp).tolist()
     key = ("marker_local", inp.id, k)
@@ -211,9 +210,8 @@ def run_marker_local(r: TimedReader, inp: Inp, check: bool = False) -> dict[str,
 def run_marker_local_dense(r: TimedReader, inp: Inp, check: bool = False) -> dict[str, Any]:
     """Dense one-sequence candidate-local reference (correctness only).
 
-    The shared-prefix arm is the practical path; this arm materialises the
-    full candidate-local additive mask so the cost of the dense formulation
-    is measured rather than estimated.
+    This arm materialises the full candidate-local additive mask so the cost
+    of the preserved dense formulation is measured rather than estimated.
     """
     k = len(inp.texts)
     ids_ = lh.stable_ids(k)
@@ -434,6 +432,40 @@ def split_for(r: TimedReader, arm: str, inp: Inp, row: dict[str, Any]) -> dict[s
     }
 
 
+def score_parity(dense_scores: Any, shared_scores: Any) -> dict[str, Any]:
+    """Compare matched dense/shared scores without declaring a tolerance.
+
+    Args:
+        dense_scores: Scores from the preserved dense reference.
+        shared_scores: Scores from the shared-prefix path in the same order.
+
+    Returns:
+        Exact/tolerance measurements and an explicit quality-claim decision.
+    """
+    import torch
+
+    dense = torch.tensor(dense_scores, dtype=torch.float64)
+    shared = torch.tensor(shared_scores, dtype=torch.float64)
+    if dense.shape != shared.shape or dense.ndim != 1 or not dense.numel():
+        raise ValueError("score parity needs equally sized nonempty score vectors")
+    if not bool(torch.isfinite(dense).all()) or not bool(torch.isfinite(shared).all()):
+        raise ValueError("score parity needs finite score vectors")
+    difference = (dense - shared).abs()
+    dense_prediction = lh.argmax_first(dense.tolist())
+    shared_prediction = lh.argmax_first(shared.tolist())
+    return {
+        "compared": True,
+        "exact_scores": bool(torch.equal(dense, shared)),
+        "max_abs_score_diff": float(difference.max()),
+        "mean_abs_score_diff": float(difference.mean()),
+        "dense_prediction": dense_prediction,
+        "shared_prediction": shared_prediction,
+        "prediction_equal": dense_prediction == shared_prediction,
+        "quality_claim_allowed": False,
+        "reason": "No acceptance tolerance is registered for this cell.",
+    }
+
+
 def measure_cell(r: TimedReader, spec: dict[str, Any], args) -> dict[str, Any]:
     arm = spec["arm"]
     row = {k: spec[k] for k in ("arm", "ctx", "option_tokens", "k", "est_tokens")}
@@ -452,6 +484,24 @@ def measure_cell(r: TimedReader, spec: dict[str, Any], args) -> dict[str, Any]:
         return {**row, "status": "capacity", "error": str(exc)[:200]}
     except RuntimeError as exc:
         return {**row, "status": "error", "error": str(exc)[:200]}
+    if arm in ("marker_local", "marker_local_dense"):
+        try:
+            dense_info = run_once(r, "marker_local_dense", inp, check=True)
+            shared_info = run_once(r, "marker_local", inp, check=True)
+            row["prediction_parity"] = score_parity(
+                dense_info["scores"], shared_info["scores"]
+            )
+            row["parity_status"] = "ok"
+        except lh.PromptTooLong as exc:
+            row["parity_status"] = "window"
+            row["parity_error"] = str(exc)[:200]
+        except torch.cuda.OutOfMemoryError as exc:
+            torch.cuda.empty_cache()
+            row["parity_status"] = "oom"
+            row["parity_error"] = str(exc)[:160]
+        except (ValueError, RuntimeError) as exc:
+            row["parity_status"] = "error"
+            row["parity_error"] = str(exc)[:200]
     reps = lm.choose_reps(first["wall_ms"] / 1e3, args.cell_budget_s, args.min_reps, args.max_reps)
     samples = []
     try:
@@ -565,15 +615,39 @@ def merge_adapter(model, path) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def completed_cell_key(row: dict[str, Any]) -> tuple[str, int, int, int] | None:
+    """Return a resumable cell key only when its evidence schema is current.
+
+    Args:
+        row: One prior matrix JSONL record.
+
+    Returns:
+        Cell identity, or None for metadata, controls, failed primary cells,
+        and marker-local rows without a completed parity comparison.
+    """
+    if row.get("control") or row.get("meta") or row.get("meta_end"):
+        return None
+    if row.get("status") != "ok":
+        return None
+    arm = row["arm"]
+    if arm in ("marker_local", "marker_local_dense"):
+        parity = row.get("prediction_parity")
+        if row.get("parity_status") != "ok":
+            return None
+        if not isinstance(parity, dict) or parity.get("compared") is not True:
+            return None
+    return arm, row["ctx"], row["option_tokens"], row["k"]
+
+
 def mode_matrix(args) -> None:
     r = make_reader(args)
     out = Path(args.output)
     done = set()
     if args.resume and out.exists():
         for line in out.read_text().splitlines():
-            d = json.loads(line)
-            if not d.get("control"):
-                done.add((d["arm"], d["ctx"], d["option_tokens"], d["k"]))
+            key = completed_cell_key(json.loads(line))
+            if key is not None:
+                done.add(key)
     meta = {
         "meta": True,
         "env": environment_info(),

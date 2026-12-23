@@ -250,3 +250,103 @@ def test_attention_spec_rejects_bad_layout():
         ml.candidate_attention_spec(["context"], [1])
     with pytest.raises(ValueError, match="only head and candidates"):
         ml.candidate_attention_spec(["context", "cand", "slot"], [1, 1, 1])
+
+
+def test_parity_metrics_reports_exact_and_per_row_errors():
+    reference = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+    candidate = torch.tensor([[1.0, 2.0], [3.0, 5.0]])
+    metrics = ml.parity_metrics(reference, candidate)
+    assert not metrics["exact"]
+    assert metrics["exact_rows"] == 1
+    assert metrics["rows"] == 2
+    assert metrics["max_abs"] == 1.0
+    assert metrics["per_row_max_abs"] == [0.0, 1.0]
+
+
+def test_shared_prefix_rejects_invalid_order_and_shape():
+    with pytest.raises(ValueError, match="permutation"):
+        ml.shared_prefix_candidate_states(
+            lp,
+            _FakeReader(),
+            "S",
+            "Q",
+            ["a", "b"],
+            ["A", "B"],
+            display_to_natural=[0, 0],
+        )
+    with pytest.raises(ValueError, match="shape mismatch"):
+        ml.parity_metrics(torch.zeros(2, 3), torch.zeros(3, 3))
+    with pytest.raises(ValueError, match="nonempty"):
+        ml.parity_metrics(torch.zeros(0, 3), torch.zeros(0, 3))
+    with pytest.raises(ValueError, match="dtype mismatch"):
+        ml.parity_metrics(torch.zeros(2, 3, dtype=torch.bfloat16), torch.zeros(2, 3))
+
+
+class _TinyCharTokenizer:
+    pad_token_id = 0
+    eos_token_id = 1
+
+    def encode(self, text):
+        return [2 + (byte % 61) for byte in text.encode()]
+
+
+class _TinyReader:
+    def __init__(self, model):
+        self.model = model
+        self.tok = _TinyCharTokenizer()
+        self.device = torch.device("cpu")
+        self.max_ctx = 4096
+        self.is_hybrid = False
+
+    def enc(self, text):
+        return self.tok.encode(text)
+
+    def hidden(self, ids, attention_mask=None, position_ids=None):
+        return self.model.model(
+            input_ids=ids,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+        ).last_hidden_state
+
+    def raw(self, **kwargs):
+        return self.model.model(**kwargs)
+
+
+def _tiny_qwen3_reader():
+    transformers = pytest.importorskip("transformers")
+    config = transformers.Qwen3Config(
+        vocab_size=64,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=8,
+        max_position_embeddings=4096,
+        rope_theta=10000.0,
+    )
+    torch.manual_seed(0)
+    return _TinyReader(transformers.Qwen3ForCausalLM(config).eval())
+
+
+def test_tiny_qwen3_shared_prefix_matches_dense_in_display_order():
+    reader = _tiny_qwen3_reader()
+    texts = ["alpha", "beta-long", "gamma"]
+    ids = lh.stable_ids(len(texts))
+    order = [2, 0, 1]
+    layout = ml.layout_marker_local("S", "Q", texts, ids, order)
+    with torch.no_grad():
+        dense = ml.candidate_states(lp, reader, layout)
+        shared = ml.shared_prefix_candidate_states(
+            lp,
+            reader,
+            "S",
+            "Q",
+            texts,
+            ids,
+            chunk=2,
+            check_boundary=True,
+            display_to_natural=order,
+        )
+    metrics = ml.parity_metrics(dense, shared)
+    assert metrics["max_abs"] < 1e-5, metrics

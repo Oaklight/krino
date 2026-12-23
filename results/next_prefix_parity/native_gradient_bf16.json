@@ -1,0 +1,214 @@
+{
+  "meta": {
+    "model": "Qwen/Qwen3-0.6B",
+    "dtype": "bfloat16",
+    "attn": "sdpa",
+    "actual_attn": "sdpa",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.21.0",
+    "max_length": 2048,
+    "started_unix": 1798037168.507111,
+    "finished_unix": 1798037182.667583,
+    "evidence_scope": "HEAD-baseline diagnostic; not a rerun of uncommitted candidate changes",
+    "baseline_source_sha256": "436106455564c7c99bbe56379e233e0734258283d6f4be303b0d98955bb33220",
+    "run_id": "run-10"
+  },
+  "cells": [
+    {
+      "k": 4,
+      "sequential_vs_dense": {
+        "shape": [
+          1,
+          4
+        ],
+        "exact_elements": 0,
+        "elements": 4,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.004294097423553467,
+        "mean_abs": 0.0029433518648147583,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": true,
+        "a_sha256": "0dbb7eacaeea5cee62500322d25afc991f7e7cb1f3a88e332a7257888a55f10f",
+        "b_sha256": "d638321924bb39606d921803bb27e02eef561864d016eb64f2f175d355592b73"
+      },
+      "batched_vs_dense": {
+        "shape": [
+          1,
+          4
+        ],
+        "exact_elements": 0,
+        "elements": 4,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.00443306565284729,
+        "mean_abs": 0.002827424556016922,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": true,
+        "a_sha256": "1ad03f1bc2297247872d5ff2425c4245f0ef98bc1b8a405527db3bfa45c53196",
+        "b_sha256": "d638321924bb39606d921803bb27e02eef561864d016eb64f2f175d355592b73"
+      },
+      "batched_vs_sequential": {
+        "shape": [
+          1,
+          4
+        ],
+        "exact_elements": 0,
+        "elements": 4,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.005747467279434204,
+        "mean_abs": 0.002784769982099533,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": true,
+        "a_sha256": "1ad03f1bc2297247872d5ff2425c4245f0ef98bc1b8a405527db3bfa45c53196",
+        "b_sha256": "0dbb7eacaeea5cee62500322d25afc991f7e7cb1f3a88e332a7257888a55f10f"
+      },
+      "safe_vs_batched": {
+        "shape": [
+          1,
+          4
+        ],
+        "exact_elements": 0,
+        "elements": 4,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.003078743815422058,
+        "mean_abs": 0.0014918595552444458,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": true,
+        "a_sha256": "03d6c7844db03ffb1de9db47758e717332fecc9d8372696927d5bc0ce466a8d6",
+        "b_sha256": "1ad03f1bc2297247872d5ff2425c4245f0ef98bc1b8a405527db3bfa45c53196"
+      },
+      "prefix_ids_equal": true,
+      "sequential_prefix_length": 126,
+      "batched_prefix_length": 126,
+      "predictions": {
+        "sequential": 0,
+        "dense": 0,
+        "batched": 0,
+        "safe": 0
+      }
+    },
+    {
+      "k": 32,
+      "sequential_vs_dense": {
+        "shape": [
+          1,
+          32
+        ],
+        "exact_elements": 0,
+        "elements": 32,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.0097435861825943,
+        "mean_abs": 0.00301768584176898,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": false,
+        "a_sha256": "726e562da5ceeedef251dc1aedf3555d17cd7ff961bd9f001d54c805d30ca1a5",
+        "b_sha256": "f82713f93d82c7581905519ccdfbf62d810839a9f0157d7250e6e215c01e2ee5"
+      },
+      "batched_vs_dense": {
+        "shape": [
+          1,
+          32
+        ],
+        "exact_elements": 0,
+        "elements": 32,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.010800495743751526,
+        "mean_abs": 0.003933990839868784,
+        "allclose_1e-2": false,
+        "allclose_1e-1": true,
+        "argmax_equal": false,
+        "a_sha256": "2eec388b0682557cdaf39c9b98d167dbdd483c6047bb8263d2800ee06df9dc6a",
+        "b_sha256": "f82713f93d82c7581905519ccdfbf62d810839a9f0157d7250e6e215c01e2ee5"
+      },
+      "batched_vs_sequential": {
+        "shape": [
+          1,
+          32
+        ],
+        "exact_elements": 0,
+        "elements": 32,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.008522748947143555,
+        "mean_abs": 0.0031926212832331657,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": false,
+        "a_sha256": "2eec388b0682557cdaf39c9b98d167dbdd483c6047bb8263d2800ee06df9dc6a",
+        "b_sha256": "726e562da5ceeedef251dc1aedf3555d17cd7ff961bd9f001d54c805d30ca1a5"
+      },
+      "safe_vs_batched": {
+        "shape": [
+          1,
+          32
+        ],
+        "exact_elements": 0,
+        "elements": 32,
+        "exact_rows": 0,
+        "rows": 1,
+        "max_abs": 0.009299084544181824,
+        "mean_abs": 0.0026280158199369907,
+        "allclose_1e-2": true,
+        "allclose_1e-1": true,
+        "argmax_equal": true,
+        "a_sha256": "2e79b1816e13536c4fdab373836acfca5f86574abc13913ad402fad9481fa2b2",
+        "b_sha256": "2eec388b0682557cdaf39c9b98d167dbdd483c6047bb8263d2800ee06df9dc6a"
+      },
+      "prefix_ids_equal": true,
+      "sequential_prefix_length": 126,
+      "batched_prefix_length": 126,
+      "predictions": {
+        "sequential": 20,
+        "dense": 12,
+        "batched": 16,
+        "safe": 16
+      }
+    }
+  ],
+  "gradient_cells": [
+    {
+      "k": 4,
+      "sequential": {
+        "loss": 1.3898272514343262,
+        "finite_loss": true,
+        "gradient_tensors": 6,
+        "all_gradients_finite": true,
+        "gradient_l2": 0.5502189993858337
+      },
+      "batched": {
+        "loss": 1.3916577100753784,
+        "finite_loss": true,
+        "gradient_tensors": 6,
+        "all_gradients_finite": true,
+        "gradient_l2": 0.4610649049282074
+      }
+    },
+    {
+      "k": 32,
+      "sequential": {
+        "loss": 3.4549593925476074,
+        "finite_loss": true,
+        "gradient_tensors": 6,
+        "all_gradients_finite": true,
+        "gradient_l2": 0.6953412294387817
+      },
+      "batched": {
+        "loss": 3.4506747722625732,
+        "finite_loss": true,
+        "gradient_tensors": 6,
+        "all_gradients_finite": true,
+        "gradient_l2": 0.6823119521141052
+      }
+    }
+  ]
+}

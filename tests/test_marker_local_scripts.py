@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import ClassVar
 
 import pytest
 
@@ -194,3 +195,144 @@ def test_shared_prefix_does_not_match_dense_on_shape_changing_fake():
     source = new.__loader__.get_source(new.__name__)
     assert "fast=True" not in source
     assert "shared_prefix_candidate_states" not in source
+
+
+def test_latency_score_parity_reports_difference_without_quality_claim():
+    from model.scripts.bench_latency_matrix import score_parity
+
+    metrics = score_parity([0.1, 0.4, 0.2], [0.1, 0.3, 0.2])
+    assert metrics["compared"]
+    assert not metrics["exact_scores"]
+    assert metrics["max_abs_score_diff"] == pytest.approx(0.1)
+    assert metrics["dense_prediction"] == 1
+    assert metrics["shared_prediction"] == 1
+    assert metrics["prediction_equal"]
+    assert not metrics["quality_claim_allowed"]
+
+
+def test_latency_score_parity_reports_prediction_flip():
+    from model.scripts.bench_latency_matrix import score_parity
+
+    metrics = score_parity([0.1, 0.4], [0.5, 0.3])
+    assert not metrics["prediction_equal"]
+    assert metrics["dense_prediction"] == 1
+    assert metrics["shared_prediction"] == 0
+    assert not metrics["quality_claim_allowed"]
+
+
+def test_latency_score_parity_rejects_nonfinite_scores():
+    from model.scripts.bench_latency_matrix import score_parity
+
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite"):
+            score_parity([0.1, bad], [0.1, 0.2])
+
+
+def test_latency_score_parity_uses_canonical_tie_breaking():
+    from model.scripts.bench_latency_matrix import score_parity
+
+    metrics = score_parity([0.2, 0.2], [0.2, 0.2])
+    assert metrics["dense_prediction"] == 0
+    assert metrics["shared_prediction"] == 0
+    assert metrics["exact_scores"]
+
+
+def test_marker_resume_rejects_rows_without_parity_schema():
+    from model.scripts.bench_latency_matrix import completed_cell_key
+
+    old = {
+        "arm": "marker_local",
+        "ctx": 1024,
+        "option_tokens": 64,
+        "k": 4,
+        "status": "ok",
+    }
+    assert completed_cell_key(old) is None
+    current = {
+        **old,
+        "parity_status": "ok",
+        "prediction_parity": {"compared": True},
+    }
+    assert completed_cell_key(current) == ("marker_local", 1024, 64, 4)
+    unavailable = {**old, "parity_status": "window", "parity_error": "too long"}
+    assert completed_cell_key(unavailable) is None
+    assert (
+        completed_cell_key({**current, "prediction_parity": {"compared": False}})
+        is None
+    )
+    assert completed_cell_key({**old, "control": True}) is None
+    assert completed_cell_key({**current, "status": "oom"}) is None
+    assert completed_cell_key({"meta": True}) is None
+    assert completed_cell_key({"meta_end": True}) is None
+
+
+def _companion_error_cell(monkeypatch, failing_arm):
+    from model.evaluation import lmhead_readout as lh
+    from model.scripts import bench_latency_matrix as bench
+
+    class Reader:
+        vocab: ClassVar[list] = []
+
+    def fake_run_once(reader, arm, inp, check=False):
+        if arm == failing_arm and check:
+            raise lh.PromptTooLong(f"{arm} companion exceeds context")
+        return {
+            "scores": [0.1, 0.2],
+            "real_tokens": 2,
+            "wall_ms": 1.0,
+            "tokenize_ms": 0.0,
+            "gpu_backbone_ms": 1.0,
+            "host_other_ms": 0.0,
+            "backbone_calls": 1,
+            "sequences": 1,
+            "processed_tokens": 2,
+            "max_call_tokens": 2,
+            "peak_vram_gib": 0.1,
+            "stages": None,
+        }
+
+    monkeypatch.setattr(bench, "run_once", fake_run_once)
+    monkeypatch.setattr(
+        bench.lm,
+        "build_cell_inputs",
+        lambda *a, **k: {"state": "s", "instr": "i", "texts": ["a", "b"]},
+    )
+    monkeypatch.setattr(bench.lm, "choose_reps", lambda *a: 1)
+    monkeypatch.setattr(bench, "split_for", lambda *a: {})
+    monkeypatch.setattr(bench, "kernel_ms", lambda *a: None)
+    monkeypatch.setattr(bench.torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr(bench.gc, "collect", lambda: None)
+    args = type(
+        "Args",
+        (),
+        {"cell_budget_s": 1, "min_reps": 1, "max_reps": 1, "profile_max_s": 0},
+    )()
+    return bench.measure_cell(
+        Reader(),
+        {"arm": "marker_local", "ctx": 8, "option_tokens": 2, "k": 2, "est_tokens": 4},
+        args,
+    )
+
+
+def test_marker_parity_companion_error_does_not_fail_primary(monkeypatch):
+    row = _companion_error_cell(monkeypatch, "marker_local_dense")
+    assert row["status"] == "ok"
+    assert row["parity_status"] == "window"
+    assert "marker_local_dense companion" in row["parity_error"]
+    assert row["n_reps"] == 1
+
+
+def test_marker_parity_reverse_companion_error_does_not_fail_primary(monkeypatch):
+    from model.scripts import bench_latency_matrix as bench
+
+    original = bench.measure_cell
+
+    def dense_primary(reader, spec, args):
+        return original(reader, {**spec, "arm": "marker_local_dense"}, args)
+
+    monkeypatch.setattr(bench, "measure_cell", dense_primary)
+    row = _companion_error_cell(monkeypatch, "marker_local")
+    assert row["arm"] == "marker_local_dense"
+    assert row["status"] == "ok"
+    assert row["parity_status"] == "window"
+    assert "marker_local companion" in row["parity_error"]

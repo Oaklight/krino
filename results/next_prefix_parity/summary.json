@@ -1,0 +1,108 @@
+{
+  "scope": "bounded historical diagnostics; not a full benchmark replication or final-candidate verification",
+  "production_baseline": {
+    "run_id": "run-12",
+    "cells": 12,
+    "exact_state_cells": 0,
+    "prediction_flips": 0,
+    "state_max_abs_range": [
+      0.59375,
+      1.375
+    ],
+    "logit_max_abs_range": [
+      0.062256693840026855,
+      0.17235910892486572
+    ]
+  },
+  "kernel_repeat_baseline": {
+    "run_id": "run-18",
+    "cells": 12,
+    "same_path_repeats_exact": true,
+    "dense_shared_exact_cells": 0,
+    "prediction_flips": 1
+  },
+  "fp32_control_baseline": {
+    "run_id": "run-17",
+    "cells": 4,
+    "dense_shared_exact_cells": 0,
+    "prediction_flips": 0,
+    "state_max_abs_range": [
+      4.863739013671875e-05,
+      0.00012969970703125
+    ]
+  },
+  "historical_candidate_v2_unpaired_timing": {
+    "run_id": "run-20",
+    "rows": [
+      {
+        "arm": "marker_local",
+        "k": 4,
+        "p50_ms": 46.82755935937166,
+        "exact_scores": false,
+        "prediction_equal": false,
+        "quality_claim_allowed": false
+      },
+      {
+        "arm": "marker_local",
+        "k": 32,
+        "p50_ms": 82.24146906286478,
+        "exact_scores": false,
+        "prediction_equal": true,
+        "quality_claim_allowed": false
+      },
+      {
+        "arm": "marker_local",
+        "k": 256,
+        "p50_ms": 482.1470556780696,
+        "exact_scores": false,
+        "prediction_equal": true,
+        "quality_claim_allowed": false
+      },
+      {
+        "arm": "marker_local_dense",
+        "k": 4,
+        "p50_ms": 24.856661446392536,
+        "exact_scores": false,
+        "prediction_equal": false,
+        "quality_claim_allowed": false
+      },
+      {
+        "arm": "marker_local_dense",
+        "k": 32,
+        "p50_ms": 40.98397679626942,
+        "exact_scores": false,
+        "prediction_equal": true,
+        "quality_claim_allowed": false
+      },
+      {
+        "arm": "marker_local_dense",
+        "k": 256,
+        "p50_ms": 517.3569703474641,
+        "exact_scores": false,
+        "prediction_equal": true,
+        "quality_claim_allowed": false
+      }
+    ]
+  },
+  "conclusion": "Final-source bounded BF16 shared-prefix states remain non-exact; dense reference unchanged; no speed or quality claim; no argmax flip in the final 12-cell set",
+  "final_candidate_production": {
+    "run_id": "run-21",
+    "cells": 12,
+    "exact_state_cells": 0,
+    "prediction_flips": 0,
+    "permuted_prediction_flips": 0,
+    "state_max_abs_range": [
+      0.59375,
+      1.375
+    ],
+    "logit_max_abs_range": [
+      0.062256693840026855,
+      0.17235910892486572
+    ],
+    "source_sha256": {
+      "model/evaluation/marker_local.py": "a88eba7daad3a004a3b05463a33bde257721859abacefc2983cf8cae7850bb85",
+      "model/scripts/bench_latency_matrix.py": "ad3932e94da30341799f12344d2d1f29875263487d63c34b3efc1132edf78c32",
+      "model/src/decision_model.py": "436106455564c7c99bbe56379e233e0734258283d6f4be303b0d98955bb33220"
+    }
+  }
+}
