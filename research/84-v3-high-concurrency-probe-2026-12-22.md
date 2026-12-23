@@ -35,7 +35,7 @@ At aggregate 128, per-model peak in flight was 32–33. The single 64-worker agg
 ## What this supports
 
 - Per-model in-flight 32 was clean in this probe. Per-model 64 returned 8–13% HTTP errors, mostly 429, on every model. Production wave2 ran at most 8 in flight per model and saw 0.52% attempt errors. A per-model cap at or below 32 is the supported region from these measurements; 64 is not.
-- Aggregate concurrency scales by spreading load over four models, not by pushing one model. Aggregate 128 reached 22.57 logical calls/s with 0 errors. The limiter did not cut at aggregate 32/128; one 429 cut occurred at aggregate 64.
+- Aggregate concurrency scales by spreading load over four models, not by pushing one model. Aggregate 128 reached 22.57 logical calls/s with 0 errors; its per-model initial limit was 32 and peaked at 32-33 in flight, so this run does not show a stable per-model operating point above 32. The limiter did not cut at aggregate 32/128; one 429 cut occurred at aggregate 64.
 - The default 32-thread executor costs throughput at high worker counts: 18.82 vs 22.57 calls/s (-16.6%), p50 5.02 vs 3.90 s (+28.5%). `scale_cli` does not set an executor, so a high-worker run should set one explicitly if the intended concurrency exceeds 32.
 
 ## What this does not support
