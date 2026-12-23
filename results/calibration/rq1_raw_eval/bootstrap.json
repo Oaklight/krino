@@ -1,0 +1,68 @@
+{
+ "metrics": {
+  "choice.acc": {
+   "ci95_high": 0.3371834740115504,
+   "ci95_low": 0.29912963811268894,
+   "mean": 0.31833196146742443,
+   "n_boot": 2000
+  },
+  "choice.brier": {
+   "ci95_high": 0.8255161458574604,
+   "ci95_low": 0.7935605424654673,
+   "mean": 0.8093581671912458,
+   "n_boot": 2000
+  },
+  "choice.nll": {
+   "ci95_high": 1.628323253417005,
+   "ci95_low": 1.5476587559017874,
+   "mean": 1.5879394120237376,
+   "n_boot": 2000
+  },
+  "noul.acc": {
+   "ci95_high": 0.5185280164123606,
+   "ci95_low": 0.49645207070055475,
+   "mean": 0.5073153289029391,
+   "n_boot": 2000
+  },
+  "noul.brier": {
+   "ci95_high": 0.30401846693726836,
+   "ci95_low": 0.2936800020622062,
+   "mean": 0.2989200586622104,
+   "n_boot": 2000
+  },
+  "noul.nll": {
+   "ci95_high": 0.8525044333809564,
+   "ci95_low": 0.8242339048430709,
+   "mean": 0.8385660194984824,
+   "n_boot": 2000
+  },
+  "score.brier": {
+   "ci95_high": 0.9814465741323638,
+   "ci95_low": 0.9322889272355439,
+   "mean": 0.9571910560137262,
+   "n_boot": 2000
+  },
+  "score.level_mae": {
+   "ci95_high": 1.13585102100654,
+   "ci95_low": 1.0487113269380075,
+   "mean": 1.092894209148736,
+   "n_boot": 2000
+  },
+  "score.nll": {
+   "ci95_high": 2.7589422691075667,
+   "ci95_low": 2.5017677280289967,
+   "mean": 2.6290354391924744,
+   "n_boot": 2000
+  },
+  "score.rps": {
+   "ci95_high": 0.22417581137712006,
+   "ci95_low": 0.20653865678444686,
+   "mean": 0.21521812525958428,
+   "n_boot": 2000
+  }
+ },
+ "note": "item bootstrap over all eval rows; no cluster grouping field in prediction file; interval treats items as independent and is descriptive, not a design-based cluster CI",
+ "resamples": 2000,
+ "schema": "krino.rq1_r5_raw_bootstrap/1",
+ "seed": 20261223
+}

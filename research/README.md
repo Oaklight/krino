@@ -216,3 +216,4 @@ the issue they answer.
 | note | date | what it settles | status |
 |---|---|---|---|
 | `356-rq1-formal-calibration-preflight-and-next-plan.md` | 2026-12-22 | exact R5 v3 full and NC task-scoped artifacts re-verified without rerunning gates; R5 score coverage and role disjointness; operator key absent; minimal fit/apply/eval plan; clean-V3 V2-subset lineage and independent eval path | preflight verified; fit/apply blocked on operator key + real predictions |
+| `357-rq1-r5-raw-eval-predictions.md` | 2026-12-23 | inference-only zero-shot R5 v3 raw predictions on the exact eval plan; per-task raw metrics, bootstrap uncertainty and independent recompute 8.88e-16; no calibration/model-selection/training claim | raw eval complete; calibration blocked on operator key + cal-role predictions |

@@ -1,0 +1,23 @@
+{
+ "batch_size": 32,
+ "calibration_stage": "raw predictions only; no fit/apply",
+ "code_commit": "196cd548",
+ "device": "cuda:0",
+ "dtype": "bfloat16",
+ "elapsed_s": 361.746,
+ "model": "Qwen/Qwen3-Reranker-0.6B",
+ "n_items": 11229,
+ "n_prompts": 23043,
+ "plan": "v3_eval_plan.jsonl",
+ "plan_sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+ "predictions_sha256": "67bdd7e0e7315523313b66c8f3d4edf6be47a5e4ae09380e0ccd2c8b3b653f16",
+ "prompts_per_s": 63.6993,
+ "python": "3.12.16",
+ "readout": "per-option judgement log P(yes); noul [log P(no), log P(yes)]",
+ "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+ "schema": "krino.rq1_r5_eval_predictions/1",
+ "scores_rev": "identical to scores for pointwise judgement readout",
+ "split": "eval",
+ "torch": "2.11.0+cu128",
+ "transformers": "5.21.0"
+}
