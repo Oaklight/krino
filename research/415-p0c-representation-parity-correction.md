@@ -36,7 +36,7 @@ left the mismatch in place. Both defects are fixed here.
   `slot_hidden_states(lp, reader, layout, mask)`. It rejects a layout whose
   mask differs from the requested representation.
 - `extract_p0c_states.py` now dispatches `tree` and `cand_tree` through that
-  shared helper.
+  shared extractor (`slot_hidden_states`).
 - `p0c_equiv_eval.py` now calls the same helper, so train and eval cannot drift
   apart without a test failing. The hard-coded remote `sys.path` insertion was
   removed.
