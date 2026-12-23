@@ -36,3 +36,27 @@ def test_valselect_audit_and_correction():
     )
     for rel, want in d["artifacts_sha256"].items():
         assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == want, rel
+
+
+def test_valselect_audit_is_superseded_by_representation_mismatch_invalidation():
+    """The val-only audit remains valid for selection, not the factorial."""
+    invalidation = json.loads(
+        (
+            ROOT
+            / "experiments/rq3_p0c_representation_mismatch_invalidation_2026-12-22.json"
+        ).read_text()
+    )
+    assert invalidation["schema"] == "krino.p0c_representation_mismatch_invalidation/1"
+    assert invalidation["disposition"]["factorial_2x2"].startswith("INVALIDATED")
+    assert (
+        invalidation["prior_audits"]["valselect"]
+        == "experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json (val-only selection)"
+    )
+    assert (
+        "did not compare the causal training cache"
+        in invalidation["prior_audits"]["miss"]
+    )
+    note = (
+        ROOT / "research/415-p0c-representation-mismatch-invalidation.md"
+    ).read_text()
+    assert "representation mismatch" in note.lower()

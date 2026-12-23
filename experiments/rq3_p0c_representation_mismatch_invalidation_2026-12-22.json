@@ -1,0 +1,141 @@
+{
+ "artifacts_sha256": {
+  "results/p0c_isolated_set/full_equiv_eval.json": "2b564625fc0a3759c515db355e484df7e43c74058e7f8aaeea9472ed11fa6eda",
+  "results/p0c_isolated_set/full_equiv_eval_s43.json": "1e9f9a751cc4c97fbf56bb17b2bd8e337cccd8a1bba261202b4201efa6dc5e89",
+  "results/p0c_isolated_set/rows_split4.jsonl": "5bf8ed0ddb015e4d8ca9ae4a8e29be59ef0b8b3987e42a0f442b583e591842ce",
+  "results/p0c_isolated_set/summary_paired.json": "bf9a1638efaa1dc077f43bc22bc81e63300ebbf42874c6cd3e9d31ec935f76b6",
+  "results/p0c_isolated_set/valselect/epoch_comparison.json": "ea7dfb773fde015d79214193e19c6e96c42d2601ec041bced68470985189a6b9",
+  "results/p0c_isolated_set/valselect/eval_s42_hard.json": "a4ba64d7fb45c8ceaa8af45b1a16b631040bac10b673d27f2321d8a1fe169097",
+  "results/p0c_isolated_set/valselect/eval_s42_random.json": "2b564625fc0a3759c515db355e484df7e43c74058e7f8aaeea9472ed11fa6eda",
+  "results/p0c_isolated_set/valselect/eval_s43_hard.json": "9b1bc0ded97f78dd3b134a87591fbf3ab9030005a7d03ce8ca48eb70801e24b7",
+  "results/p0c_isolated_set/valselect/eval_s43_random.json": "1e9f9a751cc4c97fbf56bb17b2bd8e337cccd8a1bba261202b4201efa6dc5e89",
+  "results/p0c_isolated_set/valselect/fp32_perm_parity.json": "c19ed8ededb8ee89426eafd99f9be768c63e8543950ee187f27fa22d49981767",
+  "results/p0c_isolated_set/valselect/parity_check.json": "3f6f71675e4964c8f645b25413e37cdbd2460d019f3f6748d5eb2279dc8e31a0"
+ },
+ "commits": {
+  "invalid_original": "0a6f6aa",
+  "registered_plan": "78fc184",
+  "val_correction": "7cffd56",
+  "valselect_integration": "1084389"
+ },
+ "date": "2026-12-23",
+ "disposition": {
+  "causal_arms": "INVALID for inference and for any factorial contrast; the trained heads remain valid only as heads fitted on Panel-2 option-end states",
+  "factorial_2x2": "INVALIDATED: no head was trained on the registered tree slot states, so no causal-vs-isolated main effect or scalar-vs-set interaction is identified",
+  "isolated_arms": "descriptive only; representation matches between training and evaluation",
+  "raw_evidence": "preserved unchanged; invalid status is about the train/evaluation representation mapping, not arithmetic",
+  "repair": "not started; requires matched tree slot state extraction and head re-fit, only after SSH and GPU ownership are verified"
+ },
+ "host_replay": {
+  "cache_identity": {
+   "causal_cache": "Panel-2 option-end states from extract_panel2_states.py",
+   "isolated_cache": "cand_tree slot states from extract_p0c_states.py",
+   "same_test_ids": true,
+   "state_cos_mean": 0.49637269973754883,
+   "state_norm_causal_mean": 104.54386901855469,
+   "state_norm_isolated_mean": 124.76288604736328,
+   "template_sha256": "5055b6f2c2649f674c45c3a8e9b7a2d9b854d455a01b3105dc5192ea2534dc87"
+  },
+  "command": "CPU-only replay in the isolated-set owner's code tree: load valselect/runs/*.pt into SetHead/ScalarHead, score cached causal (cache2/causal/natural.bin) and isolated (cache2/isolated/npz) test states; no GPU, no writes",
+  "correct_of_139": {
+   "s42": {
+    "scalar_causal": {
+     "isolated_states": 40,
+     "training_states": 52
+    },
+    "set_causal": {
+     "isolated_states": 34,
+     "training_states": 64
+    },
+    "scalar_isolated": {
+     "isolated_states": 40,
+     "training_states": 35
+    },
+    "set_isolated": {
+     "isolated_states": 41,
+     "training_states": 37
+    }
+   },
+   "s43": {
+    "scalar_causal": {
+     "isolated_states": 30,
+     "training_states": 59
+    },
+    "set_causal": {
+     "isolated_states": 37,
+     "training_states": 58
+    },
+    "scalar_isolated": {
+     "isolated_states": 40,
+     "training_states": 36
+    },
+    "set_isolated": {
+     "isolated_states": 42,
+     "training_states": 40
+    }
+   }
+  },
+  "inputs_host_only": true,
+  "method": "torch.load checkpoints, SetHead/ScalarHead state_dict, argmax on the 139 test states of each cache",
+  "note": "The cross-cache numbers are not a model comparison: prompt, read position and mask all differ. The same-cache causal numbers are what the committed evaluator would have produced if it had read Panel-2 option-end states for the causal arms.",
+  "scope": "Independent replay on the isolated-set host with CUDA_VISIBLE_DEVICES=''"
+ },
+ "prior_audits": {
+  "miss": "research/350, experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json and research/414 verified evaluator arithmetic, split integrity, val-only selection and isolated-cache parity, but did not compare the causal training cache against the evaluator's state construction",
+  "original": "experiments/rq3_p0c_independent_audit_2026-12-22.json (test-NLL selection)",
+  "valselect": "experiments/rq3_p0c_valselect_independent_audit_2026-12-22.json (val-only selection)"
+ },
+ "registered_design": {
+  "causal_states": "tree slot states (research/412)",
+  "evaluation_states": "layout_list_score(..., 'tree') slot states in p0c_equiv_eval.py",
+  "matched": false,
+  "trained_states": "Panel-2 option-end states (extract_panel2_states.py, PANEL2_TEMPLATE)"
+ },
+ "repo_internal_check": {
+  "committed_anchor": "epoch_comparison.json val_eval_accuracy is the trainer's evaluation on the causal Panel-2 cache; eval_s42_hard.json native accuracy is the evaluator's tree slot states. Both are committed and both are exact, so the mismatch is visible without host access.",
+  "native_correct_of_139": {
+   "s42": {
+    "scalar_causal": {
+     "eval_tree_states": 29,
+     "train_panel2_states": 52
+    },
+    "set_causal": {
+     "eval_tree_states": 36,
+     "train_panel2_states": 64
+    },
+    "scalar_isolated": {
+     "eval_tree_states": 40,
+     "train_panel2_states": 40
+    },
+    "set_isolated": {
+     "eval_tree_states": 41,
+     "train_panel2_states": 41
+    }
+   },
+   "s43": {
+    "scalar_causal": {
+     "eval_tree_states": 44,
+     "train_panel2_states": 59
+    },
+    "set_causal": {
+     "eval_tree_states": 32,
+     "train_panel2_states": 58
+    },
+    "scalar_isolated": {
+     "eval_tree_states": 40,
+     "train_panel2_states": 40
+    },
+    "set_isolated": {
+     "eval_tree_states": 42,
+     "train_panel2_states": 42
+    }
+   }
+  },
+  "reproduce": "python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q"
+ },
+ "report_sha256": "fb7384d53a71bd546b1069609c24c10d8ef0cebc0310c1a377743994d1a83902",
+ "reviewer": "independent architecture reviewer (CPU-only)",
+ "schema": "krino.p0c_representation_mismatch_invalidation/1",
+ "scope": "Invalidation of the P0-C causal arms and 2x2 factorial in notes 350/413/414 and the evidence index/ledger/registered plan; based on a CPU replay of the saved heads plus committed-artifact anchors. No GPU, no training, no modification of raw evidence.",
+ "verdict": "INVALIDATED: the causal heads were trained on Panel-2 option-end states and evaluated on tree slot states. The 2x2 factorial does not identify the registered causal-vs-isolated contrast. The isolated arms match and remain descriptive. Do not cite P0-C factorial results; preserve all raw artifacts."
+}
