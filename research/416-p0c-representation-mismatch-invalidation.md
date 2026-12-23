@@ -68,6 +68,54 @@ check. `tests/test_rq3_p0c_representation_mismatch.py` reproduces the
 committed anchors and includes a mutation check that fails when the evaluator
 counts are overwritten with the training-cache counts.
 
+## A second defect in the proposed repair
+
+The owner found a second defect while preparing the repair:
+`extract_p0c_states.py` accepted `--mask {tree,cand_tree}` but called
+`cand_tree_hidden(...)` unconditionally. `--mask tree` therefore produced
+cand_tree states, and a naive re-extraction would have kept the mismatch in
+place. The fix is in `experiment/rq2-isolated-set-head` commit `e98d3740`:
+`model/evaluation/state_extraction.py` is now the single definition, both
+`extract_p0c_states.py` and `p0c_equiv_eval.py` call `slot_hidden_states`, and
+a layout/mask disagreement raises. The owner's note 415 records the same
+correction on the experiment branch; this note keeps the reviewer's
+invalidation and verification record.
+
+## Independent verification of the code fix
+
+Verified on commit `e98d3740` in an isolated worktree with CPU torch 2.11.0:
+
+- `pytest tests/test_p0c_isolated_set.py` -> 14 passed.
+- `pytest tests/test_position_bias.py tests/test_lmhead_readout.py
+  tests/test_p0c_isolated_set.py` -> 111 passed.
+- Full suite -> 3239 passed, 4 failed, 17 skipped. The four failures are in
+  `tests/test_noul_augment.py`; the same four fail on base `7cffd56`, so they
+  are pre-existing and not caused by the fix.
+- Mutation check: restoring `cand_tree_hidden` in `extract()` makes
+  `test_extract_and_eval_states_match_for_both_masks` fail on `('tree',
+  'row-a')`; restoring the fix returns 14 passed.
+- The fixed files on the GPU host match the commit SHA-256:
+  `state_extraction.py` `20cd57a0...`, `extract_p0c_states.py` `51c46f78...`,
+  `p0c_equiv_eval.py` `d429d5a2...`.
+
+The owner reports that an initial extraction attempt used the old remote code
+and was stopped (PID 633566); that attempt is not counted as evidence here.
+The valid extraction is `cache3/tree/states.pt` (448 rows, K=4, 4x1024,
+train 263/val 46/test 139; ids, gold and K match `rows_split4.jsonl`; old
+`cache2/causal` untouched).
+Fresh CPU extraction differs from the GPU cache by bf16-scale numerical
+variation (max 0.75-1.5, mean 0.05-0.07, cosine 0.9996+); the old isolated
+cache shows the same magnitude (max 0.75-1.5, cosine 0.9995+), so this is
+not a representation defect. Same-call repeat is exact. On GPU3, fresh tree
+extraction equals the cache exactly and fresh cand_tree extraction equals the
+old isolated cache exactly, while tree differs from the old Panel-2 causal
+cache by max 41.5-75.5.
+
+The four causal heads were re-fit on the tree cache with val-only selection.
+Their test-cache counts are now 54/64 and 59/62 (seeds 42/43 scalar/set). The
+52/64 and 59/58 counts quoted earlier are the old heads on the Panel-2 cache,
+not the registered tree cell. Matched evaluator runs are in progress.
+
 ## Why earlier audits missed it
 
 The independent audits verified the evaluator's arithmetic, the 263/46/139
@@ -88,12 +136,10 @@ evaluator. Note 414's cache-parity check is scoped to the isolated cache.
   arithmetic.
 - K=32/256 near-chance diagnostics and the V2-derived/UNVERIFIED caveats are
   unchanged.
-- Repair: not started. A valid causal cell needs tree slot states extracted
-  for the same rows and splits, followed by head re-fitting and re-evaluation.
-  No GPU or extraction will run until SSH access and GPU ownership are
-  verified. At the time of writing, SSH to the GPU host fails at the proxy
-  (`Ncat: Error: general SOCKS server failure`), so no live process or GPU
-  ownership was verified.
+- Repair: in progress on the isolated-set owner's GPU2 lane. The valid tree
+  extraction is complete and verified; causal head re-fit and re-evaluation
+  are pending. The old causal cache and all invalid artifacts are preserved.
+  The owner holds GPU2/3 until release; no other lane should launch there.
 
 ## P0-A compute caveat (same correction)
 
@@ -116,19 +162,20 @@ and plan now carry this caveat.
 
 ## Checks
 
-- `python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q` -> `7
+- `python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q` -> `8
   passed`, exit 0. Covers the self-digest and artifact hashes, the committed
   mismatch counts, the isolated matched control, the mutation check, the doc
-  quarantine, the P0-A compute caveat, and the registered tree-vs-Panel-2
-  representation identity.
+  quarantine, the P0-A compute caveat, the registered tree-vs-Panel-2
+  representation identity, and the shared-extractor code fix.
 - `python3 -m pytest tests/ -q --ignore=tests/test_p0c_isolated_set.py` ->
   `2828 passed, 66 skipped`, exit 0. The ignored file requires torch, which is
   not installed in this environment; it is collected and run on the CPU-capable
   host by the owner lane.
-- Targeted P0-C/P0-A/matrix tests -> `18 passed`, exit 0. `ruff check` and
-  `ruff format --check` on the changed tests -> clean. `git diff --check` ->
-  clean.
-- SSH to the GPU host failed at the proxy (`Ncat: Error: general SOCKS server
-  failure`) in this session; no host command ran here. The replay described
-  above ran in the preceding architecture-review session on the same host with
-  `CUDA_VISIBLE_DEVICES=''`.
+- Targeted P0-C/P0-A/matrix tests -> `18 passed`, exit 0. The owner's fix
+  `e98d3740` was independently verified in an isolated worktree: 14 P0-C
+  tests, 111 adjacent tests, and a full suite of 3239 passed / 4 pre-existing
+  `test_noul_augment.py` failures. `ruff check` and `ruff format --check` on
+  the changed tests -> clean. `git diff --check` -> clean.
+- SSH to the GPU host was initially blocked at the proxy and later verified;
+  the replay ran in the preceding architecture-review session, and the repair
+  code/cache verification ran in this session with `CUDA_VISIBLE_DEVICES=''`.

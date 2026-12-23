@@ -243,7 +243,7 @@
     "research/412-p0c-prereg-isolated-set.md",
     "research/413-p0c-isolated-set-factorial-results.md",
     "research/414-p0c-val-selection-correction.md",
-    "research/415-p0c-representation-mismatch-invalidation.md",
+    "research/416-p0c-representation-mismatch-invalidation.md",
     "model/scripts/p0c_train.py",
     "model/scripts/p0c_equiv_eval.py",
     "model/scripts/extract_p0c_states.py",
@@ -275,18 +275,21 @@
     "tests/test_rq3_p0c_representation_mismatch.py"
    ],
    "stats": [
-    "P0-C 2x2 factorial INVALIDATED by representation mismatch (research/415): causal heads trained on Panel-2 option-end states (PANEL2_TEMPLATE sha 5055b6f2...) but evaluated on tree slot states; no head trained on the registered tree states",
+    "P0-C 2x2 factorial INVALIDATED by representation mismatch (research/416): causal heads trained on Panel-2 option-end states (PANEL2_TEMPLATE sha 5055b6f2...) but evaluated on tree slot states; no head trained on the registered tree states",
     "CPU replay of saved heads on training-type states: native correct/139 scalar-causal 52 (s42)/59 (s43), set-causal 64/58; committed evaluator counts 29/44 and 36/32; isolated counts unchanged 40/40 and 41/42",
     "committed anchors: epoch_comparison.json val_eval_accuracy vs eval_s42_hard.json native accuracy; mutation test proves the mismatch check can fail",
     "P0-C correction 7cffd56: val-only selection (val 46, test read once) and exact evaluator arithmetic remain verified but do not cover the causal training cache; original 0a6f6aa/413 test-selected fits remain invalid for inference",
-    "isolated counts descriptive only; K32/K256 near chance; V2-derived/UNVERIFIED; not formal/P2 evidence; repair 未开始 (no GPU until SSH and GPU ownership verified)"
+    "code fix e98d3740 independently verified: 14 passed in test_p0c_isolated_set, 111 adjacent, full suite 3239 passed with 4 pre-existing test_noul_augment failures; mutation restoring cand_tree_hidden fails on ('tree','row-a')",
+    "GPU2 tree extraction complete at cache3/tree/states.pt: 448 rows, K=4, 263/46/139, ids/gold/K match, old cache untouched; causal re-fit/eval pending on owner lane",
+    "isolated counts descriptive only; K32/K256 near chance; V2-derived/UNVERIFIED; not formal/P2 evidence"
    ],
    "threats": [
     "representation mismatch invalidates the 2x2 factorial; causal counts and paired intervals must not be cited; isolated counts are descriptive only",
     "prior audits verified evaluator arithmetic, split integrity, val-only selection and isolated-cache parity but not the causal training cache",
+    "a naive repair would have kept the mismatch: extract_p0c_states.py accepted --mask tree but called cand_tree_hidden unconditionally; fixed in e98d3740",
     "original 0a6f6aa/413 selected epochs by test NLL and is invalid for inference; val-only selection does not repair the mismatch",
-    "fp32 near-equivariant not bit-exact; bf16 shape-dependent tolerance; K32/K256 diagnostic near chance",
-    "V2-derived 139 test rows, seeds 42/43 only; no Noul/Score widening, no calibration/contamination claim; raw artifacts preserved; not a clean-data or formal architecture result"
+    "fp32 near-equivariant not bit-exact; bf16 shape-dependent tolerance; fresh CPU vs GPU cache cosine 0.9995+ is numerical variation, not a representation defect",
+    "K32/K256 diagnostic near chance; V2-derived 139 test rows, seeds 42/43 only; no Noul/Score widening, no calibration/contamination claim; raw artifacts preserved; not a clean-data or formal architecture result"
    ],
    "evidence_refs": [
     {
@@ -335,7 +338,7 @@
     },
     {
      "kind": "path",
-     "target": "research/415-p0c-representation-mismatch-invalidation.md"
+     "target": "research/416-p0c-representation-mismatch-invalidation.md"
     },
     {
      "kind": "path",

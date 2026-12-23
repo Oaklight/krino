@@ -201,3 +201,31 @@ def test_registered_tree_states_are_not_panel2_states():
         seg.text for seg in cand_tree.segments
     ]
     assert tree.mask != cand_tree.mask
+
+
+def test_code_fix_routes_both_paths_through_shared_extractor():
+    """The repair commit must keep train/eval state construction shared."""
+    import subprocess
+
+    def show(rev, path):
+        return subprocess.run(
+            ["git", "show", f"{rev}:{path}"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stdout
+
+    fixed = "e98d3740"
+    shared = show(fixed, "model/evaluation/state_extraction.py")
+    extractor = show(fixed, "model/scripts/extract_p0c_states.py")
+    evaluator = show(fixed, "model/scripts/p0c_equiv_eval.py")
+    assert "def slot_hidden_states" in shared
+    assert "slot_hidden_states(lp, reader, layout, mask)" in extractor
+    assert "slot_hidden_states(lp, reader, layout, mask)" in evaluator
+    assert "refusing to read a different representation" in shared
+    assert "cand_tree_hidden(lp, reader, layout)" not in extractor
+    assert (
+        hashlib.sha256(shared.encode()).hexdigest()
+        == "20cd57a00a61c56aa526c2e6f88106616ca56a187373c10e87459bebc342879d"
+    )

@@ -4,7 +4,7 @@
 > registered `tree` slot states. The implemented causal cache used
 > `extract_panel2_states.py` (Panel-2 option-end states) while the evaluator
 > used `tree` slot states, so the 2x2 is INVALIDATED for the registered
-> contrast. See `research/415-p0c-representation-mismatch-invalidation.md`.
+> contrast. See `research/416-p0c-representation-mismatch-invalidation.md`.
 > The isolated arms match and are descriptive only. Repair requires a matched
 > `tree` state extraction and is `未开始`.
 
