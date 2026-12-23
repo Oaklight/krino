@@ -10,7 +10,13 @@
     ],
     "reason": "the independent native-only merge loaded states_test_K4_natural.npz; the K=32/256 labels in both metrics and per_item repeated the same native-K new-arm predictions. Those cells were not computed.",
     "valid_high_k_evidence": "results/marker_local_hybrid/raw/*.jsonl and results/marker_local_hybrid/evals/merged_new_s*.json from the dense evaluator",
-    "p0c_per_item": "P0-C baseline predictions remain available in results/p0c_isolated_set/repair and valselect; they are not duplicated here"
+    "p0c_per_item": "P0-C baseline predictions remain available in results/p0c_isolated_set/repair and valselect; they are not duplicated here",
+    "dense_merged_sha256": {
+      "merged_new_s42_hard.json": "64e246b3c277e0746a7745c1a2341e758b077c8ddda1d533bcaa2909fbbb31d7",
+      "merged_new_s42_random.json": "cb1f677b3d9b00b85efa65d2f234cdda629ad967c505575ac27042f501a13b5d",
+      "merged_new_s43_hard.json": "b69625d8a3daaf18a03fb8017fd24c705b4f70ed84e3a1ddb7ff9dbbc7534f06",
+      "merged_new_s43_random.json": "a704b82b8b3b18425105f30e5d922e6668133abb9364e8520ab45264cbc14270"
+    }
   },
   "metrics": {
     "native": {
