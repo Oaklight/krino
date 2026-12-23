@@ -424,3 +424,48 @@ def test_candidate_within_pool_duplicate_still_blocks(tmp_path):
     report = G.independent_protected_gate([first, second], refs, {path.name:hashlib.sha256(path.read_bytes()).hexdigest()})
     assert report["candidate_within_pool_exact_duplicates"] == 1
     assert report["violations"] >= 1
+
+
+def test_legacy_fingerprint_backfill_is_explicit_and_verified(tmp_path):
+    import asyncio
+
+    import pytest
+
+    from data.generator_bakeoff.client import CallResult
+    from data.generator_bakeoff.run import Budget, CallStore, _call, request_fingerprint
+    class Client:
+        def __init__(self): self.calls = 0
+        async def chat(self, model, text, *, max_tokens, temperature, extra=None):
+            self.calls += 1
+            return CallResult(ok=True, content="new")
+    async def go():
+        store = CallStore(tmp_path/"calls.jsonl")
+        client = Client()
+        store.put({"key":"gen|p|m", "ok":True, "content":"old"})
+        with pytest.raises(ValueError, match="different request parameters"):
+            await _call(client, store, Budget(100), key="gen|p|m", phase="gen", task="noul",
+                        prompt_id="p", model="m", text="current", max_tokens=10, temperature=0)
+        result = await _call(client, store, Budget(100), key="gen|p|m", phase="gen", task="noul",
+                             prompt_id="p", model="m", text="current", max_tokens=10, temperature=0,
+                             backfill_legacy=True)
+        assert result["content"] == "old" and client.calls == 0
+        assert result["request_sha256"] == request_fingerprint("current", 10, 0, None, model="m", phase="gen")
+        assert result["fingerprint_provenance"] == "backfilled-from-current-request/v1"
+        reread = CallStore(tmp_path/"calls.jsonl").records["gen|p|m"]
+        assert reread["request_sha256"] == result["request_sha256"]
+    asyncio.run(go())
+
+
+def test_validate_fingerprints_backfill_requires_opt_in(tmp_path):
+    import pytest
+    prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
+              "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
+              "records":[{"zone":"Europe/Oslo"}], "want_label":True, "instr_len":"short", "fields":["zone"]}
+    record = {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
+              "model":"nemochonk-flash", "content":json.dumps({"question":"Is the zone present?", "label":True, "check":"len(records) > 0"})}
+    with pytest.raises(ValueError, match="fingerprint mismatch"):
+        G.validate_request_fingerprints([prompt], {record["key"]:record})
+    report = G.validate_request_fingerprints([prompt], {record["key"]:record}, backfill_legacy=True)
+    assert report["checked"] and report["legacy_backfill"]
+    assert report["records_verified_by_phase"]["backfilled"] == 1
+    assert record["fingerprint_provenance"] == "backfilled-from-current-request/v1"

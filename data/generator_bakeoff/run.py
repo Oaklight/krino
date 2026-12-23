@@ -71,11 +71,15 @@ class Budget:
         return self.used >= self.cap
 
 
-async def _call(client, store, budget, *, key, phase, task, prompt_id, model, text, max_tokens, temperature, extra=None):
+async def _call(client, store, budget, *, key, phase, task, prompt_id, model, text, max_tokens, temperature, extra=None, backfill_legacy=False):
     cached = store.get(key)
     if cached:
         request_fp = request_fingerprint(text, max_tokens, temperature, extra, model=model, phase=phase)
-        if cached.get("request_sha256") != request_fp:
+        if cached.get("request_sha256") is None and backfill_legacy:
+            cached["request_sha256"] = request_fp
+            cached["fingerprint_provenance"] = "backfilled-from-current-request/v1"
+            store.put(cached)
+        elif cached.get("request_sha256") != request_fp:
             raise ValueError(f"ledger key {key!r} exists with different request parameters; use a new prompt id or ledger")
         return cached
     if budget.exhausted():

@@ -391,3 +391,93 @@ def test_a_prompt_exception_does_not_kill_the_shard(tmp_path):
     c, res = run(ps, tmp_path, gw)
     assert res["prompts_failed"] == 1 and res["prompts_done"] == 5
     assert all(m != "gpt-5.6-luna" for m, _ in gw.calls)
+
+
+def test_merge_emits_matching_prompt_ledger_and_evidence(tmp_path):
+    import hashlib
+
+    shards = []
+    for i in range(2):
+        d = tmp_path / f"s{i}"
+        d.mkdir()
+        prompt = {"prompt_id":f"noul:t-{i}", "task":"noul", "domain":"zone", "state":"s",
+                  "generator":"nemochonk-flash", "solver":"ergo", "records":[], "fields":[],
+                  "instr_len":"short", "difficulty":"easy"}
+        (d/f"prompts.shard{i}.jsonl").write_text(json.dumps(prompt)+"\n")
+        record = {"key":f"gen|noul:t-{i}|nemochonk-flash", "ok":True, "request_sha256":str(i)}
+        (d/"calls.jsonl").write_text(json.dumps(record)+"\n")
+        evidence = {"owner_decision_canonical_sha256":"same", "owner_decision_file_sha256":"file",
+                    "gateway_evidence":{"sha256":"gateway"}, "prompts_sha256":str(i), "ledger_sha256":str(i)}
+        (d/"generation_admission_evidence.json").write_text(json.dumps(evidence))
+        shards.append(d)
+    out = tmp_path/"merged"
+    stats = SC.merge_ledgers(shards, out)
+    assert stats["records"] == 2 and stats["prompts"] == 2 and stats["evidence"] == 2
+    evidence = json.loads((out/"generation_admission_evidence.json").read_text())
+    assert evidence["prompts_sha256"] == hashlib.sha256(b"".join(p.read_bytes() for p in sorted(out.glob("prompts*.jsonl")))).hexdigest()
+    assert evidence["ledger_sha256"] == hashlib.sha256((out/"calls.jsonl").read_bytes()).hexdigest()
+    assert evidence["merge"]["shard_evidence_sha256"]
+
+
+def test_merge_refuses_conflicting_admission_evidence(tmp_path):
+    import pytest
+    shards = []
+    for i in range(2):
+        d = tmp_path / f"s{i}"; d.mkdir()
+        (d/"calls.jsonl").write_text(json.dumps({"key":str(i), "ok":True})+"\n")
+        (d/"generation_admission_evidence.json").write_text(json.dumps({"owner_decision_canonical_sha256":str(i), "gateway_evidence":{"sha256":"same"}}))
+        shards.append(d)
+    with pytest.raises(ValueError, match="admission evidence differs"):
+        SC.merge_ledgers(shards, tmp_path/"merged")
+
+
+def test_plan_run_merge_finalize_sharded_path(tmp_path, monkeypatch):
+    import hashlib
+
+    from data.generator_bakeoff import scale_cli as CLI
+    from data.v3 import admission as A
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+    from data.v3 import gen_stage as G
+    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key: FakeClient())
+    class FakeClient:
+        def __init__(self): self._timeout = 1
+        def _post(self, body):
+            request = json.loads(body)
+            solve = "Answer with ONLY a JSON object" in request["messages"][0]["content"]
+            content = '{"answer": true}' if solve else json.dumps({"question":"Is anything listed?", "label":True, "check":"len(records) > 0"})
+            return {"choices":[{"message":{"content":content}, "finish_reason":"stop"}],
+                    "usage":{"prompt_tokens":1, "completion_tokens":1, "completion_tokens_details":{"reasoning_tokens":0}}}
+    policy = tmp_path/"policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    gateway = tmp_path/"gateway.json"
+    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    plan = tmp_path/"plan"
+    CLI.main(["plan", "--out",str(plan), "--per-task","noul=2", "--shards","2", "--seed","7", "--prefix","s",
+              "--alcf-only", "--generator","nemochonk-flash", "--solver","ergo",
+              "--gateway-evidence",str(gateway)])
+    shard_dirs = sorted(plan.glob("shard-*-of-*"))
+    assert len(shard_dirs) == 2
+    for shard_dir in shard_dirs:
+        CLI.main(["run", "--prompts",str(shard_dir/"prompts.jsonl"), "--dir",str(shard_dir),
+                  "--workers","1", "--initial-per-model","1", "--max-per-model","1",
+                  "--admission-manifest",str(policy), "--gateway-evidence",str(gateway), "--require-alcf-plan"])
+    merged = tmp_path/"merged"
+    CLI.main(["merge", "--dirs",*(str(d) for d in shard_dirs), "--out",str(merged),
+              "--admission-manifest",str(policy), "--gateway-evidence",str(gateway)])
+    assert (merged/"prompts.jsonl").exists() and (merged/"generation_admission_evidence.json").exists()
+    corpus = tmp_path/"corpus.jsonl"
+    corpus.write_text('{"id":"old", "state":"unrelated", "question":{"type":"noul","instructions":"Other?"}, "label":false}\n')
+    (tmp_path/"dedup.json").write_text(json.dumps({corpus.name:hashlib.sha256(corpus.read_bytes()).hexdigest()}))
+    refs = tmp_path/"refs"; refs.mkdir()
+    ref = refs/"ref.jsonl"
+    ref.write_text('{"state":"unrelated protected reference text", "question":{"instructions":"Other?", "criteria":null}, "label":false}\n')
+    (tmp_path/"references.json").write_text(json.dumps({ref.name:hashlib.sha256(ref.read_bytes()).hexdigest()}))
+    # The small fixture has only train candidates, so finalize must fail closed at the gate,
+    # after all merged evidence and fingerprint checks have passed.
+    with pytest.raises(SystemExit, match="independent protected gate failed"):
+        G.main(["finalize", "--dir",str(merged), "--dedup-corpus",str(corpus),
+                "--dedup-manifest",str(tmp_path/"dedup.json"), "--reference-dir",str(refs),
+                "--reference-manifest",str(tmp_path/"references.json"),
+                "--admission-manifest",str(policy), "--gateway-evidence",str(gateway),
+                "--generation-evidence",str(merged/"generation_admission_evidence.json"),
+                "--require-distinct-solver", "--quotas","choice=9,noul=6,score=5"])
