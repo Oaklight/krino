@@ -1,0 +1,282 @@
+{
+ "overall": {
+  "logical_calls": 5173,
+  "http_attempts": 5200,
+  "http_2xx": 5173,
+  "http_errors": 27,
+  "http_error_rate": 0.0052,
+  "http_error_wilson95_pct": [
+   0.36,
+   0.75
+  ],
+  "http_error_statuses": {
+   "http_429": 4,
+   "http_500": 4,
+   "http_502": 15,
+   "http_503": 4
+  },
+  "retries": 27,
+  "call_latency_s_p50": 5.887,
+  "call_latency_s_p95": 26.788,
+  "prompt_tokens": 2473835,
+  "completion_tokens": 7173776,
+  "reasoning_tokens": 6908489
+ },
+ "overall_requests_per_s": 6.051,
+ "by_domain": {
+  "pkg": {
+   "logical_calls": 2885,
+   "http_attempts": 2904,
+   "http_2xx": 2885,
+   "http_errors": 19,
+   "http_error_rate": 0.0065,
+   "http_error_wilson95_pct": [
+    0.42,
+    1.02
+   ],
+   "http_error_statuses": {
+    "http_429": 2,
+    "http_502": 14,
+    "http_503": 3
+   },
+   "retries": 19,
+   "call_latency_s_p50": 7.196,
+   "call_latency_s_p95": 27.905,
+   "prompt_tokens": 762286,
+   "completion_tokens": 4501452,
+   "reasoning_tokens": 4390408,
+   "prompts": 1320,
+   "http_attempts_per_s_share": 3.379,
+   "by_phase": {
+    "gen": {
+     "logical_calls": 1320,
+     "http_attempts": 1335,
+     "http_2xx": 1320,
+     "http_errors": 15,
+     "http_error_rate": 0.0112,
+     "http_error_wilson95_pct": [
+      0.68,
+      1.85
+     ],
+     "http_error_statuses": {
+      "http_502": 13,
+      "http_503": 2
+     },
+     "retries": 15,
+     "call_latency_s_p50": 10.72,
+     "call_latency_s_p95": 31.093,
+     "prompt_tokens": 475083,
+     "completion_tokens": 2828561,
+     "reasoning_tokens": 2753940
+    },
+    "repair": {
+     "logical_calls": 442,
+     "http_attempts": 444,
+     "http_2xx": 442,
+     "http_errors": 2,
+     "http_error_rate": 0.0045,
+     "http_error_wilson95_pct": [
+      0.12,
+      1.63
+     ],
+     "http_error_statuses": {
+      "http_502": 1,
+      "http_503": 1
+     },
+     "retries": 2,
+     "call_latency_s_p50": 12.138,
+     "call_latency_s_p95": 29.198,
+     "prompt_tokens": 183197,
+     "completion_tokens": 1090618,
+     "reasoning_tokens": 1063148
+    },
+    "solve": {
+     "logical_calls": 1123,
+     "http_attempts": 1125,
+     "http_2xx": 1123,
+     "http_errors": 2,
+     "http_error_rate": 0.0018,
+     "http_error_wilson95_pct": [
+      0.05,
+      0.65
+     ],
+     "http_error_statuses": {
+      "http_429": 2
+     },
+     "retries": 2,
+     "call_latency_s_p50": 2.311,
+     "call_latency_s_p95": 10.847,
+     "prompt_tokens": 104006,
+     "completion_tokens": 582273,
+     "reasoning_tokens": 573320
+    }
+   }
+  },
+  "unicode": {
+   "logical_calls": 2036,
+   "http_attempts": 2044,
+   "http_2xx": 2036,
+   "http_errors": 8,
+   "http_error_rate": 0.0039,
+   "http_error_wilson95_pct": [
+    0.2,
+    0.77
+   ],
+   "http_error_statuses": {
+    "http_429": 2,
+    "http_500": 4,
+    "http_502": 1,
+    "http_503": 1
+   },
+   "retries": 8,
+   "call_latency_s_p50": 4.357,
+   "call_latency_s_p95": 25.025,
+   "prompt_tokens": 1507431,
+   "completion_tokens": 2386320,
+   "reasoning_tokens": 2252904,
+   "prompts": 960,
+   "http_attempts_per_s_share": 2.379,
+   "by_phase": {
+    "gen": {
+     "logical_calls": 960,
+     "http_attempts": 964,
+     "http_2xx": 960,
+     "http_errors": 4,
+     "http_error_rate": 0.0041,
+     "http_error_wilson95_pct": [
+      0.16,
+      1.06
+     ],
+     "http_error_statuses": {
+      "http_429": 1,
+      "http_500": 2,
+      "http_502": 1
+     },
+     "retries": 4,
+     "call_latency_s_p50": 7.737,
+     "call_latency_s_p95": 26.766,
+     "prompt_tokens": 911172,
+     "completion_tokens": 1617911,
+     "reasoning_tokens": 1525971
+    },
+    "repair": {
+     "logical_calls": 328,
+     "http_attempts": 330,
+     "http_2xx": 328,
+     "http_errors": 2,
+     "http_error_rate": 0.0061,
+     "http_error_wilson95_pct": [
+      0.17,
+      2.18
+     ],
+     "http_error_statuses": {
+      "http_500": 2
+     },
+     "retries": 2,
+     "call_latency_s_p50": 9.099,
+     "call_latency_s_p95": 29.749,
+     "prompt_tokens": 341080,
+     "completion_tokens": 631502,
+     "reasoning_tokens": 598365
+    },
+    "solve": {
+     "logical_calls": 748,
+     "http_attempts": 750,
+     "http_2xx": 748,
+     "http_errors": 2,
+     "http_error_rate": 0.0027,
+     "http_error_wilson95_pct": [
+      0.07,
+      0.97
+     ],
+     "http_error_statuses": {
+      "http_429": 1,
+      "http_503": 1
+     },
+     "retries": 2,
+     "call_latency_s_p50": 1.168,
+     "call_latency_s_p95": 2.818,
+     "prompt_tokens": 255179,
+     "completion_tokens": 136907,
+     "reasoning_tokens": 128568
+    }
+   }
+  },
+  "zone": {
+   "logical_calls": 252,
+   "http_attempts": 252,
+   "http_2xx": 252,
+   "http_errors": 0,
+   "http_error_rate": 0.0,
+   "http_error_wilson95_pct": [
+    0.0,
+    1.5
+   ],
+   "http_error_statuses": {},
+   "retries": 0,
+   "call_latency_s_p50": 3.925,
+   "call_latency_s_p95": 24.005,
+   "prompt_tokens": 204118,
+   "completion_tokens": 286004,
+   "reasoning_tokens": 265177,
+   "prompts": 120,
+   "http_attempts_per_s_share": 0.293,
+   "by_phase": {
+    "gen": {
+     "logical_calls": 120,
+     "http_attempts": 120,
+     "http_2xx": 120,
+     "http_errors": 0,
+     "http_error_rate": 0.0,
+     "http_error_wilson95_pct": [
+      0.0,
+      3.1
+     ],
+     "http_error_statuses": {},
+     "retries": 0,
+     "call_latency_s_p50": 6.197,
+     "call_latency_s_p95": 24.865,
+     "prompt_tokens": 120405,
+     "completion_tokens": 189196,
+     "reasoning_tokens": 175495
+    },
+    "repair": {
+     "logical_calls": 46,
+     "http_attempts": 46,
+     "http_2xx": 46,
+     "http_errors": 0,
+     "http_error_rate": 0.0,
+     "http_error_wilson95_pct": [
+      0.0,
+      7.71
+     ],
+     "http_error_statuses": {},
+     "retries": 0,
+     "call_latency_s_p50": 7.938,
+     "call_latency_s_p95": 32.324,
+     "prompt_tokens": 49089,
+     "completion_tokens": 81888,
+     "reasoning_tokens": 75680
+    },
+    "solve": {
+     "logical_calls": 86,
+     "http_attempts": 86,
+     "http_2xx": 86,
+     "http_errors": 0,
+     "http_error_rate": 0.0,
+     "http_error_wilson95_pct": [
+      0.0,
+      4.28
+     ],
+     "http_error_statuses": {},
+     "retries": 0,
+     "call_latency_s_p50": 1.18,
+     "call_latency_s_p95": 3.507,
+     "prompt_tokens": 34624,
+     "completion_tokens": 14920,
+     "reasoning_tokens": 14002
+    }
+   }
+  }
+ }
+}
