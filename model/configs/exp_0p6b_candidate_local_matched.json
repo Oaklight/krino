@@ -1,0 +1,613 @@
+{
+  "schema_version": 1,
+  "experiment": "0p6b_candidate_local_matched_pilot",
+  "status": "bounded_choice_and_typed_runs_completed_evidence_bound_pending_pr_review",
+  "preregistered_date": "2026-12-23",
+  "scope": "R5 train-role leakage/provenance PASS; production training-corpus admission unaccepted; exploratory only",
+  "claims_forbidden": [
+    "clean or accepted training corpus",
+    "formal P2 or JevBench acceptance",
+    "calibrated metric",
+    "Noul/Score high-K extrapolation"
+  ],
+  "hypothesis": "On identical R5 train-role rows and schedules, candidate-local LoRA-backbone+head or full-backbone+head improves model-selection macro NLL and independent eval Choice accuracy over a frozen-backbone+head arm; high-K degradation is reported separately.",
+  "model": {
+    "id": "Qwen/Qwen3-0.6B",
+    "dtype": "bfloat16",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "readout": "independent head+candidate causal encoding; candidate-end ScalarHead",
+    "config_sha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "weight_manifest_sha256": "40d2b21a39d4ffac5ba3672816af99d03869b978eb5fd405c328e9c8fc0d3af0"
+  },
+  "data_pins": {
+    "train": {
+      "role": "train",
+      "rows": 27896,
+      "sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+    },
+    "model_selection": {
+      "role": "model_selection",
+      "rows": 6985,
+      "sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+      "use": "checkpoint selection only"
+    },
+    "eval": {
+      "role": "eval",
+      "rows": 11229,
+      "sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+      "use": "independent final eval only; never training or selection"
+    },
+    "calibration": {
+      "use": "excluded entirely"
+    },
+    "candidate_local_448_row_pilot": {
+      "use": "excluded: unresolved admission and source-label discrepancy"
+    },
+    "v2_and_v2_derived": {
+      "use": "excluded"
+    },
+    "benchmark_families": {
+      "use": "evaluation only; excluded from training"
+    }
+  },
+  "matched_design": {
+    "arms": [
+      {
+        "name": "frozen",
+        "trainable": "scalar head only"
+      },
+      {
+        "name": "lora",
+        "trainable": "same scalar head + last 8 decoder blocks q/k/v/o LoRA r16 alpha32"
+      },
+      {
+        "name": "full",
+        "trainable": "same scalar head + all decoder backbone parameters; output embeddings frozen; fp32-master AdamW"
+      }
+    ],
+    "shared": [
+      "model snapshot and config hash",
+      "train and model-selection role hashes",
+      "deterministic subset",
+      "schedule manifest and content hash",
+      "steps",
+      "batch_rows",
+      "n_perm",
+      "orders",
+      "seed",
+      "head initialization",
+      "choice K schedule",
+      "distractor pool",
+      "optimizer weight decay",
+      "selection checkpoints"
+    ],
+    "different": [
+      "backbone adaptation only",
+      "head LR 0.001 for all arms",
+      "backbone LR 0.00001 for LoRA/full; unused for frozen"
+    ],
+    "seeds": [
+      42,
+      43
+    ],
+    "paired_comparison": "same eval cells and raw item ids per seed; per-seed effects first, then mean/min/max; seeds are not pooled as items"
+  },
+  "pilot_bound": {
+    "purpose": "preflight and bounded matched pilot, not a powered final study",
+    "train_per_type": 128,
+    "selection_per_type": 32,
+    "eval_per_type": 32,
+    "steps": 12,
+    "batch_rows": 4,
+    "n_perm": 2,
+    "eval_every": 6,
+    "choice_train_ks": "native",
+    "choice_eval_ks": [
+      4,
+      32,
+      256
+    ],
+    "choice_eval_distractors": [
+      "random",
+      "placeholder_lexicographic"
+    ],
+    "eval_orders": [
+      "canonical",
+      "reverse",
+      "random"
+    ],
+    "max_wall_seconds_per_arm": 1800,
+    "concurrent_training_jobs": 1,
+    "launch_rule": "one bounded smoke on an assigned idle device first; expand to paired seeds/arms only after parity, finite loss, memory and ledger checks pass"
+  },
+  "contracts": {
+    "train_eval_representation": "same CandidateLocalModel.scores forward in train and eval; dense marker-local parity report required before launch",
+    "forbidden_fast_path": "shared_prefix_candidate_states / fast=True; prior bf16 cache mismatch",
+    "selection": "minimum macro mean of per-type canonical NLL on model_selection only; ties choose earlier step; eval requires the exact selected checkpoint and schedule hashes",
+    "high_k": "Choice only; all K use balanced gold placement when requested; K32/256 use synthetic content-free distractors; placeholder_lexicographic is not a hard-negative claim; Noul/Score native only",
+    "raw_outputs": "per-cell JSONL with full score vectors by order, gold, K, construction, source indices, token/forward counts and wall time",
+    "resources": "per-step wall/tokens/examples/grad norm/peak GiB; eval per-item wall and peak GiB",
+    "provenance": "full role SHA-256, model revision/config hash, code commit, schedule hashes, checkpoint SHA-256, prediction SHA-256, unique output directory"
+  },
+  "stop_rules": {
+    "non_finite_loss_or_gradient": "stop arm",
+    "representation_parity_failure": "no training launch",
+    "full_memory_preflight_failure": "drop full arm and report no full-adaptation comparison; never compare against an OOM arm",
+    "wall_cap": "stop arm and retain partial artifacts marked incomplete",
+    "gpu_process_conflict": "do not launch; recheck device processes and utilization immediately before every launch",
+    "missing_exact_role_hash": "refuse launch"
+  },
+  "artifacts": {
+    "remote_root": "unique next-train06b-e01dcc-20261223 workspace; host paths stay out of public notes",
+    "pid_ledger": {
+      "path": "Private workspace pid_ledger.jsonl",
+      "sha256": "62170959b4f672655d7a6d5b3888aef84cbedd94281ab2a916113b3e346da3f2",
+      "note": "Current ledger after all Choice and typed runs; raw ledger remains private."
+    },
+    "claim_files": false,
+    "independent_review": "separate PR required after implementation and raw artifact verification",
+    "evidence_index": {
+      "path": "results/next_train06b/all_choice_and_typed_evidence.json",
+      "sha256": "897cd6a2fe4e17f579c0fb4802972bdc020ce3027935b15fea6b5af1ee9b68fa",
+      "scope": "12 train/eval pairs: Choice seeds 42/43 and native Noul/Score seed 43",
+      "raw_artifact_location": "Private experiment workspace; workspace-relative paths and hashes are recorded in the index. Raw datasets, checkpoints, and operator paths are not committed."
+    },
+    "choice_summary": {
+      "path": "Private workspace runs/all_final_bounded_summary.json",
+      "sha256": "518ec3fe5a946076f8375fe440afdaa7268d121875acd1884795111e1b40f2d0"
+    },
+    "choice_raw_recompute": {
+      "path": "Private workspace runs/all_final_raw_recompute.json",
+      "sha256": "2c019340ca6d5ca24a77c18c88c2a26362e1bda5aab0f0efadf5e0af8c9d21bd",
+      "scope": "96 rows and four metric cells per Choice eval; accuracy, reverse accuracy, canonical/reverse mean NLL, Brier, flip rate and order TV matched within 1e-12. Option-text/plan-metadata diagnostics were not independently recomputed."
+    },
+    "typed_native_raw_recompute": {
+      "path": "Private workspace runs/typed_native_raw_recompute.json",
+      "sha256": "50fb9124d122621d844194b13d0ae8524c373114a92dd897804d86eb9a03b693",
+      "scope": "All three Noul evals: accuracy, reverse accuracy, Bernoulli NLL and Brier matched within 1e-12. All three Score evals: raw argmax top1 and reverse top1 matched. Score ordinal RPS/MAE/NLL were not independently recomputed because parsed rubric metadata is required."
+    }
+  },
+  "implementation_version": "candidate_local_independent_causal_v2 / checkpoint v9 / memory v4",
+  "invalidated_results": [
+    {
+      "runs": [
+        "choice_frozen_s42_v2",
+        "choice_lora_s42_v2",
+        "choice_full_s42_v2"
+      ],
+      "reason": "Review found tied output embeddings trainable in full arm and other launch blockers; all v2 results are smoke only and excluded from matched conclusions."
+    }
+  ],
+  "review_fixes": [
+    "registered R5 SHA-256 and row/record count pins",
+    "weights_only=True and implementation-bound v9 checkpoints",
+    "checkpoint dtype override refused",
+    "tied input/output embedding frozen by identity and hashed before/after steps",
+    "canonical+reverse mandatory eval",
+    "synthetic content-free high-K distractors and new-distractor option audits",
+    "balanced high-K gold slots",
+    "nonempty fp32 dense and reverse parity",
+    "explicit failed/incomplete_wall_cap artifacts",
+    "eval requires completed train result and exact val-selected best checkpoint",
+    "checkpoint binds schedule manifest/content and shared-embedding final hashes",
+    "n_perm above K! refused and actual counts recorded",
+    "max_grad_norm/eval_every/lam/wall-cap validation",
+    "Noul fixture separates wording polarity from correctness label",
+    "canonical-only and wall-cap tests exercise real rejection branches",
+    "complete model file and weight manifest hashes",
+    "segment-wise tokenization with per-candidate boundary assertions",
+    "best checkpoint recomputed from selection_history with arm/seed/plan identity checks",
+    "parity compares state logits and top-1 across all tasks and high K",
+    "finite optimizer argument validation",
+    "run-level peak memory preserved across per-item resets",
+    "every selection history record validated against checkpoint payload, finite metrics, unique contiguous steps and file hashes",
+    "train result file and canonical payload SHA-256 required for eval",
+    "arm/seed/plan identity cross-checked against checkpoint and run config",
+    "successful and failed train results share a consumable top-level schema",
+    "checkpoint binds q_types/per-type/subset seed/selected row-ID digest for train and model-selection",
+    "expected checkpoint steps derived from steps and eval_every, including 0/6/12",
+    "eval model-load memory included in run peak",
+    "one canonical arm/model/dtype/head/subset/schedule identity enforced across every history checkpoint",
+    "real _parity_case test forces top-1 mismatch and fails",
+    "top-level and nested result model schemas handled explicitly",
+    "memory gate executes real bf16 forward/backward/optimizer steps and fails closed",
+    "roster-level gold slot frequencies balanced within one across each K-specific eval roster",
+    "eval run peak updated after history validation and plan loading",
+    "memory gate covers mixed task/K scheduled batches with actual accumulated JS backward"
+  ],
+  "high_k_eval": {
+    "pool": "synthetic content-free placeholders only",
+    "train_role_distractors": "forbidden",
+    "gold_slot": "balanced random placement",
+    "noul_score": "native K only"
+  },
+  "wandb": {
+    "status": "not_configured_or_verified",
+    "reason": "No W&B flags or credentials were supplied; local JSONL metrics and hashed artifacts are authoritative for this lane."
+  },
+  "launch_gates": {
+    "memory_smoke": {
+      "dtype": "bfloat16",
+      "smoke_k": 256,
+      "arms": [
+        "frozen",
+        "lora",
+        "full"
+      ],
+      "status": "PASS",
+      "max_peak_gib": {
+        "frozen": 1.2084636688232422,
+        "lora": 2.3001813888549805,
+        "full": 9.445438861846924
+      },
+      "mixed_task_k": "PASS: Noul K2 + Choice K256 + Score K128 in one accumulated batch",
+      "artifacts": {
+        "frozen": {
+          "path": "Private workspace runs/memory_frozen_v9_mixed/memory.json",
+          "sha256": "eea24f025e37be565c60710e92b6ea3a69ca9a8ca42f16f659318bebcc9fe198"
+        },
+        "lora": {
+          "path": "Private workspace runs/memory_lora_v9_mixed/memory.json",
+          "sha256": "bc8af7800e4e6af6b0b2fa1853e8a14ad4a3c7b94c23c20d362462db43e349e4"
+        },
+        "full": {
+          "path": "Private workspace runs/memory_full_v9_mixed/memory.json",
+          "sha256": "5cf0918e4f7ee4a8ddbfbf54b9d9aaef28c810affa872c67b9ef80d7bbb7ebbb"
+        }
+      }
+    },
+    "representation_parity": {
+      "status": "PASS",
+      "dtype": "float32",
+      "implementation_sha256": "7979db9767867ee77805f65937cb5bd51c559302ca4ffeb22c9650db4a5d84c7",
+      "path": "Private workspace runs/preflight_parity_final_7979db/parity.json",
+      "sha256": "08e53cdc06fce7bc210b4121d1466ea3a452904eeae2058415fcaf6e846503cc",
+      "n_rows": 12,
+      "covered_types": [
+        "choice",
+        "noul",
+        "score"
+      ],
+      "covered_choice_ks": [
+        4,
+        5,
+        32,
+        256
+      ],
+      "all_prediction_identities": true,
+      "coverage_limit": "Frozen/no-checkpointing dense-reference parity. LoRA/full bf16 memory smoke is not adapted-forward dense parity."
+    },
+    "wandb": {
+      "status": "unset/unverified",
+      "reason": "W&B configuration and credentials were unset on the remote launch shell; trainer has no W&B integration. Local JSONL/artifacts are authoritative."
+    }
+  },
+  "implementation": {
+    "path": "model/scripts/train_candidate_local_matched.py",
+    "sha256": "7979db9767867ee77805f65937cb5bd51c559302ca4ffeb22c9650db4a5d84c7",
+    "code_commit": "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7+candidate-local-7979db9767867ee77805f65937cb5bd51c559302ca4ffeb22c9650db4a5d84c7",
+    "base_commit": "caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7",
+    "base_note": "Results are pinned to this base. origin/main advanced separately; no rebase was applied because the dense parity dependency changed."
+  },
+  "completed_runs": {
+    "frozen_s42": {
+      "q_types": [
+        "choice"
+      ],
+      "seed": 42,
+      "arm": "frozen",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 118278,
+      "examples": 48,
+      "train_wall_s": 81.36129109747708,
+      "eval_wall_s": 222.6998276868835,
+      "selected_step": 12,
+      "selected_macro_nll": 1.1971305385231972,
+      "train_peak_gib": 1.5085511207580566,
+      "eval_peak_gib": 1.8051714897155762,
+      "train_result_file_sha256": "755aee943446c39dca36cd0918021dc004f99b587d84b16a4b43bacd31b2d239",
+      "train_result_canonical_payload_sha256": "ab385aaed606d73d141c8b3396d36f5fa5f2716fe97eff2d23c0ce55ea3c365d",
+      "eval_result_sha256": "9865e17cc7921bd16ec485cc5e129573ec90f9b596b2aeda0c9c88e62e47d6f2",
+      "predictions_sha256": "e6b8f73da86c9a868bd05a8e10fec44a9bf8bed9db2fd81657b175bb490aa6fe",
+      "selected_checkpoint_sha256": "313d0c86b1c47188167895e02cb9e4034d1166937189521f21297be8aaf67088",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "lora_s42": {
+      "q_types": [
+        "choice"
+      ],
+      "seed": 42,
+      "arm": "lora",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 118278,
+      "examples": 48,
+      "train_wall_s": 181.03238902054727,
+      "eval_wall_s": 241.18666652124375,
+      "selected_step": 12,
+      "selected_macro_nll": 1.190068056806922,
+      "train_peak_gib": 1.7116284370422363,
+      "eval_peak_gib": 1.8069720268249512,
+      "train_result_file_sha256": "2f43bd18ac523e5f003a655d98366e1a47d9bb6af4e5b8a5849bb07375cb75fe",
+      "train_result_canonical_payload_sha256": "3e68f389444ca8c0aa8242f3be4297eec0c75071741364bc3d673666ff522995",
+      "eval_result_sha256": "6e5f35a31b34f144c42c591ca8507d5a3e3b9cfe2642d1258094e28f2afb68ed",
+      "predictions_sha256": "0d5e4366e777ef010a0760babbd66cedf7d5020c524ece29c0b221304cb7f6ef",
+      "selected_checkpoint_sha256": "e24faf8f459953b3dae33cf77c5de8e7b18dc5e55a63ceac0868a0d4766b0dd3",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "full_s42": {
+      "q_types": [
+        "choice"
+      ],
+      "seed": 42,
+      "arm": "full",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 118278,
+      "examples": 48,
+      "train_wall_s": 188.72701550647616,
+      "eval_wall_s": 226.77286187000573,
+      "selected_step": 12,
+      "selected_macro_nll": 1.1341073028743267,
+      "train_peak_gib": 9.405700206756592,
+      "eval_peak_gib": 1.8019285202026367,
+      "train_result_file_sha256": "dbd98142b30a2d936af8beca45f53439d9ed32cb53a0fdd1422fb8c3f9de2759",
+      "train_result_canonical_payload_sha256": "9a2e495212cd157fb5a60145d522c61957706a82cc430fc80819da2eef3b3eba",
+      "eval_result_sha256": "86545729739d3b130fbd705e0010c7bf30216393540f440b54754f1917a4a52c",
+      "predictions_sha256": "88c347041a0b4061714598b00a74fc17af8afbbc37af10b30c6cceb4d489190d",
+      "selected_checkpoint_sha256": "fc49df5622bcdf0377981613dfec14fa917d0add11d75105afc870da3064f5b0",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "frozen_s43": {
+      "q_types": [
+        "choice"
+      ],
+      "seed": 43,
+      "arm": "frozen",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 142334,
+      "examples": 48,
+      "train_wall_s": 93.06095095071942,
+      "eval_wall_s": 221.52673075161874,
+      "selected_step": 12,
+      "selected_macro_nll": 0.6812917375937104,
+      "train_peak_gib": 1.5190157890319824,
+      "eval_peak_gib": 1.7041616439819336,
+      "train_result_file_sha256": "5c08b300569bbeff26cff6352e530204db1981041669ab429a48f5c2535ccce2",
+      "train_result_canonical_payload_sha256": "6ab7166215846def9b64553adc885a80888cc13a68ac713566db725a099696fd",
+      "eval_result_sha256": "7c974cd1179d7fad067bec8d460b4c37a28bfc25f26609c5c3a8c3f0fd692867",
+      "predictions_sha256": "24511cf3a0dd357e0a94023b5a2a444d433c4df37fd3bcf1ca6a71595604aaf1",
+      "selected_checkpoint_sha256": "1140703a4edfcdc75f95b50ec4bb73b2fd3cbef8e5324657511fbd6144249bff",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "lora_s43": {
+      "q_types": [
+        "choice"
+      ],
+      "seed": 43,
+      "arm": "lora",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 142334,
+      "examples": 48,
+      "train_wall_s": 202.90311259962618,
+      "eval_wall_s": 241.59158812463284,
+      "selected_step": 12,
+      "selected_macro_nll": 0.6696011526510119,
+      "train_peak_gib": 1.7243294715881348,
+      "eval_peak_gib": 1.7078924179077148,
+      "train_result_file_sha256": "92db34e74ad16f401b325bbc2234db2e876d08bb58b57f7bb0cb3d4178a3ef60",
+      "train_result_canonical_payload_sha256": "54f0be2bd4daf53c32ed67d2abe6398b007d954019299ffecab7982f0f71e9ab",
+      "eval_result_sha256": "632eebf85ce0a5a65bc16d360a1c0a2ce0cb61aa4ac273ead0755c45fb5763ff",
+      "predictions_sha256": "7d1d1052614fe8c4082294b549909452c20a025afb7cf6e2ff220b67181580e5",
+      "selected_checkpoint_sha256": "6e91b7d3542ec94ae085c1e43bb10cbbebb62cd5f7cc9c91a200349ea2ae6744",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "full_s43": {
+      "q_types": [
+        "choice"
+      ],
+      "seed": 43,
+      "arm": "full",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 142334,
+      "examples": 48,
+      "train_wall_s": 205.9062458537519,
+      "eval_wall_s": 227.41945938393474,
+      "selected_step": 6,
+      "selected_macro_nll": 0.2599993415078643,
+      "train_peak_gib": 9.403079509735107,
+      "eval_peak_gib": 1.7041616439819336,
+      "train_result_file_sha256": "4c3865108bce0965e82c4b2520ffb60cccf76374a8e4064e8149f24ad1761f55",
+      "train_result_canonical_payload_sha256": "9ab26738b59e4263ec1aaa444d63033f95db39ea8e4255782345951fa70241e1",
+      "eval_result_sha256": "c8cd03a27824ecb1f50091dab7ec8d09c548dc3dc5b25e689bd070c2c06aa4e7",
+      "predictions_sha256": "5ef75191f1363e24d4ab6fa4db2eccfc65fb8a9abe22ece79f5bea20a2b8e3b1",
+      "selected_checkpoint_sha256": "a03adbc04c6be62e9401f4ad9d60f81701b1272942665d5ae8fa0fc39006ead3",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "noul_frozen_s43": {
+      "q_types": [
+        "noul"
+      ],
+      "seed": 43,
+      "arm": "frozen",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 62348,
+      "examples": 48,
+      "train_wall_s": 53.27038753964007,
+      "eval_wall_s": 26.826324155554175,
+      "selected_step": 12,
+      "selected_macro_nll": 0.6713326787576079,
+      "train_peak_gib": 1.3412981033325195,
+      "eval_peak_gib": 1.2975530624389648,
+      "train_result_file_sha256": "b51c06f39a1367deceafce427cafb75115dd98108f9157005bc8d52127266bee",
+      "train_result_canonical_payload_sha256": "a551cc0df77a5f85bd8c15e41dd966986cda712edf2afc77d88227a4fbde9f1e",
+      "eval_result_sha256": "b35fb66ca139dc6747a63d727a6f7a81a0478abec33e74f669fc1061c3a8a012",
+      "predictions_sha256": "aac6bd9ff43029c7a6c9814cf175ccaa5601bb3ff4fa88bc0e7c9a0d2234419a",
+      "selected_checkpoint_sha256": "d158e9140e0b8520babdc23d21e20e465dcdb8408e90523d47424d4107e65c20",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "noul_lora_s43": {
+      "q_types": [
+        "noul"
+      ],
+      "seed": 43,
+      "arm": "lora",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 62348,
+      "examples": 48,
+      "train_wall_s": 109.49519572034478,
+      "eval_wall_s": 27.099144044332206,
+      "selected_step": 12,
+      "selected_macro_nll": 0.6727399053052068,
+      "train_peak_gib": 1.4315104484558105,
+      "eval_peak_gib": 1.3024358749389648,
+      "train_result_file_sha256": "164e52447b5e76833cdbfe7ec160b1f7d8c2f7e4b150c6642762c44ebacab6ee",
+      "train_result_canonical_payload_sha256": "598e76db73fc0936acc48f5ca770702691b8097959970cd0547d21d5d57a8919",
+      "eval_result_sha256": "e662c891b6b1a45bf126daa7a883dfea2ce56e817d44a58bfb8cf095db5746ee",
+      "predictions_sha256": "d781417830615d09876af637507f6aa9f3407c5020d9a6d862ae1065308354ef",
+      "selected_checkpoint_sha256": "334b243cd2660f40678bcc213029d73989d8f3b4a5b3f57c682ef040906e3c22",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "noul_full_s43": {
+      "q_types": [
+        "noul"
+      ],
+      "seed": 43,
+      "arm": "full",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 62348,
+      "examples": 48,
+      "train_wall_s": 116.8191344011575,
+      "eval_wall_s": 31.378508080728352,
+      "selected_step": 12,
+      "selected_macro_nll": 0.6784231793135405,
+      "train_peak_gib": 9.391261577606201,
+      "eval_peak_gib": 1.2975530624389648,
+      "train_result_file_sha256": "8ad77c1317841c3eb79d521d98ca4343af231de5aa961e2b28edca4a970f016c",
+      "train_result_canonical_payload_sha256": "5165e9dc1aa967c32efdd46efba9a52420fa80b454bedda2728d04d607fdaa98",
+      "eval_result_sha256": "56f07ade0e48ee315842eb5a0ec840cb0727bac3458d84521905b5da433f1802",
+      "predictions_sha256": "8ad831b083313db9796240a579d9902668114eb5b2f0e1ae646c4de85602ef43",
+      "selected_checkpoint_sha256": "b889e0f771cdf00e75e43b47cd37e626e76ca980e2fb1784ecf1e6608f8ed00e",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "score_frozen_s43": {
+      "q_types": [
+        "score"
+      ],
+      "seed": 43,
+      "arm": "frozen",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 178904,
+      "examples": 48,
+      "train_wall_s": 105.11596945952624,
+      "eval_wall_s": 72.46269084978849,
+      "selected_step": 12,
+      "selected_macro_nll": 1.4502086229622364,
+      "train_peak_gib": 1.5411934852600098,
+      "eval_peak_gib": 1.4861702919006348,
+      "train_result_file_sha256": "24025eb420ff193c8e33a83b13ff0b49fd3e93be18b177e4e19bfdde3b8936d6",
+      "train_result_canonical_payload_sha256": "d90dc96c6487739006f58840a766878afed4089ad206863af345fa2d2db44128",
+      "eval_result_sha256": "01e9ededdb20cc3762f8dd170b95d5f3197167f5e671339d39637e624b9a2fba",
+      "predictions_sha256": "121ed726df70be7bac25464bbbdec30de815e97e9f807bc2262a9f0ef74c098e",
+      "selected_checkpoint_sha256": "55a107fdc79da6d368c1a3d47cc9c0d5e0f471644980f39811f6e9466ae3613b",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "score_lora_s43": {
+      "q_types": [
+        "score"
+      ],
+      "seed": 43,
+      "arm": "lora",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 178904,
+      "examples": 48,
+      "train_wall_s": 246.35365241393447,
+      "eval_wall_s": 71.68603687547147,
+      "selected_step": 12,
+      "selected_macro_nll": 1.4532670080661774,
+      "train_peak_gib": 1.7538270950317383,
+      "eval_peak_gib": 1.49165678024292,
+      "train_result_file_sha256": "6e7ea94fbddcaaf8a223a2747f3f686a4081ed43e750f5cd4cf2a10a0aa1016a",
+      "train_result_canonical_payload_sha256": "698f10aa02cedefb47a2ab576861d8d46e78041463ce0d50ae9e19f1b15ee0f8",
+      "eval_result_sha256": "3fbb1865cd37551b38cd25c78fe2fb82982db2117e085cbea8e00aac95abd69e",
+      "predictions_sha256": "59dee3de09587e3d126971944ed8bc52dfa4d082e6920b798a5eef065075b964",
+      "selected_checkpoint_sha256": "940035e4d14072bd8c6119abb73022f27b0c5882706f4f1d3d902ec16052d2b9",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    },
+    "score_full_s43": {
+      "q_types": [
+        "score"
+      ],
+      "seed": 43,
+      "arm": "full",
+      "status": "completed",
+      "steps": 12,
+      "tokens": 178904,
+      "examples": 48,
+      "train_wall_s": 253.7911684382707,
+      "eval_wall_s": 74.5276268851012,
+      "selected_step": 0,
+      "selected_macro_nll": 1.5202648788690567,
+      "train_peak_gib": 9.420619487762451,
+      "eval_peak_gib": 1.4861702919006348,
+      "train_result_file_sha256": "e33106cddd3fda5cd46bf551daf2b24cda05a8c1f9131959bb311c5f1c3872f1",
+      "train_result_canonical_payload_sha256": "22bb693f85e4473f5c1a154591e869872527191f56d2fe75aa9abe077e7c3907",
+      "eval_result_sha256": "bdd20881e3d0906ae5b23675ed4812bed5dcbc9f98e752a3b087fd02d50b2ed9",
+      "predictions_sha256": "97bff99ab19dcd94e2bdf5008fa8a17050dfdaf77693bdf922c90f3ae23f6051",
+      "selected_checkpoint_sha256": "81801a5c43c83d06855d9e60f92825e78f8aee0d7974d429a21847ab73a9216b",
+      "role_disjointness": "PASS",
+      "artifact_paths": "See results/next_train06b/all_choice_and_typed_evidence.json"
+    }
+  },
+  "typed_native_followup": {
+    "status": "completed_seed_43_only",
+    "q_types": [
+      "noul",
+      "score"
+    ],
+    "arms": [
+      "frozen",
+      "lora",
+      "full"
+    ],
+    "train_per_type": 128,
+    "selection_per_type": 32,
+    "eval_per_type": 32,
+    "native_k": {
+      "noul": 2,
+      "score": 5
+    },
+    "protected_role_exclusion": "PASS: exact registered train/model_selection/eval roles; zero item/group/state-key/normalized-state overlap",
+    "matched_plan": "Same deterministic per-type subset rule and seed within each typed arm; Noul and Score were run separately, not as a mixed-task arm. Choice was not repeated.",
+    "limitation": "One seed and 32 eval rows per type; exploratory, not a powered typed comparison."
+  },
+  "limitations": [
+    "Choice raw recomputation covered supported metrics only; diagnostics requiring option text/plan metadata were not independently recomputed.",
+    "Typed Noul/Score runs used seed 43 only and 32 eval rows per type.",
+    "Score full selected step 0 because later checkpoints had higher model-selection NLL; this is not evidence of improvement.",
+    "K256 with 32 rows leaves 224 empty slots; no balanced per-slot position-bias claim is made.",
+    "LoRA/full adapted-forward dense-reference parity remains unverified.",
+    "Production training-corpus admission remains unaccepted; all outputs are exploratory.",
+    "Typed raw recomputation covers Noul Bernoulli metrics and Score top1/reverse top1 only; Score ordinal RPS/MAE/NLL were not independently recomputed."
+  ]
+}
