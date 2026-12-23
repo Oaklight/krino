@@ -109,7 +109,7 @@ def test_mixed_k_position_balance_and_noul_quota_balance():
         p = {"prompt_id": f"choice:p{i}", "task": "choice", "domain": "zone", "state": "s",
              "generator": "nemochonk-flash", "solver": "ergo", "difficulty": "easy"}
         items.append({"prompt": p, "verdict": {"question": f"q{i}", "options": options, "answer": keys[0], "gold": keys[0]}, "repaired": False})
-    rows = G.to_rows(items)
+    rows = G.balance_choice_positions(G.to_rows(items))
     for k in (4, 8, 32):
         positions = Counter(r["label"] for r in rows if r["option_count"] == k)
         assert max(positions.values()) - min(positions.values()) <= 1
@@ -181,11 +181,13 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     (tmp_path/"references.json").write_text(json.dumps({ref.name:hashlib.sha256(ref.read_bytes()).hexdigest()}))
     policy = tmp_path/"policy.json"
     policy.write_text(json.dumps(A.decision_record()))
+    gateway = tmp_path/"gateway.json"
+    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
     with pytest.raises(SystemExit, match="independent protected gate failed"):
         G.main(["finalize", "--dir",str(tmp_path), "--dedup-corpus",str(corpus),
                 "--dedup-manifest",str(tmp_path/"dedup.json"), "--reference-dir",str(refs),
                 "--reference-manifest",str(tmp_path/"references.json"),
-                "--admission-manifest",str(policy), "--require-distinct-solver",
+                "--admission-manifest",str(policy), "--gateway-evidence",str(gateway), "--require-distinct-solver",
                 "--quotas","choice=9,noul=6,score=5"])
     assert not (tmp_path/"rows.jsonl").exists()
 
@@ -267,3 +269,46 @@ def test_noul_shortfall_is_not_filled_with_majority_class():
         assert Counter(r["label"] for r in selected) == {True:20, False:20}
     finally:
         G.QUOTAS.update(old)
+
+
+def test_choice_balance_is_assigned_after_quota_truncation():
+    items = []
+    for i in range(20):
+        options = {key:f"value-{i}-{j}" for j,key in enumerate(P.option_keys(4))}
+        prompt = {"prompt_id":f"choice:q{i:02d}", "task":"choice", "domain":"zone", "state":"s",
+                  "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy"}
+        items.append({"prompt":prompt, "verdict":{"question":f"q{i}", "options":options, "answer":"a", "gold":"a"}, "repaired":False})
+    old = G.QUOTAS.copy()
+    try:
+        G.QUOTAS["choice"] = 7
+        selected = G.balance_choice_positions(G.select_quota(G.to_rows(items)))
+        assert len(selected) == 7
+        positions = Counter(r["label"] for r in selected)
+        assert max(positions.values()) - min(positions.values()) <= 1
+        for row in selected:
+            OS.check_row(row)
+    finally:
+        G.QUOTAS.update(old)
+
+
+def test_decision_pin_is_independent_and_notice_is_verified(tmp_path, monkeypatch):
+    import pytest
+    record = A.decision_record()
+    assert A.canonical_decision_sha256(record) == A.DECISION_CANONICAL_SHA256
+    changed = dict(record, owner_statement="changed")
+    with pytest.raises(ValueError, match="independent canonical"):
+        A.require_pinned_decision(changed)
+    monkeypatch.setattr(A, "__file__", str(tmp_path/"admission.py"))
+    kept, rejected = A.filter_rows([row()])
+    assert not kept and rejected[0]["reason"] == "unicode_notice_missing"
+
+
+def test_finalize_requires_evidence_manifests(tmp_path):
+    import pytest
+    policy = tmp_path/"policy.json"
+    policy.write_text(json.dumps(A.decision_record()))
+    prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "generator":"nemochonk-flash", "solver":"ergo"}
+    (tmp_path/"prompts.jsonl").write_text(json.dumps(prompt)+"\n")
+    with pytest.raises(SystemExit, match="dedup-manifest"):
+        G.main(["finalize", "--dir",str(tmp_path), "--admission-manifest",str(policy),
+                "--dedup-corpus","x", "--reference-dir","y"])

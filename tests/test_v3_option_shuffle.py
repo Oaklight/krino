@@ -3,8 +3,8 @@ from collections import Counter
 
 import pytest
 
-from data.v3 import option_shuffle as OS
 from data.v3 import gen_stage as G
+from data.v3 import option_shuffle as OS
 
 OPTS = {"a": "alpha", "b": "bravo", "c": "charlie", "d": "delta"}
 
@@ -78,7 +78,7 @@ def test_no_provenance_or_original_order_visible_in_question():
         p = {"prompt_id": f"choice:p{i}", "task": "choice", "domain": "pkg", "state": "s", "generator": "ergo",
              "solver": "inkling-2-small", "difficulty": "easy"}
         items.append({"prompt": p, "verdict": v, "repaired": False})
-    rows = G.to_rows(items)
+    rows = G.balance_choice_positions(G.to_rows(items))
     for r in rows:
         OS.check_row(r)
         blob = repr(r["question"])

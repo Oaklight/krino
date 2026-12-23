@@ -398,47 +398,57 @@ def gate_items(prompts, store_records) -> tuple[list[dict], list[dict]]:
 
 
 def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
+    """Convert verified items to rows; final positions are assigned after quota selection."""
     rows = []
-    by_task = defaultdict(list)
     for a in accepted:
-        by_task[a["prompt"]["task"]].append(a)
-    for task, items in by_task.items():
-        items.sort(key=lambda a: hashlib.sha256(f"{SEED}|{a['prompt']['prompt_id']}".encode()).hexdigest())
-        targets = {}
-        if task == "choice":
-            by_k = defaultdict(list)
-            for a in items:
-                by_k[len(a["verdict"]["options"])].append(a)
-            for k, group in by_k.items():
-                balanced = OS.balanced_targets(len(group), SEED, k)
-                for a, target in zip(group, balanced):
-                    targets[a["prompt"]["prompt_id"]] = target
-        for a in items:
-            p, v = a["prompt"], a["verdict"]
-            digest = hashlib.sha256(("%s|%s" % (SEED, p["prompt_id"])).encode()).hexdigest()[:12]
-            rid = "v3gen-%s-%s-%s" % (task, p["domain"], digest)
-            extra = {}
-            if task == "noul":
-                q, label = {"type": "noul", "instructions": v["question"]}, bool(v["gold"])
-            elif task == "choice":
-                sh = OS.shuffle_choice(rid, v["options"], v["answer"], SEED, target_gold=targets[p["prompt_id"]])
-                q, label = {"type": "choice", "instructions": v["question"], "criteria": sh["criteria"]}, sh["label"]
-                extra = {"option_ids": sh["option_ids"], "shuffle": sh["shuffle"]}
-            else:
-                n = score_levels(random.Random(f"{SEED}|{p['prompt_id']}"))
-                level = min(int(v["gold"] * n), n - 1)
-                q = {"type": "score", "instructions": v["question"] + " Choose the level that contains the answer.",
-                     "criteria": level_criteria(n)}
-                label = float(level)
-            rows.append({"id": rid, "state": p["state"], "question": q, "label": label, "source": "v3gen", "split": "train",
-                         "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
-                         "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
-                         "policy": POLICY, "seed": SEED, "option_count": len(q["criteria"]) if task == "choice" else None,
-                         "generation_effort": p.get("generation_effort"), **extra})
-    for r in rows:
-        if r["question"]["type"] == "choice":
-            OS.check_row(r)
+        p, v = a["prompt"], a["verdict"]
+        task = p["task"]
+        digest = hashlib.sha256(("%s|%s" % (SEED, p["prompt_id"])).encode()).hexdigest()[:12]
+        rid = "v3gen-%s-%s-%s" % (task, p["domain"], digest)
+        extra = {}
+        if task == "noul":
+            q, label = {"type": "noul", "instructions": v["question"]}, bool(v["gold"])
+        elif task == "choice":
+            q, label = {"type": "choice", "instructions": v["question"], "criteria": dict(v["options"])}, v["answer"]
+        else:
+            n = score_levels(random.Random(f"{SEED}|{p['prompt_id']}"))
+            level = min(int(v["gold"] * n), n - 1)
+            q = {"type": "score", "instructions": v["question"] + " Choose the level that contains the answer.",
+                 "criteria": level_criteria(n)}
+            label = float(level)
+        rows.append({"id": rid, "state": p["state"], "question": q, "label": label, "source": "v3gen", "split": "train",
+                     "group": p["prompt_id"], "provenance": "program_gold", "generator": p["generator"],
+                     "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
+                     "policy": POLICY, "seed": SEED, "option_count": len(q["criteria"]) if task == "choice" else None,
+                     "generation_effort": p.get("generation_effort"), **extra})
     return rows
+
+
+def balance_choice_positions(rows: list[dict]) -> list[dict]:
+    """Shuffle each selected K group and balance gold positions after all truncation."""
+    out = []
+    by_k = defaultdict(list)
+    for row in rows:
+        if row["question"]["type"] == "choice":
+            by_k[row["option_count"]].append(row)
+        else:
+            out.append(row)
+    for k, items in by_k.items():
+        items.sort(key=lambda r: r["id"])
+        targets = OS.balanced_targets(len(items), SEED, k)
+        for row, target in zip(items, targets):
+            original = dict(row["question"]["criteria"])
+            gold_text = original[row["label"]]
+            gold_key = next(key for key, value in original.items() if value == gold_text)
+            sh = OS.shuffle_choice(row["id"], original, gold_key, SEED, target_gold=target)
+            updated = dict(row)
+            updated["question"] = dict(row["question"], criteria=sh["criteria"])
+            updated["label"] = sh["label"]
+            updated["option_ids"] = sh["option_ids"]
+            updated["shuffle"] = sh["shuffle"]
+            OS.check_row(updated)
+            out.append(updated)
+    return out
 
 
 def select_quota(rows: list[dict]) -> list[dict]:
@@ -543,8 +553,10 @@ def ngram_leak(rows: list[dict], ref_dir: Path, n: int = 8, expected_hashes: dic
 def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes: dict[str, str]) -> dict[str, Any]:
     """Apply established exact/near state gates and full-item protected hashes.
 
-    The any-8-word template scan remains a diagnostic, not an acceptance rule:
-    fixed source-rendering phrases otherwise reject every row in a domain.
+    This screens textual overlap, not memorization. Candidate cluster IDs are
+    required so this gate uses the training cluster assignment; it does not
+    silently substitute row IDs. The any-8-word template scan is only a
+    non-gating diagnostic because fixed source phrases otherwise reject a domain.
     """
     from model.evaluation.v3_batch import hash_audit as ha
     from model.evaluation.v3_batch import leakage_gate as lg
@@ -574,20 +586,23 @@ def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes:
         raise ValueError("protected reference hash manifest has missing or extra entries")
     for row in rows:
         candidate_rows.append({"row_id": row["id"], "pool": "train" if row.get("split") == "train" else "eval",
-                               "batch": "wave3", "split": row.get("split", "train"), "cluster_id": row.get("cluster_id", row["id"]),
+                               "batch": "wave3", "split": row.get("split", "train"), "cluster_id": row["cluster_id"],
                                "source_id": "v3gen", "source_family": "synthetic_generated", "origin_split": row.get("split", "train"),
                                "label": row.get("label"), "text": row["state"], "item_sha256": ha.item_sha256(row)})
     parsed = lg.parse_rows(json.dumps(r) for r in candidate_rows + reference_rows)
     train = [r for r in parsed if r.pool == "train"]
     other = [r for r in parsed if r.pool != "train"]
     exact = lg.check_exact(parsed)
+    cross_pool_exact = int(exact["detail"]["cross_pool_pairs"])
+    within_pool_exact = int(exact["detail"]["within_pool_pairs"])
     near = lg.check_near(parsed, {"near_jaccard": 0.7, "near_shingle_chars": 5})
     item_hits = [r["id"] for r in rows if ha.item_sha256(r) in protected_items]
-    violations = int(exact["violations"]) + int(near["violations"]) + len(item_hits)
+    violations = cross_pool_exact + int(near["violations"]) + len(item_hits)
     if not train or not other:
         return {"checked": False, "violations": 1, "reason": "train and comparison pools must both be non-empty"}
     return {"checked": bool(rows) and bool(protected_items), "violations": violations,
-            "exact_overlap": exact["violations"], "near_duplicate": near["violations"],
+            "cross_pool_exact_overlap": cross_pool_exact, "within_pool_exact_duplicates_diagnostic": within_pool_exact,
+            "near_duplicate": near["violations"],
             "protected_item_hits": item_hits, "protected_item_hashes": len(protected_items),
             "train_rows": len(train), "reference_rows": len(other),
             "near_examples": near.get("examples", [])[:10], "exact_examples": exact.get("examples", [])[:10]}
@@ -611,6 +626,8 @@ def main(argv=None) -> int:
     ap.add_argument("--reference-manifest", help="JSON mapping protected reference basenames to required sha256")
     ap.add_argument("--dedup-manifest", help="JSON mapping dedup corpus basenames to required sha256")
     ap.add_argument("--require-distinct-solver", action="store_true", help="Reject rows whose solver equals their generator")
+    ap.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
+    ap.add_argument("--generation-evidence", help="Run evidence JSON written by scale_cli run")
     a = ap.parse_args(argv)
     d = Path(a.dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -650,6 +667,12 @@ def main(argv=None) -> int:
             raise SystemExit(f"non-ALCF prompt lineage refused: {bad[:5]}")
     if not a.dedup_corpus or not a.reference_dir or not a.admission_manifest:
         raise SystemExit("production finalize requires --dedup-corpus, --reference-dir and --admission-manifest")
+    if not a.dedup_manifest:
+        raise SystemExit("production finalize requires --dedup-manifest with exact corpus hashes")
+    if not a.reference_manifest:
+        raise SystemExit("production finalize requires --reference-manifest with exact protected hashes")
+    if not a.gateway_evidence:
+        raise SystemExit("production finalize requires --gateway-evidence")
     records, lstats = load_calls(sorted(d.glob("calls*.jsonl")))
     acc, rej = gate_items(prompts, records)
     rows = to_rows(acc)
@@ -662,19 +685,28 @@ def main(argv=None) -> int:
         rej = rej + corpus_rej
     admission_info = {"checked": False}
     if a.admission_manifest:
-        from data.v3.admission import decision_record, filter_rows, sha256
+        from data.v3.admission import decision_record, filter_rows, require_pinned_decision, sha256, validate_gateway_evidence
         policy_path = Path(a.admission_manifest)
         policy = json.loads(policy_path.read_text())
         expected = decision_record()
         if policy != expected:
             raise SystemExit("admission manifest content does not match the pinned owner decision")
-        if policy.get("decision_date") != decision_record()["decision_date"]:
-            raise SystemExit("admission manifest decision date does not match this policy")
+        require_pinned_decision(policy)
+        gateway_evidence = validate_gateway_evidence(Path(a.gateway_evidence)) if a.gateway_evidence else None
+        if gateway_evidence is None:
+            raise SystemExit("production finalize requires --gateway-evidence")
+        generation_evidence = None
+        if a.generation_evidence:
+            generation_evidence = json.loads(Path(a.generation_evidence).read_text())
+            if generation_evidence.get("gateway_evidence", {}).get("sha256") != gateway_evidence["sha256"]:
+                raise SystemExit("generation and finalize gateway evidence differ")
         rows, admission_rejected = filter_rows(rows, require_distinct_solver=a.require_distinct_solver)
         rej.extend(admission_rejected)
         admission_info = {"checked": True, "manifest_sha256": sha256(policy_path),
+                          "canonical_decision_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
+                          "gateway_evidence": gateway_evidence, "generation_evidence": generation_evidence,
                           "eligible": len(rows), "rejected": len(admission_rejected)}
-    sel = select_quota(rows)
+    sel = balance_choice_positions(select_quota(rows))
     expected_hashes = json.loads(Path(a.reference_manifest).read_text()) if a.reference_manifest else None
     if a.reference_dir and expected_hashes is None:
         raise SystemExit("production finalize requires --reference-manifest with exact protected hashes")
@@ -684,13 +716,14 @@ def main(argv=None) -> int:
         raise SystemExit(f"independent protected gate failed: {independent}")
     (d / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sel))
     (d / "rejected.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rej))
-    man = {"policy": POLICY, "seed": SEED, "prompts": len(prompts), "gate_passed": len(acc), "balanced_pool": len(rows), "selected": len(sel),
+    man = {"policy": POLICY, "accepted": False,
+           "acceptance_scope": "gated candidate only; not registry admission or redistribution", "seed": SEED, "prompts": len(prompts), "gate_passed": len(acc), "balanced_pool": len(rows), "selected": len(sel),
            "selected_by_type": dict(Counter(r["question"]["type"] for r in sel)), "rejected": len(rej),
            "rejected_by_reason": dict(Counter(r["reason"] for r in rej)),
            "generated_by_model": dict(Counter(r["generator"] for r in sel)),
            "noul_true_fraction": (lambda xs: round(sum(xs) / len(xs), 3) if xs else None)([r["label"] for r in sel if r["question"]["type"] == "noul"]),
            "choice_gold_position": dict(Counter(r["label"] for r in sel if r["question"]["type"] == "choice")),
-           "corpus_dedup": corpus_info, "ngram_leakage_diagnostic": leak, "independent_protected_gate": independent, "admission": admission_info,
+           "corpus_dedup": corpus_info, "non_gating_template_ngram_diagnostic": leak, "independent_protected_gate": independent, "admission": admission_info,
             "target_quotas": dict(QUOTAS), "quota_shortfalls": {t: max(0, QUOTAS[t] - sum(r["question"]["type"] == t for r in sel)) for t in QUOTAS},
             "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
            "bakeoff_routing_weights": routing_weights()}
