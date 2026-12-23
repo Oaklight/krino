@@ -125,10 +125,14 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("refusing to filter a manifest not recorded as unaccepted")
     accepted, rejected = [], []
     inputs = {}
-    source_hashes = {}
-    for key in ("train", "dev"):
-        if key in source_data:
-            source_hashes[key] = source_data[key].get("sha256")
+    file_hashes = source_data.get("files_sha256")
+    if file_hashes is None:
+        file_hashes = {key: (source_data.get(key) or {}).get("file") for key in ("train", "dev")}
+        file_hashes.update({key: (source_data.get(key) or {}).get("sha256") for key in ("train", "dev")})
+    source_hashes = {"train.jsonl": file_hashes.get("train.jsonl") or file_hashes.get("train"),
+                     "dev.jsonl": file_hashes.get("dev.jsonl") or file_hashes.get("dev")}
+    if not all(source_hashes.values()):
+        raise SystemExit("parent manifest lacks exact train/dev file hashes")
     for name in args.input:
         path = Path(name)
         rows = list(read_jsonl(path))
@@ -137,8 +141,10 @@ def main(argv: list[str] | None = None) -> int:
         rejected.extend(rejected_part)
         digest = sha256(path)
         inputs[path.name] = {"rows": len(rows), "sha256": digest}
-        expected = source_hashes.get("dev" if path.name == "dev.jsonl" else "train")
-        if expected is not None and digest != expected:
+        if path.name not in source_hashes:
+            raise SystemExit(f"unexpected input file: {path.name}")
+        expected = source_hashes[path.name]
+        if digest != expected:
             raise SystemExit(f"input hash does not match parent manifest: {path.name}")
     split_counts = Counter(row.get("split") for row in accepted)
     if set(split_counts) - {"train", "eval"}:

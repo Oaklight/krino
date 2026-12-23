@@ -28,13 +28,13 @@ Production generation and finalization require the exact pinned owner-decision J
 
 ## Verification and artifacts
 
-Local full suite after source-exclusion changes: 2,894 passed, 69 skipped. Lambda10 Python 3.10 focused result after the quote-nesting fix: 84 passed; after routing and hash guards: 116 passed. These scopes differ and are not substituted for one another.
+Local full suite after source-exclusion changes: 2,894 passed, 69 skipped. designated CPU host Python 3.10 focused result after the quote-nesting fix: 84 passed; after routing and hash guards: 116 passed. These scopes differ and are not substituted for one another.
 
-Remote code and outputs are in the new lambda10 `wave3_alcf` directory. Pilot prompts: 54 (Choice 30, Noul 12, Score 12), Unicode 44 and zone 10, no pool reuse. Plan prompt-ID sha256: `4948203941056e3a55b4dab3881da1d2fb4fc8e61e0abd83e19e57ba76403acd`. Owner-decision JSON sha256: `77d23391c14d22d429c141b0756692718d037e60d3df27c69fef13e2d2c56942`. Actual PID, exit status, logs, call ledger, final manifest, and independent-review PR are tracked separately; no result is claimed before those artifacts exist.
+Remote code and outputs are in the new designated CPU host `wave3_alcf` directory. Pilot prompts: 54 (Choice 30, Noul 12, Score 12), Unicode 44 and zone 10, no pool reuse. Plan prompt-ID sha256: `4948203941056e3a55b4dab3881da1d2fb4fc8e61e0abd83e19e57ba76403acd`. Owner-decision JSON sha256: `77d23391c14d22d429c141b0756692718d037e60d3df27c69fef13e2d2c56942`. Actual PID, exit status, logs, call ledger, final manifest, and independent-review PR are tracked separately; no result is claimed before those artifacts exist.
 
 ## Pilot and increment outcomes
 
-The first 54-prompt pilot initially completed 44 prompts and failed ten K=32 prompts because option keys stopped at 26. Numeric keys fixed K=32. After hash-verified deployment, the resumed run completed 54/54 prompts with zero failed prompts; 40 were gold-verified. The resume made 21 new HTTP calls, all successful, with no retries or breaker trips. Earlier calls were replayed from the ledger. PID 3334476 and logs `pilot-resume-fixed.*` record this run.
+The first 54-prompt pilot initially completed 44 prompts and failed ten K=32 prompts because option keys stopped at 26. Numeric keys fixed K=32. After hash-verified deployment, the resumed run completed 54/54 prompts with zero failed prompts; 40 were gold-verified. The resume made 21 new HTTP calls, all successful, with no retries or breaker trips. Earlier calls were replayed from the ledger. Logs `pilot-resume-fixed.*` record this run; process identifiers remain operator-local.
 
 Deterministic gates accepted 32 rows before corpus dedup. Corpus dedup checked 298,449 rows and rejected zero. The strict protected 8-word scan then rejected all 32 because their source-state wording overlapped earlier V3 batches. Finalization exited 1 and wrote no accepted manifest. The matching n-grams came from `integrated_v3wave2_r1` and `integrated_v3gen_only`; this was not waived. The scan now parses JSON state/instruction fields and binds every reference hash.
 
