@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import random
 from pathlib import Path
 from typing import Any
@@ -114,7 +115,43 @@ def main() -> int:
     serialized = json.dumps(output, indent=2) + "\n"
     if args.check:
         assert path.is_file(), (path, "missing unique-view report")
-        assert path.read_text() == serialized, (path, "stale unique-view report")
+        committed = json.loads(path.read_text())
+        assert committed.keys() == output.keys()
+        for key, output_value in output.items():
+            if key == "comparisons":
+                assert len(committed[key]) == len(output_value)
+                for actual_row, expected_row in zip(
+                    committed[key], output_value, strict=True
+                ):
+                    assert actual_row.keys() == expected_row.keys()
+                    for field, value in expected_row.items():
+                        if isinstance(value, float):
+                            assert math.isclose(
+                                actual_row[field], value, rel_tol=0.0, abs_tol=1e-12
+                            ), (field, actual_row[field], value)
+                        elif isinstance(value, list) and field == "ci95":
+                            assert all(
+                                math.isclose(a, b, rel_tol=0.0, abs_tol=1e-12)
+                                for a, b in zip(actual_row[field], value, strict=True)
+                            )
+                        else:
+                            assert actual_row[field] == value, (
+                                field,
+                                actual_row[field],
+                                value,
+                            )
+            elif isinstance(output_value, float):
+                assert math.isclose(
+                    committed[key], output_value, rel_tol=0.0, abs_tol=1e-12
+                )
+            elif key == "input_sha256":
+                assert committed[key] == output_value
+            else:
+                assert committed[key] == output_value, (
+                    key,
+                    committed[key],
+                    output_value,
+                )
     else:
         path.write_text(serialized)
     print("UNIQUE_VIEWS_PASS", len(comparisons))

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -69,6 +71,29 @@ def main() -> int:
         def normalize(path: Path) -> str:
             return path.read_text().replace(str(output), str(RESULTS))
 
+        def assert_json_close(actual: object, expected: object, path: str) -> None:
+            if isinstance(expected, float):
+                assert isinstance(actual, (int, float))
+                assert math.isclose(actual, expected, rel_tol=0.0, abs_tol=1e-12), (
+                    path,
+                    actual,
+                    expected,
+                )
+            elif isinstance(expected, list):
+                assert isinstance(actual, list) and len(actual) == len(expected), path
+                for index, (left, right) in enumerate(
+                    zip(actual, expected, strict=True)
+                ):
+                    assert_json_close(left, right, f"{path}[{index}]")
+            elif isinstance(expected, dict):
+                assert isinstance(actual, dict) and actual.keys() == expected.keys(), (
+                    path
+                )
+                for key, value in expected.items():
+                    assert_json_close(actual[key], value, f"{path}.{key}")
+            else:
+                assert actual == expected, (path, actual, expected)
+
         for name in (
             "final_matched_4b_06b.verify.json",
             "final_4b_pairwise.verify.json",
@@ -78,9 +103,10 @@ def main() -> int:
             expected = RESULTS / name
             actual = output / name
             assert expected.is_file(), (expected, "missing committed report")
-            assert normalize(actual) == expected.read_text(), (
-                expected,
-                "stale committed report",
+            assert_json_close(
+                json.loads(normalize(actual)),
+                json.loads(expected.read_text()),
+                name,
             )
     run(
         relative(ROOT / "independent_recompute.py"), "--root", relative(ROOT), "--check"

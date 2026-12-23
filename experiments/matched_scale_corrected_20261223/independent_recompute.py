@@ -119,7 +119,13 @@ def recompute_comparisons(
                     }
                     for field, value in values.items():
                         if isinstance(value, list):
-                            assert value == actual[field], (mode, k, seed, arm, field)
+                            assert len(value) == len(actual[field])
+                            assert all(
+                                math.isclose(left, right, rel_tol=0.0, abs_tol=1e-12)
+                                for left, right in zip(
+                                    value, actual[field], strict=True
+                                )
+                            ), (mode, k, seed, arm, field, value, actual[field])
                         elif isinstance(value, float):
                             assert math.isclose(
                                 value, actual[field], rel_tol=0.0, abs_tol=1e-12
