@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -232,3 +233,34 @@ def test_provenance_rejects_altered_retrain_flags_and_tensor(tmp_path):
         check=False,
     )
     assert completed.returncode != 0
+
+
+def test_cross_python_ulp_difference_is_tolerated(tmp_path):
+    package = tmp_path / "package"
+    shutil.copytree(PACKAGE, package)
+    target = package / "results" / "final_matched_scale_unique_views.json"
+    report = json.loads(target.read_text())
+    row = next(
+        row
+        for row in report["comparisons"]
+        if row["distractors"] == "random"
+        and row["K"] == "native"
+        and row["arm"] == "tree_s42"
+    )
+    row["ci95"][1] = math.nextafter(row["ci95"][1], math.inf)
+    target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(package / "unique_scale_views.py"),
+            "--root",
+            str(package),
+            "--check",
+        ],
+        cwd=package.parent.parent,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr

@@ -168,8 +168,15 @@ def verify_cell(
                     expected_pair["delta_order_mean_accuracy"],
                     abs_tol=1e-12,
                 )
-                assert bootstraps[50] == expected_pair["ci95"][0]
-                assert bootstraps[1949] == expected_pair["ci95"][1]
+                assert math.isclose(
+                    bootstraps[50], expected_pair["ci95"][0], rel_tol=0.0, abs_tol=1e-12
+                )
+                assert math.isclose(
+                    bootstraps[1949],
+                    expected_pair["ci95"][1],
+                    rel_tol=0.0,
+                    abs_tol=1e-12,
+                )
     return report
 
 

@@ -54,6 +54,8 @@ def main() -> int:
             for path in sorted(PROVENANCE.rglob("*"))
             if path.is_file()
             and not path.is_symlink()
+            and "__pycache__" not in path.parts
+            and path.suffix != ".pyc"
             and path not in (PROVENANCE / "SHA256SUMS", PROVENANCE / "SYMLINKS")
         ]
         lines.append(f"{digest(PROVENANCE / 'SYMLINKS')}  SYMLINKS")
@@ -74,6 +76,8 @@ def main() -> int:
         for path in PROVENANCE.rglob("*")
         if path.is_file()
         and not path.is_symlink()
+        and "__pycache__" not in path.parts
+        and path.suffix != ".pyc"
         and path != PROVENANCE / "SHA256SUMS"
     }
     assert manifested == actual, (manifested ^ actual, "unmanifested provenance file")
