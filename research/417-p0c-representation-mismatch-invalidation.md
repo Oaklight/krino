@@ -3,8 +3,11 @@
 **Date:** 2026-12-23 | **Branch:** fix/p0c-representation-mismatch-invalidation
 **Status:** P0-C causal arms and the 2x2 factorial `已证伪` for the registered
 contrast by a train/evaluation representation mismatch; raw artifacts
-preserved; repair `未开始` (SSH and GPU ownership not verified). Invalidates the factorial claims in notes 413 and 414 and in the
-evidence index/ledger/registered plan. Does not delete any raw evidence.
+preserved; the original and val-only factorial artifacts are invalid for
+this contrast. The repair is complete and merged (see `research/416`,
+`results/p0c_isolated_set/repair/`, krino PR #424). Invalidates the factorial
+claims in notes 413 and 414 and in the evidence index/ledger/registered plan.
+Does not delete any raw evidence.
 
 ## Finding
 
@@ -134,20 +137,27 @@ evaluator. Note 414's cache-parity check is scoped to the isolated cache.
 
 ## Disposition
 
-- Causal arms: invalid for inference and for any factorial contrast. They
-  remain valid as heads fitted on Panel-2 option-end states.
-- Isolated arms: descriptive only. Their matched representation supports the
-  order-agreement observation, but not a 2x2 main effect or interaction.
+- Original and val-only fits: causal arms invalid for inference and for any
+  factorial contrast. They remain valid as heads fitted on Panel-2 option-end
+  states. The isolated arms in those artifacts are descriptive only: their
+  matched representation supports the order-agreement observation, but the
+  old 2x2 identifies no main effect or interaction.
+- Repaired factorial (`results/p0c_isolated_set/repair/`, `research/416`):
+  valid as an exploratory diagnostic. Both state types have matched train and
+  evaluation representations, and the 2x2 now identifies the registered
+  contrast. Native accuracy favours the causal arms, isolated arms retain
+  higher order agreement, and the scalar-causal stop rule fires.
 - All raw artifacts, including the original test-selected fits and the
   val-only refits, are preserved unchanged. No raw file was deleted or
   rewritten. Invalid status is about the representation mapping, not the
   arithmetic.
-- K=32/256 near-chance diagnostics and the V2-derived/UNVERIFIED caveats are
-  unchanged.
-- Repair: in progress on the isolated-set owner's GPU2 lane. The valid tree
-  extraction is complete and verified; causal head re-fit and re-evaluation
-  are pending. The old causal cache and all invalid artifacts are preserved.
-  The owner holds GPU2/3 until release; no other lane should launch there.
+- K=32/256 low-accuracy diagnostics (0 to 0.0935; not uniformly at chance)
+  and the V2-derived/UNVERIFIED caveats are unchanged.
+- Repair: complete and merged (krino PR #424, merge `a5a75abd`; repaired
+  artifacts `results/p0c_isolated_set/repair/`, result note `research/416`).
+  The old causal cache and all invalid artifacts are preserved. The repaired
+  factorial uses seeds 42/43, val-only selection, and the scalar-causal
+  baseline; the preregistered stop rule fires.
 
 ## P0-A compute caveat (same correction)
 

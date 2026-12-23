@@ -56,7 +56,9 @@ The earlier "isolated states improve order robustness" observation survives, but
 the accuracy direction reverses: with matching tree-slot causal states, the
 causal arms are more accurate at native K, not less. Native causal-minus-
 isolated paired deltas are +0.09 to +0.17; several CIs exclude 0. At K=32/256
-all arms remain near chance and are diagnostic only.
+accuracy is low (0 to 0.0935) but not uniformly at chance: chance is 0.03125
+at K=32 and 0.00390625 at K=256, and some cells are 2-18x chance. Those
+cells are diagnostic only.
 
 The factorial therefore does not show an isolated-state accuracy advantage.
 Its valid signal is a trade-off: candidate isolation improves permutation
