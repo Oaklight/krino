@@ -75,8 +75,9 @@ Representation identity, checked on Qwen3-0.6B:
   `1.5`) and changes 25 of 556 head predictions. We reproduce this:
   `results/marker_local_hybrid/cache/fast_vs_dense_verification.json` records
   25 changes and 77 vs 79 correct for seed-42 `local_scalar`. The fast-based
-  evals are quarantined in `results/marker_local_hybrid/invalid_fast_shared_prefix/`
-  and are not evidence. All reported accuracy below uses dense extraction.
+  evals were moved out of the committed evidence and quarantined on the host
+  under `invalid_fast_shared_prefix/`; they are not evidence. All reported
+  accuracy below uses dense extraction.
 
 ## 2. What P0-C actually tested
 
