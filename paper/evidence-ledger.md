@@ -35,4 +35,6 @@ Detailed claim-to-evidence matrix: [`paper/evidence-index.md`](evidence-index.md
 | P2 formal 0.6B LoRA: preregistered, not launched; preflight/smoke verified | `research/68`, `research/70`, `research/323`, `model/configs/exp_0p6b_matched_lora.json` sha `76972d1b…` | registered/blocked; no formal result |
 | V3-only train/dev manifest v3-data-1.0.0 (1,098 rows) | `research/78`, `results/v3_production/V3_TRAIN_DEV_MANIFEST.v1.json` | verified gate; licence unresolved; not admitted |
 
+| Corrected matched 0.6B/4B final grids | `research/421-corrected-matched-scale-grids.md`, `experiments/matched_scale_corrected_20261223/` | four final artifacts, 46 rows/cell, seeds 42/43, native/K32/K256; all 48 large-minus-small deltas positive on this sample (random 0.10145–0.49275, hard 0.10870–0.47826); raw metrics and 5,000-resample intervals independently recomputed; zero protected-test ID/content overlap; original numeric exit statuses not captured, logs DONE; exploratory 448-row pool with unresolved admission/source-label lineage, no clean-V3/calibration/formal claim |
+
 Verify: `sha256sum` on the named JSONs; `git show <commit> --stat`; `python -m pytest tests/ -q`; `python -m pytest tests/test_experiment_index.py -q`.

@@ -1718,6 +1718,107 @@
      "target": "research/345-r5-dry-run-and-clean-training-handoff-review.md"
     }
    ]
+  },
+  {
+   "id": "corrected_matched_scale_grids",
+   "rq": "RQ2 corrected matched 0.6B/4B scalar-head scale comparison",
+   "hypothesis": "On identical exploratory rows, orders, seeds and K cells, 4B scalar-head and native-pointwise readouts may outperform 0.6B; report paired per-item effects without treating seeds as items.",
+   "runs": [
+    "research/421-corrected-matched-scale-grids.md",
+    "experiments/matched_scale_corrected_20261223/scale_matched_corrected.py",
+    "experiments/matched_scale_corrected_20261223/results/final_4b_random.json",
+    "experiments/matched_scale_corrected_20261223/results/final_4b_hard.json",
+    "experiments/matched_scale_corrected_20261223/results/final_06b_random.json",
+    "experiments/matched_scale_corrected_20261223/results/final_06b_hard.json"
+   ],
+   "raw_predictions": [
+    "experiments/matched_scale_corrected_20261223/results/final_4b_random.json",
+    "experiments/matched_scale_corrected_20261223/results/final_4b_hard.json",
+    "experiments/matched_scale_corrected_20261223/results/final_06b_random.json",
+    "experiments/matched_scale_corrected_20261223/results/final_06b_hard.json"
+   ],
+   "configs": [
+    "experiments/matched_scale_corrected_20261223/data/source_identity_manifest.json",
+    "experiments/matched_scale_corrected_20261223/data/train_sanitized.jsonl",
+    "experiments/matched_scale_corrected_20261223/data/val_sanitized.jsonl",
+    "executed source snapshot caa11afe6544d1c9b5a09cfb9f9fbdac86b9e0a7"
+   ],
+   "stats": [
+    "experiments/matched_scale_corrected_20261223/results/final_matched_scale_comparison.json",
+    "experiments/matched_scale_corrected_20261223/results/final_matched_scale_independent_recompute.json",
+    "experiments/matched_scale_corrected_20261223/results/final_matched_4b_06b.verify.json",
+    "experiments/matched_scale_corrected_20261223/results/final_protected_overlap_independent.verify.json"
+   ],
+   "threats": [
+    "exploratory 448-row pool with unresolved admission and source-label discrepancy; val origin_split=train under registered split=val role",
+    "46 items per cell; seeds are not pooled as items; no formal scaling law",
+    "zero protected-test ID/content overlap does not establish clean-V3 or production admission",
+    "original numeric exit statuses not captured; DONE logs and independent artifact verification only",
+    "high-K position/primacy and single-item timing caveats; separate R5 Train06b protocol not combined",
+    "quarantined and diagnostic artifacts excluded"
+   ],
+   "evidence_refs": [
+    {
+     "kind": "path",
+     "target": "research/421-corrected-matched-scale-grids.md"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/scale_matched_corrected.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/verify_scale_matched_corrected.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/compare_matched_scales.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/independent_recompute.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/data/source_identity_manifest.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_matched_scale_comparison.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_matched_scale_independent_recompute.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_protected_overlap_independent.verify.json"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_scale_matched_corrected.py"
+    },
+    {
+     "kind": "path",
+     "target": "tests/test_scale_matched_artifacts.py"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_4b_random.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_4b_hard.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_06b_random.json"
+    },
+    {
+     "kind": "path",
+     "target": "experiments/matched_scale_corrected_20261223/results/final_06b_hard.json"
+    }
+   ]
   }
  ]
 }
