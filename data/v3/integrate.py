@@ -36,7 +36,7 @@ def prep(row: dict[str, Any], seed: str, frac: float) -> dict[str, Any]:
     out = {k: row[k] for k in ("id", "source", "state", "question", "label", "provenance") if k in row}
     out.update(cluster_id=cid, split=G.global_split(cid, seed, frac), content_sha256=content_key(c),
                task_type=row["question"]["type"], origin=row.get("origin"))
-    for k in ("old_id", "group", "generator", "solver", "domain", "difficulty", "shuffle", "option_ids", "seed", "policy", "legacy_split"):
+    for k in ("old_id", "group", "generator", "solver", "domain", "difficulty", "shuffle", "option_ids", "seed", "policy", "legacy_split", "admission", "unicode_notice", "unicode_notice_sha256", "option_count", "generation_effort", "cluster_id"):
         if k in row:
             out[k] = row[k]
     return out
@@ -132,7 +132,7 @@ def main(argv=None) -> int:
     if wrote:
         for name, keep in (("train.jsonl", "train"), ("dev.jsonl", "eval")):
             (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows if r["split"] == keep))
-    cnt = lambda key: {k: dict(Counter(r["task_type"] for r in rows if r[key] == k)) for k in sorted({r[key] for r in rows})}  # noqa: E731
+    cnt = lambda key: {k: dict(Counter(r["task_type"] for r in rows if r[key] == k)) for k in sorted({r[key] for r in rows})}
     man = {"schema": "v3-integrated-batch/v1", "accepted": False, "gate": gate, "batch_written": wrote,
            "inputs": {o: {"path_name": p.name, "sha256": sha_file(p)} for o, p in ([("v2_migrated", Path(a.v2_batch))] if a.v2_batch else []) + staged},
            "v2_corpus_rows_indexed": res["v2_corpus_rows"], "rows": len(rows),

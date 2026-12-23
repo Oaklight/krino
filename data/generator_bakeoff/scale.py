@@ -454,6 +454,8 @@ def merge_ledgers(shard_dirs: list[Path], out_dir: Path) -> dict[str, int]:
                 continue
             rec = json.loads(line)
             old = merged.get(rec["key"])
+            if old is not None and rec.get("request_sha256") != old.get("request_sha256"):
+                raise ValueError(f"conflicting request fingerprints for ledger key: {rec['key']}")
             if old is None or (rec.get("ok") and not old.get("ok")):
                 merged[rec["key"]] = rec
     out_dir.mkdir(parents=True, exist_ok=True)

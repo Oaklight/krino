@@ -22,6 +22,7 @@ DECISION_DATE = "2026-12-23"
 DECISION_CANONICAL_SHA256 = "81780e46445204d9105402d4800674d9dcf07b3ae98deeab1c144dcb0da1ce06"
 ALCF_GENERATORS = frozenset(ACTIVE)
 DISABLED_ALCF_GENERATORS = frozenset({"inkling"})
+UNICODE_NOTICE_SHA256 = "afa89b71eaafff9cc038bc4883ab298b4f20365094732916ec3562a0b1defbe3"
 ALCF_DOMAIN_WEIGHTS = {"unicode": 0.80, "zone": 0.20}
 CLEARED_SOURCES = {
     "zone": "permissive_public_domain",
@@ -103,7 +104,7 @@ def filter_rows(rows: Iterable[dict[str, Any]], *, require_distinct_solver: bool
         reason = admission_reason(row)
         if reason is None and row.get("domain") == "unicode":
             notice = Path(__file__).with_name("evidence") / "UNICODE-LICENSE.txt"
-            if not notice.is_file() or not notice.read_text(encoding="utf-8").strip():
+            if not notice.is_file() or sha256(notice) != UNICODE_NOTICE_SHA256:
                 reason = "unicode_notice_missing"
             else:
                 row["unicode_notice"] = "data/v3/evidence/UNICODE-LICENSE.txt"

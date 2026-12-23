@@ -117,7 +117,7 @@ _UNICODE_RANGES = ((0x00A1, 0x024F), (0x0250, 0x02AF), (0x0370, 0x03FF), (0x0400
 
 def load_unicode_pool(rng: random.Random, n: int = 140) -> list[dict[str, Any]]:
     """Printable, named, non-combining characters from several scripts and blocks."""
-    cps = [cp for lo, hi in _UNICODE_RANGES for cp in range(lo, hi + 1)]
+    cps = list({cp for lo, hi in _UNICODE_RANGES for cp in range(lo, hi + 1)})
     rng.shuffle(cps)
     pool = []
     for cp in cps:

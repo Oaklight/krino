@@ -26,6 +26,13 @@ from . import prompts as P
 from . import scale
 from . import sources as S
 
+
+def source_identity(domain: str, record: dict[str, Any]) -> str:
+    normalized = dict(record)
+    if domain == "zone":
+        normalized["year"] = normalized.get("year", S.YEAR)
+    return json.dumps(normalized, sort_keys=True, ensure_ascii=False)
+
 DOMAIN_WEIGHTS = {"pkg": 0.55, "unicode": 0.40, "zone": 0.05}  # zone has only ~330 distinct records
 
 
@@ -45,7 +52,7 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
             old = json.loads(line)
             domain = old.get("domain")
             if domain in excluded:
-                excluded[domain].update(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in old.get("records", []))
+                excluded[domain].update(source_identity(domain, r) for r in old.get("records", []))
     pools = {}
     for domain in domain_weights:
         if domain == "pkg":
@@ -54,7 +61,7 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
             pool = S.load_unicode_pool(rng, pool_size)
         else:
             pool = S.load_zone_pool(rng, 100000, year=zone_year)
-        pools[domain] = [r for r in pool if json.dumps(r, sort_keys=True, ensure_ascii=False) not in excluded[domain]]
+        pools[domain] = [r for r in pool if source_identity(domain, r) not in excluded[domain]]
     cursor = {d: 0 for d in pools}
     used_records = {d: set() for d in pools}
     weights = G.routing_weights(generators)
@@ -78,7 +85,7 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
             start = cursor[domain]
             cursor[domain] += k
             selected_records = pool[start:start + k]
-            identities = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in selected_records]
+            identities = [source_identity(domain, r) for r in selected_records]
             if len(set(identities)) != len(identities) or used_records[domain].intersection(identities):
                 raise ValueError(f"source record reuse detected in {domain} at prompt {i}")
             used_records[domain].update(identities)
@@ -233,7 +240,12 @@ def main(argv: list[str] | None = None) -> int:
                                timeout_s=a.timeout, metrics=metrics)
     tc._timeout = a.timeout
     spec = scale.Spec(G.gen_text, G.P_MAX)
-    run_evidence = {"owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
+    Path(a.dir).mkdir(parents=True, exist_ok=True)
+    prompt_files = [Path(a.prompts)]
+    ledger_files = sorted(Path(a.dir).glob("calls*.jsonl"))
+    run_evidence = {"prompts_sha256": __import__("hashlib").sha256(b"".join(p.read_bytes() for p in prompt_files)).hexdigest(),
+                    "ledger_sha256": __import__("hashlib").sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest() if ledger_files else None,
+                    "owner_decision_canonical_sha256": __import__("data.v3.admission", fromlist=["canonical_decision_sha256"]).canonical_decision_sha256(policy),
                     "owner_decision_file_sha256": __import__("hashlib").sha256(policy_path.read_bytes()).hexdigest(),
                     "gateway_evidence": gateway_evidence}
     (Path(a.dir) / "generation_admission_evidence.json").write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
@@ -247,6 +259,9 @@ def main(argv: list[str] | None = None) -> int:
                 return await scale.run_shard(prompts, Path(a.dir), client, spec, shard=shard)
         return await scale.run_shard(prompts, Path(a.dir), client, spec, shard=shard)
     res = asyncio.run(run_with_executor())
+    ledger_files = sorted(Path(a.dir).glob("calls*.jsonl"))
+    run_evidence["ledger_sha256"] = __import__("hashlib").sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest()
+    (Path(a.dir) / "generation_admission_evidence.json").write_text(json.dumps(run_evidence, indent=2, sort_keys=True) + "\n")
     print(json.dumps({k: res[k] for k in ("shard", "prompts_total", "prompts_done", "prompts_failed", "gold_verified_items", "requests_total",
                                            "requests_per_s_overall", "gold_verified_per_min_overall", "elapsed_s")}))
     return 0
