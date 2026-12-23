@@ -165,12 +165,16 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     import pytest
     prompt = {"prompt_id":"noul:p0", "task":"noul", "domain":"zone", "state":"s",
               "generator":"nemochonk-flash", "solver":"ergo", "difficulty":"easy",
-              "records":[{"zone":"Europe/Oslo"}], "want_label":True}
+              "records":[{"zone":"Europe/Oslo"}], "want_label":True, "instr_len":"short", "fields":["zone"]}
     (tmp_path/"prompts.jsonl").write_text(json.dumps(prompt)+"\n")
+    from data.generator_bakeoff.run import request_fingerprint
+    generation_text = G.gen_text(prompt)
+    generation_fp = request_fingerprint(generation_text, G.P_MAX, 0.7, None)
     records = [
-        {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "content":json.dumps({
+        {"key":"gen|noul:p0|nemochonk-flash", "ok":True, "phase":"gen", "prompt_id":"noul:p0",
+         "request_sha256":generation_fp, "content":json.dumps({
             "question":"Is the zone present?", "label":True, "check":"len(records) > 0"})},
-        {"key":"solve|noul:p0|nemochonk-flash|ergo", "ok":True, "content":'{"answer":true}'},
+        {"key":"solve|noul:p0|nemochonk-flash|ergo", "ok":True, "phase":"solve", "prompt_id":"noul:p0", "content":'{"answer":true}'},
     ]
     (tmp_path/"calls.jsonl").write_text("".join(json.dumps(r)+"\n" for r in records))
     corpus = tmp_path/"corpus.jsonl"
@@ -184,11 +188,19 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     policy.write_text(json.dumps(A.decision_record()))
     gateway = tmp_path/"gateway.json"
     gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    evidence = tmp_path/"generation_evidence.json"
+    evidence.write_text(json.dumps({
+        "prompts_sha256":hashlib.sha256((tmp_path/"prompts.jsonl").read_bytes()).hexdigest(),
+        "ledger_sha256":hashlib.sha256((tmp_path/"calls.jsonl").read_bytes()).hexdigest(),
+        "owner_decision_canonical_sha256":A.canonical_decision_sha256(A.decision_record()),
+        "owner_decision_file_sha256":hashlib.sha256(policy.read_bytes()).hexdigest(),
+        "gateway_evidence":A.validate_gateway_evidence(gateway),
+    }))
     with pytest.raises(SystemExit, match="independent protected gate failed"):
         G.main(["finalize", "--dir",str(tmp_path), "--dedup-corpus",str(corpus),
                 "--dedup-manifest",str(tmp_path/"dedup.json"), "--reference-dir",str(refs),
                 "--reference-manifest",str(tmp_path/"references.json"),
-                "--admission-manifest",str(policy), "--gateway-evidence",str(gateway), "--require-distinct-solver",
+                "--admission-manifest",str(policy), "--gateway-evidence",str(gateway), "--generation-evidence",str(evidence), "--require-distinct-solver",
                 "--quotas","choice=9,noul=6,score=5"])
     assert not (tmp_path/"rows.jsonl").exists()
 
@@ -322,3 +334,46 @@ def test_generated_rows_carry_training_cluster_for_protected_gate():
     rows = G.to_rows(accepted)
     assert rows[0]["cluster_id"].startswith("g:")
     assert rows[0]["cluster_id"] == VG.cluster_id(rows[0])
+
+
+def test_source_identity_defaults_legacy_zone_year():
+    legacy = {"zone":"Europe/Oslo", "countries":["NO"], "january_offset_h":1.0,
+              "july_offset_h":2.0, "observes_dst":True}
+    current = dict(legacy, year=2026)
+    assert SC.source_identity("zone", legacy) == SC.source_identity("zone", current)
+
+
+def test_unicode_pool_has_no_duplicate_codepoints():
+    import random
+
+    from data.generator_bakeoff import sources as S
+    pool = S.load_unicode_pool(random.Random(20261221), 2500)
+    identities = [SC.source_identity("unicode", r) for r in pool]
+    assert len(identities) == len(set(identities))
+
+
+def test_reordered_choice_options_are_normalized():
+    prompt = {"option_count":4, "state":"alpha value 3", "records":[{"value":3}]}
+    obj = {"question":"Which value?", "options":{"b":"1", "a":"0", "d":"3", "c":"2"},
+           "answer":"d", "check":"records[0]['value']"}
+    verdict = V.verify("choice", prompt, obj)
+    assert verdict["schema_ok"] and verdict["gold_verified"]
+    assert list(verdict["options"]) == ["a","b","c","d"]
+
+
+def test_integration_preserves_admission_and_notice_metadata():
+    from data.v3.integrate import prep
+    original = row()
+    original.update({"state":"source state", "provenance":"program_gold", "admission":"alcf_owner_2026-12-23", "unicode_notice":"notice",
+                     "unicode_notice_sha256":"abc", "cluster_id":"g:test", "option_count":4,
+                     "generation_effort":"high", "label":True})
+    prepared = prep(original, "seed", 0.05)
+    for key in ("admission", "unicode_notice", "unicode_notice_sha256", "cluster_id", "option_count", "generation_effort"):
+        assert prepared[key] == original[key]
+
+
+def test_large_default_assignment_has_exact_length():
+    import random
+    weights = G.routing_weights()["choice"]
+    assert abs(sum(weights.values()) - 1.0) < 1e-9
+    assert len(G._assign(10238, weights, random.Random(1))) == 10238

@@ -81,17 +81,24 @@ def routing_weights(generators: tuple[str, ...] | None = None) -> dict[str, dict
         total = sum(w.values())
         if abs(total - 1.0) > 1e-9:
             raise ValueError(f"routing weights do not sum to one for {task}: {w}")
-        out[task] = {m: round(x / total, 4) for m, x in w.items()}
+        rounded = {m: round(x / total, 4) for m, x in w.items()}
+        rounded_total = sum(rounded.values())
+        out[task] = {m: x / rounded_total for m, x in rounded.items()}
     return out
 
 
 def _assign(n: int, weights: dict[str, float], rng: random.Random) -> list[str]:
+    total = sum(weights.values())
+    if abs(total - 1.0) > 1e-9:
+        raise ValueError(f"routing weights must sum to one, got {total}")
     raw = {m: n * w for m, w in weights.items()}
     cnt = {m: int(math.floor(x)) for m, x in raw.items()}
     for m in sorted(raw, key=lambda m: (-(raw[m] - cnt[m]), m))[: n - sum(cnt.values())]:
         cnt[m] += 1
     seq = [m for m, c in sorted(cnt.items()) for _ in range(c)]
     rng.shuffle(seq)
+    if len(seq) != n:
+        raise ValueError(f"assignment returned {len(seq)} models for {n} prompts")
     return seq
 
 
@@ -195,6 +202,32 @@ def shard_of(prompt_id: str, n: int) -> int:
     return int(hashlib.sha256(prompt_id.encode()).hexdigest(), 16) % n
 
 
+def validate_request_fingerprints(prompts: list[dict[str, Any]], records: dict[str, dict]) -> dict[str, Any]:
+    """Require every successful generation record to match its current prompt/request.
+
+    Repair and solve records are checked by the same production final_generation path
+    after their parent generation is verified. Legacy records without a fingerprint
+    are refused rather than silently treated as compatible.
+    """
+    from data.generator_bakeoff.run import request_fingerprint
+    by_id = {p["prompt_id"]: p for p in prompts}
+    checked = 0
+    for key, record in records.items():
+        if not record.get("ok") or record.get("phase") != "gen":
+            continue
+        prompt = by_id.get(record.get("prompt_id"))
+        if prompt is None:
+            raise ValueError(f"ledger prompt missing from plan: {key}")
+        text = gen_text(prompt)
+        effort = prompt.get("generation_effort")
+        extra = {"reasoning_effort": effort} if effort else None
+        expected = request_fingerprint(text, P_MAX, 0.7, extra)
+        if record.get("request_sha256") != expected:
+            raise ValueError(f"ledger request fingerprint mismatch: {key}")
+        checked += 1
+    return {"checked": True, "generation_records_verified": checked}
+
+
 def load_calls(files: list[Path]) -> tuple[dict[str, dict], dict[str, int]]:
     """Merge call ledgers for replay.  A truncated last line (killed writer) is skipped and counted."""
     recs: dict[str, dict] = {}
@@ -211,6 +244,8 @@ def load_calls(files: list[Path]) -> tuple[dict[str, dict], dict[str, int]]:
                 stats["skipped_unparsable"] += 1
                 continue
             stats["lines"] += 1
+            if r["key"] in recs and r.get("request_sha256") != recs[r["key"]].get("request_sha256"):
+                raise ValueError(f"conflicting request fingerprints for ledger key: {r['key']}")
             if r["key"] not in recs or (r.get("ok") and not recs[r["key"]].get("ok")):
                 recs[r["key"]] = r
     return recs, stats
@@ -605,11 +640,12 @@ def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes:
     within_pool_exact = int(exact["detail"]["within_pool_pairs"])
     near = lg.check_near(parsed, {"near_jaccard": 0.7, "near_shingle_chars": 5})
     item_hits = [r["id"] for r in rows if ha.item_sha256(r) in protected_items]
-    violations = cross_pool_exact + int(near["violations"]) + len(item_hits)
+    candidate_within_exact = within_pool_exact
+    violations = cross_pool_exact + candidate_within_exact + int(near["violations"]) + len(item_hits)
     if not train or not other:
         return {"checked": False, "violations": 1, "reason": "train and comparison pools must both be non-empty"}
     return {"checked": bool(rows) and bool(protected_items), "violations": violations,
-            "cross_pool_exact_overlap": cross_pool_exact, "within_pool_exact_duplicates_diagnostic": within_pool_exact,
+            "cross_pool_exact_overlap": cross_pool_exact, "within_pool_exact_duplicates": within_pool_exact,
             "near_duplicate": near["violations"],
             "protected_item_hits": item_hits, "protected_item_hashes": len(protected_items),
             "train_rows": len(train), "reference_rows": len(other),
@@ -680,7 +716,16 @@ def main(argv=None) -> int:
         raise SystemExit("production finalize requires --reference-manifest with exact protected hashes")
     if not a.gateway_evidence:
         raise SystemExit("production finalize requires --gateway-evidence")
+    if not a.generation_evidence:
+        raise SystemExit("production finalize requires --generation-evidence from the generation run")
     records, lstats = load_calls(sorted(d.glob("calls*.jsonl")))
+    fingerprint_info = validate_request_fingerprints(prompts, records)
+    if a.generation_evidence:
+        generation_evidence = json.loads(Path(a.generation_evidence).read_text())
+        ledger_files = sorted(d.glob("calls*.jsonl"))
+        ledger_sha256 = hashlib.sha256(b"".join(p.read_bytes() for p in ledger_files)).hexdigest()
+        if generation_evidence.get("ledger_sha256") != ledger_sha256:
+            raise SystemExit("generation and finalize ledger files differ")
     acc, rej = gate_items(prompts, records)
     rows = to_rows(acc)
     corpus_info = None
@@ -708,11 +753,20 @@ def main(argv=None) -> int:
         gateway_evidence = validate_gateway_evidence(Path(a.gateway_evidence)) if a.gateway_evidence else None
         if gateway_evidence is None:
             raise SystemExit("production finalize requires --gateway-evidence")
-        generation_evidence = None
-        if a.generation_evidence:
-            generation_evidence = json.loads(Path(a.generation_evidence).read_text())
-            if generation_evidence.get("gateway_evidence", {}).get("sha256") != gateway_evidence["sha256"]:
-                raise SystemExit("generation and finalize gateway evidence differ")
+        generation_evidence = json.loads(Path(a.generation_evidence).read_text())
+        if generation_evidence.get("gateway_evidence") is None:
+            raise SystemExit("generation evidence lacks gateway evidence")
+        if generation_evidence["gateway_evidence"].get("sha256") != gateway_evidence["sha256"]:
+            raise SystemExit("generation and finalize gateway evidence differ")
+        from data.v3.admission import canonical_decision_sha256
+        if generation_evidence.get("owner_decision_canonical_sha256") != canonical_decision_sha256(policy):
+            raise SystemExit("generation and finalize owner decision differ")
+        if generation_evidence.get("owner_decision_file_sha256") != sha256(policy_path):
+            raise SystemExit("generation and finalize owner decision files differ")
+        prompt_files = sorted(d.glob("prompts*.jsonl"))
+        prompt_sha256 = hashlib.sha256(b"".join(p.read_bytes() for p in prompt_files)).hexdigest()
+        if generation_evidence.get("prompts_sha256") != prompt_sha256:
+            raise SystemExit("generation and finalize prompt files differ")
         rows, admission_rejected = filter_rows(rows, require_distinct_solver=a.require_distinct_solver)
         rej.extend(admission_rejected)
         admission_info = {"checked": True, "manifest_sha256": sha256(policy_path),
@@ -736,7 +790,7 @@ def main(argv=None) -> int:
            "generated_by_model": dict(Counter(r["generator"] for r in sel)),
            "noul_true_fraction": (lambda xs: round(sum(xs) / len(xs), 3) if xs else None)([r["label"] for r in sel if r["question"]["type"] == "noul"]),
            "choice_gold_position": dict(Counter(r["label"] for r in sel if r["question"]["type"] == "choice")),
-           "corpus_dedup": corpus_info, "non_gating_template_ngram_diagnostic": leak, "independent_protected_gate": independent, "admission": admission_info,
+           "request_fingerprints": fingerprint_info, "corpus_dedup": corpus_info, "non_gating_template_ngram_diagnostic": leak, "independent_protected_gate": independent, "admission": admission_info,
             "target_quotas": dict(QUOTAS), "quota_shortfalls": {t: max(0, QUOTAS[t] - sum(r["question"]["type"] == t for r in sel)) for t in QUOTAS},
             "rows_sha256": hashlib.sha256((d / "rows.jsonl").read_bytes()).hexdigest(),
            "bakeoff_routing_weights": routing_weights()}

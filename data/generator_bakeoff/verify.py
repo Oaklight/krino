@@ -110,13 +110,13 @@ def verify(task: str, prompt: dict[str, Any], obj: dict[str, Any] | None) -> dic
     if task == "choice":
         opts = obj["options"]
         expected_keys = option_keys(int(prompt.get("option_count", 4)))
-        if not isinstance(opts, dict) or list(opts) != expected_keys or obj["answer"] not in opts:
+        if not isinstance(opts, dict) or set(opts) != set(expected_keys) or obj["answer"] not in opts:
             out["schema_error"] = "bad_options"
             return out
         if any(isinstance(v, (dict, list, type(None))) for v in opts.values()):
             out["schema_error"] = "bad_option_value"
             return out
-        out["options"] = {k: str(v) for k, v in opts.items()}
+        out["options"] = {k: str(opts[k]) for k in expected_keys}
         out["answer"] = obj["answer"]
     out["schema_ok"] = True
     out["hedged"] = bool(_HEDGE_RE.search(question))
