@@ -116,11 +116,19 @@ and plan now carry this caveat.
 
 ## Checks
 
-- `python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q` -> see
-  PR test log. Covers the self-digest and artifact hashes, the committed
-  mismatch counts, the isolated matched control, the mutation check, and the
-  doc quarantine.
-- Full suite and targeted P0-C tests -> see PR test log.
-- SSH to the GPU host: failed at the proxy; no host command ran in this
-  session. The replay described above ran in the preceding architecture-review
-  session on the same host.
+- `python3 -m pytest tests/test_rq3_p0c_representation_mismatch.py -q` -> `7
+  passed`, exit 0. Covers the self-digest and artifact hashes, the committed
+  mismatch counts, the isolated matched control, the mutation check, the doc
+  quarantine, the P0-A compute caveat, and the registered tree-vs-Panel-2
+  representation identity.
+- `python3 -m pytest tests/ -q --ignore=tests/test_p0c_isolated_set.py` ->
+  `2828 passed, 66 skipped`, exit 0. The ignored file requires torch, which is
+  not installed in this environment; it is collected and run on the CPU-capable
+  host by the owner lane.
+- Targeted P0-C/P0-A/matrix tests -> `18 passed`, exit 0. `ruff check` and
+  `ruff format --check` on the changed tests -> clean. `git diff --check` ->
+  clean.
+- SSH to the GPU host failed at the proxy (`Ncat: Error: general SOCKS server
+  failure`) in this session; no host command ran here. The replay described
+  above ran in the preceding architecture-review session on the same host with
+  `CUDA_VISIBLE_DEVICES=''`.
