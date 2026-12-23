@@ -89,6 +89,13 @@ Required correction:
   `results/marker_local_hybrid/latency/summary.json` have different schemas
   (`evals/latency` vs `meta/meta_end/rows`). Do not overwrite the latter with
   the former; align the schema before committing.
+- Correction to my audit artifact: `correct_metrics_s42.json` repeated the
+  native K=4 cache accuracy under `K=32`/`K=256` keys. It was not native-only
+  by design; the key labels were wrong. The consolidated follow-up restricts
+  the file to native K=4 in both `metrics` and `per_item` and records the
+  dense-evaluator hashes. Use `results/marker_local_hybrid/raw/*.jsonl` and
+  the merged evals for K=32/256; native-only cache predictions are not
+  high-K evidence.
 - Lint: `ruff check` reports 36 errors in the new files and `ruff format
   --check` wants to reformat 10 files. This blocks a clean commit under the
   project's pre-commit workflow.
