@@ -91,6 +91,12 @@ Read-only CPU-host preflight (`research/356`, `scripts/rq1_calibration_preflight
 
 Clean V3 (`a27205b9...`) is the deterministic benchmark-family-allowed subset of frozen V2 (`c4c07861...`): 62,421 of 234,285 rows, exact hash independently reproduced, all `allowed/project_synthetic` under denylist `e9a9df6b...`. Literal V2 ancestry is recorded, not treated as V2 contamination; no V2 plan or leaky split label is reused. Gate PASS is not training admission: clean training handoff is `prepared_not_started`, `integrated_v3wave2_r1` is `accepted=false`, and clean V2 salvage has `eligible=0`. Inference-only evaluation on the R5 v3 eval plan, JevBench public and authored references remains independent of the V3 training licence block; `dev_800` and `heldout_6400` remain V2-derived and invalid for V3 selection/eval.
 
+## 1d. RQ1 R5 v3 inference-only raw eval (2026-12-23)
+
+Research/357 records one zero-shot `Qwen/Qwen3-Reranker-0.6B` judgement-readout run over the exact R5 v3 eval plan (`25ea167c...`, 11,229 items / 23,043 prompts, stored prompt bytes). It ran on one idle GPU after hybrid-lane coordination; CPU-host smoke measured 0.89 prompts/s (~7.2 h), GPU smoke at batch 16/32 was byte-identical, and the single full run took 361.7 s at 63.7 prompts/s. Predictions `67bdd7e0...` are committed with provenance `5db762d2...`.
+
+Raw metrics: Noul n=7,828 acc 0.50728 / NLL 0.83864 / Brier 0.29896 / ECE 0.18298; Choice n=2,232 acc 0.31810 / NLL 1.58869 / Brier 0.80959 / top-1 ECE 0.17874; Score n=1,169 RPS 0.21518 / level MAE 1.09257 / NLL 2.62787 / Brier 0.95702 / level ECE 0.14933. Item-bootstrap (2,000 resamples) intervals, risk-coverage and per-rubric ordinal reliability are in `results/calibration/rq1_raw_eval/r5_v3_raw_eval_result.json`; independent recomputation matches within 8.88e-16. `scores_rev` is identical by construction for this pointwise readout, so zero order metrics are not robustness evidence. No model selection, clean-V3 training, calibration, fit/apply, key use or accepted-model claim is made. Calibration remains blocked on the operator key and real calibration-role predictions.
+
 ## 2. Zero-shot closeout summary (details: note 324)
 
 - **Model/revision coverage:** three 19-benchmark checkpoints in note 33 (MiniCPM5-2B-Base, Ministral-3-3B-Base-2512, MiniCPM3-4B), 12 readout cells in note 35 (including Qwen3-4B-Base, Phi-4-mini-instruct, Qwen3-Reranker-4B, Qwen3-4B), and Qwen3-0.6B-Base revision `da87bfb6…` in note 315 with both readouts.

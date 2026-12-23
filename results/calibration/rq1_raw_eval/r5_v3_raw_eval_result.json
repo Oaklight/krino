@@ -1,0 +1,181 @@
+{
+ "artifacts": {
+  "bootstrap": "results/calibration/rq1_raw_eval/bootstrap.json",
+  "predictions": "results/calibration/rq1_raw_eval/r5_v3_eval_predictions.jsonl",
+  "predictions_sha256": "67bdd7e0e7315523313b66c8f3d4edf6be47a5e4ae09380e0ccd2c8b3b653f16",
+  "provenance": "results/calibration/rq1_raw_eval/r5_v3_eval_provenance.json",
+  "provenance_sha256": "5db762d28b0f119ac40a0ca55d5e9b89793ac5a623ec5bebefc6b14877f8b6bd",
+  "raw_metrics": "results/calibration/rq1_raw_eval/r5_v3_raw_metrics.json",
+  "raw_metrics_sha256": "3bd96ff3927323fe820581c9143aa64472f56aa2eb4866df04c0ed08d4d81d02"
+ },
+ "date": "2026-12-23",
+ "execution": {
+  "batch_size": 32,
+  "code_commit": "196cd548",
+  "cpu_feasibility": "CPU-host smoke 64 items: 0.886 prompts/s (full eval ~7.2 h); GPU smoke 31.1 prompts/s; full run 63.7 prompts/s",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "duplicate_runs": "none; one smoke at batch 16 and batch 32 on identical 64 items produced byte-identical predictions, then one full run at batch 32",
+  "elapsed_s": 361.746,
+  "gpu_coordination": "Slack #dev-krino 2026-12-23: GPU 0 requested; process evidence showed hybrid lane on GPU 1 only and GPUs 0/2-7 idle. Run used GPU 0 only.",
+  "prompts_per_s": 63.6993,
+  "python": "3.12.16",
+  "torch": "2.11.0+cu128",
+  "transformers": "5.21.0"
+ },
+ "limitations": [
+  "One zero-shot model/revision and one readout; no model-selection claim.",
+  "Item bootstrap treats items as independent; the plan has group/family structure, so intervals are descriptive and not cluster-design CIs.",
+  "scores_rev equals scores by construction for this pointwise readout; order-invariance metrics are 0 by construction and are not evidence of robustness.",
+  "No calibrated metrics are reported. Calibration requires real calibration-role predictions and the operator-held provenance key.",
+  "Raw Noul accuracy is near 0.51 and score expected-level bias is substantial; these are baseline raw numbers, not an accepted model result."
+ ],
+ "model": {
+  "id": "Qwen/Qwen3-Reranker-0.6B",
+  "readout": "per-option judgement log P(yes); noul [log P(no), log P(yes)]",
+  "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "role_separation": "The R5 model_selection plan was not read or used. The eval plan was scored only. No calibration-role labels were used for selection.",
+  "selection": "authorized existing zero-shot checkpoint; not selected on the R5 model_selection role and not a clean-V3-trained model"
+ },
+ "plan": {
+  "eval_sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+  "n_items": 11229,
+  "n_prompts": 23043,
+  "prompt_bytes": "plan record suffix (noul) and prefix+suffix (choice/score), exact stored bytes",
+  "split": "eval"
+ },
+ "provenance": {
+  "calibration_stage": "raw predictions only; no fit/apply",
+  "gate": "R5 v3 full gate PASS remains bound to plan hashes; this run does not re-audit or modify the gate",
+  "operator_key": "not used; no calibrator fitted or applied",
+  "task_scoped_nc": "not used; full three-task eval plan only"
+ },
+ "raw_metrics": {
+  "choice": {
+   "accuracy": 0.31810035842293904,
+   "brier_categorical": 0.8095892461884372,
+   "ece_top1": 0.1787432054005514,
+   "n": 2232,
+   "nll_categorical": 1.5886885961121964
+  },
+  "counts": {
+   "masked_answerable_false": 0,
+   "n_excluded_predictions": 0,
+   "n_predictions": 11229,
+   "n_primary": 11229
+  },
+  "noul": {
+   "accuracy": 0.5072815533980582,
+   "brier_bernoulli": 0.29895747292916963,
+   "ece_bernoulli": 0.18297795642829004,
+   "n": 7828,
+   "nll_bernoulli": 0.8386382160740642
+  },
+  "order": {
+   "flip_canon_vs_rev": 0.0,
+   "note": "pointwise judgement readout; scores_rev identical by construction",
+   "order_tv_mean": 0.0
+  },
+  "score": {
+   "brier_levels": 0.9570222442428712,
+   "ece_level": 0.14932562020193021,
+   "ece_level_by_level_count": {
+    "5": 0.14932562020193021
+   },
+   "expected_level_mean": 2.5034187989140753,
+   "gold_level_mean": 1.8058169375534645,
+   "level_mae": 1.0925727013333593,
+   "n": 1169,
+   "nll_level": 2.6278694901488935,
+   "rps": 0.21518233006354393
+  }
+ },
+ "schema": "krino.rq1_r5_raw_eval_result/1",
+ "scope": "Inference-only, zero-training R5 v3 held-out raw predictions. No calibration fit/apply, no model-selection claim, no training, no GPU job beyond this bounded eval. One model, one seed/readout, one eval plan.",
+ "status": "RAW_PREDICTIONS_AND_METRICS_COMPLETE_NO_CALIBRATION",
+ "uncertainty": {
+  "item_bootstrap": {
+   "metrics": {
+    "choice.acc": {
+     "ci95_high": 0.3371834740115504,
+     "ci95_low": 0.29912963811268894,
+     "mean": 0.31833196146742443,
+     "n_boot": 2000
+    },
+    "choice.brier": {
+     "ci95_high": 0.8255161458574604,
+     "ci95_low": 0.7935605424654673,
+     "mean": 0.8093581671912458,
+     "n_boot": 2000
+    },
+    "choice.nll": {
+     "ci95_high": 1.628323253417005,
+     "ci95_low": 1.5476587559017874,
+     "mean": 1.5879394120237376,
+     "n_boot": 2000
+    },
+    "noul.acc": {
+     "ci95_high": 0.5185280164123606,
+     "ci95_low": 0.49645207070055475,
+     "mean": 0.5073153289029391,
+     "n_boot": 2000
+    },
+    "noul.brier": {
+     "ci95_high": 0.30401846693726836,
+     "ci95_low": 0.2936800020622062,
+     "mean": 0.2989200586622104,
+     "n_boot": 2000
+    },
+    "noul.nll": {
+     "ci95_high": 0.8525044333809564,
+     "ci95_low": 0.8242339048430709,
+     "mean": 0.8385660194984824,
+     "n_boot": 2000
+    },
+    "score.brier": {
+     "ci95_high": 0.9814465741323638,
+     "ci95_low": 0.9322889272355439,
+     "mean": 0.9571910560137262,
+     "n_boot": 2000
+    },
+    "score.level_mae": {
+     "ci95_high": 1.13585102100654,
+     "ci95_low": 1.0487113269380075,
+     "mean": 1.092894209148736,
+     "n_boot": 2000
+    },
+    "score.nll": {
+     "ci95_high": 2.7589422691075667,
+     "ci95_low": 2.5017677280289967,
+     "mean": 2.6290354391924744,
+     "n_boot": 2000
+    },
+    "score.rps": {
+     "ci95_high": 0.22417581137712006,
+     "ci95_low": 0.20653865678444686,
+     "mean": 0.21521812525958428,
+     "n_boot": 2000
+    }
+   },
+   "note": "item bootstrap over all eval rows; no cluster grouping field in prediction file; interval treats items as independent and is descriptive, not a design-based cluster CI",
+   "resamples": 2000,
+   "seed": 20261223
+  },
+  "risk_coverage": {
+   "choice_aurc": 0.6501141860507075,
+   "noul_aurc": 0.49372365088532355,
+   "score_expected_level_mae_aurc": 1.0868394263296495,
+   "score_label_error_aurc": 0.7102725021167806
+  },
+  "score_ordinal_reliability": {
+   "by_level_count": {
+    "5": {
+     "max_abs_bias": 2.072565480862222,
+     "n": 1169
+    }
+   },
+   "n_rubric_groups": 4,
+   "n_singleton_rubric_groups": 0
+  }
+ }
+}
