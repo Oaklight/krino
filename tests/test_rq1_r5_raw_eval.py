@@ -211,3 +211,16 @@ def test_verification_artifact_hashes_match_files():
     assert audit["artifacts"]["result_sha256"] == _sha(RESULT)
     assert audit["artifacts"]["provenance_sha256"] == _sha(PROV)
     assert audit["head"] == "5059da59a1809ce07a313a35e2d0a1dcf48a0c9c"
+
+
+def test_verification_test_count_matches_current_file():
+    """Review nit: the verify artifact's test count must match this file."""
+    audit = json.loads(
+        (
+            ROOT / "experiments/rq1_r5_raw_eval_independent_verify_2026-12-23.json"
+        ).read_text(encoding="utf-8")
+    )
+    this_file = Path(__file__).read_text(encoding="utf-8")
+    count = this_file.count("\ndef test_")
+    assert f"tests/test_rq1_r5_raw_eval.py {count} passed" in audit["checks"]["tests"]
+    assert "not repo-verifiable" in audit["checks"]["host_state_claims"]
