@@ -1,0 +1,39 @@
+{
+ "artifacts": {
+  "bootstrap_sha256": "dbef4dbc31ae22ef7e877b2199b35cbf29b0aea9bdd8182573a8b837e6e38535",
+  "predictions": "results/calibration/rq1_raw_eval/r5_v3_eval_predictions.jsonl",
+  "predictions_sha256": "67bdd7e0e7315523313b66c8f3d4edf6be47a5e4ae09380e0ccd2c8b3b653f16",
+  "provenance_sha256": "5db762d28b0f119ac40a0ca55d5e9b89793ac5a623ec5bebefc6b14877f8b6bd",
+  "raw_metrics_sha256": "3bd96ff3927323fe820581c9143aa64472f56aa2eb4866df04c0ed08d4d81d02",
+  "result_sha256": "b4f2dc0cb6c3ff114f1feb32aa6ef7539efafe30af67743a3c82802f757dd0ef"
+ },
+ "checks": {
+  "bootstrap_consistency": "result uncertainty.item_bootstrap.metrics equals bootstrap.json metrics; noul.acc mean 0.507315 [0.496452, 0.518528] recomputed independently",
+  "bounded_run": "one full run only; batch 16 and 32 smoke byte-identical (d3ee91f1...), full run 67bdd7e0...; no duplicate full run",
+  "cpu_feasibility": "CPU-host float32 smoke 64 items: 0.886 prompts/s (~7.2 h full); GPU batch 16 19.4, batch 32 31.1, full 63.7 prompts/s",
+  "gpu_process_evidence": "GPU 0 requested in #dev-krino 1798009566.033889; hybrid lane on GPU 1 only; run PID 1293074 exited; GPU 0 returned to 4 MiB / 0% after run",
+  "noul_independent_recompute": {
+   "acc": 0.5072815533980582,
+   "brier": 0.2989574729291694,
+   "ece": 0.18297795642828996,
+   "n": 7828,
+   "nll": 0.8386382160740644
+  },
+  "plan_binding": "eval plan sha256 25ea167c... matches the file used by the run and by gate verification",
+  "prediction_coverage": "11,229 unique ids, exact id set match with plan; noul 7,828, choice 2,232, score 1,169; all score lengths and gold indices match; scores_rev identical by construction",
+  "prompt_reconstruction": "all 11,229 eval items: stored suffix (noul) and prefix+suffix (choice/score), exact strings; gold, q_type and prompt counts match the gate-parsed plan; 0 errors",
+  "raw_metric_recompute": "separate implementation from gate/output_semantics primitives; max abs diff 8.88e-16 vs committed raw metrics for NLL/Brier/ECE/RPS/MAE/accuracy",
+  "tests": "tests/test_rq1_r5_raw_eval.py 7 passed; full suite 2875 passed, 67 skipped; test_no_home_paths 18 passed"
+ },
+ "date": "2026-12-23",
+ "non_claims": [
+  "No calibration fit/apply or operator key use.",
+  "No training or clean-V3 checkpoint.",
+  "No model-selection claim from the R5 model_selection role.",
+  "No order-robustness claim from identical scores_rev.",
+  "No V2/V3 admission or licence decision."
+ ],
+ "schema": "krino.rq1_r5_raw_eval_independent_verify/1",
+ "scope": "Independent review of the PR #433 raw prediction and metric artifacts; no rerun of the full GPU job.",
+ "verdict": "Raw predictions and metrics are internally consistent and independently reproduced. This is not a calibrated result, not a model-selection result, and not an accepted-model claim."
+}

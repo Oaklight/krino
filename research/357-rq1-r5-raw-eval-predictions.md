@@ -105,7 +105,11 @@ Risk-coverage (canonical order): choice label-error AURC 0.65011; noul
   **8.88e-16**.
 - Prediction validation via `rq2_post_calibration._check_prediction_record` on
   a 64-item smoke: 0 schema errors; the full file has exact id coverage,
-  q_type/gold/score lengths, and 0 duplicates.
+  q_type/gold/score lengths, and 0 duplicates. A separate all-item check of the
+  stored prompt strings, gold, q_type and prompt counts found 0 errors over
+  11,229 items.
+- `experiments/rq1_r5_raw_eval_independent_verify_2026-12-23.json` records the
+  independent prompt, metric, bootstrap, bounded-run and process checks.
 - Batch 16 vs batch 32 smoke predictions are byte-identical (`d3ee91f1…`), so
   batching does not change the scores for this readout.
 - Tests: `tests/test_rq1_r5_raw_eval.py` 6 passed. Full suite and CI will be

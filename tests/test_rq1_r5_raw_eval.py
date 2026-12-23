@@ -185,3 +185,17 @@ def test_result_raw_metrics_match_raw_metrics_file():
         result["uncertainty"]["score_ordinal_reliability"]["n_rubric_groups"]
         == raw["contract_checks"]["score_ordinal_reliability"]["n_rubric_groups"]
     )
+
+
+def test_independent_verification_artifact_binds_hashes():
+    audit = json.loads(
+        (
+            ROOT / "experiments/rq1_r5_raw_eval_independent_verify_2026-12-23.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert audit["schema"] == "krino.rq1_r5_raw_eval_independent_verify/1"
+    assert audit["artifacts"]["predictions_sha256"] == _sha(PRED)
+    assert audit["artifacts"]["raw_metrics_sha256"] == _sha(RAW)
+    assert audit["checks"]["prompt_reconstruction"].endswith("0 errors")
+    assert "8.88e-16" in audit["checks"]["raw_metric_recompute"]
+    assert audit["verdict"].startswith("Raw predictions and metrics")
