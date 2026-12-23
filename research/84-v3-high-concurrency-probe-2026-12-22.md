@@ -40,6 +40,6 @@ At aggregate 128, per-model peak in flight was 32–33. The single 64-worker agg
 
 ## What this does not support
 
-- These are short 256-token transport prompts. Production wave2 used 3,000-token prompts and ran at 6.05 HTTP attempts/s overall (5,200 attempts / 859.3 s) with model p50 latency 3.2–11.0 s, versus 1.2–1.6 s here at low load. Probe rates are a transport ceiling, not a production-yield projection; no generation-yield claim is made.
+- These are short 256-token transport prompts. Production wave2 used 3,000-token prompts and ran at 6.05 HTTP attempts/s overall (5,200 attempts / 859.3 s) with model p50 latency 3.21–10.98 s, versus 1.2–1.6 s here at low load. Probe rates are a transport ceiling, not a production-yield projection; no generation-yield claim is made.
 - One run per level, ordered from low to high, no repetitions and no time-of-day control. The per-model 64 error rates could include drift; a repeated or interleaved design would be needed to separate a stable per-model limit from transient gateway state.
 - `n=96` per model at 32 in flight gives a 0–3.85% upper 95% bound on attempt errors, not proof of zero errors.
