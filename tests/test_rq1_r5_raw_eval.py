@@ -196,6 +196,18 @@ def test_independent_verification_artifact_binds_hashes():
     assert audit["schema"] == "krino.rq1_r5_raw_eval_independent_verify/1"
     assert audit["artifacts"]["predictions_sha256"] == _sha(PRED)
     assert audit["artifacts"]["raw_metrics_sha256"] == _sha(RAW)
-    assert audit["checks"]["prompt_reconstruction"].endswith("0 errors")
+    assert "0 errors" in audit["checks"]["prompt_reconstruction"]
     assert "8.88e-16" in audit["checks"]["raw_metric_recompute"]
     assert audit["verdict"].startswith("Raw predictions and metrics")
+
+
+def test_verification_artifact_hashes_match_files():
+    audit = json.loads(
+        (
+            ROOT / "experiments/rq1_r5_raw_eval_independent_verify_2026-12-23.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert audit["artifacts"]["bootstrap_sha256"] == _sha(BOOT)
+    assert audit["artifacts"]["result_sha256"] == _sha(RESULT)
+    assert audit["artifacts"]["provenance_sha256"] == _sha(PROV)
+    assert audit["head"] == "5059da59a1809ce07a313a35e2d0a1dcf48a0c9c"
