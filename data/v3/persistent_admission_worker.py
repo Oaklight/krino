@@ -17,10 +17,12 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Mapping
 
 STATE_SCHEMA = "krino.v3.persistent_admission_worker/v1"
+PINNED_SOURCE_COMMIT = "1305e70d3549cf4f5307dadf56409f8a4ff099f3"
 
 
 def sha256_file(path: Path) -> str:
@@ -66,7 +68,7 @@ def validate_final_verification(path: Path, merged: Path) -> Mapping[str, Any]:
     return report
 
 
-def validate_admission_report(path: Path, batch: str, merged: Path, final_verification: Path) -> Mapping[str, Any]:
+def validate_admission_report(path: Path, batch: str, merged: Path, final_verification: Path, *, expected_commit: str | None = None, require_modern_bindings: bool = False, root: Path | None = None) -> Mapping[str, Any]:
     report = read_json(path)
     if report.get("verification") != "PASS" or report.get("batch_id") != f"wave3-{batch}":
         raise ValueError(f"admission report is not a PASS for {batch}: {path}")
@@ -81,6 +83,42 @@ def validate_admission_report(path: Path, batch: str, merged: Path, final_verifi
     for key, current in expected.items():
         if not current.is_file() or inputs.get(key) != sha256_file(current):
             raise ValueError(f"admission input binding mismatch: {path}:{key}")
+    if require_modern_bindings and root is not None:
+        missing_modern = not inputs.get("source_commit") or not inputs.get("dedup_manifest_sha256") or not inputs.get("dedup_corpus_sha256")
+        if missing_modern:
+            legacy_path = root / f"wave3-{batch}-legacy-admission-binding.json"
+            if not legacy_path.is_file():
+                raise ValueError(f"admission report lacks modern bindings and no legacy reconciliation exists: {path}")
+            legacy = read_json(legacy_path)
+            if legacy.get("reconciled") is not True:
+                raise ValueError(f"legacy admission binding is not reconciled: {legacy_path}")
+            if legacy.get("rows_sha256") != sha256_file(merged / "rows.jsonl"):
+                raise ValueError(f"legacy admission rows binding mismatch: {legacy_path}")
+            dedup_path = root / f"wave3-{batch}-dedup-hashes.json"
+            if not dedup_path.is_file() or legacy.get("dedup_manifest_sha256") != sha256_file(dedup_path):
+                raise ValueError(f"legacy admission dedup manifest mismatch: {legacy_path}")
+            corpus_dir = root / corpus_dir_name(batch)
+            for name, digest in (legacy.get("dedup_corpus_sha256") or {}).items():
+                current = corpus_dir / name
+                if not current.is_file() or sha256_file(current) != digest:
+                    raise ValueError(f"legacy admission dedup corpus mismatch: {legacy_path}:{name}")
+            inputs = {**inputs, **legacy}
+    if expected_commit is not None and inputs.get("source_commit") != expected_commit:
+        raise ValueError(f"admission source commit mismatch: {path}")
+    if require_modern_bindings:
+        if not inputs.get("source_commit"):
+            raise ValueError(f"admission report lacks source_commit binding: {path}")
+        if not inputs.get("dedup_manifest_sha256") or not inputs.get("dedup_corpus_sha256"):
+            raise ValueError(f"admission report lacks dedup bindings: {path}")
+        if root is not None:
+            dedup_path = root / f"wave3-{batch}-dedup-hashes.json"
+            if not dedup_path.is_file() or inputs["dedup_manifest_sha256"] != sha256_file(dedup_path):
+                raise ValueError(f"admission dedup manifest binding mismatch: {path}")
+            corpus_dir = root / corpus_dir_name(batch)
+            for name, digest in (inputs["dedup_corpus_sha256"] or {}).items():
+                current = corpus_dir / name
+                if not current.is_file() or sha256_file(current) != digest:
+                    raise ValueError(f"admission dedup corpus binding mismatch: {path}:{name}")
     validate_final_verification(final_verification, merged)
     return report
 
@@ -100,17 +138,33 @@ def active_stage_processes() -> list[str]:
     return active
 
 
-def run_command(command: list[str], *, cwd: Path, log_prefix: Path) -> None:
-    active = active_stage_processes()
-    if active:
-        raise RuntimeError(f"another admission/finalization stage is active: {active[:3]}")
-    log_prefix.parent.mkdir(parents=True, exist_ok=True)
-    completed = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
-    log_prefix.with_suffix(".out").write_text(completed.stdout)
-    log_prefix.with_suffix(".err").write_text(completed.stderr)
-    log_prefix.with_suffix(".exit").write_text(str(completed.returncode) + "\n")
-    if completed.returncode:
-        raise RuntimeError(f"command failed ({completed.returncode}): {' '.join(command)}\n{completed.stderr[-4000:]}")
+@contextmanager
+def stage_lock(root: Path):
+    path = root / "persistent-admission-stage.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError(f"another admission stage holds {path}") from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def run_command(command: list[str], *, cwd: Path, log_prefix: Path, root: Path) -> None:
+    with stage_lock(root):
+        active = active_stage_processes()
+        if active:
+            raise RuntimeError(f"another admission/finalization stage is active: {active[:3]}")
+        log_prefix.parent.mkdir(parents=True, exist_ok=True)
+        completed = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+        log_prefix.with_suffix(".out").write_text(completed.stdout)
+        log_prefix.with_suffix(".err").write_text(completed.stderr)
+        log_prefix.with_suffix(".exit").write_text(str(completed.returncode) + "\n")
+        if completed.returncode:
+            raise RuntimeError(f"command failed ({completed.returncode}): {' '.join(command)}\n{completed.stderr[-4000:]}")
 
 
 def corpus_dir_name(batch: str) -> str:
@@ -197,18 +251,20 @@ def merge_verification(root: Path, batch: str, merged: Path) -> Path:
     return path
 
 
-def ensure_merged(root: Path, repo: Path, batch: str, plan: Path, merged: Path, policy: Path, gateway: Path) -> Path:
-    required = [merged / name for name in ("prompts.jsonl", "calls.jsonl", "generation_admission_evidence.json")]
-    if all(path.is_file() for path in required):
-        return merge_verification(root, batch, merged)
-    if merged.exists() and any(merged.iterdir()):
-        raise ValueError(f"partial merge output refuses overwrite: {merged}")
-    complete = plan / "COMPLETE.json"
-    if not complete.is_file() or not strict_complete(read_json(complete)):
+def validate_plan_shards(plan: Path) -> list[Path]:
+    plan_json_path = plan / "plan.json"
+    complete_path = plan / "COMPLETE.json"
+    if not plan_json_path.is_file() or not complete_path.is_file():
+        raise ValueError(f"plan metadata is required: {plan}")
+    if not strict_complete(read_json(complete_path)):
         raise ValueError(f"batch is not complete: {plan}")
+    plan_json = read_json(plan_json_path)
+    expected = plan_json.get("shards")
+    if not isinstance(expected, int) or expected <= 0:
+        raise ValueError(f"plan has no valid shard count: {plan_json_path}")
     shards = sorted(path for path in plan.glob("shard-*") if path.is_dir())
-    if not shards:
-        raise ValueError(f"no shards found: {plan}")
+    if len(shards) != expected:
+        raise ValueError(f"expected {expected} shards, found {len(shards)}: {plan}")
     for shard in shards:
         marker = shard / "COMPLETE.json"
         if not marker.is_file() or not strict_complete(read_json(marker)):
@@ -218,6 +274,34 @@ def ensure_merged(root: Path, repo: Path, batch: str, plan: Path, merged: Path, 
             current = shard / name
             if not current.is_file() or files.get(name) != sha256_file(current):
                 raise ValueError(f"shard completion hash mismatch: {shard}:{name}")
+    return shards
+
+
+def validate_premerged_evidence(merged: Path) -> None:
+    evidence = read_json(merged / "generation_admission_evidence.json")
+    provenance = evidence.get("retry_merge") or evidence.get("merge") or {}
+    shards = provenance.get("shards") or []
+    if not shards:
+        raise ValueError(f"premerged evidence lacks shard provenance: {merged}")
+    for entry in shards:
+        directory = Path(entry.get("directory") or "")
+        for key, name in (("prompts_sha256", "prompts.jsonl"), ("ledger_sha256", "calls.jsonl"), ("evidence_sha256", "generation_admission_evidence.json")):
+            current = directory / name
+            if not current.is_file() or entry.get(key) != sha256_file(current):
+                raise ValueError(f"premerged shard provenance mismatch: {directory}:{name}")
+
+
+def ensure_merged(root: Path, repo: Path, batch: str, plan: Path, merged: Path, policy: Path, gateway: Path) -> Path:
+    required = [merged / name for name in ("prompts.jsonl", "calls.jsonl", "generation_admission_evidence.json")]
+    if all(path.is_file() for path in required):
+        if plan.resolve() == merged.resolve():
+            validate_premerged_evidence(merged)
+        else:
+            validate_plan_shards(plan)
+        return merge_verification(root, batch, merged)
+    if merged.exists() and any(merged.iterdir()):
+        raise ValueError(f"partial merge output refuses overwrite: {merged}")
+    shards = validate_plan_shards(plan)
     command = [
         sys.executable,
         "-m",
@@ -232,7 +316,7 @@ def ensure_merged(root: Path, repo: Path, batch: str, plan: Path, merged: Path, 
         "--gateway-evidence",
         str(gateway),
     ]
-    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-merge")
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-merge", root=root)
     return merge_verification(root, batch, merged)
 
 
@@ -243,14 +327,6 @@ def ensure_finalized(root: Path, repo: Path, batch: str, merged: Path, merge_rep
     existing = [path.exists() for path in (manifest, rows, rejected)]
     if any(existing) and not all(existing):
         raise ValueError(f"partial finalize output refuses overwrite: {merged}")
-    if manifest.is_file():
-        finalized = read_json(manifest)
-        if finalized.get("rows_sha256") != sha256_file(rows):
-            raise ValueError(f"existing finalized rows hash mismatch: {merged}")
-        final_verification = root / f"wave3-{batch}-final-verification.json"
-        if final_verification.is_file():
-            validate_final_verification(final_verification, merged)
-        return manifest
     previous_merged = root / f"wave3-{previous_batch}-merged"
     previous_rows = previous_merged / "rows.jsonl"
     previous_manifest = previous_merged / "manifest.json"
@@ -263,7 +339,16 @@ def ensure_finalized(root: Path, repo: Path, batch: str, merged: Path, merge_rep
     previous_final = root / f"wave3-{previous_batch}-final-verification.json"
     if not previous_admission.is_file() or not previous_final.is_file():
         raise ValueError(f"predecessor is not admitted: {previous_batch}")
-    validate_admission_report(previous_admission, previous_batch, previous_merged, previous_final)
+    previous_commit = source_commit(root, previous_batch, root / f"wave3-{previous_batch}-plan")
+    validate_admission_report(previous_admission, previous_batch, previous_merged, previous_final, expected_commit=previous_commit, require_modern_bindings=True, root=root)
+    if manifest.is_file():
+        finalized = read_json(manifest)
+        if finalized.get("rows_sha256") != sha256_file(rows):
+            raise ValueError(f"existing finalized rows hash mismatch: {merged}")
+        final_verification = root / f"wave3-{batch}-final-verification.json"
+        if final_verification.is_file():
+            validate_final_verification(final_verification, merged)
+        return manifest
     dedup_path, corpus_dir, dedup = ensure_dedup_chain(root, batch, previous_batch, previous_rows, previous_rows_hash)
     evidence = read_json(merged / "generation_admission_evidence.json")
     if sha256_file(merged / "prompts.jsonl") != evidence.get("prompts_sha256"):
@@ -298,7 +383,7 @@ def ensure_finalized(root: Path, repo: Path, batch: str, merged: Path, merge_rep
     ]
     for name in sorted(dedup):
         command.extend(["--dedup-corpus", str(corpus_dir / name)])
-    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-finalize")
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-finalize", root=root)
     if not manifest.is_file():
         raise RuntimeError(f"finalize did not write manifest: {manifest}")
     return manifest
@@ -309,6 +394,7 @@ def ensure_verified(root: Path, repo: Path, batch: str, merged: Path, merge_repo
     if output.is_file():
         validate_final_verification(output, merged)
         return output
+    reconciliation = root / f"wave3-{batch}-finalize-reconciliation.json"
     command = [
         sys.executable,
         str(verify_script),
@@ -329,18 +415,22 @@ def ensure_verified(root: Path, repo: Path, batch: str, merged: Path, merge_repo
         "--merge-verification",
         str(merge_report),
     ]
-    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-verify")
+    if reconciliation.is_file():
+        command.extend(["--allow-unlogged-finalize", "--finalize-reconciliation", str(reconciliation)])
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-verify", root=root)
     validate_final_verification(output, merged)
     return output
 
 
-def source_commit(root: Path, batch: str, plan: Path) -> str:
+def source_commit(root: Path, batch: str, plan: Path, default: str = PINNED_SOURCE_COMMIT) -> str:
     candidates = [plan / "plan.json", root / f"wave3-{batch}-plan-verification.json"]
     for path in candidates:
         if path.is_file():
             value = read_json(path).get("source_commit")
             if value:
                 return str(value)
+    if default:
+        return default
     raise ValueError(f"source commit not found for {batch}")
 
 
@@ -349,7 +439,7 @@ def ensure_admitted(root: Path, repo: Path, batch: str, merged: Path, final_veri
     report = out / "admission-verification.json"
     final_verification = root / f"wave3-{batch}-final-verification.json"
     if report.is_file():
-        validate_admission_report(report, batch, merged, final_verification)
+        validate_admission_report(report, batch, merged, final_verification, expected_commit=commit, require_modern_bindings=True, root=root)
         return report
     if out.exists() and any(out.iterdir()):
         raise ValueError(f"partial admission output refuses overwrite: {out}")
@@ -373,8 +463,8 @@ def ensure_admitted(root: Path, repo: Path, batch: str, merged: Path, final_veri
         "--source-commit",
         commit,
     ]
-    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-admission")
-    validate_admission_report(report, batch, merged, final_verification)
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-admission", root=root)
+    validate_admission_report(report, batch, merged, final_verification, expected_commit=commit, require_modern_bindings=True, root=root)
     return report
 
 
@@ -389,7 +479,8 @@ def process_batch(args: argparse.Namespace, batch: str, plan: Path, previous_bat
     admission_report = root / f"wave3-{batch}-registry-admitted/admission-verification.json"
     final_verification_path = root / f"wave3-{batch}-final-verification.json"
     if admission_report.is_file():
-        validate_admission_report(admission_report, batch, merged, final_verification_path)
+        commit = source_commit(root, batch, plan)
+        validate_admission_report(admission_report, batch, merged, final_verification_path, expected_commit=commit, require_modern_bindings=True, root=root)
         return {"batch": batch, "status": "already_admitted", "report": str(admission_report)}
     merge_report = ensure_merged(root, repo, batch, plan, merged, policy, gateway)
     manifest = ensure_finalized(root, repo, batch, merged, merge_report, previous_batch, policy, gateway, refs, protected_hashes)
