@@ -194,6 +194,10 @@ def option_keys(k: int) -> list[str]:
 
 def build_generation_prompt(p: dict[str, Any]) -> str:
     task = p["task"]
+    if "family" in p:
+        from . import families
+
+        return families.build_generation_prompt(p)
     if task == "confounders":
         legacy = _load_legacy_confounder_module()
         seed = p["seed_item"]
@@ -236,6 +240,8 @@ def build_repair_prompt(original: str, previous: str, error: str) -> str:
 def build_solve_prompt(task: str, state: str, item: dict[str, Any]) -> str:
     """Ask an independent model to answer a generated item from the source text only."""
     head = f"Source text:\n{state}\n\nQuestion: {item['question']}\n"
+    if item.get("family"):
+        head += "Answer the fixed question exactly; do not rewrite it.\n"
     if task == "noul":
         return head + 'Answer with ONLY a JSON object: {"answer": true} or {"answer": false}.'
     if task == "choice":

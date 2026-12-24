@@ -36,14 +36,16 @@ def source_identity(domain: str, record: dict[str, Any]) -> str:
 DOMAIN_WEIGHTS = {"pkg": 0.55, "unicode": 0.40, "zone": 0.05}  # zone has only ~330 distinct records
 
 
-def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any, *, domains_to_use: dict[str, float] | None = None, generators: tuple[str, ...] | None = None, solvers: tuple[str, ...] | None = None, generation_effort: str | None = None, exclude_prompts: list[Path] | None = None, pool_size: int = 2500, zone_year: int = S.YEAR) -> list[dict[str, Any]]:
+def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any, *, domains_to_use: dict[str, float] | None = None, generators: tuple[str, ...] | None = None, solvers: tuple[str, ...] | None = None, generation_effort: str | None = None, exclude_prompts: list[Path] | None = None, pool_size: int = 2500, zone_year: int = S.YEAR, families: dict[str, tuple[str, ...]] | None = None) -> list[dict[str, Any]]:
     """Like ``gen_stage.build_stage_prompts`` for a larger set, with ids that cannot collide.
 
     Domain mix is weighted toward the domains with many distinct records; sources are
     drawn without replacement while the pool lasts, so repeated sources are the exception.
     """
-    rng = random.Random(seed)
     domain_weights = domains_to_use or DOMAIN_WEIGHTS
+    if families is not None and domain_weights != {"unicode": 1.0}:
+        raise ValueError("family plans require domains_to_use unicode=1.0 because every current family uses Unicode fields")
+    rng = random.Random(seed)
     excluded = {domain: set() for domain in domain_weights}
     for path in exclude_prompts or []:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -99,6 +101,13 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
                  "generation_effort": generation_effort}
             if task == "noul":
                 p["want_label"] = bool(i % 2)
+            if families is not None and task in families:
+                from . import families as deterministic_families
+
+                names = deterministic_families.for_task(task, families[task])
+                if not names:
+                    raise ValueError(f"no deterministic family configured for task {task}")
+                deterministic_families.attach(p, names[i % len(names)])
             prompts.append(p)
     wraps = {d: len(used_records[d]) - cursor[d] for d in pools}
     if any(wraps.values()):
@@ -108,8 +117,10 @@ def build_scale_prompts(per_task: dict[str, int], seed: int, prefix: str, G: Any
     solver_models = [m for m in (solvers or generators or G.ACTIVE) if m != "muse-spark-open"]
     rng.shuffle(prompts)
     for j, p in enumerate(sorted(prompts, key=lambda p: p["prompt_id"])):
-        others = [m for m in solver_models if m != p["generator"]] or solver_models
-        p["solver"] = others[j % len(others)]
+        others = [m for m in solver_models if m != p["generator"]]
+        if p.get("family") and not others:
+            raise ValueError(f"family prompt {p['prompt_id']} requires an independent solver distinct from {p['generator']}")
+        p["solver"] = others[j % len(others)] if others else solver_models[j % len(solver_models)]
     build_scale_prompts.last_wraps = wraps  # type: ignore[attr-defined]
     return sorted(prompts, key=lambda p: p["prompt_id"])
 
@@ -133,6 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--generation-effort", choices=["high"], help="Request high reasoning effort for nemochonk-flash generation")
     pl.add_argument("--exclude-prompts", action="append", default=[], help="Prior prompts.jsonl whose source records must not be reused")
     pl.add_argument("--pool-size", type=int, default=2500)
+    pl.add_argument("--family", action="append", default=[], metavar="TASK=NAME[,NAME...]", help="Attach deterministic families; repeatable per base task")
+    pl.add_argument("--domains", help="Comma-separated domain weights, for example unicode=1.0; required for family plans")
     pl.add_argument("--zone-year", type=int, default=S.YEAR)
     pl.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
     rn = sub.add_parser("run")
@@ -172,10 +185,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.cmd == "plan":
         out = Path(a.out)
-        out.mkdir(parents=True, exist_ok=True)
         from data.v3.admission import (
             ALCF_DOMAIN_WEIGHTS,
             ALCF_GENERATORS,
+            CLEARED_SOURCES,
             validate_gateway_evidence,
         )
         if a.alcf_only:
@@ -191,8 +204,33 @@ def main(argv: list[str] | None = None) -> int:
         if a.generation_effort and allowed != ("nemochonk-flash",):
             raise SystemExit("--generation-effort high requires --generator nemochonk-flash only")
         domain_weights = ALCF_DOMAIN_WEIGHTS if a.alcf_only else None
-        prompts = build_scale_prompts(_parse_per_task(a.per_task), a.seed, a.prefix, G, domains_to_use=domain_weights, generators=allowed, solvers=solver_allowed, generation_effort=a.generation_effort, exclude_prompts=[Path(x) for x in a.exclude_prompts], pool_size=a.pool_size, zone_year=a.zone_year)
+        if a.domains:
+            try:
+                domain_weights = {item.split("=", 1)[0]: float(item.split("=", 1)[1]) for item in a.domains.split(",")}
+            except (IndexError, ValueError) as exc:
+                raise SystemExit("--domains must be comma-separated DOMAIN=WEIGHT entries") from exc
+            if not domain_weights or any(weight <= 0 for weight in domain_weights.values()):
+                raise SystemExit("--domains requires positive weights")
+            unknown = set(domain_weights) - {"pkg", "unicode", "zone"}
+            if unknown:
+                raise SystemExit(f"unknown domains: {sorted(unknown)}")
+            if a.alcf_only:
+                uncleared = set(domain_weights) - set(CLEARED_SOURCES)
+                if uncleared:
+                    raise SystemExit(f"--alcf-only cannot select unresolved domains: {sorted(uncleared)}")
+        family_map: dict[str, tuple[str, ...]] = {}
+        for assignment in a.family:
+            task, separator, names = assignment.partition("=")
+            if not separator or task not in {"noul", "choice", "score"} or not names:
+                raise SystemExit("--family must be TASK=NAME[,NAME...] with task noul, choice, or score")
+            if task in family_map:
+                raise SystemExit(f"duplicate --family task: {task}")
+            family_map[task] = tuple(names.split(","))
+        if family_map and domain_weights != {"unicode": 1.0}:
+            raise SystemExit("family plans require --domains unicode=1.0 because every current family uses Unicode fields")
+        prompts = build_scale_prompts(_parse_per_task(a.per_task), a.seed, a.prefix, G, domains_to_use=domain_weights, generators=allowed, solvers=solver_allowed, generation_effort=a.generation_effort, exclude_prompts=[Path(x) for x in a.exclude_prompts], pool_size=a.pool_size, zone_year=a.zone_year, families=family_map or None)
         shards = scale.split_shards(prompts, a.shards)
+        out.mkdir(parents=True, exist_ok=True)
         for i, sh in enumerate(shards):
             d = out / f"shard-{i:03d}-of-{a.shards:03d}"
             d.mkdir(exist_ok=True)
@@ -201,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
                "by_task_generator": {f"{t}/{g}": n for (t, g), n in sorted(Counter((p["task"], p["generator"]) for p in prompts).items())},
                "by_domain": dict(Counter(p["domain"] for p in prompts)), "pool_records_reused": build_scale_prompts.last_wraps,  # type: ignore[attr-defined]
                "alcf_only": a.alcf_only, "generators": sorted({p["generator"] for p in prompts}), "solvers": sorted({p["solver"] for p in prompts}),
-               "generation_effort": a.generation_effort, "fresh_pool_sizes": build_scale_prompts.last_pool_sizes,  # type: ignore[attr-defined]
+               "generation_effort": a.generation_effort, "families": {task: list(names) for task, names in family_map.items()}, "domains_to_use": domain_weights, "fresh_pool_sizes": build_scale_prompts.last_pool_sizes,  # type: ignore[attr-defined]
                "excluded_prior_records": build_scale_prompts.last_excluded,  # type: ignore[attr-defined]
                "zone_year": a.zone_year, "gateway_evidence": validate_gateway_evidence(Path(a.gateway_evidence)) if a.gateway_evidence else None,
                "prompt_ids_sha256": hashlib.sha256("\n".join(p["prompt_id"] for p in prompts).encode()).hexdigest()}

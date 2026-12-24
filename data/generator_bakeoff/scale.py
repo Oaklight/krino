@@ -362,6 +362,8 @@ async def process_prompt(p: dict[str, Any], client: ScaleClient, store: CallStor
                           text=P.build_repair_prompt(text, gen["content"], reason), max_tokens=spec.gen_max_tokens, temperature=0.7,
                           extra={"reasoning_effort": effort} if effort else None, backfill_legacy=spec.backfill_legacy)
     _, verdict, _, _ = final_generation(task, p, gen, rep)
+    if "family" in p:
+        verdict["family"] = p["family"]
     if verdict["schema_ok"] and (task == "confounders" or verdict.get("check_ok")) and verdict.get("gold") is not None:
         solver = p["solver"]
         await _call(client, store, budget, key=f"solve|{pid}|{model}|{solver}", phase="solve", task=task, prompt_id=pid, model=solver,
