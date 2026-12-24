@@ -1,0 +1,404 @@
+"""Idempotent consumer for completed immutable generation batches.
+
+The worker never generates prompts. It merges completed shards with the official
+ledger merge, finalizes with cumulative dedup corpora, runs the independent
+final verifier, and performs registry admission. Existing artifacts are verified
+and reused; partial outputs fail closed instead of being overwritten.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Mapping
+
+STATE_SCHEMA = "krino.v3.persistent_admission_worker/v1"
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def atomic_json(path: Path, value: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = (json.dumps(value, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text())
+
+
+def count_lines(path: Path) -> int:
+    with path.open("rb") as handle:
+        return sum(1 for line in handle if line.strip())
+
+
+def run_command(command: list[str], *, cwd: Path, log_prefix: Path) -> None:
+    log_prefix.parent.mkdir(parents=True, exist_ok=True)
+    completed = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+    log_prefix.with_suffix(".out").write_text(completed.stdout)
+    log_prefix.with_suffix(".err").write_text(completed.stderr)
+    log_prefix.with_suffix(".exit").write_text(str(completed.returncode) + "\n")
+    if completed.returncode:
+        raise RuntimeError(f"command failed ({completed.returncode}): {' '.join(command)}\n{completed.stderr[-4000:]}")
+
+
+def corpus_dir_name(batch: str) -> str:
+    return "dedup_corpora_wave3_" + batch.replace("-", "_")
+
+
+def ensure_dedup_chain(root: Path, batch: str, previous_batch: str, previous_rows: Path) -> tuple[Path, Path, dict[str, str]]:
+    """Create or verify the cumulative corpus chain for one batch."""
+    if not previous_rows.is_file():
+        raise FileNotFoundError(f"previous finalized rows are required: {previous_rows}")
+    previous_dedup_path = root / f"wave3-{previous_batch}-dedup-hashes.json"
+    previous_corpus = root / corpus_dir_name(previous_batch)
+    previous = read_json(previous_dedup_path)
+    for name, digest in previous.items():
+        path = previous_corpus / name
+        if not path.is_file() or sha256_file(path) != digest:
+            raise ValueError(f"previous dedup corpus mismatch: {path}")
+    rows_digest = sha256_file(previous_rows)
+    dedup = dict(previous)
+    rows_name = f"wave3-{previous_batch}-rows.jsonl"
+    dedup[rows_name] = rows_digest
+    corpus_dir = root / corpus_dir_name(batch)
+    corpus_dir.mkdir(parents=True, exist_ok=True)
+    for name, digest in previous.items():
+        destination = corpus_dir / name
+        source = previous_corpus / name
+        if destination.exists() or destination.is_symlink():
+            if sha256_file(destination) != digest:
+                raise ValueError(f"existing dedup corpus mismatch: {destination}")
+        else:
+            os.symlink(source, destination)
+    rows_destination = corpus_dir / rows_name
+    if rows_destination.exists() or rows_destination.is_symlink():
+        if sha256_file(rows_destination) != rows_digest:
+            raise ValueError(f"existing previous-rows corpus mismatch: {rows_destination}")
+    else:
+        os.symlink(previous_rows, rows_destination)
+    for name, digest in dedup.items():
+        if sha256_file(corpus_dir / name) != digest:
+            raise ValueError(f"dedup chain hash mismatch: {corpus_dir / name}")
+    dedup_path = root / f"wave3-{batch}-dedup-hashes.json"
+    if dedup_path.exists():
+        if read_json(dedup_path) != dedup:
+            raise ValueError(f"existing dedup manifest differs: {dedup_path}")
+    else:
+        atomic_json(dedup_path, dedup)
+    return dedup_path, corpus_dir, dedup
+
+
+def merge_verification(root: Path, batch: str, merged: Path) -> Path:
+    path = root / f"wave3-{batch}-merge-verification.json"
+    prompts = merged / "prompts.jsonl"
+    calls = merged / "calls.jsonl"
+    evidence_path = merged / "generation_admission_evidence.json"
+    for required in (prompts, calls, evidence_path):
+        if not required.is_file():
+            raise FileNotFoundError(required)
+    evidence = read_json(evidence_path)
+    value = {
+        "verification": "PASS",
+        "batch": batch,
+        "prompt_sha256": sha256_file(prompts),
+        "ledger_sha256": sha256_file(calls),
+        "evidence_sha256": sha256_file(evidence_path),
+        "prompts": count_lines(prompts),
+        "ledger_records": count_lines(calls),
+        "merged_dir": str(merged),
+    }
+    if evidence.get("prompts_sha256") != value["prompt_sha256"]:
+        raise ValueError(f"merged prompt hash mismatch: {merged}")
+    if evidence.get("ledger_sha256") != value["ledger_sha256"]:
+        raise ValueError(f"merged ledger hash mismatch: {merged}")
+    if path.exists():
+        existing = read_json(path)
+        if existing.get("verification") != "PASS":
+            raise ValueError(f"existing merge verification is not PASS: {path}")
+        for key in ("prompt_sha256", "ledger_sha256", "evidence_sha256"):
+            if existing.get(key) != value[key]:
+                raise ValueError(f"existing merge verification hash mismatch: {path}:{key}")
+    else:
+        atomic_json(path, value)
+    return path
+
+
+def ensure_merged(root: Path, repo: Path, batch: str, plan: Path, merged: Path, policy: Path, gateway: Path) -> Path:
+    required = [merged / name for name in ("prompts.jsonl", "calls.jsonl", "generation_admission_evidence.json")]
+    if all(path.is_file() for path in required):
+        return merge_verification(root, batch, merged)
+    if merged.exists() and any(merged.iterdir()):
+        raise ValueError(f"partial merge output refuses overwrite: {merged}")
+    complete = plan / "COMPLETE.json"
+    if not complete.is_file() or not read_json(complete).get("complete"):
+        raise ValueError(f"batch is not complete: {plan}")
+    shards = sorted(path for path in plan.glob("shard-*") if path.is_dir())
+    if not shards:
+        raise ValueError(f"no shards found: {plan}")
+    for shard in shards:
+        marker = shard / "COMPLETE.json"
+        if not marker.is_file() or not read_json(marker).get("complete", True):
+            raise ValueError(f"shard is not complete: {shard}")
+    command = [
+        sys.executable,
+        "-m",
+        "data.generator_bakeoff.scale_cli",
+        "merge",
+        "--dirs",
+        *[str(path) for path in shards],
+        "--out",
+        str(merged),
+        "--admission-manifest",
+        str(policy),
+        "--gateway-evidence",
+        str(gateway),
+    ]
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-merge")
+    return merge_verification(root, batch, merged)
+
+
+def ensure_finalized(root: Path, repo: Path, batch: str, merged: Path, merge_report: Path, previous_batch: str, policy: Path, gateway: Path, refs: Path, protected_hashes: Path) -> Path:
+    manifest = merged / "manifest.json"
+    rows = merged / "rows.jsonl"
+    rejected = merged / "rejected.jsonl"
+    existing = [path.exists() for path in (manifest, rows, rejected)]
+    if any(existing) and not all(existing):
+        raise ValueError(f"partial finalize output refuses overwrite: {merged}")
+    if manifest.is_file():
+        return manifest
+    previous_rows = root / f"wave3-{previous_batch}-merged" / "rows.jsonl"
+    dedup_path, corpus_dir, dedup = ensure_dedup_chain(root, batch, previous_batch, previous_rows)
+    evidence = read_json(merged / "generation_admission_evidence.json")
+    if sha256_file(merged / "prompts.jsonl") != evidence.get("prompts_sha256"):
+        raise ValueError(f"prompt hash mismatch before finalize: {merged}")
+    if sha256_file(merged / "calls.jsonl") != evidence.get("ledger_sha256"):
+        raise ValueError(f"ledger hash mismatch before finalize: {merged}")
+    report = read_json(merge_report)
+    if report.get("verification") != "PASS":
+        raise ValueError(f"merge verification is not PASS: {merge_report}")
+    command = [
+        sys.executable,
+        "-m",
+        "data.v3.gen_stage",
+        "finalize",
+        "--dir",
+        str(merged),
+        "--reference-dir",
+        str(refs),
+        "--quotas",
+        "choice=9000,noul=6000,score=5000",
+        "--admission-manifest",
+        str(policy),
+        "--reference-manifest",
+        str(protected_hashes),
+        "--dedup-manifest",
+        str(dedup_path),
+        "--require-distinct-solver",
+        "--gateway-evidence",
+        str(gateway),
+        "--generation-evidence",
+        str(merged / "generation_admission_evidence.json"),
+    ]
+    for name in sorted(dedup):
+        command.extend(["--dedup-corpus", str(corpus_dir / name)])
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-finalize")
+    if not manifest.is_file():
+        raise RuntimeError(f"finalize did not write manifest: {manifest}")
+    return manifest
+
+
+def ensure_verified(root: Path, repo: Path, batch: str, merged: Path, merge_report: Path, dedup_path: Path, corpus_dir: Path, verify_script: Path) -> Path:
+    output = root / f"wave3-{batch}-final-verification.json"
+    if output.is_file():
+        if read_json(output).get("verification") != "PASS":
+            raise ValueError(f"existing final verification is not PASS: {output}")
+        return output
+    command = [
+        sys.executable,
+        str(verify_script),
+        "--root",
+        str(root),
+        "--repo",
+        str(repo),
+        "--source-dir",
+        str(merged),
+        "--dedup-manifest",
+        str(dedup_path),
+        "--corpus-dir",
+        str(corpus_dir),
+        "--finalize-log-prefix",
+        f"wave3-{batch}-finalize",
+        "--output",
+        str(output),
+        "--merge-verification",
+        str(merge_report),
+    ]
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-verify")
+    if read_json(output).get("verification") != "PASS":
+        raise ValueError(f"final verification failed: {output}")
+    return output
+
+
+def source_commit(root: Path, batch: str, plan: Path) -> str:
+    candidates = [plan / "plan.json", root / f"wave3-{batch}-plan-verification.json"]
+    for path in candidates:
+        if path.is_file():
+            value = read_json(path).get("source_commit")
+            if value:
+                return str(value)
+    raise ValueError(f"source commit not found for {batch}")
+
+
+def ensure_admitted(root: Path, repo: Path, batch: str, merged: Path, final_verification: Path, admission_script: Path, commit: str) -> Path:
+    out = root / f"wave3-{batch}-registry-admitted"
+    report = out / "admission-verification.json"
+    if report.is_file():
+        if read_json(report).get("verification") != "PASS":
+            raise ValueError(f"existing admission verification is not PASS: {report}")
+        return report
+    if out.exists() and any(out.iterdir()):
+        raise ValueError(f"partial admission output refuses overwrite: {out}")
+    if out.exists():
+        out.rmdir()
+    command = [
+        sys.executable,
+        str(admission_script),
+        "--root",
+        str(root),
+        "--repo",
+        str(repo),
+        "--batch-id",
+        f"wave3-{batch}",
+        "--source-dir",
+        str(merged),
+        "--out",
+        str(out),
+        "--final-verification",
+        str(final_verification),
+        "--source-commit",
+        commit,
+    ]
+    run_command(command, cwd=repo, log_prefix=root / "logs" / f"wave3-{batch}-admission")
+    if read_json(report).get("verification") != "PASS":
+        raise ValueError(f"registry admission failed: {report}")
+    return report
+
+
+def process_batch(args: argparse.Namespace, batch: str, plan: Path, previous_batch: str) -> dict[str, Any]:
+    root = args.root
+    repo = args.repo
+    merged = root / f"wave3-{batch}-merged"
+    policy = root / "main-policy/alcf_owner_decision.json"
+    gateway = root / "main-production/repo/results/v3_production/wave2/gateway_models.json"
+    refs = root / "protected_refs"
+    protected_hashes = root / "protected_hashes.json"
+    admission_report = root / f"wave3-{batch}-registry-admitted/admission-verification.json"
+    if admission_report.is_file():
+        return {"batch": batch, "status": "already_admitted", "report": str(admission_report)}
+    merge_report = ensure_merged(root, repo, batch, plan, merged, policy, gateway)
+    manifest = ensure_finalized(root, repo, batch, merged, merge_report, previous_batch, policy, gateway, refs, protected_hashes)
+    dedup_path = root / f"wave3-{batch}-dedup-hashes.json"
+    corpus_dir = root / corpus_dir_name(batch)
+    final_verification = ensure_verified(root, repo, batch, merged, merge_report, dedup_path, corpus_dir, args.verify_script)
+    commit = source_commit(root, batch, plan)
+    report = ensure_admitted(root, repo, batch, merged, final_verification, args.admission_script, commit)
+    return {
+        "batch": batch,
+        "status": "admitted",
+        "manifest": str(manifest),
+        "final_verification": str(final_verification),
+        "admission": str(report),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--batch", action="append", required=True, metavar="NAME=PLAN_DIR")
+    parser.add_argument("--previous", action="append", default=[], metavar="NAME=PREVIOUS_BATCH")
+    parser.add_argument("--verify-script", type=Path, required=True)
+    parser.add_argument("--admission-script", type=Path, required=True)
+    parser.add_argument("--state", type=Path)
+    parser.add_argument("--poll-seconds", type=float, default=60.0)
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args(argv)
+    args.root = args.root.resolve()
+    args.repo = args.repo.resolve()
+    batches = []
+    for item in args.batch:
+        name, separator, plan = item.partition("=")
+        if not separator or not name or not plan:
+            raise SystemExit(f"invalid --batch {item!r}")
+        batches.append((name, Path(plan).resolve()))
+    previous_map = {}
+    for item in args.previous:
+        name, separator, previous = item.partition("=")
+        if not separator or not name or not previous:
+            raise SystemExit(f"invalid --previous {item!r}")
+        previous_map[name] = previous
+    state_path = args.state or args.root / "persistent-admission-worker-state.json"
+    lock_path = args.root / "persistent-admission-worker.lock"
+    args.root.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(json.dumps({"status": "another worker holds the lock", "lock": str(lock_path)}))
+            return 2
+        state = {
+            "schema": STATE_SCHEMA,
+            "pid": os.getpid(),
+            "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "batches": {},
+        }
+        atomic_json(state_path, state)
+        print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path)}), flush=True)
+        while True:
+            for index, (batch, plan) in enumerate(batches):
+                previous = previous_map.get(batch) or (batches[index - 1][0] if index else None)
+                if previous is None:
+                    raise SystemExit(f"no predecessor configured for {batch}; pass --previous {batch}=NAME")
+                try:
+                    result = process_batch(args, batch, plan, previous)
+                except Exception as exc:  # fail closed and record the exact blocker
+                    state["batches"][batch] = {"status": "failed", "error": str(exc)}
+                    state["last_error"] = str(exc)
+                    atomic_json(state_path, state)
+                    print(json.dumps({"status": "batch_failed", "batch": batch, "error": str(exc)}), flush=True)
+                    return 1
+                state["batches"][batch] = result
+                atomic_json(state_path, state)
+                print(json.dumps({"status": "batch_done", **result}), flush=True)
+            if args.once:
+                print(json.dumps({"status": "worker_once_complete", "pid": os.getpid()}), flush=True)
+                return 0
+            time.sleep(args.poll_seconds)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

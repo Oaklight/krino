@@ -1,0 +1,62 @@
+{
+ "admissible_internal_research_rows": 8759,
+ "artifact_sha256": {
+  "internal_research_salvage_rows.jsonl": "7f767e76dbc20b6cf9febb8631222d0bde924eb53cfa5a2c3b198977a96ca3b3",
+  "triage_rows.jsonl": "662e2e307573bb68faf6a1c2542594380e7aeca6afb98ac2730a7ec8c6b3a598",
+  "v2_source_triage_manifest.json": "b5008fe4ef0b15e1c42fa8dc35f63999043a2be4b0a6a4c5cda64827c1f3c364"
+ },
+ "by_class": {
+  "clean": 8759,
+  "quarantine": 216021,
+  "rederive": 9505
+ },
+ "by_priority": {
+  "composite": 29849,
+  "other": 139849,
+  "semantic": 55086,
+  "tool": 9501
+ },
+ "cross_split": {
+  "clean_rows": 8759,
+  "cluster_disjoint_violations": 0,
+  "exact_content_hashes_in_two_splits": 0,
+  "near_duplicate_audit": "reused from existing clean_salvage and S2R4/S4R5 audits; not rerun"
+ },
+ "current_recipe_reclassification": {
+  "2wiki_long_choice": "2Wiki benchmark-family quarantine",
+  "code_review": "CodeSearchNet benchmark-family quarantine",
+  "long_document": "QuALITY benchmark-family quarantine",
+  "numerical_reasoning": "DROP benchmark-family quarantine",
+  "typed_decisions": "TypedDecisions benchmark-family quarantine"
+ },
+ "date": "2026-12-24",
+ "generator_terms_reconciliation": {
+  "candidates_blocked_only_by_generator_terms": 8907,
+  "clean_internal_research": 8759,
+  "kept_in_benchmark_quarantine": 148,
+  "reason": "typed_decisions hits the current TypedDecisions benchmark family; benchmark isolation is not relaxed"
+ },
+ "missing_lineage": {
+  "generator_model": 143434,
+  "judge_model": 234285,
+  "label_model": 185004,
+  "source_row_id": 21671
+ },
+ "note": "Aggregate counts and hashes only. Canonical V2 remains FAIL; unknown sources and unresolved licences are not clean; public release is not cleared.",
+ "owner_authorization": {
+  "authorization_id": "owner-2026-12-24-internal-research-v2",
+  "not_provider_license": true,
+  "public_release": "not_cleared",
+  "scope": "internal research training only"
+ },
+ "public_seed_registry_import": false,
+ "quarantine_rows": 216021,
+ "rederive_breakdown": {
+  "apigen_invalid_label": 9501,
+  "openjev_authored144_invalid_label": 4
+ },
+ "rederive_candidates": 9505,
+ "rows": 234285,
+ "schema": "krino.v3.v2_source_triage_summary/v1",
+ "v2_status": "FAIL (unchanged)"
+}
