@@ -470,7 +470,9 @@ def test_scores_many_uses_actual_display_scores_before_natural_remap(monkeypatch
         torch.tensor([[1.0], [2.0], [3.0]]),
         torch.tensor([[3.0], [1.0], [2.0]]),
     ]
-    monkeypatch.setattr(pilot, "states_many", lambda *args, **kwargs: display_states)
+    monkeypatch.setattr(
+        pilot, "_display_states_many", lambda *args, **kwargs: display_states
+    )
 
     class IdentityHead:
         def __call__(self, states, valid):

@@ -71,3 +71,8 @@ Final diagnostics-wiring regression (same offline/reference lane):
 
 $ python -m pytest tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py tests/test_qwen35_hybrid_pilot.py -q
 105 passed, 1 skipped in 17.55s
+
+Natural-order states_many compatibility wrapper regression:
+
+$ python -m pytest tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py tests/test_qwen35_hybrid_pilot.py -q
+105 passed, 1 skipped in 17.54s

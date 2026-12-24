@@ -203,7 +203,7 @@ def _functional_states(
     return out
 
 
-def states_many(
+def _display_states_many(
     representation: str,
     backbone: Any,
     tok: Any,
@@ -237,6 +237,34 @@ def states_many(
     raise ValueError(representation)
 
 
+def states_many(
+    representation: str,
+    backbone: Any,
+    tok: Any,
+    item: dict[str, Any],
+    orders: Sequence[Sequence[int]],
+    *,
+    candidate_batch: int,
+    device: Any,
+    grad: bool,
+) -> list[torch.Tensor]:
+    """Return candidate states in natural order for existing callers."""
+    display_states = _display_states_many(
+        representation,
+        backbone,
+        tok,
+        item,
+        orders,
+        candidate_batch=candidate_batch,
+        device=device,
+        grad=grad,
+    )
+    return [
+        _unpermute(candidate_states, order)
+        for candidate_states, order in zip(display_states, orders)
+    ]
+
+
 def _scores_many(
     representation: str,
     backbone: Any,
@@ -250,7 +278,7 @@ def _scores_many(
     grad: bool,
 ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
     """Return natural scores and the actual pre-remap display score vectors."""
-    states = states_many(
+    states = _display_states_many(
         representation,
         backbone,
         tok,
