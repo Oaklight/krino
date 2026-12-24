@@ -85,6 +85,7 @@ SHARED_PREFIX_REPRESENTATION = "candidate_local_shared_prefix_native_v1"
 #: Backwards-compatible default and the name older checkpoints carry.
 REPRESENTATION = DENSE_REPRESENTATION
 REPRESENTATIONS = (DENSE_REPRESENTATION, SHARED_PREFIX_REPRESENTATION)
+EXECUTIONS = ("item", "batched")
 CHECKPOINT_SCHEMA = "krino.candidate_local_checkpoint/v9"
 SCOPE = (
     "Registered R5 train-role leakage/provenance PASS; production training-corpus "
@@ -1041,6 +1042,414 @@ def shared_prefix_order_states(
     return states, resources, combined
 
 
+def begin_shared_prefix_batch(
+    backbone: Any,
+    heads: Sequence[Sequence[int]],
+    *,
+    pad_id: int,
+    device: Any,
+    grad: bool,
+) -> tuple[Any, list[tuple[Any, Any]], list[int], int]:
+    """Encode several independent item heads in one prefill forward.
+
+    Each row carries its own head tokens, right-padded to the longest head and
+    masked out beyond its real length.  The returned snapshot holds the
+    prefill K/V tensors for every row so later rounds can select the rows they
+    need without losing the autograd graph.
+    """
+    import torch
+
+    if not heads:
+        raise ValueError("batched shared prefix needs at least one head")
+    lengths = [len(head) for head in heads]
+    if any(length < 1 for length in lengths):
+        raise ValueError("every item head needs at least one token")
+    width = max(lengths)
+    rows = len(heads)
+    input_ids = torch.full((rows, width), pad_id, dtype=torch.long, device=device)
+    attention = torch.zeros((rows, width), dtype=torch.long, device=device)
+    positions = torch.zeros((rows, width), dtype=torch.long, device=device)
+    for row, head in enumerate(heads):
+        count = len(head)
+        input_ids[row, :count] = torch.tensor(list(head), dtype=torch.long, device=device)
+        attention[row, :count] = 1
+        positions[row, :count] = torch.arange(count, device=device)
+    context = torch.enable_grad() if grad else torch.no_grad()
+    with context:
+        output = backbone(
+            input_ids=input_ids,
+            attention_mask=attention,
+            position_ids=positions,
+            use_cache=True,
+        )
+    cache = output.past_key_values
+    if cache is None:
+        raise RuntimeError(
+            "backbone did not return a KV cache; shared-prefix training needs use_cache=True"
+        )
+    snapshot: list[tuple[Any, Any]] = []
+    for layer in getattr(cache, "layers", []):
+        keys = getattr(layer, "keys", None)
+        values = getattr(layer, "values", None)
+        if keys is None or values is None:
+            raise RuntimeError("shared-prefix batch needs initialized cache layers")
+        snapshot.append((keys, values))
+    if not snapshot:
+        raise RuntimeError("shared-prefix batch found no cache layers")
+    if int(snapshot[0][0].shape[0]) != rows:
+        raise RuntimeError("prefix cache batch size does not match the batched heads")
+    return cache, snapshot, lengths, width
+
+
+def _select_prefix_rows(
+    cache: Any,
+    snapshot: Sequence[tuple[Any, Any]],
+    indices: Sequence[int],
+    *,
+    device: Any,
+) -> None:
+    """Rebind the cache to selected prefill rows, keeping their autograd graph."""
+    import torch
+
+    index = torch.tensor(list(indices), dtype=torch.long, device=device)
+    layers = getattr(cache, "layers", [])
+    if len(layers) != len(snapshot):
+        raise RuntimeError("prefix cache layer count changed between rounds")
+    for layer, (keys, values) in zip(layers, snapshot):
+        layer.keys = keys.index_select(0, index)
+        layer.values = values.index_select(0, index)
+
+
+def _shared_resource(
+    prefix_len: int,
+    order: Sequence[int],
+    suffixes: Sequence[Sequence[int]],
+    *,
+    first_order: bool,
+    suffix_forwards: int,
+    execution: str,
+) -> dict[str, Any]:
+    """Per-item logical resource record for one order."""
+    candidate_tokens = int(sum(len(suffixes[int(natural)]) for natural in order))
+    prefix_pairs = prefix_len * (prefix_len + 1) // 2
+    suffix_pairs = int(
+        sum(
+            (prefix_len + len(suffixes[int(natural)]))
+            * (prefix_len + len(suffixes[int(natural)]) + 1)
+            // 2
+            - prefix_pairs
+            for natural in order
+        )
+    )
+    attributed_prefix = prefix_len if first_order else 0
+    return {
+        "representation": SHARED_PREFIX_REPRESENTATION,
+        "execution": execution,
+        "prefix_tokens": attributed_prefix,
+        "candidate_tokens": candidate_tokens,
+        "prefix_forwards": 1 if first_order else 0,
+        "candidate_forwards": 0,
+        "suffix_forwards": int(suffix_forwards),
+        "processed_tokens": attributed_prefix + candidate_tokens,
+        "tokens": attributed_prefix + candidate_tokens,
+        "attention_pairs": int(prefix_pairs + suffix_pairs),
+        "candidates": len(order),
+        "max_sequence_tokens": int(
+            prefix_len + max(len(suffixes[int(natural)]) for natural in order)
+        ),
+    }
+
+
+def shared_prefix_batch_order_states(
+    backbone: Any,
+    heads: Sequence[Sequence[int]],
+    suffix_lists: Sequence[Sequence[Sequence[int]]],
+    orders_lists: Sequence[Sequence[Sequence[int]]],
+    *,
+    row_batch: int,
+    pad_id: int,
+    max_ctx: int,
+    device: Any,
+    grad: bool,
+) -> tuple[list[list[Any]], list[list[dict[str, Any]]], dict[str, Any]]:
+    """Score many items and orders with one batched prefix and suffix rounds.
+
+    Items stay isolated two ways: each suffix row selects only its own item's
+    cached prefix, and the attention mask zeroes every other row's head.  Every
+    row keeps its item-local suffix positions.  Rounds are grouped by order
+    index, so one prefill serves all orders of all items.
+    """
+    import torch
+
+    if row_batch < 1:
+        raise ValueError("row_batch must be positive")
+    items = len(heads)
+    if not (items == len(suffix_lists) == len(orders_lists)):
+        raise ValueError("heads, suffix lists and order lists must align")
+    if items < 1:
+        raise ValueError("batched shared prefix needs at least one item")
+    for suffixes, orders in zip(suffix_lists, orders_lists):
+        if not orders:
+            raise ValueError("every item needs at least one order")
+        k = len(suffixes)
+        for order in orders:
+            if sorted(int(x) for x in order) != list(range(k)):
+                raise ValueError("order is not a permutation of the candidates")
+    for head, suffixes in zip(heads, suffix_lists):
+        width = max(len(value) for value in suffixes) if suffixes else 0
+        if len(head) + width > max_ctx:
+            raise ValueError(
+                f"prefix {len(head)} + suffix {width} exceeds limit {max_ctx}; refusing truncation"
+            )
+    cache, snapshot, lengths, head_width = begin_shared_prefix_batch(
+        backbone, heads, pad_id=pad_id, device=device, grad=grad
+    )
+    rounds = max(len(orders) for orders in orders_lists)
+    states_out: list[list[list[Any]]] = [
+        [[None for _ in order] for order in orders] for orders in orders_lists
+    ]
+    suffix_forwards = 0
+    candidate_tokens = 0
+    attention_pairs = int(sum(length * (length + 1) // 2 for length in lengths))
+    context = torch.enable_grad() if grad else torch.no_grad()
+    with context:
+        for round_index in range(rounds):
+            rows: list[tuple[int, int, int, Sequence[int]]] = []
+            for item, orders in enumerate(orders_lists):
+                if round_index >= len(orders):
+                    continue
+                order = orders[round_index]
+                for slot, natural in enumerate(order):
+                    rows.append((item, round_index, slot, suffix_lists[item][int(natural)]))
+            for start in range(0, len(rows), row_batch):
+                chunk = rows[start : start + row_batch]
+                _select_prefix_rows(
+                    cache,
+                    snapshot,
+                    [item for item, _, _, _ in chunk],
+                    device=device,
+                )
+                width = max(len(suffix) for _, _, _, suffix in chunk)
+                count = len(chunk)
+                input_ids = torch.full(
+                    (count, width), pad_id, dtype=torch.long, device=device
+                )
+                mask = torch.zeros(
+                    (count, head_width + width), dtype=torch.long, device=device
+                )
+                positions = torch.zeros(
+                    (count, width), dtype=torch.long, device=device
+                )
+                last = torch.zeros(count, dtype=torch.long, device=device)
+                for row, (item, _, _, suffix) in enumerate(chunk):
+                    n = len(suffix)
+                    input_ids[row, :n] = torch.tensor(
+                        list(suffix), dtype=torch.long, device=device
+                    )
+                    mask[row, : lengths[item]] = 1
+                    mask[row, head_width : head_width + n] = 1
+                    positions[row, :n] = torch.arange(
+                        lengths[item], lengths[item] + n, device=device
+                    )
+                    last[row] = n - 1
+                output = backbone(
+                    input_ids=input_ids,
+                    attention_mask=mask,
+                    position_ids=positions,
+                    past_key_values=cache,
+                    use_cache=True,
+                )
+                hidden = output.last_hidden_state
+                selected = hidden[torch.arange(count, device=device), last]
+                for row, (item, order_index, slot, _) in enumerate(chunk):
+                    states_out[item][order_index][slot] = selected[row]
+                suffix_forwards += 1
+                candidate_tokens += int(sum(len(suffix) for _, _, _, suffix in chunk))
+                attention_pairs += int(
+                    sum(
+                        (lengths[item] + len(suffix))
+                        * (lengths[item] + len(suffix) + 1)
+                        // 2
+                        - lengths[item] * (lengths[item] + 1) // 2
+                        for item, _, _, suffix in chunk
+                    )
+                )
+    states = [
+        [torch.stack(order_states) for order_states in item_orders]
+        for item_orders in states_out
+    ]
+    resources = [
+        [
+            _shared_resource(
+                lengths[item],
+                order,
+                suffix_lists[item],
+                first_order=order_index == 0,
+                suffix_forwards=1,
+                execution="batched",
+            )
+            for order_index, order in enumerate(orders)
+        ]
+        for item, orders in enumerate(orders_lists)
+    ]
+    combined = {
+        "representation": SHARED_PREFIX_REPRESENTATION,
+        "execution": "batched",
+        "prefix_tokens": int(sum(lengths)),
+        "candidate_tokens": int(candidate_tokens),
+        "prefix_forwards": 1,
+        "candidate_forwards": 0,
+        "suffix_forwards": int(suffix_forwards),
+        "processed_tokens": int(sum(lengths)) + int(candidate_tokens),
+        "tokens": int(sum(lengths)) + int(candidate_tokens),
+        "attention_pairs": int(attention_pairs),
+        "items": items,
+        "rounds": int(rounds),
+        "row_batch": int(row_batch),
+        "max_sequence_tokens": int(head_width + max(len(value) for suffixes in suffix_lists for value in suffixes)),
+    }
+    return states, resources, combined
+
+
+def dense_batch_order_states(
+    backbone: Any,
+    heads: Sequence[Sequence[int]],
+    suffix_lists: Sequence[Sequence[Sequence[int]]],
+    orders_lists: Sequence[Sequence[Sequence[int]]],
+    *,
+    row_batch: int,
+    pad_id: int,
+    max_ctx: int,
+    device: Any,
+    grad: bool,
+) -> tuple[list[list[Any]], list[list[dict[str, Any]]], dict[str, Any]]:
+    """Dense matched control with rows from several items in one forward.
+
+    Each row is an independent causal ``head + candidate`` sequence, exactly
+    as in the per-item dense path, but rows are packed across items and orders
+    so the control receives the same cross-item batching as the shared path.
+    """
+    import torch
+
+    if row_batch < 1:
+        raise ValueError("row_batch must be positive")
+    items = len(heads)
+    if not (items == len(suffix_lists) == len(orders_lists)):
+        raise ValueError("heads, suffix lists and order lists must align")
+    if items < 1:
+        raise ValueError("batched dense needs at least one item")
+    for head, suffixes, orders in zip(heads, suffix_lists, orders_lists):
+        if not orders:
+            raise ValueError("every item needs at least one order")
+        k = len(suffixes)
+        for order in orders:
+            if sorted(int(x) for x in order) != list(range(k)):
+                raise ValueError("order is not a permutation of the candidates")
+        if len(head) + max(len(value) for value in suffixes) > max_ctx:
+            raise ValueError(
+                f"candidate needs {len(head) + max(len(value) for value in suffixes)} "
+                f"tokens, limit {max_ctx}; refusing truncation"
+            )
+    rows: list[tuple[int, int, int, list[int]]] = []
+    for item, (head, suffixes, orders) in enumerate(
+        zip(heads, suffix_lists, orders_lists)
+    ):
+        for order_index, order in enumerate(orders):
+            for slot, natural in enumerate(order):
+                rows.append(
+                    (item, order_index, slot, list(head) + list(suffixes[int(natural)]))
+                )
+    states_out: list[list[list[Any]]] = [
+        [[None for _ in order] for order in orders] for orders in orders_lists
+    ]
+    forwards = 0
+    processed = 0
+    attention_pairs = 0
+    context = torch.enable_grad() if grad else torch.no_grad()
+    with context:
+        for start in range(0, len(rows), row_batch):
+            chunk = rows[start : start + row_batch]
+            width = max(len(tokens) for _, _, _, tokens in chunk)
+            count = len(chunk)
+            input_ids = torch.full(
+                (count, width), pad_id, dtype=torch.long, device=device
+            )
+            attention = torch.zeros((count, width), dtype=torch.long, device=device)
+            positions = torch.zeros((count, width), dtype=torch.long, device=device)
+            lengths = torch.zeros(count, dtype=torch.long, device=device)
+            for row, (_, _, _, tokens) in enumerate(chunk):
+                n = len(tokens)
+                input_ids[row, :n] = torch.tensor(tokens, dtype=torch.long, device=device)
+                attention[row, :n] = 1
+                positions[row, :n] = torch.arange(n, device=device)
+                lengths[row] = n
+            output = backbone(
+                input_ids=input_ids,
+                attention_mask=attention,
+                position_ids=positions,
+            )
+            hidden = output.last_hidden_state
+            selected = hidden[torch.arange(count, device=device), lengths - 1]
+            for row, (item, order_index, slot, _) in enumerate(chunk):
+                states_out[item][order_index][slot] = selected[row]
+            forwards += 1
+            processed += int(sum(len(tokens) for _, _, _, tokens in chunk))
+            attention_pairs += int(sum(len(tokens) * (len(tokens) + 1) // 2 for _, _, _, tokens in chunk))
+    states = [
+        [torch.stack(order_states) for order_states in item_orders]
+        for item_orders in states_out
+    ]
+    resources: list[list[dict[str, Any]]] = []
+    for item, (head, suffixes, orders) in enumerate(
+        zip(heads, suffix_lists, orders_lists)
+    ):
+        item_resources = []
+        for order in orders:
+            k = len(order)
+            candidate_tokens = int(sum(len(suffixes[int(natural)]) for natural in order))
+            item_resources.append(
+                {
+                    "representation": DENSE_REPRESENTATION,
+                    "execution": "batched",
+                    "prefix_tokens": int(len(head) * k),
+                    "candidate_tokens": candidate_tokens,
+                    "prefix_forwards": k,
+                    "candidate_forwards": int(math.ceil(k / row_batch)),
+                    "suffix_forwards": 0,
+                    "processed_tokens": int(len(head) * k) + candidate_tokens,
+                    "tokens": int(len(head) * k) + candidate_tokens,
+                    "attention_pairs": int(
+                        sum(
+                            (len(head) + len(suffixes[int(natural)]))
+                            * (len(head) + len(suffixes[int(natural)]) + 1)
+                            // 2
+                            for natural in order
+                        )
+                    ),
+                    "candidates": k,
+                    "max_sequence_tokens": int(
+                        len(head) + max(len(suffixes[int(natural)]) for natural in order)
+                    ),
+                }
+            )
+        resources.append(item_resources)
+    combined = {
+        "representation": DENSE_REPRESENTATION,
+        "execution": "batched",
+        "prefix_tokens": int(sum(len(head) * len(order) for head, orders in zip(heads, orders_lists) for order in orders)),
+        "candidate_tokens": int(sum(entry["candidate_tokens"] for item in resources for entry in item)),
+        "prefix_forwards": int(sum(len(order) for orders in orders_lists for order in orders)),
+        "candidate_forwards": int(forwards),
+        "suffix_forwards": 0,
+        "processed_tokens": int(processed),
+        "tokens": int(processed),
+        "attention_pairs": int(attention_pairs),
+        "items": items,
+        "row_batch": int(row_batch),
+    }
+    return states, resources, combined
+
+
 class CandidateLocalModel:
     """One candidate-local backbone and a shared scalar candidate head."""
 
@@ -1058,15 +1467,23 @@ class CandidateLocalModel:
         candidate_batch: int = 8,
         gradient_checkpointing: bool = True,
         representation: str = REPRESENTATION,
+        execution: str = "item",
+        row_batch: int = 32,
     ) -> None:
         if arm not in ARMS:
             raise ValueError(f"unknown arm {arm!r}")
         if representation not in REPRESENTATIONS:
             raise ValueError(f"unknown representation {representation!r}")
+        if execution not in EXECUTIONS:
+            raise ValueError(f"unknown execution mode {execution!r}")
         if candidate_batch < 1:
             raise ValueError("candidate_batch must be positive")
+        if row_batch < 1:
+            raise ValueError("row_batch must be positive")
         self.arm = arm
         self.representation = representation
+        self.execution = execution
+        self.row_batch = int(row_batch)
         self.model_id = model_id
         self.device = torch.device(device)
         self.dtype_name = dtype
@@ -1307,6 +1724,65 @@ class CandidateLocalModel:
             ]
         return scores, resources
 
+    def scores_batch_many(
+        self,
+        entries: Sequence[tuple[dict[str, Any], Sequence[Sequence[int]]]],
+        *,
+        grad: bool,
+    ) -> list[tuple[list[torch.Tensor], list[dict[str, Any]]]]:
+        """Score several items and their orders, batched across items.
+
+        ``item`` execution delegates to the established per-item path.  The
+        ``batched`` execution packs item heads and candidate rows into shared
+        forwards while keeping every candidate and every item isolated.
+        """
+        if not entries:
+            raise ValueError("batched scoring needs at least one entry")
+        if self.execution == "item":
+            return [
+                self.scores_many(item, list(orders), grad=grad)
+                for item, orders in entries
+            ]
+        encoded = [encode_candidate_texts(self.tok, item) for item, _ in entries]
+        heads = [head for head, _ in encoded]
+        suffix_lists = [suffixes for _, suffixes in encoded]
+        orders_lists = [list(orders) for _, orders in entries]
+        pad_id = _pad_token_id(self.tok)
+        if self.representation == DENSE_REPRESENTATION:
+            states_list, resources_list, _ = dense_batch_order_states(
+                self.backbone,
+                heads,
+                suffix_lists,
+                orders_lists,
+                row_batch=self.row_batch,
+                pad_id=pad_id,
+                max_ctx=self.max_ctx,
+                device=self.device,
+                grad=grad,
+            )
+        else:
+            states_list, resources_list, _ = shared_prefix_batch_order_states(
+                self.backbone,
+                heads,
+                suffix_lists,
+                orders_lists,
+                row_batch=self.row_batch,
+                pad_id=pad_id,
+                max_ctx=self.max_ctx,
+                device=self.device,
+                grad=grad,
+            )
+        results = []
+        for states_orders, resources, (_, orders) in zip(
+            states_list, resources_list, entries
+        ):
+            scores = [
+                self._head_scores(states, order)
+                for states, order in zip(states_orders, orders)
+            ]
+            results.append((scores, resources))
+        return results
+
     def scores(
         self, item: dict[str, Any], order: Sequence[int], *, grad: bool
     ) -> tuple[torch.Tensor, dict[str, Any]]:
@@ -1350,6 +1826,8 @@ class CandidateLocalModel:
             "schema": CHECKPOINT_SCHEMA,
             "implementation_sha256": IMPLEMENTATION_SHA256,
             "representation": self.representation,
+            "execution": self.execution,
+            "row_batch": self.row_batch,
             "arm": self.arm,
             "model_id": self.model_id,
             "model_revision": self.revision,
@@ -1454,6 +1932,8 @@ def load_checkpoint(
             config.get("gradient_checkpointing_requested", config.get("gradient_checkpointing"))
         ),
         representation=str(config["representation"]),
+        execution=str(config.get("execution", "item")),
+        row_batch=int(config.get("row_batch", 32)),
     )
     if model.dtype_name != config["dtype"]:
         raise ValueError("constructed model dtype differs from checkpoint dtype")
@@ -1593,23 +2073,51 @@ def score_orders(
     return [value for value, _ in results], [resource for _, resource in results]
 
 
+def score_batch_entries(
+    model: Any,
+    entries: Sequence[tuple[dict[str, Any], Sequence[Sequence[int]]]],
+    *,
+    grad: bool,
+) -> list[tuple[list[torch.Tensor], list[dict[str, Any]]]]:
+    """Score several items/orders with batched execution when available."""
+    many = getattr(model, "scores_batch_many", None)
+    if many is not None:
+        return many(entries, grad=grad)
+    return [score_orders(model, item, orders, grad=grad) for item, orders in entries]
+
+
 def selection_metrics(
-    model: CandidateLocalModel, items: Sequence[dict[str, Any]]
+    model: CandidateLocalModel,
+    items: Sequence[dict[str, Any]],
+    *,
+    item_batch: int = 1,
 ) -> dict[str, Any]:
     """Canonical-order NLL on model_selection only; macro average over tasks."""
     model.set_mode(False)
     totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0])
     wall = time.monotonic()
     tokens = 0
-    for item in items:
-        scores, resource = model.scores(item, list(range(len(item["texts"]))), grad=False)
-        nll = float(F.cross_entropy(scores.detach().float().unsqueeze(0), torch.tensor([int(item["gold"])], device=scores.device)))
-        if not math.isfinite(nll):
-            raise FloatingPointError(f"non-finite selection NLL for {item['id']}")
-        bucket = totals[str(item["q_type"])]
-        bucket[0] += nll
-        bucket[1] += 1
-        tokens += int(resource["tokens"])
+    step = max(1, int(item_batch))
+    for start in range(0, len(items), step):
+        group = list(items[start : start + step])
+        entries = [
+            (item, [list(range(len(item["texts"])))]) for item in group
+        ]
+        scored = score_batch_entries(model, entries, grad=False)
+        for item, (score_list, resources) in zip(group, scored):
+            scores = score_list[0]
+            nll = float(
+                F.cross_entropy(
+                    scores.detach().float().unsqueeze(0),
+                    torch.tensor([int(item["gold"])], device=scores.device),
+                )
+            )
+            if not math.isfinite(nll):
+                raise FloatingPointError(f"non-finite selection NLL for {item['id']}")
+            bucket = totals[str(item["q_type"])]
+            bucket[0] += nll
+            bucket[1] += 1
+            tokens += int(resources[0]["tokens"])
     per_type = {
         q_type: {"nll": values[0] / values[1], "n": values[1]}
         for q_type, values in sorted(totals.items())
@@ -1741,6 +2249,8 @@ def validate_train_args(args: argparse.Namespace) -> None:
     """Refuse invalid or vacuous training configurations before model load."""
     if args.steps < 1 or args.batch_rows < 1 or args.n_perm < 1:
         raise ValueError("steps, batch_rows and n_perm must be positive")
+    if int(getattr(args, "item_batch", 1)) < 1 or int(getattr(args, "row_batch", 32)) < 1:
+        raise ValueError("item_batch and row_batch must be positive")
     if args.eval_every < 1:
         raise ValueError("eval_every must be positive")
     if args.max_grad_norm <= 0 or not math.isfinite(args.max_grad_norm):
@@ -1818,6 +2328,8 @@ def train_command(args: argparse.Namespace) -> int:
             candidate_batch=args.candidate_batch,
             gradient_checkpointing=not args.no_gradient_checkpointing,
             representation=args.representation,
+            execution=getattr(args, "execution", "item"),
+            row_batch=getattr(args, "row_batch", 32),
         )
         optimizers, optimizer_report = build_optimizers(
             model,
@@ -1851,7 +2363,7 @@ def train_command(args: argparse.Namespace) -> int:
 
         def evaluate_and_save(step: int) -> None:
             model.assert_shared_embeddings_unchanged()
-            metrics = selection_metrics(model, selection_items)
+            metrics = selection_metrics(model, selection_items, item_batch=getattr(args, "item_batch", 1))
             path = out / "checkpoints" / f"step_{step:06d}.pt"
             digest = save_checkpoint(
                 model,
@@ -1895,26 +2407,32 @@ def train_command(args: argparse.Namespace) -> int:
                     "correct": 0.0,
                     "tokens": 0,
                 }
-                for item in examples:
-                    score_list, resources = score_orders(
-                        model, item, item["orders"], grad=True
-                    )
-                    for resource in resources:
-                        totals["tokens"] += int(resource["tokens"])
-                    loss, ce_value, js_value = permutation_loss(
-                        score_list, int(item["gold"]), args.lam
-                    )
-                    if not math.isfinite(float(loss.detach())):
-                        raise FloatingPointError(
-                            f"non-finite loss at step {step}: {float(loss.detach())}"
+                micro = max(1, int(getattr(args, "item_batch", 1)))
+                for start in range(0, len(examples), micro):
+                    group = examples[start : start + micro]
+                    entries = [(item, item["orders"]) for item in group]
+                    scored = score_batch_entries(model, entries, grad=True)
+                    group_loss = None
+                    for item, (score_list, resources) in zip(group, scored):
+                        for resource in resources:
+                            totals["tokens"] += int(resource["tokens"])
+                        loss, ce_value, js_value = permutation_loss(
+                            score_list, int(item["gold"]), args.lam
                         )
-                    (loss / len(examples)).backward()
-                    totals["loss"] += float(loss.detach())
-                    totals["ce"] += float(ce_value.detach())
-                    totals["js"] += float(js_value.detach())
-                    totals["correct"] += float(
-                        score_list[0].argmax().item() == int(item["gold"])
-                    )
+                        if not math.isfinite(float(loss.detach())):
+                            raise FloatingPointError(
+                                f"non-finite loss at step {step}: {float(loss.detach())}"
+                            )
+                        group_loss = loss if group_loss is None else group_loss + loss
+                        totals["loss"] += float(loss.detach())
+                        totals["ce"] += float(ce_value.detach())
+                        totals["js"] += float(js_value.detach())
+                        totals["correct"] += float(
+                            score_list[0].argmax().item() == int(item["gold"])
+                        )
+                    if group_loss is None:
+                        raise RuntimeError("empty microbatch produced no loss")
+                    (group_loss / len(examples)).backward()
                 grad_norm = optimizer_step(model, optimizers, args.max_grad_norm)
                 model.assert_shared_embeddings_unchanged()
                 completed_steps = step
@@ -2842,6 +3360,8 @@ def memory_command(args: argparse.Namespace) -> int:
         lora_layers=args.lora_layers, candidate_batch=args.candidate_batch,
         gradient_checkpointing=not args.no_gradient_checkpointing,
         representation=getattr(args, "representation", REPRESENTATION),
+        execution=getattr(args, "execution", "item"),
+        row_batch=getattr(args, "row_batch", 32),
     )
     optimizers, report = build_optimizers(
         model, head_lr=args.head_lr, backbone_lr=args.backbone_lr,
@@ -2945,6 +3465,9 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--no-gradient-checkpointing", action="store_true")
     train.add_argument("--outdir", type=Path, required=True)
     train.add_argument("--code-commit", required=True)
+    train.add_argument("--execution", choices=EXECUTIONS, default="item")
+    train.add_argument("--item-batch", type=int, default=1)
+    train.add_argument("--row-batch", type=int, default=32)
     _add_model_args(train)
     _add_optimizer_args(train)
     train.set_defaults(func=train_command)
@@ -3009,6 +3532,9 @@ def build_parser() -> argparse.ArgumentParser:
     memory.add_argument("--max-wall-seconds", type=float, default=1800)
     memory.add_argument("--max-grad-norm", type=float, default=1.0)
     memory.add_argument("--no-gradient-checkpointing", action="store_true")
+    memory.add_argument("--execution", choices=EXECUTIONS, default="item")
+    memory.add_argument("--item-batch", type=int, default=1)
+    memory.add_argument("--row-batch", type=int, default=32)
     _add_model_args(memory)
     _add_optimizer_args(memory)
     memory.set_defaults(func=memory_command)
