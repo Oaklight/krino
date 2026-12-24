@@ -3,7 +3,7 @@ from data.v3 import generators as g
 
 
 def test_active_is_five_without_inkling():
-    assert g.ACTIVE == ("inkling-2-small", "ergo", "muse-spark-open", "nemochonk-flash", "nemochonk-nano")
+    assert g.ACTIVE == ("inkling-2-small", "ergo", "muse-spark-open", "nemochonk-flash", "nemochonk-nano", "beam-1.0")
 
 
 def test_inkling_disabled_as_unavailable_not_quality():

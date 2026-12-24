@@ -435,7 +435,7 @@ def test_family_noul_production_prompt_has_no_contradictory_want_label():
 
 def test_family_cli_plan_and_legacy_resume_fingerprint_compatibility(tmp_path):
     gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-test"} for model in ("ergo", "inkling", "inkling-2-small", "muse-spark-open", "nemochonk-flash", "nemochonk-nano")]}))
+    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-test"} for model in ("ergo", "inkling", "inkling-2-small", "muse-spark-open", "nemochonk-flash", "nemochonk-nano", "beam-1.0")]}))
     out = tmp_path / "family-plan"
     result = SC.main([
         "plan", "--out", str(out), "--per-task", "choice=2,noul=2,score=2", "--shards", "1",
@@ -503,7 +503,7 @@ def test_family_planning_rejects_non_unicode_before_loading_sources(monkeypatch)
 
 def test_alcf_only_rejects_explicit_unresolved_domain_before_planning(tmp_path, monkeypatch):
     gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-test"} for model in ("ergo", "inkling", "inkling-2-small", "muse-spark-open", "nemochonk-flash", "nemochonk-nano")]}))
+    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-test"} for model in ("ergo", "inkling", "inkling-2-small", "muse-spark-open", "nemochonk-flash", "nemochonk-nano", "beam-1.0")]}))
 
     def unexpected_load(*args, **kwargs):
         raise AssertionError("unresolved source pool loaded")
