@@ -1,0 +1,93 @@
+# Differentiable GDN branch pilot (Qwen3.5-0.8B-Base, exploratory)
+
+Functional cache updates for Qwen3.5 linear-attention layers plus a bounded
+gradient/quality/memory pilot on `Qwen/Qwen3.5-0.8B-Base` revision
+`dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68`.
+
+## Why
+
+The stock `LinearAttentionLayer` writes conv and recurrent state in place
+(`copy_`). Forking a shared prefix cache and updating the fork during a suffix
+forward invalidates the autograd-saved recurrent state, so backward fails with
+`modified by an inplace operation`. `model/src/functional_hybrid_cache.py`
+replaces only those updates with out-of-place assignment. Full-attention
+layers already concatenate out of place and keep `DynamicLayer`. Standard
+caches are unchanged for inference-only paths.
+
+## Files
+
+- `model/src/functional_hybrid_cache.py` — functional linear-attention layer
+  and `functional_hybrid_cache(config)` factory.
+- `experiments/qwen35_gdn_functional/pilot.py` — bounded pilot comparing a
+  matched **batched dense** control with the functional shared-prefix branch.
+- `results/qwen35_gdn_functional/` — public evidence (`pilot_public.json`,
+  `summary.json`, `verify_evidence.py`, `checks.txt`). Absolute peak memory,
+  device name, paths and PID stay in the operator-private run record.
+- `tests/test_hybrid_functional_cache.py` — gradient parity vs dense, stock
+  cache failure, GDN parameter gradients, distinct row suffixes, repeated
+  prefix forks, short-prefix padding, multi-step continuation, one-token
+  suffixes, conv-storage size and the transformers-version guard (tiny CPU
+  model, fp32).
+- `tests/test_qwen35_gdn_functional_pilot.py` — helper arithmetic and
+  verifier tamper rejection (recorded accuracy, Gram identity, diff norm,
+  summary losses, R5 row counts, item identity, scaling, memory ratios,
+  self-attestation, role disjointness, artifact hashes).
+
+## Pilot protocol
+
+- R5 plans: exact train/selection/eval role SHA-256 checked; deterministic
+  per-type subsets (24 train, 16 selection, 16 eval); role disjointness
+  audited (zero id/group/state-key/normalized-state overlap).
+- Control: `dense_batched` — each candidate row is a full `head + suffix`
+  in groups of `candidate_batch=4`. No per-option sequential control is used.
+- Branch: `functional_gdn` — one functional prefix pass, then one forked
+  functional cache per candidate group and batched suffix rows.
+- Same candidate text, orders, scalar head and permutation loss (`lam=0.5`).
+- LoRA: rank 16, alpha 32, last four blocks, targets `in_proj_qkv,z,a,b`,
+  `out_proj`, `q/k/v/o_proj` (19 modules, 920,065 trainable params with head).
+- Training: 12 steps, 2 items per step, 2 orders, head LR 1e-3, backbone LR
+  1e-5. Text only; no new data, no vision tower, no claim files.
+- Gradient parity is measured at step 0 in the bf16 pilot environment and in
+  a separate fp32 model load. Scaling is forward+backward on one Choice item
+  at K=2,4,8,32. The branch is eager-only (`is_compileable = False`) and
+  the factory fails closed on transformers versions other than 5.21.x.
+
+## Commands (operator GPU host)
+
+```bash
+# Bounded pilot
+python experiments/qwen35_gdn_functional/pilot.py \
+  --train-plan <r5_train_plan.jsonl> \
+  --selection-plan <r5_model_selection_plan.jsonl> \
+  --eval-plan <r5_eval_plan.jsonl> \
+  --device cuda:N --out-private <private.json> --out-public <public.json>
+
+# Recompute all public claims from the artifacts
+python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_functional
+
+# Also recompute memory ratios from the operator-private peak record
+python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_functional \
+  --private <private.json>
+```
+
+## Tests
+
+Reference-kernel lane:
+
+```bash
+python -m pytest tests/test_hybrid_functional_cache.py \
+  tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py \
+  tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py \
+  tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
+# 76 passed, 1 skipped
+```
+
+The tiny CPU hybrid tests run in the reference-kernel lane. The pilot ran in
+an environment where `fla` and `causal_conv1d` were importable; the
+pre-existing CPU `causal_conv1d` CUDA-only limitation is unchanged.
+
+## Scope
+
+Exploratory, bounded and not a quality or speed claim. The functional branch
+is differentiable but not bit-exact with the dense batched control (fp32 and
+bf16 kernel paths differ); the stock cache remains the inference choice.

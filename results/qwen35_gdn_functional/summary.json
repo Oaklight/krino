@@ -1,0 +1,383 @@
+{
+  "artifacts": {
+    "checks.txt": {
+      "bytes": 1692,
+      "sha256": "8b65f0d08ee0be7ed9f8f0388d1acb8a39aabe858fc607afa9844cf6860e6943"
+    },
+    "functional_hybrid_cache.py": {
+      "sha256": "24db19aecc2c1bee5ff6f89f6affd111fd12b6c5af6b1f48bce4bc7ccb24e5ba"
+    },
+    "pilot.py": {
+      "sha256": "9c89fe3bdee6b07abf41973afd64c7737d720fe38790126103abc6a9cbab45f5"
+    },
+    "pilot_public.json": {
+      "bytes": 89030,
+      "sha256": "bc5c0b4c268e218c78cfae85b3de7a58cc508e8f0cbf91f4503c7804b7e3f9d0"
+    },
+    "test_hybrid_functional_cache.py": {
+      "sha256": "542617235607adc47b023cc460cd0237737214341fe783bc5cced932e9f3c24b"
+    },
+    "test_qwen35_gdn_functional_pilot.py": {
+      "sha256": "af75d17fed7dc2721541a8f992a22a4c4ce74cadee78120aee8d0edd7ab6b417"
+    },
+    "verify_evidence.py": {
+      "sha256": "a5cc1dedf4cb86a8bb5857020d23bf8656759a35d7e49c1e03fb4c8d89690724"
+    }
+  },
+  "cache": {
+    "functional_layers": {
+      "full_attention": 6,
+      "linear_attention": 18
+    },
+    "functional_state_grad": {
+      "conv_has_grad_fn": true,
+      "conv_requires_grad": true,
+      "layer_index": 22,
+      "layers_with_recurrent_grad": 3,
+      "linear_layers": 18,
+      "recurrent_has_grad_fn": true,
+      "recurrent_requires_grad": true
+    },
+    "stock_backward": {
+      "has_inplace_error": true,
+      "status": "failed",
+      "type": "RuntimeError"
+    }
+  },
+  "claims_forbidden": [
+    "quality claim",
+    "calibrated metric",
+    "P2/JevBench acceptance",
+    "trained-model comparison",
+    "speed guarantee"
+  ],
+  "config": {
+    "backbone_lr": 1e-05,
+    "batch_items": 2,
+    "candidate_batch": 4,
+    "head_lr": 0.001,
+    "lam": 0.5,
+    "lora_alpha": 32,
+    "lora_layers": 4,
+    "lora_rank": 16,
+    "n_lora_modules": 19,
+    "n_perm": 2,
+    "steps": 12,
+    "trainable_parameters": 920065,
+    "trainable_tensors": 40,
+    "weight_decay": 0.01
+  },
+  "data": {
+    "eval": {
+      "rows_total": 11229,
+      "selected_rows": 48,
+      "sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+      "subset_seed": 42
+    },
+    "model_selection": {
+      "rows_total": 6985,
+      "selected_rows": 48,
+      "sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+      "subset_seed": 42
+    },
+    "train": {
+      "rows_total": 27896,
+      "selected_rows": 72,
+      "sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+      "subset_seed": 42
+    }
+  },
+  "date": "2026-12-24",
+  "gradient_parity": {
+    "bf16": {
+      "choice": {
+        "all": {
+          "cosine": 0.9956601631487714,
+          "norm_dense": 8.347096041689982,
+          "relative_l2": 0.09594468339109478
+        },
+        "gdn_grad_nonzero": true,
+        "gdn_only": {
+          "cosine": 0.9975171886288062,
+          "norm_dense": 1.5634060651830524,
+          "relative_l2": 0.07303285969167746
+        },
+        "head": {
+          "cosine": 0.9955986702239328,
+          "norm_dense": 8.157412157535633,
+          "relative_l2": 0.09663510572262676
+        },
+        "loss_dense": 1.5484830141067505,
+        "loss_diff": 0.015033125877380371,
+        "loss_functional": 1.5635161399841309
+      },
+      "noul": {
+        "all": {
+          "cosine": 0.9838484812386746,
+          "norm_dense": 4.023446923255446,
+          "relative_l2": 0.17950111467774102
+        },
+        "gdn_grad_nonzero": true,
+        "gdn_only": {
+          "cosine": 0.9862242551740567,
+          "norm_dense": 0.6439365631159727,
+          "relative_l2": 0.16541449569905092
+        },
+        "head": {
+          "cosine": 0.9838022014502806,
+          "norm_dense": 3.9487874354912242,
+          "relative_l2": 0.17975418376330982
+        },
+        "loss_dense": 0.7542265057563782,
+        "loss_diff": 0.01578468084335327,
+        "loss_functional": 0.7700111865997314
+      },
+      "score": {
+        "all": {
+          "cosine": 0.9982040997103394,
+          "norm_dense": 13.766231042437708,
+          "relative_l2": 0.0603694154687208
+        },
+        "gdn_grad_nonzero": true,
+        "gdn_only": {
+          "cosine": 0.998197457935822,
+          "norm_dense": 2.160968383478859,
+          "relative_l2": 0.06042761779939889
+        },
+        "head": {
+          "cosine": 0.998210745654582,
+          "norm_dense": 13.511592832421373,
+          "relative_l2": 0.06025572488440259
+        },
+        "loss_dense": 1.4716436862945557,
+        "loss_diff": 0.00970005989074707,
+        "loss_functional": 1.4813437461853027
+      }
+    },
+    "fp32": {
+      "choice": {
+        "all": {
+          "cosine": 0.9999969890730098,
+          "norm_dense": 8.384157873037232,
+          "relative_l2": 0.002449197934506584
+        },
+        "gdn_grad_nonzero": true,
+        "gdn_only": {
+          "cosine": 0.9999954118647444,
+          "norm_dense": 1.5715058823110466,
+          "relative_l2": 0.0030244266688401688
+        },
+        "head": {
+          "cosine": 0.9999970461054494,
+          "norm_dense": 8.19451557135739,
+          "relative_l2": 0.0024259902068353378
+        },
+        "loss_dense": 1.5363306999206543,
+        "loss_diff": 0.00022554397583007812,
+        "loss_functional": 1.5361051559448242
+      },
+      "noul": {
+        "all": {
+          "cosine": 0.9999922693359035,
+          "norm_dense": 4.117220375985059,
+          "relative_l2": 0.003964414232518298
+        },
+        "gdn_grad_nonzero": true,
+        "gdn_only": {
+          "cosine": 0.999975176991952,
+          "norm_dense": 0.6548357120047498,
+          "relative_l2": 0.007048136172928283
+        },
+        "head": {
+          "cosine": 0.9999927083356244,
+          "norm_dense": 4.042885717746398,
+          "relative_l2": 0.003853426632072133
+        },
+        "loss_dense": 0.7628105878829956,
+        "loss_diff": 4.1484832763671875e-05,
+        "loss_functional": 0.7627691030502319
+      },
+      "score": {
+        "all": {
+          "cosine": 0.9999975596074723,
+          "norm_dense": 13.875554037134634,
+          "relative_l2": 0.0022279085895373398
+        },
+        "gdn_grad_nonzero": true,
+        "gdn_only": {
+          "cosine": 0.9999952625001497,
+          "norm_dense": 2.167632576507196,
+          "relative_l2": 0.003101623447976413
+        },
+        "head": {
+          "cosine": 0.9999976067126535,
+          "norm_dense": 13.618909121840314,
+          "relative_l2": 0.0022074293635528093
+        },
+        "loss_dense": 1.4783036708831787,
+        "loss_diff": 0.0004763603210449219,
+        "loss_functional": 1.4778273105621338
+      }
+    }
+  },
+  "model": {
+    "id": "Qwen/Qwen3.5-0.8B-Base",
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+  },
+  "quality": {
+    "choice": {
+      "deltas": {
+        "eval_accuracy": 0.0,
+        "eval_nll": -0.001555313942681824,
+        "selection_nll": -0.009734602118446567
+      },
+      "dense_batched": {
+        "eval": {
+          "accuracy": 0.25,
+          "mean_gold_nll": 1.4843214753014455,
+          "n": 16
+        },
+        "selection": {
+          "accuracy": 0.1875,
+          "mean_gold_nll": 1.4364625515288365,
+          "n": 16
+        },
+        "train_loss_first": 1.5484830141067505,
+        "train_loss_last": 1.6434566974639893
+      },
+      "functional_gdn": {
+        "eval": {
+          "accuracy": 0.25,
+          "mean_gold_nll": 1.4827661613587637,
+          "n": 16
+        },
+        "selection": {
+          "accuracy": 0.125,
+          "mean_gold_nll": 1.42672794941039,
+          "n": 16
+        },
+        "train_loss_first": 1.5635161399841309,
+        "train_loss_last": 1.664374589920044
+      }
+    },
+    "noul": {
+      "deltas": {
+        "eval_accuracy": 0.0,
+        "eval_nll": -0.0059239113976774505,
+        "selection_nll": 0.01397180918664076
+      },
+      "dense_batched": {
+        "eval": {
+          "accuracy": 0.5,
+          "mean_gold_nll": 1.0969752744359473,
+          "n": 16
+        },
+        "selection": {
+          "accuracy": 0.625,
+          "mean_gold_nll": 1.0217583394541352,
+          "n": 16
+        },
+        "train_loss_first": 0.7542265057563782,
+        "train_loss_last": 1.8030611276626587
+      },
+      "functional_gdn": {
+        "eval": {
+          "accuracy": 0.5,
+          "mean_gold_nll": 1.0910513630382699,
+          "n": 16
+        },
+        "selection": {
+          "accuracy": 0.625,
+          "mean_gold_nll": 1.035730148640776,
+          "n": 16
+        },
+        "train_loss_first": 0.7700111865997314,
+        "train_loss_last": 1.827322244644165
+      }
+    },
+    "score": {
+      "deltas": {
+        "eval_accuracy": -0.0625,
+        "eval_nll": 0.011703132596126542,
+        "selection_nll": 0.008368142143986734
+      },
+      "dense_batched": {
+        "eval": {
+          "accuracy": 0.4375,
+          "mean_gold_nll": 1.411629665400003,
+          "n": 16
+        },
+        "selection": {
+          "accuracy": 0.0625,
+          "mean_gold_nll": 1.9186060435275547,
+          "n": 16
+        },
+        "train_loss_first": 1.4716436862945557,
+        "train_loss_last": 1.1940586566925049
+      },
+      "functional_gdn": {
+        "eval": {
+          "accuracy": 0.375,
+          "mean_gold_nll": 1.4233327979961294,
+          "n": 16
+        },
+        "selection": {
+          "accuracy": 0.0625,
+          "mean_gold_nll": 1.9269741856715414,
+          "n": 16
+        },
+        "train_loss_first": 1.4813437461853027,
+        "train_loss_last": 1.1848102807998657
+      }
+    }
+  },
+  "review": {
+    "findings": {
+      "addressed": 15,
+      "major": 4,
+      "minor": 7,
+      "nit": 4
+    },
+    "passes": 1,
+    "scope": "independent read-only local review of the functional cache, pilot protocol, artifacts, verifier, note and tests",
+    "status": "completed",
+    "verification": "all findings fixed; targeted tests and verifier rerun; see PR body for the finding-to-fix table"
+  },
+  "role_disjointness": {
+    "all_disjoint": true,
+    "pairs_checked": 3
+  },
+  "scaling": {
+    "2": {
+      "dense_wall_s": 0.04542316775768995,
+      "functional_wall_s": 0.08996609412133694,
+      "memory_ratio": 1.0135896835905716,
+      "samples": 2,
+      "wall_ratio": 0.5048920729672658
+    },
+    "32": {
+      "dense_wall_s": 0.3446808960288763,
+      "functional_wall_s": 0.407743182964623,
+      "memory_ratio": 0.6458522744648064,
+      "samples": 2,
+      "wall_ratio": 0.8453382188336472
+    },
+    "4": {
+      "dense_wall_s": 0.04618976078927517,
+      "functional_wall_s": 0.09086110815405846,
+      "memory_ratio": 0.9849346680510118,
+      "samples": 2,
+      "wall_ratio": 0.5083556840508557
+    },
+    "8": {
+      "dense_wall_s": 0.08975310064852238,
+      "functional_wall_s": 0.1364407604560256,
+      "memory_ratio": 0.9367127820493748,
+      "samples": 2,
+      "wall_ratio": 0.6578173585997382
+    }
+  },
+  "schema": "krino.qwen35_gdn_functional.summary/v1",
+  "scope": "exploratory text-only differentiable GDN branch pilot; no claims",
+  "status": "exploratory; bounded gradient/quality/memory pilot completed; no claims"
+}
