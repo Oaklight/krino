@@ -1,0 +1,382 @@
+{
+  "architecture": {
+    "attention": {
+      "head_dim": 256,
+      "heads": 8,
+      "kv_heads": 2,
+      "partial_rotary_factor": 0.25
+    },
+    "branch": {
+      "cache_hash_unchanged_by_fork": true,
+      "cache_reuse_after_fork_bit_equal": true,
+      "dense_vs_branch_bf16_max_abs_hidden": 0.21875,
+      "dense_vs_branch_fp32_max_abs_hidden": 0.014089584350585938,
+      "differentiable_backbone_branch": "failed: in-place recurrent-state update",
+      "differentiable_backbone_dense": "ok",
+      "isolated_row_bf16_max_abs_hidden": 0.1875,
+      "isolated_row_fp32_max_abs_hidden": 0.0027403831481933594,
+      "order_swap_rows_bit_equal": true,
+      "reset_positions_vs_dense_bf16_max_abs_hidden": 0.609375
+    },
+    "cache": {
+      "class": "DynamicCache",
+      "full_layers": "DynamicLayer",
+      "linear_layers": "LinearAttentionLayer"
+    },
+    "gdn": {
+      "conv_kernel_dim": 4,
+      "key_head_dim": 128,
+      "key_heads": 16,
+      "recurrent_dtype": "float32",
+      "value_head_dim": 128,
+      "value_heads": 16
+    },
+    "hidden_size": 1024,
+    "layers": {
+      "full_attention": 6,
+      "linear_attention": 18,
+      "total": 24
+    },
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
+    "state_bytes_per_row": {
+      "2048": 44924928,
+      "512": 26050560,
+      "96": 20938752
+    }
+  },
+  "artifacts": {
+    "arch.json": {
+      "bytes": 56280,
+      "sha256": "ed8d27a04c4aeab5898e16a66561b267b41c9bd07c4f070d9b0aa577bcb74d0b"
+    },
+    "inspect_arch.py": {
+      "sha256": "d65ab12010d014bebf51de9c4ae74a90c3dde64fb510a0e8f82d1dfa7c70ad44"
+    },
+    "pilot.py": {
+      "sha256": "6454ae85f60cb5529e85d623765beee3a2a050e8d05339a919661bc14fd907c6"
+    },
+    "pilot_public.json": {
+      "bytes": 373333,
+      "sha256": "ef4ee980d61f622c23a3f4efd6eb9e45c51c79d1b76db850a094f9880f57251d"
+    },
+    "test_qwen35_hybrid_pilot.py": {
+      "sha256": "35e9a2a0b3b149804725d2b7a7ad0b379a5fea9db6e25d80d4c52d0738246ead"
+    },
+    "verify_evidence.py": {
+      "sha256": "f89e2216c6f87bb79bb18e78b8d141a8d7bdc67c461a4afe1b68137fd643f53d"
+    }
+  },
+  "cells": {
+    "choice:256": {
+      "K_values": [
+        256
+      ],
+      "accuracy": {
+        "branch": 0.25,
+        "dense": 0.25
+      },
+      "items_per_s": {
+        "branch": 1.0318281123049013,
+        "dense": 0.1437897440052716
+      },
+      "mean_gold_nll": {
+        "branch": 4.916677801285662,
+        "dense": 4.915729584631383
+      },
+      "memory_ratio_branch_over_dense": 1.3473403247106346,
+      "n_items": 16,
+      "options_per_s": {
+        "branch": 264.14799675005474,
+        "dense": 36.81017446534953
+      },
+      "parity_dense_vs_branch": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 0.0007261272263655444,
+        "mean_abs_prob_diff": 2.1483925285631254e-05,
+        "n": 16,
+        "rows_above_1e-3": 0
+      },
+      "skipped": 0,
+      "speedup_dense_over_branch": 7.175950687185815,
+      "wall_s": {
+        "branch": 15.506458691321313,
+        "dense": 111.27358290180564
+      }
+    },
+    "choice:32": {
+      "K_values": [
+        32
+      ],
+      "accuracy": {
+        "branch": 0.25,
+        "dense": 0.25
+      },
+      "items_per_s": {
+        "branch": 6.7619245320723715,
+        "dense": 1.1473304979015067
+      },
+      "mean_gold_nll": {
+        "branch": 2.883414126352084,
+        "dense": 2.881852752796899
+      },
+      "memory_ratio_branch_over_dense": 1.3432039151712887,
+      "n_items": 16,
+      "options_per_s": {
+        "branch": 216.3815850263159,
+        "dense": 36.71457593284821
+      },
+      "parity_dense_vs_branch": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 0.0031783423987270035,
+        "mean_abs_prob_diff": 0.00015974081017773066,
+        "n": 16,
+        "rows_above_1e-3": 3
+      },
+      "skipped": 0,
+      "speedup_dense_over_branch": 5.8936152611998756,
+      "wall_s": {
+        "branch": 2.3661902649328113,
+        "dense": 13.945415056310594
+      }
+    },
+    "choice:4": {
+      "K_values": [
+        4
+      ],
+      "accuracy": {
+        "branch": 0.3125,
+        "dense": 0.3125
+      },
+      "items_per_s": {
+        "branch": 16.941440818012673,
+        "dense": 9.080592104886733
+      },
+      "mean_gold_nll": {
+        "branch": 1.308324507281394,
+        "dense": 1.3045060893485194
+      },
+      "memory_ratio_branch_over_dense": 1.1813914394469043,
+      "n_items": 16,
+      "options_per_s": {
+        "branch": 67.76576327205069,
+        "dense": 36.32236841954693
+      },
+      "parity_dense_vs_branch": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 0.011158388870791583,
+        "mean_abs_prob_diff": 0.0008459136887249232,
+        "n": 16,
+        "rows_above_1e-3": 3
+      },
+      "skipped": 0,
+      "speedup_dense_over_branch": 1.8656757865927724,
+      "wall_s": {
+        "branch": 0.9444297077134252,
+        "dense": 1.7619996378198266
+      }
+    },
+    "choice:native": {
+      "K_values": [
+        4,
+        5
+      ],
+      "accuracy": {
+        "branch": 0.3125,
+        "dense": 0.3125,
+        "shipped": 0.25
+      },
+      "items_per_s": {
+        "branch": 16.92155094669234,
+        "dense": 4.48867154688403,
+        "shipped": 0.42948718071487657
+      },
+      "mean_gold_nll": {
+        "branch": 1.3855555806606465,
+        "dense": 1.3829062432435346,
+        "shipped": 1.3794597410237677
+      },
+      "memory_ratio_branch_over_dense": 1.1813914394469043,
+      "n_items": 16,
+      "options_per_s": {
+        "branch": 74.03178539177898,
+        "dense": 19.63793801761763,
+        "shipped": 1.879006415627585
+      },
+      "parity_dense_vs_branch": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 0.011158388870791583,
+        "mean_abs_prob_diff": 0.0007486960437981271,
+        "n": 16,
+        "rows_above_1e-3": 3
+      },
+      "parity_dense_vs_shipped": {
+        "argmax_flips": 2,
+        "max_abs_prob_diff": 0.01994191905154613,
+        "mean_abs_prob_diff": 0.006083907678754678,
+        "n": 16,
+        "rows_above_1e-3": 15
+      },
+      "skipped": 0,
+      "speedup_dense_over_branch": 3.7698349656345504,
+      "wall_s": {
+        "branch": 0.9455398060381413,
+        "dense": 3.5645290222018957,
+        "shipped": 37.2537312367931
+      }
+    },
+    "noul:native": {
+      "K_values": [
+        2
+      ],
+      "accuracy": {
+        "branch": 0.5,
+        "dense": 0.5,
+        "shipped": 0.5
+      },
+      "items_per_s": {
+        "branch": 16.9849400922958,
+        "dense": 17.997649985576995,
+        "shipped": 1.5718281708477129
+      },
+      "mean_gold_nll": {
+        "branch": 0.9734045415655452,
+        "dense": 0.9734042268638106,
+        "shipped": 0.9763967991150583
+      },
+      "memory_ratio_branch_over_dense": 1.1815794200770853,
+      "n_items": 16,
+      "options_per_s": {
+        "branch": 33.9698801845916,
+        "dense": 35.99529997115399,
+        "shipped": 3.1436563416954257
+      },
+      "parity_dense_vs_branch": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 8.932092884217369e-07,
+        "mean_abs_prob_diff": 3.083410642468025e-07,
+        "n": 16,
+        "rows_above_1e-3": 0
+      },
+      "parity_dense_vs_shipped": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 0.021869622395465083,
+        "mean_abs_prob_diff": 0.007183435876878266,
+        "n": 16,
+        "rows_above_1e-3": 16
+      },
+      "skipped": 0,
+      "speedup_dense_over_branch": 0.9437309929855974,
+      "wall_s": {
+        "branch": 0.9420109763741493,
+        "dense": 0.889004954136908,
+        "shipped": 10.179229700006545
+      }
+    },
+    "score:native": {
+      "K_values": [
+        5
+      ],
+      "accuracy": {
+        "branch": 0.1875,
+        "dense": 0.1875,
+        "shipped": 0.1875
+      },
+      "items_per_s": {
+        "branch": 17.01320539110041,
+        "dense": 7.278445784609423,
+        "shipped": 0.5404425495563118
+      },
+      "mean_gold_nll": {
+        "branch": 1.57630424392141,
+        "dense": 1.5763043974422448,
+        "shipped": 1.5780034226720288
+      },
+      "memory_ratio_branch_over_dense": 1.1813914394469043,
+      "n_items": 16,
+      "options_per_s": {
+        "branch": 85.06602695550205,
+        "dense": 36.39222892304712,
+        "shipped": 2.7022127477815587
+      },
+      "parity_dense_vs_branch": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 7.416417505679007e-07,
+        "mean_abs_prob_diff": 1.8107748711616855e-07,
+        "n": 16,
+        "rows_above_1e-3": 0
+      },
+      "parity_dense_vs_shipped": {
+        "argmax_flips": 0,
+        "max_abs_prob_diff": 0.016373262750733864,
+        "mean_abs_prob_diff": 0.005222027724909842,
+        "n": 16,
+        "rows_above_1e-3": 16
+      },
+      "skipped": 0,
+      "speedup_dense_over_branch": 2.337477793277727,
+      "wall_s": {
+        "branch": 0.9404459437355399,
+        "dense": 2.198271509259939,
+        "shipped": 29.605366959236562
+      }
+    }
+  },
+  "claims_forbidden": [
+    "clean or accepted corpus",
+    "formal P2 or JevBench acceptance",
+    "calibrated metric",
+    "universal bf16 parity tolerance",
+    "speed claim outside this bounded cell set",
+    "trained-model quality"
+  ],
+  "data": {
+    "distractor_pool_sha256": "fba114b0bf9b4f1d552841b43d2cd8190e433937eab2793ca747f5ffa50432e2",
+    "distractor_pool_size": 6075,
+    "distractor_source": "R5 train-role choice option inventory only",
+    "per_type": 16,
+    "plan_rows": 11229,
+    "plan_sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+    "role": "eval",
+    "selection": "load_plan per_type deterministic subset",
+    "subset_seed": 42,
+    "train_plan_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  },
+  "date": "2026-12-23",
+  "model": {
+    "id": "Qwen/Qwen3.5-0.8B-Base",
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+  },
+  "protocol": {
+    "arms": [
+      "dense",
+      "branch",
+      "shipped"
+    ],
+    "branch": "one prefix forward + forked GDN cache, 8 rows per group",
+    "dense": "one full forward per candidate, float32 two-token readout",
+    "group_size": 8,
+    "is_hybrid": true,
+    "ks": "native,4,32,256",
+    "no_tolerance_registered": true,
+    "readout": "softmax over false/true vocabulary logits"
+  },
+  "review": {
+    "findings": "blocker 1 and majors fixed before rerun; remaining items are documentation limits",
+    "passes": 1,
+    "type": "in-house read-only"
+  },
+  "schema": "krino.qwen35_hybrid.pilot.summary/v1",
+  "scope": "P1 exploratory text-only hybrid architecture pilot; R5 eval-role subset; no training, no generation",
+  "status": "exploratory; bounded real pilot completed; one in-house review completed; no claims",
+  "verification": {
+    "command": "python -I results/qwen35_hybrid_pilot/verify_evidence.py results/qwen35_hybrid_pilot",
+    "full_suite_note": "A minimal remote code copy (no results/ artifacts) collected 15 fewer modules and ran 3503 passed, 125 failed, 24 skipped; every failure inspected referenced an absent results/ or model/experiments artifact or a missing .git, not this change.",
+    "fused_lane_note": "The same hybrid CPU tiny-model tests fail in the fused-kernel lane because causal_conv1d requires CUDA; that is an environment path, not this change.",
+    "result": "PASS: 6 cells, 96 item entries; architecture, parity, summary, and artifact hashes verified",
+    "tests": {
+      "command": "python -m pytest tests/test_qwen35_hybrid_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py -q",
+      "lane": "reference-kernel lane (fla and causal_conv1d absent)",
+      "result": "55 passed, 1 skipped"
+    }
+  }
+}
