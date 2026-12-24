@@ -2,8 +2,8 @@
  "admissible_internal_research_rows": 8759,
  "artifact_sha256": {
   "internal_research_salvage_rows.jsonl": "7f767e76dbc20b6cf9febb8631222d0bde924eb53cfa5a2c3b198977a96ca3b3",
-  "triage_rows.jsonl": "662e2e307573bb68faf6a1c2542594380e7aeca6afb98ac2730a7ec8c6b3a598",
-  "v2_source_triage_manifest.json": "b5008fe4ef0b15e1c42fa8dc35f63999043a2be4b0a6a4c5cda64827c1f3c364"
+  "triage_rows.jsonl": "1c2bff8793ff597d9995289b5132071e35cf94022daf8683dc368839b2ebee14",
+  "v2_source_triage_manifest.json": "3676e3bf0312b6b757d0efa3e1e6a223e70b9c8a6d04ee01371eb3e0af430d6f"
  },
  "by_class": {
   "clean": 8759,
@@ -39,7 +39,7 @@
  "missing_lineage": {
   "generator_model": 143434,
   "judge_model": 234285,
-  "label_model": 185004,
+  "label_model": 185168,
   "source_row_id": 21671
  },
  "note": "Aggregate counts and hashes only. Canonical V2 remains FAIL; unknown sources and unresolved licences are not clean; public release is not cleared.",
@@ -56,6 +56,7 @@
   "openjev_authored144_invalid_label": 4
  },
  "rederive_candidates": 9505,
+ "review_hardening": "Known-source/domain allowlists, authorization scope/model checks, strict completion markers, hash-bound artifact reuse, predecessor admission binding, and required audit validation added after in-house review.",
  "rows": 234285,
  "schema": "krino.v3.v2_source_triage_summary/v1",
  "v2_status": "FAIL (unchanged)"

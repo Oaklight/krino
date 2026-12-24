@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from data.intake.normalize import content_key
+from data.provenance import AUTHORED_SOURCES, DATASET_SOURCES
+from data.synthetic_templates import DOMAIN_TEMPLATES
 from data.v3 import gates as G
 from data.v3.matched_gold import benchmark_hit
 from data.v3.migrate_v2 import label_ok, resolve_license, seed_source
@@ -47,6 +49,18 @@ PRIORITY_TOOL = {
     "apigen_tool_choice",
     "apigen_tool_next_action",
 }
+KNOWN_APIGEN_SOURCES = frozenset(
+    {
+        "apigen_policy_compliance",
+        "apigen_tool_action",
+        "apigen_tool_argument",
+        "apigen_tool_choice",
+        "apigen_tool_next_action",
+    }
+)
+KNOWN_SOURCES = frozenset(DATASET_SOURCES) | frozenset(AUTHORED_SOURCES) | KNOWN_APIGEN_SOURCES | {"synthetic", "openjev_authored144"}
+
+
 PRIORITY_COMPOSITE = {
     "multi_hop_reasoning",
     "multi_agent_coordination",
@@ -138,14 +152,16 @@ def _priority(row: Mapping[str, Any], synthetic_domain: str | None) -> str:
 def _upstream_dataset(row: Mapping[str, Any], synthetic_domain: str | None, seed: str | None) -> str:
     source = str(row.get("source") or "")
     if source == "synthetic":
-        return seed or ("project_pure_generation" if synthetic_domain else "unknown")
+        if synthetic_domain not in DOMAIN_TEMPLATES:
+            return "unknown"
+        return seed or "project_pure_generation"
     if source == "typed_decisions":
         return "LocalLLaMA/typed-decisions"
     if source.startswith("apigen_"):
         return "Salesforce/APIGen-MT-5k"
     if source == "openjev_authored144":
         return "project_authored_openjev"
-    return source or "unknown"
+    return source if source in KNOWN_SOURCES else "unknown"
 
 
 def _derivation_recipe(row: Mapping[str, Any], synthetic_domain: str | None, seed: str | None) -> str:
@@ -176,20 +192,29 @@ def _source_row_id(row: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def _label_lineage(row: Mapping[str, Any]) -> dict[str, str]:
+    # teacher_probs keys are label values (true/false/options/levels), not model ids.
     teacher_name = row.get("teacher_name")
-    teacher_probs = row.get("teacher_probs") or {}
-    teachers = sorted(teacher_probs) if isinstance(teacher_probs, Mapping) else []
     return {
-        "label_model": str(teacher_name) if teacher_name else (",".join(teachers) if teachers else "not_recorded"),
+        "label_model": str(teacher_name) if teacher_name else "not_recorded",
         "judge_model": "not_recorded",
     }
 
 
-def _owner_covers_generator_terms(authorization: Mapping[str, Any] | None, why: str) -> bool:
+def _owner_authorization(authorization: Mapping[str, Any] | None, why: str) -> tuple[bool, str]:
     if not authorization:
-        return False
-    keys = set(authorization.get("generator_terms_keys") or [])
-    return why in keys
+        return False, "not_recorded"
+    scope = str(authorization.get("scope") or "")
+    models = authorization.get("models")
+    valid = (
+        "internal research" in scope.lower()
+        and authorization.get("not_provider_license") is True
+        and authorization.get("public_release") == "not_cleared"
+        and isinstance(models, list)
+        and bool(models)
+        and all(isinstance(model, str) and model for model in models)
+        and why in set(authorization.get("generator_terms_keys") or [])
+    )
+    return valid, ("batch_level:" + "|".join(models)) if valid else "not_recorded"
 
 
 def _source_group(source: str, synthetic_domain: str | None, seed: str | None) -> str:
@@ -221,6 +246,8 @@ def classify_row(
     parts = row_id.split("-")
     synthetic_domain = parts[1] if source == "synthetic" and len(parts) > 2 else None
     seed = seed_source(dict(row)) if source == "synthetic" else None
+    known_source = source in KNOWN_SOURCES
+    known_synthetic_domain = source != "synthetic" or synthetic_domain in DOMAIN_TEMPLATES
     source_family_hit = benchmark_hit(source, families)
     seed_family_hit = benchmark_hit(seed, families) if seed else None
     family_hit = source_family_hit or seed_family_hit
@@ -233,7 +260,7 @@ def classify_row(
     ledger_state = str((ledger or {}).get("state") or "missing_ledger")
     ledger_reason = str((ledger or {}).get("reason") or "missing_ledger")
     protected_hit = ledger_reason.startswith(("protected_", "public_eval_split", "benchmark_family", "sentinel"))
-    owner_generator = _owner_covers_generator_terms(authorization, license_key)
+    owner_generator, generator_model = _owner_authorization(authorization, license_key)
 
     source_row_id, source_row_basis = _source_row_id(row)
     upstream = _upstream_dataset(row, synthetic_domain, seed)
@@ -245,14 +272,17 @@ def classify_row(
             ("source_row_id", source_row_basis != "missing"),
             ("upstream_dataset", upstream != "unknown"),
             ("derivation_recipe", recipe != "unknown"),
-            ("generator_model", owner_generator or bool(row.get("generator"))),
+            ("generator_model", bool(generator_model != "not_recorded" or row.get("generator"))),
             ("label_model", lineage["label_model"] != "not_recorded"),
             ("judge_model", lineage["judge_model"] != "not_recorded"),
         )
         if not present
     ]
 
-    if family_hit:
+    if not known_source or not known_synthetic_domain:
+        classification = "quarantine"
+        reason = "unknown_source" if not known_source else "unknown_synthetic_domain"
+    elif family_hit:
         classification = "quarantine"
         reason = f"benchmark_family:{family_hit}"
     elif ledger_state == "missing_ledger":
@@ -303,6 +333,7 @@ def classify_row(
         "label_issue": label_issue or "none",
         "label_model": lineage["label_model"],
         "judge_model": lineage["judge_model"],
+        "generator_model": generator_model if generator_model != "not_recorded" else (str(row.get("generator")) if row.get("generator") else "not_recorded"),
         "generator_lineage": "batch_level_owner_supplied" if owner_generator else "not_recorded",
         "ledger_state": ledger_state,
         "ledger_reason": ledger_reason,
@@ -327,6 +358,29 @@ def build_manifest(
     audit_refs: Mapping[str, Path],
     research_tiers_path: Path | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    input_paths = [corpus, clean_manifest, clean_ledger, licenses_path, recipe_path]
+    if research_tiers_path and research_tiers_path.exists():
+        input_paths.append(research_tiers_path)
+    before_hashes = {path: sha256_file(path) for path in input_paths}
+    clean_meta = json.loads(clean_manifest.read_text())
+    if clean_meta.get("ledger_sha256") and clean_meta["ledger_sha256"] != before_hashes[clean_ledger]:
+        raise ValueError("clean manifest ledger hash does not match the supplied ledger")
+    if clean_meta.get("v2_corpus_sha256") and clean_meta["v2_corpus_sha256"] != before_hashes[corpus]:
+        raise ValueError("clean manifest corpus hash does not match the supplied corpus")
+    audit_status = {}
+    for name, path in audit_refs.items():
+        if not path.is_file():
+            raise FileNotFoundError(f"required audit is missing: {name}={path}")
+        digest = sha256_file(path)
+        if name.startswith("S2R") or name.startswith("S4R"):
+            audit = json.loads(path.read_text())
+            if audit.get("status") != "candidate_not_accepted" or not str(audit.get("v2_status", "")).startswith("FAIL"):
+                raise ValueError(f"adverse or unexpected salvage audit: {name}")
+        if "verify_all" in name:
+            text = path.read_text(errors="ignore")
+            if "ALL CHECKS PASS" not in text or "FAIL " in text:
+                raise ValueError(f"registry audit is not clean: {name}")
+        audit_status[name] = {"path": str(path), "sha256": digest, "status": "reused"}
     licenses = json.loads(licenses_path.read_text())
     research_tiers = (
         json.loads(research_tiers_path.read_text()).get("groups", {})
@@ -336,7 +390,6 @@ def build_manifest(
     recipe = json.loads(recipe_path.read_text())
     families = recipe["benchmark_exclusion"]["denylist_families"]
     ledger = {entry["old_id"]: entry for entry in read_jsonl(clean_ledger)}
-    clean_meta = json.loads(clean_manifest.read_text())
     split_seed = str(clean_meta.get("split_seed") or "krino-v3-split-0")
     eval_fraction = float(clean_meta.get("eval_fraction") or 0.05)
 
@@ -410,6 +463,10 @@ def build_manifest(
         elif classification == "rederive":
             rederive_rows.append(entry)
 
+    after_hashes = {path: sha256_file(path) for path in input_paths}
+    if after_hashes != before_hashes:
+        changed = [str(path) for path in input_paths if after_hashes[path] != before_hashes[path]]
+        raise ValueError(f"input files changed during triage: {changed}")
     disjoint = G.check_global_disjoint(clean_rows)
     if disjoint:
         raise ValueError(f"salvage split is not cluster/content disjoint: {disjoint[:3]}")
@@ -418,23 +475,18 @@ def build_manifest(
         exact_by_split[row["content_sha256"]].add(row["split"])
     cross_split_exact = sum(1 for splits in exact_by_split.values() if len(splits) > 1)
 
-    audits = {}
-    for name, path in audit_refs.items():
-        if path.exists():
-            audits[name] = {"path": str(path), "sha256": sha256_file(path)}
-        else:
-            audits[name] = {"path": str(path), "missing": True}
     manifest = {
         "schema": SCHEMA,
         "v2_status": V2_STATUS,
-        "v2_corpus": {"path": str(corpus), "sha256": sha256_file(corpus)},
+        "v2_corpus": {"path": str(corpus), "sha256": before_hashes[corpus]},
         "inputs": {
-            "clean_manifest": {"path": str(clean_manifest), "sha256": sha256_file(clean_manifest)},
-            "clean_ledger": {"path": str(clean_ledger), "sha256": sha256_file(clean_ledger)},
-            "licenses": {"path": str(licenses_path), "sha256": sha256_file(licenses_path)},
-            "recipe": {"path": str(recipe_path), "sha256": sha256_file(recipe_path)},
+            "clean_manifest": {"path": str(clean_manifest), "sha256": before_hashes[clean_manifest]},
+            "clean_ledger": {"path": str(clean_ledger), "sha256": before_hashes[clean_ledger]},
+            "licenses": {"path": str(licenses_path), "sha256": before_hashes[licenses_path]},
+            "recipe": {"path": str(recipe_path), "sha256": before_hashes[recipe_path]},
         },
-        "existing_audits": audits,
+        "existing_audits": audit_status,
+        "audit_reuse": "required audits validated before classification" if audit_refs else "not_supplied",
         "owner_authorization": authorization,
         "authorization_scope": "internal research training only; not a provider licence and not public release",
         "public_release": "not_cleared",

@@ -38,7 +38,11 @@ def test_classify_owner_generator_authorization_is_internal_only():
         ["TypedDecisions"],
         {
             "authorization_id": "owner-test",
+            "scope": "internal research training only",
+            "models": ["gpt-5.6-luna"],
             "generator_terms_keys": ["_generator_terms"],
+            "not_provider_license": True,
+            "public_release": "not_cleared",
         },
         {"project": {"tier": "d_provider_terms_owner_decision"}},
     )
@@ -57,7 +61,13 @@ def test_current_benchmark_family_overrides_old_pending_license():
             {"state": "eligible_pending_license", "reason": "license_unresolved:_generator_terms"},
             {"_generator_terms": "unresolved", "typed_decisions": "permissive"},
             ["TypedDecisions", "CodeSearchNet"],
-            {"generator_terms_keys": ["_generator_terms"]},
+            {
+                "scope": "internal research training only",
+                "models": ["gpt-5.6-luna"],
+                "generator_terms_keys": ["_generator_terms"],
+                "not_provider_license": True,
+                "public_release": "not_cleared",
+            },
             {"project": {"tier": "d_provider_terms_owner_decision"}},
         )
         assert result["classification"] == "quarantine"
@@ -106,3 +116,48 @@ def test_unknown_source_is_never_clean(tmp_path):
     assert result["by_class"] == {"quarantine": 1}
     assert triage[0]["classification"] == "quarantine"
     assert clean == []
+
+
+def test_unknown_synthetic_domain_and_out_of_scope_authorization_are_quarantined():
+    unknown = _row("synthetic-not_a_domain-0000-x", "synthetic")
+    result = classify_row(
+        unknown,
+        {"state": "eligible_pending_license", "reason": "license_unresolved:_generator_terms"},
+        {"_generator_terms": "unresolved"},
+        [],
+        {
+            "scope": "internal research training only",
+            "models": ["gpt-5.6-luna"],
+            "generator_terms_keys": ["_generator_terms"],
+            "not_provider_license": True,
+            "public_release": "not_cleared",
+        },
+        {"project": {"tier": "d_provider_terms_owner_decision"}},
+    )
+    assert result["classification"] == "quarantine"
+    assert result["reason"] == "unknown_synthetic_domain"
+
+    row = _row("synthetic-safety_moderation-0000-x", "synthetic")
+    result = classify_row(
+        row,
+        {"state": "eligible_pending_license", "reason": "license_unresolved:_generator_terms"},
+        {"_generator_terms": "unresolved", "synthetic:safety_moderation": "permissive"},
+        [],
+        {
+            "scope": "public release",
+            "models": ["unlisted-model"],
+            "generator_terms_keys": ["_generator_terms"],
+            "not_provider_license": False,
+            "public_release": "cleared",
+        },
+        {"project": {"tier": "d_provider_terms_owner_decision"}},
+    )
+    assert result["classification"] == "quarantine"
+    assert result["owner_generator_authorized"] is False
+
+
+def test_teacher_probs_keys_are_not_model_names():
+    row = _row("synthetic-safety_moderation-0000-x", "synthetic", teacher_probs={"true": 0.8, "false": 0.2})
+    result = classify_row(row, {"state": "rejected", "reason": "invalid_label:x"}, {}, [], None, {})
+    assert result["label_model"] == "not_recorded"
+    assert "label_model" in result["missing_lineage"]

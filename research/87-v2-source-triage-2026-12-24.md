@@ -16,4 +16,4 @@ Under recipe v3.3, the remaining pending groups were reclassified by current ben
 
 The clean subset has 0 exact content hashes in two splits and 0 cluster-disjoint violations. Near-duplicate evidence is reused from the existing ledger and S2R4/S4R5 audits. Public release is **not cleared**. No V2 row is imported into the public seed registry.
 
-Machine-readable aggregate: `results/v3_production/v2_source_triage_summary.json`. Artifact hashes are recorded there; row-level artifacts remain operator-local.
+Machine-readable aggregate: `results/v3_production/v2_source_triage_summary.json`. Artifact hashes are recorded there; row-level artifacts remain operator-local. After in-house review, the tool now enforces known-source/domain allowlists, authorization scope/model checks, strict completion markers, hash-bound artifact reuse, predecessor admission binding, and required audit validation. The hardened rerun kept the same class counts and corrected the missing `label_model` lineage count to 185,168.
