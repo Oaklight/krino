@@ -14,7 +14,6 @@
       "share": 0.5
      },
      "unknown": {
-      "min_share": 0.05,
       "monitor_only": true,
       "share": 0.0
      }
@@ -108,7 +107,7 @@
    "applies_to": [
     "choice"
    ],
-   "basis": "Existing controlled high-K design",
+   "basis": "Existing controlled high-K design; plans that emit only K=4 report a deficit and withhold training readiness",
    "values": {
     "32": {
      "min_share": 0.1,
@@ -144,11 +143,15 @@
    "applies_to": [
     "choice"
    ],
-   "basis": "Existing balanced_targets uniform position blocks within each K",
+   "basis": "Uniform position blocks within K are enforced by gen_stage.balance_choice_positions; the scheduler reports marginal counts only",
    "uniform_within_k": true
   },
   "reasoning_skill": {
-   "basis": "Deterministic family mapping; legacy skill remains unspecified rather than inferred",
+   "applies_to": [
+    "choice",
+    "score"
+   ],
+   "basis": "Deterministic family mapping; noul has no validated alternative skill family, so it is not bounded",
    "max_share": 0.9,
    "unknown_monitored": true
   },

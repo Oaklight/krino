@@ -55,6 +55,7 @@ def test_reusable_index_keeps_recall_when_query_has_unknown_tokens():
     )
     index = ReusableNearPairIndex.build(right, 0.5, 5, workers=1)
     got = sorted((a, b, c) for b, a, c in index.query(left))
+    assert got
     assert got == near_pairs(left, right, 0.5, 5)
 
 
@@ -97,10 +98,14 @@ def test_cache_fails_closed_when_corrupt(tmp_path):
     left, right = _sample()
     path = tmp_path / "near.idx"
     ReusableNearPairIndex.load_or_build(path, right, 0.7, 5, workers=1)
-    data = bytearray(path.read_bytes())
+    original = path.read_bytes()
+    data = bytearray(original)
     data[-1] ^= 0x01
     path.write_bytes(data)
     with pytest.raises(NearIndexError, match="checksum"):
+        ReusableNearPairIndex.load_or_build(path, right, 0.7, 5, workers=1)
+    path.write_bytes(original[:20])
+    with pytest.raises(NearIndexError, match="too short"):
         ReusableNearPairIndex.load_or_build(path, right, 0.7, 5, workers=1)
 
 
@@ -124,21 +129,37 @@ def test_check_near_cached_preserves_exact_gate_result(tmp_path):
 
 
 def test_check_near_caches_only_stable_pool_and_preserves_result(tmp_path):
-    left, _ = _sample()
-    reference_texts = [row.norm for row in left[:20]]
-    reference = [
-        {
-            **json.loads(json.dumps(row.__dict__)),
-            "row_id": f"ref{i}",
-            "pool": "external",
-            "split": "protected_eval",
-        }
-        for i, row in enumerate(_rows("x", "external", reference_texts))
+    train_text = "alpha beta gamma delta epsilon zeta eta theta iota"
+    reference_text = "alpha beta gamma delta epsilon zeta eta theta"
+    eval_text = "alpha beta gamma delta epsilon zeta eta theta kappa"
+    rows = [
+        *parse_rows(
+            json.dumps(
+                {"row_id": "l0", "pool": "train", "split": "train", "text": train_text}
+            )
+            for _ in range(1)
+        ),
+        *parse_rows(
+            json.dumps(
+                {
+                    "row_id": "r0",
+                    "pool": "external",
+                    "split": "protected_eval",
+                    "text": reference_text,
+                }
+            )
+            for _ in range(1)
+        ),
+        *parse_rows(
+            json.dumps(
+                {"row_id": "e0", "pool": "eval", "split": "eval", "text": eval_text}
+            )
+            for _ in range(1)
+        ),
     ]
-    dynamic = _rows("e", "eval", [left[0].norm, "a different short state"])
-    rows = left + parse_rows(json.dumps(r) for r in reference) + dynamic
     criteria = {"near_jaccard": 0.7, "near_shingle_chars": 5}
     plain = check_near(rows, criteria)
+    assert plain["violations"] > 0
     cache = tmp_path / "reference.idx"
     cached = check_near(
         rows, criteria, cache_path=cache, cache_pools=frozenset({"external"})
@@ -150,3 +171,38 @@ def test_check_near_caches_only_stable_pool_and_preserves_result(tmp_path):
     )
     assert cached_again == plain
     assert cache.read_bytes() == first
+
+
+def test_duplicate_row_id_across_pools_is_preserved(tmp_path):
+    rows = parse_rows(
+        json.dumps(row)
+        for row in (
+            {
+                "row_id": "dup",
+                "pool": "train",
+                "split": "train",
+                "text": "alpha beta gamma delta epsilon",
+            },
+            {
+                "row_id": "dup",
+                "pool": "eval",
+                "split": "eval",
+                "text": "alpha beta gamma delta zeta",
+            },
+            {
+                "row_id": "dup",
+                "pool": "abstention",
+                "split": "abstention",
+                "text": "alpha beta gamma delta eta",
+            },
+        )
+    )
+    train = [row for row in rows if row.pool == "train"]
+    other = [row for row in rows if row.pool != "train"]
+    path = tmp_path / "dup.idx"
+    cached = check_near(
+        rows, {"near_jaccard": 0.5, "near_shingle_chars": 5}, cache_path=path
+    )
+    assert cached == check_near(rows, {"near_jaccard": 0.5, "near_shingle_chars": 5})
+    assert cached["violations"] > 0
+    assert len(other) == 2 and len(train) == 1

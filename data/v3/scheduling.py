@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from collections import Counter
 from pathlib import Path
@@ -55,7 +56,11 @@ def load_policy(path: str | Path) -> dict[str, Any]:
         raise ValueError("unsupported training distribution schema")
     if set(policy["tasks"]) != set(TASKS):
         raise ValueError("policy tasks must be exactly choice/noul/score")
-    if sum(float(policy["tasks"][task]["share"]) for task in TASKS) != 1.0:
+    if not math.isclose(
+        sum(float(policy["tasks"][task]["share"]) for task in TASKS),
+        1.0,
+        abs_tol=1e-9,
+    ):
         raise ValueError("task shares must sum to one")
     if sum(int(policy["tasks"][task]["target"]) for task in TASKS) != int(
         policy["target_rows"]
@@ -70,6 +75,15 @@ def position(row: Mapping[str, Any]) -> int | None:
         return None
     keys = list(row["question"]["criteria"])
     return keys.index(row["label"])
+
+
+def _canonical_level(value: Any) -> str:
+    """Canonical string for numeric score levels (0.0 and 0 must agree)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    return str(int(number)) if number.is_integer() else str(number)
 
 
 def strata(
@@ -97,7 +111,7 @@ def strata(
     elif task == "noul":
         result["noul_label"] = str(row.get("label")).lower()
     else:
-        result["score_level"] = str(row.get("label"))
+        result["score_level"] = _canonical_level(row.get("label"))
     prompt = prompt or {}
     categories = {
         str(record.get("category", "unknown"))[:1]
@@ -169,7 +183,11 @@ def acceptance_rates(
             prompts[task] += int(event.get("prompt_by_type", {}).get(task, 0))
             selected[task] += int(event.get("selected_by_type", {}).get(task, 0))
     return {
-        task: (selected[task] / prompts[task] if prompts[task] else default_rate)
+        task: (
+            selected[task] / prompts[task]
+            if prompts[task] and selected[task]
+            else default_rate
+        )
         for task in TASKS
     }
 
@@ -219,61 +237,63 @@ def allocate(
         for task in TASKS
     }
     total_required = sum(required.values())
-    requested = int(batch_prompts or policy["scheduler"]["default_batch_prompts"])
+    requested = int(
+        policy["scheduler"]["default_batch_prompts"]
+        if batch_prompts is None
+        else batch_prompts
+    )
+    if requested < 0:
+        raise ValueError("batch_prompts must be non-negative")
+    capacity = capacity or {}
+
+    def cap_of(task: str) -> int:
+        return max(0, int(capacity.get(task, requested))) if capacity else requested
+
+    def useful_limit(task: str) -> int:
+        if deficit[task] <= 0:
+            return 0
+        return min(cap_of(task), max(0, math.ceil(required[task] - 1e-9)))
+
+    target_total = min(requested, sum(useful_limit(task) for task in TASKS))
     if total_required > 0:
-        raw = {task: requested * required[task] / total_required for task in TASKS}
+        raw = {task: target_total * required[task] / total_required for task in TASKS}
     else:
         raw = {task: 0.0 for task in TASKS}
-    capacity = capacity or {}
+
     if capacity:
         scale = min(
             1.0,
             min(
                 (
-                    float(capacity.get(task, requested)) / max(1.0, raw[task])
+                    cap_of(task) / max(1.0, raw[task])
                     for task in TASKS
-                    if raw[task] > 0
+                    if raw[task] > 0 and cap_of(task) > 0
                 ),
                 default=1.0,
             ),
         )
         raw = {task: value * scale for task, value in raw.items()}
-    counts = {task: int(round(raw[task])) for task in TASKS}
+    counts = {task: min(int(round(raw[task])), useful_limit(task)) for task in TASKS}
     # Surplus and zero-capacity strata never receive rounding leftovers.
     for task in TASKS:
-        if deficit[task] <= 0 or (capacity and capacity.get(task, 0) <= 0):
+        if useful_limit(task) <= 0:
             counts[task] = 0
-    # Deterministic largest-remainder correction to the capacity-limited total.
-    target_total = min(
-        requested, sum(int(v) for v in capacity.values()) if capacity else requested
-    )
-    target_total = min(
-        target_total,
-        sum(counts.values())
-        + sum(
-            max(0, int(capacity.get(task, requested)) - counts[task])
-            for task in TASKS
-            if deficit[task] > 0 and (not capacity or capacity.get(task, 0) > 0)
-        ),
-    )
+    # Deterministic largest-remainder correction to the useful total.
     difference = target_total - sum(counts.values())
-    eligible = [
-        task
-        for task in TASKS
-        if deficit[task] > 0 and (not capacity or capacity.get(task, 0) > counts[task])
-    ]
-    order = sorted(eligible, key=lambda task: (-(raw[task] - counts[task]), task))
-    if difference > 0 and not order:
-        target_total = sum(counts.values())
-        difference = 0
-    step = 1 if difference > 0 else -1
-    for index in range(abs(difference)):
-        if not order:
+    while difference > 0:
+        eligible = [task for task in TASKS if useful_limit(task) > counts[task]]
+        if not eligible:
             break
-        task = order[index % len(order)]
-        if step < 0 and counts[task] <= 0:
-            continue
-        counts[task] += step
+        task = min(eligible, key=lambda item: (-(raw[item] - counts[item]), item))
+        counts[task] += 1
+        difference -= 1
+    while difference < 0:
+        eligible = [task for task in TASKS if counts[task] > 0]
+        if not eligible:
+            break
+        task = min(eligible, key=lambda item: (raw[item] - counts[item], item))
+        counts[task] -= 1
+        difference += 1
     if any(value < 0 for value in counts.values()):
         raise ValueError("negative allocation after remainder correction")
     return {
@@ -292,57 +312,106 @@ def allocate(
     }
 
 
+def _task_total(counts: Mapping[str, Counter], task: str) -> int:
+    return int(counts.get("task", Counter()).get(f"{task}|task|{task}", 0))
+
+
+def _monitor_dimension(
+    dimension: str,
+    spec: Mapping[str, Any],
+    counts: Mapping[str, Counter],
+    applies_to: Iterable[str],
+) -> dict[str, Any]:
+    """Monitor concentration/coverage dimensions that have no value targets."""
+    observed_counts = counts.get(dimension, Counter())
+    report: dict[str, Any] = {}
+    for task in applies_to:
+        total = _task_total(counts, task)
+        prefix = f"{task}|{dimension}|"
+        entries = {
+            key[len(prefix) :]: int(value)
+            for key, value in observed_counts.items()
+            if key.startswith(prefix)
+        }
+        for value, actual in sorted(entries.items()):
+            share = actual / total if total else 0.0
+            entry: dict[str, Any] = {"actual": actual, "actual_share": share}
+            if "max_share" in spec:
+                entry["max_share"] = float(spec["max_share"])
+                entry["max_ok"] = share <= float(spec["max_share"]) + 1e-12
+            report[f"{task}|{dimension}|{value}"] = entry
+        if dimension == "subdomain" and "minimum_coverage" in spec:
+            known = sum(
+                actual for value, actual in entries.items() if value != "unknown"
+            )
+            coverage = known / total if total else 0.0
+            entry = {
+                "actual": known,
+                "actual_share": coverage,
+                "minimum_coverage": float(spec["minimum_coverage"]),
+                "min_ok": coverage + 1e-12 >= float(spec["minimum_coverage"]),
+            }
+            report[f"{task}|{dimension}|__coverage__"] = entry
+    return report
+
+
 def marginal_report(
     policy: Mapping[str, Any], counts: Mapping[str, Counter]
 ) -> dict[str, Any]:
     """Report target/actual/deficit and enabled concentration/coverage bounds."""
     report = {}
     for dimension, spec in policy["dimensions"].items():
+        applies_to = tuple(spec.get("applies_to") or TASKS)
         if dimension in {
             "position",
             "subdomain",
             "reasoning_skill",
             "distractor_hardness",
         }:
-            # These dimensions have concentration/unknown monitoring, not a
-            # fabricated uniform target. Position is checked separately by K.
+            report[dimension] = _monitor_dimension(dimension, spec, counts, applies_to)
             continue
         values = spec.get("values") or spec.get("values_by_task", {})
         dimension_report = {}
-        for task in TASKS:
+        for task in applies_to:
             task_values = (
                 values.get(task, values) if "values_by_task" in spec else values
             )
             task_target = int(policy["tasks"][task]["target"])
             for value, rule in task_values.items():
-                if rule.get("monitor_only") or rule.get("share") == 0:
+                if rule.get("share", 0) == 0 and not rule.get("monitor_only"):
                     continue
                 key = f"{task}|{dimension}|{value}"
                 actual = int(counts.get(dimension, Counter()).get(key, 0))
-                target = task_target * float(rule["share"])
+                target = task_target * float(rule.get("share", 0.0))
                 entry = {
                     "target": target,
                     "actual": actual,
                     "deficit": target - actual,
                     "actual_share": actual / task_target if task_target else 0.0,
                 }
-                if "max_share" in rule:
-                    entry["max_share"] = float(rule["max_share"])
-                    entry["max_ok"] = (
-                        entry["actual_share"] <= float(rule["max_share"]) + 1e-12
-                    )
-                if "min_share" in rule:
-                    entry["min_share"] = float(rule["min_share"])
-                    entry["min_ok"] = entry["actual_share"] + 1e-12 >= float(
-                        rule["min_share"]
-                    )
+                if rule.get("monitor_only"):
+                    entry["monitor_only"] = True
+                else:
+                    if "max_share" in rule:
+                        entry["max_share"] = float(rule["max_share"])
+                        entry["max_ok"] = (
+                            entry["actual_share"] <= float(rule["max_share"]) + 1e-12
+                        )
+                    if "min_share" in rule:
+                        entry["min_share"] = float(rule["min_share"])
+                        entry["min_ok"] = entry["actual_share"] + 1e-12 >= float(
+                            rule["min_share"]
+                        )
                 dimension_report[key] = entry
         report[dimension] = dimension_report
     return report
 
 
 def snapshot_status(
-    policy: Mapping[str, Any], counts: Mapping[str, Counter]
+    policy: Mapping[str, Any],
+    counts: Mapping[str, Counter],
+    *,
+    reservoir: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     marginals = marginal_report(policy, counts)
     failures = []
@@ -352,8 +421,12 @@ def snapshot_status(
                 failures.append(key)
     return {
         "training_ready": not failures,
-        "reservoir_preserved": True,
+        "reservoir_preserved": None if reservoir is None else True,
+        "reservoir": dict(reservoir) if reservoir is not None else None,
         "failed_marginal_bounds": failures,
         "marginals": marginals,
-        "note": "Unbalanced snapshots are withheld; valid surplus remains in the reservoir",
+        "note": (
+            "Unbalanced snapshots are withheld; pass reservoir counts to assert "
+            "surplus preservation"
+        ),
     }

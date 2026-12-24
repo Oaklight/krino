@@ -25,7 +25,7 @@ from itertools import repeat
 from pathlib import Path
 from typing import Any, Sequence
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 _MAGIC = b"KRINO_NEAR_IDX\0\0"  # exactly 16 bytes
 _HEADER = struct.Struct(">16sHdIII32s")
 _U32 = struct.Struct(">I")
@@ -43,6 +43,7 @@ class _SourceMismatch(ValueError):
 
 @dataclass(frozen=True)
 class _IndexedRow:
+    pool: str
     row_id: str
     norm_hash: str
     tokens: frozenset[int]
@@ -61,23 +62,42 @@ def _token_order(token: str) -> tuple[int, str]:
     return zlib.crc32(token.encode("utf-8")), token
 
 
-def _row_shingles(row: Any, n_chars: int) -> tuple[str, str, tuple[str, ...]]:
-    return row.row_id, row.norm_hash, tuple(sorted(_shingles(row.norm, n_chars)))
+def _row_shingles(row: Any, n_chars: int) -> tuple[str, str, str, tuple[str, ...]]:
+    return (
+        getattr(row, "pool", ""),
+        row.row_id,
+        row.norm_hash,
+        tuple(sorted(_shingles(row.norm, n_chars))),
+    )
+
+
+def _algorithm_digest() -> bytes:
+    """Pin the shingle implementation so a code change invalidates a cache."""
+    import inspect
+
+    from model.evaluation.v3_batch import leakage_gate
+
+    source = inspect.getsource(leakage_gate.char_shingles).encode("utf-8")
+    return hashlib.sha256(b"char_shingles\0" + source).digest()
 
 
 def _source_fingerprint(rows: Sequence[Any], threshold: float, n_chars: int) -> str:
     digest = hashlib.sha256()
     digest.update(b"krino-near-index-source\0")
     digest.update(struct.pack(">HdI", FORMAT_VERSION, threshold, n_chars))
-    identities = sorted((row.row_id, row.norm_hash) for row in rows)
-    if len({row_id for row_id, _ in identities}) != len(identities):
-        raise NearIndexError("duplicate row_id in near-index source")
-    for row_id, norm_hash in identities:
+    digest.update(_algorithm_digest())
+    identities = sorted(
+        ((getattr(row, "pool", ""), row.row_id, row.norm_hash) for row in rows)
+    )
+    if len({(pool, row_id) for pool, row_id, _ in identities}) != len(identities):
+        raise NearIndexError("duplicate (pool, row_id) in near-index source")
+    for pool, row_id, norm_hash in identities:
         if len(norm_hash) != 64 or any(c not in "0123456789abcdef" for c in norm_hash):
             raise NearIndexError(f"invalid norm_hash for {row_id!r}")
-        encoded = row_id.encode("utf-8")
-        digest.update(_U32.pack(len(encoded)))
-        digest.update(encoded)
+        for value in (pool, row_id):
+            encoded = value.encode("utf-8")
+            digest.update(_U32.pack(len(encoded)))
+            digest.update(encoded)
         digest.update(bytes.fromhex(norm_hash))
     return digest.hexdigest()
 
@@ -202,7 +222,14 @@ class ReusableNearPairIndex:
     ) -> "ReusableNearPairIndex":
         if workers < 1:
             raise NearIndexError("workers must be positive")
-        ordered_rows = sorted(rows, key=lambda row: (row.row_id, row.norm_hash))
+        ordered_rows = sorted(
+            rows,
+            key=lambda row: (
+                getattr(row, "pool", ""),
+                row.row_id,
+                row.norm_hash,
+            ),
+        )
         source = source_sha256 or _source_fingerprint(ordered_rows, threshold, n_chars)
         if workers == 1:
             computed = [_row_shingles(row, n_chars) for row in ordered_rows]
@@ -220,14 +247,14 @@ class ReusableNearPairIndex:
                     )
                 )
         vocabulary = sorted(
-            {token for _, _, tokens in computed for token in tokens},
+            {token for _, _, _, tokens in computed for token in tokens},
             key=_token_order,
         )
         token_ids = {token: i for i, token in enumerate(vocabulary)}
         indexed = []
-        for row, (row_id, norm_hash, tokens) in zip(ordered_rows, computed):
+        for row, (pool, row_id, norm_hash, tokens) in zip(ordered_rows, computed):
             ids = tuple(sorted(token_ids[token] for token in set(tokens)))
-            indexed.append(_IndexedRow(row_id, norm_hash, frozenset(ids), ids))
+            indexed.append(_IndexedRow(pool, row_id, norm_hash, frozenset(ids), ids))
         return cls(
             indexed,
             vocabulary,
@@ -295,6 +322,7 @@ class ReusableNearPairIndex:
         for token in self.vocabulary:
             parts.append(_pack_string(token))
         for row in self.rows:
+            parts.append(_pack_string(row.pool))
             parts.append(_pack_string(row.row_id))
             parts.append(bytes.fromhex(row.norm_hash))
             parts.append(_U32.pack(len(row.ordered)))
@@ -372,6 +400,7 @@ class ReusableNearPairIndex:
                 raise NearIndexError("near-index vocabulary is not in canonical order")
             rows = []
             for _ in range(row_count):
+                pool = reader.string()
                 row_id = reader.string()
                 norm_hash = reader.read(_DIGEST_SIZE).hex()
                 count = _U32.unpack(reader.read(_U32.size))[0]
@@ -382,7 +411,9 @@ class ReusableNearPairIndex:
                     raise NearIndexError("row token ID outside vocabulary")
                 if tuple(sorted(set(ordered))) != ordered:
                     raise NearIndexError("row token IDs are not sorted and unique")
-                rows.append(_IndexedRow(row_id, norm_hash, frozenset(ordered), ordered))
+                rows.append(
+                    _IndexedRow(pool, row_id, norm_hash, frozenset(ordered), ordered)
+                )
             cache_digest = reader.finish()
         if _source_fingerprint(rows, threshold, n_chars) != expected_source:
             raise NearIndexError("near-index source fingerprint mismatch")
@@ -407,7 +438,14 @@ class ReusableNearPairIndex:
         workers: int = 1,
     ) -> "ReusableNearPairIndex":
         destination = Path(path)
-        ordered_rows = sorted(rows, key=lambda row: (row.row_id, row.norm_hash))
+        ordered_rows = sorted(
+            rows,
+            key=lambda row: (
+                getattr(row, "pool", ""),
+                row.row_id,
+                row.norm_hash,
+            ),
+        )
         source = _source_fingerprint(ordered_rows, threshold, n_chars)
         if destination.exists():
             try:
