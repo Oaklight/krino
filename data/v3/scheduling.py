@@ -413,6 +413,14 @@ def snapshot_status(
     *,
     reservoir: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
+    if reservoir is not None:
+        for task, value in reservoir.items():
+            if task not in TASKS:
+                raise ValueError(f"unknown reservoir task {task!r}")
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(
+                    f"reservoir count for {task} must be a non-negative int"
+                )
     marginals = marginal_report(policy, counts)
     failures = []
     for dimension, entries in marginals.items():
@@ -421,12 +429,11 @@ def snapshot_status(
                 failures.append(key)
     return {
         "training_ready": not failures,
-        "reservoir_preserved": None if reservoir is None else True,
         "reservoir": dict(reservoir) if reservoir is not None else None,
         "failed_marginal_bounds": failures,
         "marginals": marginals,
         "note": (
-            "Unbalanced snapshots are withheld; pass reservoir counts to assert "
-            "surplus preservation"
+            "Unbalanced snapshots are withheld; reservoir counts are caller-supplied "
+            "and independently verified only by the caller"
         ),
     }

@@ -380,8 +380,10 @@ class ReusableNearPairIndex:
                 row_count,
                 source_raw,
             ) = _HEADER.unpack(reader.read(_HEADER.size))
-            if magic != _MAGIC or version != FORMAT_VERSION:
+            if magic != _MAGIC:
                 raise NearIndexError("unsupported near-index format")
+            if version != FORMAT_VERSION:
+                raise _SourceMismatch("near-index format version changed")
             if (
                 cached_threshold != threshold
                 or cached_n != n_chars
@@ -396,8 +398,7 @@ class ReusableNearPairIndex:
             vocabulary = [reader.string() for _ in range(token_count)]
             if len(set(vocabulary)) != len(vocabulary):
                 raise NearIndexError("duplicate token in near-index vocabulary")
-            if vocabulary != sorted(vocabulary, key=_token_order):
-                raise NearIndexError("near-index vocabulary is not in canonical order")
+            vocabulary_is_canonical = vocabulary == sorted(vocabulary, key=_token_order)
             rows = []
             for _ in range(row_count):
                 pool = reader.string()
@@ -415,6 +416,9 @@ class ReusableNearPairIndex:
                     _IndexedRow(pool, row_id, norm_hash, frozenset(ordered), ordered)
                 )
             cache_digest = reader.finish()
+        if not vocabulary_is_canonical:
+            # A valid file with a different token order is stale, not corrupt.
+            raise _SourceMismatch("near-index token order changed")
         if _source_fingerprint(rows, threshold, n_chars) != expected_source:
             raise NearIndexError("near-index source fingerprint mismatch")
         return cls(

@@ -101,7 +101,6 @@ def test_unknown_difficulty_and_snapshot_bounds_are_not_fabricated():
     counts = count_rows([row], {"p1": prompt})
     status = snapshot_status(policy, counts)
     assert status["training_ready"] is False
-    assert status["reservoir_preserved"] is None
     assert status["reservoir"] is None
     assert status["failed_marginal_bounds"]
     assert status["marginals"]["difficulty"]["score|difficulty|unknown"]["actual"] == 1
@@ -190,8 +189,8 @@ def _balanced_counts(policy):
         add("choice", "k_bucket", value, 3000)
     for value, number in (("true", 3000), ("false", 3000)):
         add("noul", "noul_label", value, number)
-    for value in range(6):
-        add("score", "score_level", str(value), 833 if value < 2 else 834)
+    for value, number in enumerate((833, 833, 834, 834, 833, 833)):
+        add("score", "score_level", str(value), number)
     add("choice", "reasoning_skill", "lexicographic_order", 7650)
     add("choice", "reasoning_skill", "unspecified_legacy", 1350)
     add("noul", "reasoning_skill", "unspecified_legacy", 6000)
@@ -204,7 +203,9 @@ def test_balanced_snapshot_is_training_ready():
     policy = load_policy(POLICY)
     status = snapshot_status(policy, _balanced_counts(policy), reservoir={"choice": 10})
     assert status["training_ready"] is True, status["failed_marginal_bounds"]
-    assert status["reservoir_preserved"] is True
+    assert status["reservoir"] == {"choice": 10}
+    with pytest.raises(ValueError, match="non-negative"):
+        snapshot_status(policy, _balanced_counts(policy), reservoir={"choice": -1})
 
 
 def test_zero_budget_and_zero_acceptance_are_explicit():

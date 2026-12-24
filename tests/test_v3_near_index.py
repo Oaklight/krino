@@ -8,6 +8,7 @@ from model.evaluation.v3_batch.leakage_gate import (
     near_pairs,
     parse_rows,
 )
+from model.evaluation.v3_batch import near_index as near_index_module
 from model.evaluation.v3_batch.near_index import NearIndexError, ReusableNearPairIndex
 
 
@@ -206,3 +207,18 @@ def test_duplicate_row_id_across_pools_is_preserved(tmp_path):
     assert cached == check_near(rows, {"near_jaccard": 0.5, "near_shingle_chars": 5})
     assert cached["violations"] > 0
     assert len(other) == 2 and len(train) == 1
+
+
+def test_stale_format_version_rebuilds_instead_of_failing(tmp_path, monkeypatch):
+    left, right = _sample()
+    path = tmp_path / "near.idx"
+    monkeypatch.setattr(near_index_module, "FORMAT_VERSION", 1)
+    ReusableNearPairIndex.build(right, 0.7, 5, workers=1).save(path)
+    monkeypatch.setattr(near_index_module, "FORMAT_VERSION", 2)
+    rebuilt = ReusableNearPairIndex.load_or_build(path, right, 0.7, 5, workers=1)
+    assert not rebuilt.reused
+    got = sorted(
+        (left_id, right_id, value) for right_id, left_id, value in rebuilt.query(left)
+    )
+    assert got
+    assert got == near_pairs(left, right, 0.7, 5)
