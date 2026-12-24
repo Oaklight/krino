@@ -1,0 +1,2209 @@
+{
+  "bfloat16": {
+    "cache": {
+      "cache_class": "DynamicCache",
+      "layers": [
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 0,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 1,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 2,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 3,
+          "values": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 4,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 5,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 6,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 7,
+          "values": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 8,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 9,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 10,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 11,
+          "values": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 12,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 13,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 14,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 15,
+          "values": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 16,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 17,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 18,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 19,
+          "values": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 20,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 21,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "bfloat16",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 22,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 23,
+          "values": {
+            "dtype": "bfloat16",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        }
+      ],
+      "num_cache_layers": 24,
+      "state_bytes_one_row": 20938752
+    },
+    "config": {
+      "full_attention_interval": 4,
+      "has_vision_config": false,
+      "head_dim": 256,
+      "hidden_size": 1024,
+      "hybrid": true,
+      "layer_type_counts": {
+        "full_attention": 6,
+        "linear_attention": 18
+      },
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention"
+      ],
+      "linear_conv_kernel_dim": 4,
+      "linear_key_head_dim": 128,
+      "linear_num_key_heads": 16,
+      "linear_num_value_heads": 16,
+      "linear_value_head_dim": 128,
+      "mamba_ssm_dtype": "float32",
+      "max_position_embeddings": 262144,
+      "model_type": "qwen3_5_text",
+      "num_attention_heads": 8,
+      "num_hidden_layers": 24,
+      "num_key_value_heads": 2,
+      "outer_model_type": "qwen3_5_text",
+      "rope_parameters": {
+        "mrope_interleaved": true,
+        "mrope_section": [
+          11,
+          11,
+          10
+        ],
+        "partial_rotary_factor": 0.25,
+        "rope_theta": 10000000,
+        "rope_type": "default"
+      },
+      "tie_word_embeddings": true,
+      "vocab_size": 248320
+    },
+    "lm_head_present": true,
+    "modules": {
+      "layers": [
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 0
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 1
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 2
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 3
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 4
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 5
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 6
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 7
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 8
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 9
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 10
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 11
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 12
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 13
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 14
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 15
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 16
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 17
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 18
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 19
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 20
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 21
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 22
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 23
+        }
+      ],
+      "num_layers": 24,
+      "text_tower_class": "Qwen3_5TextModel"
+    },
+    "position_and_isolation": {
+      "branch_reset_positions_vs_dense": {
+        "bit_equal": false,
+        "max_abs_diff": 0.609375,
+        "mean_abs_diff": 0.13969068229198456,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "cache_hash_unchanged_by_fork": true,
+      "cache_reuse_after_fork": {
+        "bit_equal": true,
+        "max_abs_diff": 0.0,
+        "mean_abs_diff": 0.0,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "candidate_isolation": {
+        "batched_vs_isolated_a": {
+          "bit_equal": false,
+          "max_abs_diff": 0.1875,
+          "mean_abs_diff": 0.02385157346725464,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "batched_vs_isolated_b": {
+          "bit_equal": true,
+          "max_abs_diff": 0.0,
+          "mean_abs_diff": 0.0,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "batched_vs_isolated_c": {
+          "bit_equal": true,
+          "max_abs_diff": 0.0,
+          "mean_abs_diff": 0.0,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "fork_rows": {
+          "conv_rows": 3,
+          "key_rows": 3
+        },
+        "swapped_row0_vs_c": {
+          "bit_equal": true,
+          "max_abs_diff": 0.0,
+          "mean_abs_diff": 0.0,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "swapped_row1_vs_a": {
+          "bit_equal": true,
+          "max_abs_diff": 0.0,
+          "mean_abs_diff": 0.0,
+          "shape": [
+            1,
+            1024
+          ]
+        }
+      },
+      "dense_vs_branch_a": {
+        "bit_equal": false,
+        "max_abs_diff": 0.21875,
+        "mean_abs_diff": 0.0344981849193573,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "dense_vs_branch_b": {
+        "bit_equal": false,
+        "max_abs_diff": 0.1875,
+        "mean_abs_diff": 0.033356308937072754,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "dense_vs_branch_max_abs_hidden": 0.21875,
+      "prefix_len": 96,
+      "suffix_len": 8
+    },
+    "state_bytes": {
+      "constant_state_bytes": 19759104,
+      "kv_bytes_per_prefix_token": 12288,
+      "per_row_bytes": {
+        "1024": 32342016,
+        "2048": 44924928,
+        "4096": 70090752,
+        "512": 26050560,
+        "96": 20938752
+      }
+    },
+    "state_bytes_measured": {
+      "2048": 44924928,
+      "512": 26050560,
+      "96": 20938752
+    }
+  },
+  "elapsed_s": 10.42,
+  "env": {
+    "causal_conv1d": true,
+    "cuda_available": true,
+    "fla": true,
+    "python": "3.12.16",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.21.0"
+  },
+  "float32": {
+    "cache": {
+      "cache_class": "DynamicCache",
+      "layers": [
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 0,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 1,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 2,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 3,
+          "values": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 4,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 5,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 6,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 7,
+          "values": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 8,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 9,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 10,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 11,
+          "values": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 12,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 13,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 14,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 15,
+          "values": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 16,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 17,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 18,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 19,
+          "values": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 20,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 21,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "LinearAttentionLayer",
+          "conv_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                6144,
+                4
+              ]
+            }
+          },
+          "layer_index": 22,
+          "recurrent_states": {
+            "0": {
+              "dtype": "float32",
+              "has_grad_fn": false,
+              "requires_grad": false,
+              "shape": [
+                1,
+                16,
+                128,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "cache_layer_class": "DynamicLayer",
+          "keys": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          },
+          "layer_index": 23,
+          "values": {
+            "dtype": "float32",
+            "has_grad_fn": false,
+            "requires_grad": false,
+            "shape": [
+              1,
+              2,
+              96,
+              256
+            ]
+          }
+        }
+      ],
+      "num_cache_layers": 24,
+      "state_bytes_one_row": 23003136
+    },
+    "config": {
+      "full_attention_interval": 4,
+      "has_vision_config": false,
+      "head_dim": 256,
+      "hidden_size": 1024,
+      "hybrid": true,
+      "layer_type_counts": {
+        "full_attention": 6,
+        "linear_attention": 18
+      },
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention"
+      ],
+      "linear_conv_kernel_dim": 4,
+      "linear_key_head_dim": 128,
+      "linear_num_key_heads": 16,
+      "linear_num_value_heads": 16,
+      "linear_value_head_dim": 128,
+      "mamba_ssm_dtype": "float32",
+      "max_position_embeddings": 262144,
+      "model_type": "qwen3_5_text",
+      "num_attention_heads": 8,
+      "num_hidden_layers": 24,
+      "num_key_value_heads": 2,
+      "outer_model_type": "qwen3_5_text",
+      "rope_parameters": {
+        "mrope_interleaved": true,
+        "mrope_section": [
+          11,
+          11,
+          10
+        ],
+        "partial_rotary_factor": 0.25,
+        "rope_theta": 10000000,
+        "rope_type": "default"
+      },
+      "tie_word_embeddings": true,
+      "vocab_size": 248320
+    },
+    "differentiability": {
+      "backbone_param_grad": {
+        "branch": {
+          "error": "RuntimeError('one of the variables needed for gradient computation has been modified by an inplace operation: [torch.cuda.FloatTensor [1, 16, 128, 128]], which is output 0 of AsStridedBackward0, is at version 1; expected version 0 instead. Hint: enable anomaly detection to find the operation that failed to compute its gradient, with torch.autograd.set_detect_anomaly(True, check_nan=False).')",
+          "status": "failed"
+        },
+        "dense": {
+          "attention_o_proj": {
+            "grad_finite": true,
+            "grad_max": 13513.158203125,
+            "loss": 641.66845703125
+          },
+          "gdn_out_proj": {
+            "grad_finite": true,
+            "grad_max": 21291.626953125,
+            "loss": 641.66845703125
+          },
+          "status": "ok"
+        }
+      },
+      "branch": {
+        "error": "RuntimeError('one of the variables needed for gradient computation has been modified by an inplace operation: [torch.cuda.FloatTensor [1, 16, 128, 128]], which is output 0 of AsStridedBackward0, is at version 1; expected version 0 instead. Hint: enable anomaly detection to find the operation that failed to compute its gradient, with torch.autograd.set_detect_anomaly(True, check_nan=False).')",
+        "status": "failed"
+      },
+      "dense": {
+        "grad_prefix_max": 1.9392869472503662,
+        "grad_suffix_max": 2.5320756435394287,
+        "loss": -2.7358107566833496,
+        "status": "ok"
+      },
+      "scope": "fp32, frozen params, inputs_embeds grad"
+    },
+    "lm_head_present": true,
+    "modules": {
+      "layers": [
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 0
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 1
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 2
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 3
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 4
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 5
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 6
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 7
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 8
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 9
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 10
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 11
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 12
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 13
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 14
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 15
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 16
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 17
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 18
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 19
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 20
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 21
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "linear_attn": "Qwen3_5GatedDeltaNet",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm"
+          },
+          "layer_index": 22
+        },
+        {
+          "children": {
+            "input_layernorm": "Qwen3_5RMSNorm",
+            "mlp": "Qwen3_5MLP",
+            "post_attention_layernorm": "Qwen3_5RMSNorm",
+            "self_attn": "Qwen3_5Attention"
+          },
+          "layer_index": 23
+        }
+      ],
+      "num_layers": 24,
+      "text_tower_class": "Qwen3_5TextModel"
+    },
+    "position_and_isolation": {
+      "branch_reset_positions_vs_dense": {
+        "bit_equal": false,
+        "max_abs_diff": 0.616905689239502,
+        "mean_abs_diff": 0.13169491291046143,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "cache_hash_unchanged_by_fork": true,
+      "cache_reuse_after_fork": {
+        "bit_equal": true,
+        "max_abs_diff": 0.0,
+        "mean_abs_diff": 0.0,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "candidate_isolation": {
+        "batched_vs_isolated_a": {
+          "bit_equal": false,
+          "max_abs_diff": 0.0027403831481933594,
+          "mean_abs_diff": 0.00043754695798270404,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "batched_vs_isolated_b": {
+          "bit_equal": false,
+          "max_abs_diff": 0.0020461082458496094,
+          "mean_abs_diff": 0.0004425352090038359,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "batched_vs_isolated_c": {
+          "bit_equal": false,
+          "max_abs_diff": 0.0021147727966308594,
+          "mean_abs_diff": 0.0004184585122857243,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "fork_rows": {
+          "conv_rows": 3,
+          "key_rows": 3
+        },
+        "swapped_row0_vs_c": {
+          "bit_equal": true,
+          "max_abs_diff": 0.0,
+          "mean_abs_diff": 0.0,
+          "shape": [
+            1,
+            1024
+          ]
+        },
+        "swapped_row1_vs_a": {
+          "bit_equal": true,
+          "max_abs_diff": 0.0,
+          "mean_abs_diff": 0.0,
+          "shape": [
+            1,
+            1024
+          ]
+        }
+      },
+      "dense_vs_branch_a": {
+        "bit_equal": false,
+        "max_abs_diff": 0.007016658782958984,
+        "mean_abs_diff": 0.0015604480868205428,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "dense_vs_branch_b": {
+        "bit_equal": false,
+        "max_abs_diff": 0.014089584350585938,
+        "mean_abs_diff": 0.0017757867462933064,
+        "shape": [
+          1,
+          1024
+        ]
+      },
+      "dense_vs_branch_max_abs_hidden": 0.014089584350585938,
+      "prefix_len": 96,
+      "suffix_len": 8
+    },
+    "state_bytes": {
+      "constant_state_bytes": 20643840,
+      "kv_bytes_per_prefix_token": 24576,
+      "per_row_bytes": {
+        "1024": 45809664,
+        "2048": 70975488,
+        "4096": 121307136,
+        "512": 33226752,
+        "96": 23003136
+      }
+    },
+    "state_bytes_measured": {
+      "2048": 70975488,
+      "512": 33226752,
+      "96": 23003136
+    }
+  },
+  "model_id": "Qwen/Qwen3.5-0.8B-Base",
+  "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
+  "schema": "krino.qwen35_hybrid.inspect/v1",
+  "scope": "text-only architecture inspection; no training, no claims"
+}
