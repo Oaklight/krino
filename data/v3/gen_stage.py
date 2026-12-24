@@ -136,7 +136,7 @@ def build_stage_prompts(seed: int = SEED, per_task: dict[str, int] | None = None
 
 def gen_text(p: dict[str, Any]) -> str:
     text = P.build_generation_prompt(p)
-    if p["task"] == "noul":
+    if p["task"] == "noul" and not p.get("family"):
         text += f"\nThe correct answer to your question must be {'true' if p['want_label'] else 'false'}."
     return text
 
@@ -412,6 +412,7 @@ def gate_items(prompts, store_records) -> tuple[list[dict], list[dict]]:
     from data.generator_bakeoff.run import final_generation
     accepted, rejected = [], []
     seen_q: dict[str, list[set[str]]] = defaultdict(list)
+    seen_family_instances: set[tuple[str, str, str, str]] = set()
     for p in sorted(prompts, key=lambda p: hashlib.sha256(f"{SEED}|{p['prompt_id']}".encode()).hexdigest()):
         task, m = p["task"], p["generator"]
         base = {"prompt_id": p["prompt_id"], "task": task, "generator": m}
@@ -449,11 +450,28 @@ def gate_items(prompts, store_records) -> tuple[list[dict], list[dict]]:
             if any(abs(v * n - k) < 0.05 for k in range(1, n)):
                 why = "score_near_level_boundary"
         if why is None:
-            tg = _trigrams(verdict["question"])
-            if any(_jaccard(tg, o) >= NEAR_DUP_JACCARD for o in seen_q[task]):
-                why = "near_duplicate_question"
+            # Fixed family questions are intentionally identical across source
+            # instances. Compare their full item content instead of treating the
+            # shared template as a near duplicate. Legacy tasks keep the old gate.
+            if p.get("family"):
+                from data.generator_bakeoff import families
+
+                instance_key = (
+                    task,
+                    p["family"],
+                    json.dumps(p["records"], sort_keys=True, ensure_ascii=False),
+                    json.dumps(families.get_spec(p), sort_keys=True, ensure_ascii=False),
+                )
+                if instance_key in seen_family_instances:
+                    why = "near_duplicate_question"
+                else:
+                    seen_family_instances.add(instance_key)
             else:
-                seen_q[task].append(tg)
+                tg = _trigrams(verdict["question"])
+                if any(_jaccard(tg, o) >= NEAR_DUP_JACCARD for o in seen_q[task]):
+                    why = "near_duplicate_question"
+                else:
+                    seen_q[task].append(tg)
         if why:
             rejected.append({**base, "reason": why})
         else:
@@ -470,9 +488,11 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
     for a in accepted:
         p, v = a["prompt"], a["verdict"]
         task = p["task"]
+        if p.get("family"):
+            v = dict(v, family=p["family"])
         digest = hashlib.sha256(("%s|%s" % (SEED, p["prompt_id"])).encode()).hexdigest()[:12]
         rid = "v3gen-%s-%s-%s" % (task, p["domain"], digest)
-        extra = {}
+        extra = {"family": p["family"]} if p.get("family") else {}
         if task == "noul":
             q, label = {"type": "noul", "instructions": v["question"]}, bool(v["gold"])
         elif task == "choice":
@@ -488,6 +508,10 @@ def to_rows(accepted: list[dict]) -> list[dict[str, Any]]:
                      "solver": p["solver"], "repaired": a["repaired"], "domain": p["domain"], "difficulty": p["difficulty"],
                      "policy": POLICY, "seed": SEED, "option_count": len(q["criteria"]) if task == "choice" else None,
                "generation_effort": p.get("generation_effort"), **extra}
+        if p.get("family") and task in {"choice", "score"}:
+            from data.labels import annotate
+
+            annotate(row)
         row["cluster_id"] = VG.cluster_id(row)
         rows.append(row)
     return rows

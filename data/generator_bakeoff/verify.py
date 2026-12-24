@@ -91,6 +91,14 @@ def verify(task: str, prompt: dict[str, Any], obj: dict[str, Any] | None) -> dic
         return out
     if task == "confounders":
         return _verify_confounders(prompt, obj, out)
+    if "family" in prompt:
+        from . import families
+
+        family_error = families.validate_input(prompt, obj)
+        if family_error:
+            out["schema_error"] = family_error
+            return out
+        out["family"] = prompt["family"]
     need = {"noul": ("question", "label", "check"), "choice": ("question", "options", "answer", "check"), "score": ("question", "score", "check")}[task]
     missing = [k for k in need if k not in obj]
     if missing:
