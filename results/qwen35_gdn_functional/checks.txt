@@ -1,0 +1,23 @@
+Recorded checks for the Qwen3.5 GDN functional-branch pilot
+Date: 2026-12-24
+Lane: reference-kernel CPU lane (transformers 5.21.x, tiny fp32 model);
+the real-model pilot ran separately in the fused-kernel lane.
+
+$ python -m py_compile model/src/functional_hybrid_cache.py experiments/qwen35_gdn_functional/pilot.py results/qwen35_gdn_functional/verify_evidence.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py
+PY_COMPILE_OK
+
+$ ruff check model/src/functional_hybrid_cache.py experiments/qwen35_gdn_functional/pilot.py results/qwen35_gdn_functional/verify_evidence.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py
+All checks passed!
+
+$ ruff format --check model/src/functional_hybrid_cache.py experiments/qwen35_gdn_functional/pilot.py results/qwen35_gdn_functional/verify_evidence.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py
+5 files already formatted
+
+$ python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_functional
+PASS: 3 task types, 4 scaling cells; gradients, quality, cache, scaling, summary, and artifact hashes verified
+
+$ python -m pytest tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
+76 passed, 1 skipped in 20.37s
+
+Note: the artifact SHA-256 chain records what the verifier and tests read; it is
+a self-consistency check of this evidence bundle, not independent tamper
+evidence. The tests mutate recorded numeric fields and assert rejection.

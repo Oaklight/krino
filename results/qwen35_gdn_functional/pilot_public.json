@@ -1,0 +1,2922 @@
+{
+  "cache": {
+    "functional_layers": {
+      "full_attention": 6,
+      "linear_attention": 18
+    },
+    "functional_state_grad": {
+      "conv_has_grad_fn": true,
+      "conv_requires_grad": true,
+      "layer_index": 22,
+      "layers_with_recurrent_grad": 3,
+      "linear_layers": 18,
+      "recurrent_has_grad_fn": true,
+      "recurrent_requires_grad": true
+    },
+    "stock_backward": {
+      "error": "one of the variables needed for gradient computation has been modified by an inplace operation: [torch.cuda.FloatTensor [4, 16, 128, 128]], which is output 0 of AsStridedBackward0, is at version 1; expected version 0 instead. Hint: enable anomaly detection to find the operation that failed to compute its gradient, with torch.autograd.set_detect_anomaly(True, check_nan=False).",
+      "status": "failed",
+      "type": "RuntimeError"
+    }
+  },
+  "config": {
+    "backbone_lr": 1e-05,
+    "batch_items": 2,
+    "candidate_batch": 4,
+    "head_lr": 0.001,
+    "lam": 0.5,
+    "lora_alpha": 32,
+    "lora_layers": 4,
+    "lora_rank": 16,
+    "n_lora_modules": 19,
+    "n_perm": 2,
+    "steps": 12,
+    "trainable_parameters": 920065,
+    "trainable_tensors": 40,
+    "weight_decay": 0.01
+  },
+  "data": {
+    "eval": {
+      "rows_total": 11229,
+      "selected_rows": 48,
+      "sha256": "25ea167ce6936ff4ea952475ad5475ab16fafb8e590cdf0013d7d6242dd10ed2",
+      "subset_seed": 42
+    },
+    "model_selection": {
+      "rows_total": 6985,
+      "selected_rows": 48,
+      "sha256": "149fd178d3ec2b4050bd3aba6874bbf9f9f50883ff5cac7f9b52e4d7e8feeb4b",
+      "subset_seed": 42
+    },
+    "train": {
+      "rows_total": 27896,
+      "selected_rows": 72,
+      "sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+      "subset_seed": 42
+    }
+  },
+  "env": {
+    "causal_conv1d": true,
+    "cuda_available": true,
+    "fla": true,
+    "torch": "2.11.0+cu128",
+    "transformers": "5.21.0"
+  },
+  "gradient_parity": {
+    "choice": {
+      "all": {
+        "cosine": 0.9956601631487714,
+        "diff_norm": 0.8008594869550059,
+        "dot": 70.68943206220865,
+        "elements": 920065,
+        "max_abs_diff": 0.12000155448913574,
+        "nonfinite_tensors": 0,
+        "norm_dense": 8.347096041689982,
+        "norm_functional": 8.505658673480431,
+        "relative_l2": 0.09594468339109478,
+        "tensors": 40
+      },
+      "dense_batched": {
+        "ce": [
+          1.3170278072357178,
+          1.7799382209777832
+        ],
+        "loss": 1.5484830141067505
+      },
+      "functional_gdn": {
+        "ce": [
+          1.3486816883087158,
+          1.7783507108688354
+        ],
+        "loss": 1.5635161399841309
+      },
+      "gdn_grad_nonzero": true,
+      "gdn_only": {
+        "cosine": 0.9975171886288062,
+        "diff_norm": 0.11418001579963141,
+        "dot": 2.479292429983616,
+        "elements": 738816,
+        "max_abs_diff": 0.006511786486953497,
+        "nonfinite_tensors": 0,
+        "norm_dense": 1.5634060651830524,
+        "norm_functional": 1.5897746734160934,
+        "relative_l2": 0.07303285969167746,
+        "tensors": 30
+      },
+      "head": {
+        "cosine": 0.9955986702239328,
+        "diff_norm": 0.7882923862664968,
+        "dot": 67.519775390625,
+        "elements": 1025,
+        "max_abs_diff": 0.12000155448913574,
+        "nonfinite_tensors": 0,
+        "norm_dense": 8.157412157535633,
+        "norm_functional": 8.31369858898647,
+        "relative_l2": 0.09663510572262676,
+        "tensors": 2
+      },
+      "loss_abs_diff": 0.015033125877380371
+    },
+    "noul": {
+      "all": {
+        "cosine": 0.9838484812386746,
+        "diff_norm": 0.7222132075710801,
+        "dot": 15.456642590346746,
+        "elements": 920065,
+        "max_abs_diff": 0.11542654037475586,
+        "nonfinite_tensors": 0,
+        "norm_dense": 4.023446923255446,
+        "norm_functional": 3.9047089564044604,
+        "relative_l2": 0.17950111467774102,
+        "tensors": 40
+      },
+      "dense_batched": {
+        "ce": [
+          0.9748860597610474,
+          0.533566951751709
+        ],
+        "loss": 0.7542265057563782
+      },
+      "functional_gdn": {
+        "ce": [
+          0.9913842678070068,
+          0.548638105392456
+        ],
+        "loss": 0.7700111865997314
+      },
+      "gdn_grad_nonzero": true,
+      "gdn_only": {
+        "cosine": 0.9862242551740567,
+        "diff_norm": 0.1065164418500087,
+        "dot": 0.40315156045835465,
+        "elements": 738816,
+        "max_abs_diff": 0.0058485474437475204,
+        "nonfinite_tensors": 0,
+        "norm_dense": 0.6439365631159727,
+        "norm_functional": 0.6348185086630111,
+        "relative_l2": 0.16541449569905092,
+        "tensors": 30
+      },
+      "head": {
+        "cosine": 0.9838022014502806,
+        "diff_norm": 0.7098110623215385,
+        "dot": 14.887006759643555,
+        "elements": 1025,
+        "max_abs_diff": 0.11542654037475586,
+        "nonfinite_tensors": 0,
+        "norm_dense": 3.9487874354912242,
+        "norm_functional": 3.8320912269930463,
+        "relative_l2": 0.17975418376330982,
+        "tensors": 2
+      },
+      "loss_abs_diff": 0.01578468084335327
+    },
+    "score": {
+      "all": {
+        "cosine": 0.9982040997103394,
+        "diff_norm": 0.8310593212393235,
+        "dot": 190.24126890476327,
+        "elements": 920065,
+        "max_abs_diff": 0.10345268249511719,
+        "nonfinite_tensors": 0,
+        "norm_dense": 13.766231042437708,
+        "norm_functional": 13.844278608155506,
+        "relative_l2": 0.0603694154687208,
+        "tensors": 40
+      },
+      "dense_batched": {
+        "ce": [
+          1.86704421043396,
+          1.076243281364441
+        ],
+        "loss": 1.4716436862945557
+      },
+      "functional_gdn": {
+        "ce": [
+          1.8536186218261719,
+          1.1090689897537231
+        ],
+        "loss": 1.4813437461853027
+      },
+      "gdn_grad_nonzero": true,
+      "gdn_only": {
+        "cosine": 0.998197457935822,
+        "diff_norm": 0.13058217155344534,
+        "dot": 4.685826154309325,
+        "elements": 738816,
+        "max_abs_diff": 0.009653480723500252,
+        "nonfinite_tensors": 0,
+        "norm_dense": 2.160968383478859,
+        "norm_functional": 2.1723074902109474,
+        "relative_l2": 0.06042761779939889,
+        "tensors": 30
+      },
+      "head": {
+        "cosine": 0.998210745654582,
+        "diff_norm": 0.8141508204604482,
+        "dot": 183.26535034179688,
+        "elements": 1025,
+        "max_abs_diff": 0.10345268249511719,
+        "nonfinite_tensors": 0,
+        "norm_dense": 13.511592832421373,
+        "norm_functional": 13.587875886015077,
+        "relative_l2": 0.06025572488440259,
+        "tensors": 2
+      },
+      "loss_abs_diff": 0.00970005989074707
+    }
+  },
+  "gradient_parity_fp32": {
+    "choice": {
+      "all": {
+        "cosine": 0.9999969890730098,
+        "diff_norm": 0.020534462145219902,
+        "dot": 70.29207550245337,
+        "elements": 920065,
+        "max_abs_diff": 0.002247333526611328,
+        "nonfinite_tensors": 0,
+        "norm_dense": 8.384157873037232,
+        "norm_functional": 8.383941263016075,
+        "relative_l2": 0.002449197934506584,
+        "tensors": 40
+      },
+      "dense_batched": {
+        "ce": [
+          1.322995901107788,
+          1.74966561794281
+        ],
+        "loss": 1.5363306999206543
+      },
+      "functional_gdn": {
+        "ce": [
+          1.3224941492080688,
+          1.7497162818908691
+        ],
+        "loss": 1.5361051559448242
+      },
+      "gdn_grad_nonzero": true,
+      "gdn_only": {
+        "cosine": 0.9999954118647444,
+        "diff_norm": 0.004752904300700729,
+        "dot": 2.469552221475169,
+        "elements": 738816,
+        "max_abs_diff": 0.000353366369381547,
+        "nonfinite_tensors": 0,
+        "norm_dense": 1.5715058823110466,
+        "norm_functional": 1.5714631297052761,
+        "relative_l2": 0.0030244266688401688,
+        "tensors": 30
+      },
+      "head": {
+        "cosine": 0.9999970461054494,
+        "diff_norm": 0.019879814525872713,
+        "dot": 67.14851379394531,
+        "elements": 1025,
+        "max_abs_diff": 0.002247333526611328,
+        "nonfinite_tensors": 0,
+        "norm_dense": 8.19451557135739,
+        "norm_functional": 8.194347983042183,
+        "relative_l2": 0.0024259902068353378,
+        "tensors": 2
+      },
+      "loss_abs_diff": 0.00022554397583007812
+    },
+    "noul": {
+      "all": {
+        "cosine": 0.9999922693359035,
+        "diff_norm": 0.016322367056969506,
+        "dot": 16.945522600290133,
+        "elements": 920065,
+        "max_abs_diff": 0.0017490386962890625,
+        "nonfinite_tensors": 0,
+        "norm_dense": 4.117220375985059,
+        "norm_functional": 4.1157995088838835,
+        "relative_l2": 0.003964414232518298,
+        "tensors": 40
+      },
+      "dense_batched": {
+        "ce": [
+          0.9961517453193665,
+          0.5294694900512695
+        ],
+        "loss": 0.7628105878829956
+      },
+      "functional_gdn": {
+        "ce": [
+          0.9957360029220581,
+          0.5298022627830505
+        ],
+        "loss": 0.7627691030502319
+      },
+      "gdn_grad_nonzero": true,
+      "gdn_only": {
+        "cosine": 0.999975176991952,
+        "diff_norm": 0.004615371269105924,
+        "dot": 0.42881879906053655,
+        "elements": 738816,
+        "max_abs_diff": 0.0006486393976956606,
+        "nonfinite_tensors": 0,
+        "norm_dense": 0.6548357120047498,
+        "norm_functional": 0.6548656953733201,
+        "relative_l2": 0.007048136172928283,
+        "tensors": 30
+      },
+      "head": {
+        "cosine": 0.9999927083356244,
+        "diff_norm": 0.015578963495188032,
+        "dot": 16.339021682739258,
+        "elements": 1025,
+        "max_abs_diff": 0.0017490386962890625,
+        "nonfinite_tensors": 0,
+        "norm_dense": 4.042885717746398,
+        "norm_functional": 4.041455030635432,
+        "relative_l2": 0.003853426632072133,
+        "tensors": 2
+      },
+      "loss_abs_diff": 4.1484832763671875e-05
+    },
+    "score": {
+      "all": {
+        "cosine": 0.9999975596074723,
+        "diff_norm": 0.03091346602392176,
+        "dot": 192.5776893593138,
+        "elements": 920065,
+        "max_abs_diff": 0.0037256479263305664,
+        "nonfinite_tensors": 0,
+        "norm_dense": 13.875554037134634,
+        "norm_functional": 13.878952783451023,
+        "relative_l2": 0.0022279085895373398,
+        "tensors": 40
+      },
+      "dense_batched": {
+        "ce": [
+          1.8608554601669312,
+          1.0957518815994263
+        ],
+        "loss": 1.4783036708831787
+      },
+      "functional_gdn": {
+        "ce": [
+          1.8602595329284668,
+          1.0953950881958008
+        ],
+        "loss": 1.4778273105621338
+      },
+      "gdn_grad_nonzero": true,
+      "gdn_only": {
+        "cosine": 0.9999952625001497,
+        "diff_norm": 0.0067231800258922446,
+        "dot": 4.6982770062750205,
+        "elements": 738816,
+        "max_abs_diff": 0.000864510890096426,
+        "nonfinite_tensors": 0,
+        "norm_dense": 2.167632576507196,
+        "norm_functional": 2.167479542145313,
+        "relative_l2": 0.003101623447976413,
+        "tensors": 30
+      },
+      "head": {
+        "cosine": 0.9999976067126535,
+        "diff_norm": 0.030062779895107514,
+        "dot": 185.52191162109375,
+        "elements": 1025,
+        "max_abs_diff": 0.0037256479263305664,
+        "nonfinite_tensors": 0,
+        "norm_dense": 13.618909121840314,
+        "norm_functional": 13.622409399287516,
+        "relative_l2": 0.0022074293635528093,
+        "tensors": 2
+      },
+      "loss_abs_diff": 0.0004763603210449219
+    }
+  },
+  "model": {
+    "id": "Qwen/Qwen3.5-0.8B-Base",
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+  },
+  "quality": {
+    "choice": {
+      "deltas": {
+        "eval_accuracy": 0.0,
+        "eval_nll": -0.001555313942681824,
+        "selection_nll": -0.009734602118446567
+      },
+      "dense_batched": {
+        "eval": {
+          "accuracy": 0.25,
+          "mean_gold_nll": 1.4843214753014455,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-education_assessment-0040-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.4351445138454437,
+                0.13288995623588562,
+                0.24811705946922302,
+                0.1838485151529312
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 0,
+              "id": "corpus:synthetic-education_assessment-0057-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3466927707195282,
+                0.21755456924438477,
+                0.2552470862865448,
+                0.18050557374954224
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-education_assessment-0122-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3542938232421875,
+                0.20729506015777588,
+                0.17338243126869202,
+                0.2650287449359894
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-education_assessment-0128-para-state-choice-1",
+              "prediction": 4,
+              "probs": [
+                0.2816694676876068,
+                0.1722201108932495,
+                0.11127453297376633,
+                0.14567971229553223,
+                0.28915613889694214
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-education_assessment-0165-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.2280440628528595,
+                0.20630814135074615,
+                0.2208012491464615,
+                0.14715971052646637,
+                0.19768674671649933
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-education_assessment-0194-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.440416544675827,
+                0.2133207470178604,
+                0.15147516131401062,
+                0.19478753209114075
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-game_strategy-0025-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.3161632716655731,
+                0.18948279321193695,
+                0.15609464049339294,
+                0.13228899240493774,
+                0.20597027242183685
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-game_strategy-0112-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.34002813696861267,
+                0.21496322751045227,
+                0.2829032242298126,
+                0.16210541129112244
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-multi_agent_coordination-0057-shuffle-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.31302130222320557,
+                0.13361521065235138,
+                0.14488568902015686,
+                0.14206577837467194,
+                0.26641201972961426
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0124-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.2750057280063629,
+                0.12310021370649338,
+                0.18597470223903656,
+                0.23047828674316406,
+                0.1854410469532013
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-multi_agent_coordination-0150-para-state-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.3302153944969177,
+                0.16098257899284363,
+                0.18312181532382965,
+                0.18455825746059418,
+                0.141121968626976
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-multi_agent_coordination-0167-shuffle-choice-2",
+              "prediction": 3,
+              "probs": [
+                0.2370612472295761,
+                0.23496820032596588,
+                0.20543508231639862,
+                0.3225354552268982
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0051-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.4772900938987732,
+                0.2642269432544708,
+                0.07789898663759232,
+                0.18058399856090546
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-navigation_planning-0062-choice-2",
+              "prediction": 1,
+              "probs": [
+                0.21171560883522034,
+                0.3617250621318817,
+                0.278595507144928,
+                0.1479637622833252
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-navigation_planning-0102-shuffle-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.4826560318470001,
+                0.24608416855335236,
+                0.1207796260714531,
+                0.15048019587993622
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0152-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.4108666777610779,
+                0.1930685043334961,
+                0.21548274159431458,
+                0.18058203160762787
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "accuracy": 0.1875,
+          "mean_gold_nll": 1.4364625515288365,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0010-cf-choice-0",
+              "prediction": 0,
+              "probs": [
+                0.43090373277664185,
+                0.11271178722381592,
+                0.20489689707756042,
+                0.1217694953083992,
+                0.12971797585487366
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0016-shuffle-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.2676364481449127,
+                0.18681570887565613,
+                0.21043303608894348,
+                0.13967058062553406,
+                0.19544430077075958
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0036-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3676106035709381,
+                0.29265013337135315,
+                0.16385510563850403,
+                0.17588409781455994
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0038-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3484797775745392,
+                0.1962060183286667,
+                0.17600147426128387,
+                0.27931272983551025
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0060-shuffle-choice-0",
+              "prediction": 4,
+              "probs": [
+                0.21963611245155334,
+                0.12952610850334167,
+                0.171857550740242,
+                0.13594670593738556,
+                0.3430335223674774
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0066-choice-0",
+              "prediction": 0,
+              "probs": [
+                0.3176603615283966,
+                0.12405163049697876,
+                0.15586647391319275,
+                0.11809983104467392,
+                0.28432172536849976
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0098-para-state-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.5638889670372009,
+                0.15230774879455566,
+                0.13966934382915497,
+                0.14413389563560486
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0109-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.5314738154411316,
+                0.24890144169330597,
+                0.10724610090255737,
+                0.11237864941358566
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0128-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.43907520174980164,
+                0.14045438170433044,
+                0.1699182242155075,
+                0.2505521774291992
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0129-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.42406800389289856,
+                0.12206601351499557,
+                0.11292403936386108,
+                0.1640811562538147,
+                0.17686082422733307
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0134-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.29490697383880615,
+                0.18170712888240814,
+                0.1647503525018692,
+                0.1693754643201828,
+                0.18926005065441132
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0139-choice-1",
+              "prediction": 2,
+              "probs": [
+                0.20249001681804657,
+                0.18522071838378906,
+                0.40639275312423706,
+                0.2058965265750885
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0155-para-state-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.4313652515411377,
+                0.1838390827178955,
+                0.1960693597793579,
+                0.1887262612581253
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0155-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.29810819029808044,
+                0.25505200028419495,
+                0.26684167981147766,
+                0.17999812960624695
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0175-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.4009048640727997,
+                0.2010629028081894,
+                0.18372344970703125,
+                0.21430876851081848
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0186-choice-2",
+              "prediction": 1,
+              "probs": [
+                0.3049039840698242,
+                0.3212360739707947,
+                0.19873347878456116,
+                0.17512647807598114
+              ]
+            }
+          ]
+        },
+        "train_losses": [
+          1.5484830141067505,
+          1.4701955318450928,
+          1.2550663948059082,
+          1.6356128454208374,
+          1.5560433864593506,
+          2.1489505767822266,
+          1.6026802062988281,
+          1.144636631011963,
+          1.896606206893921,
+          1.5392165184020996,
+          1.566683292388916,
+          1.6434566974639893
+        ]
+      },
+      "functional_gdn": {
+        "eval": {
+          "accuracy": 0.25,
+          "mean_gold_nll": 1.4827661613587637,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-education_assessment-0040-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.44288867712020874,
+                0.13128900527954102,
+                0.25176873803138733,
+                0.1740536093711853
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 0,
+              "id": "corpus:synthetic-education_assessment-0057-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.35258281230926514,
+                0.21450446546077728,
+                0.25864505767822266,
+                0.1742677092552185
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-education_assessment-0122-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3614453077316284,
+                0.2057981789112091,
+                0.1667029708623886,
+                0.26605355739593506
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-education_assessment-0128-para-state-choice-1",
+              "prediction": 4,
+              "probs": [
+                0.2782984972000122,
+                0.17229652404785156,
+                0.11119313538074493,
+                0.1486242115497589,
+                0.2895875871181488
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-education_assessment-0165-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.22983576357364655,
+                0.20573192834854126,
+                0.2225775271654129,
+                0.14684511721134186,
+                0.19500966370105743
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-education_assessment-0194-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.42558085918426514,
+                0.21978424489498138,
+                0.15817256271839142,
+                0.19646231830120087
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-game_strategy-0025-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.32197514176368713,
+                0.18253351747989655,
+                0.15991033613681793,
+                0.13833321630954742,
+                0.19724783301353455
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-game_strategy-0112-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.32259616255760193,
+                0.22421298921108246,
+                0.28744226694107056,
+                0.16574856638908386
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-multi_agent_coordination-0057-shuffle-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.3043883144855499,
+                0.13543817400932312,
+                0.14550001919269562,
+                0.14066898822784424,
+                0.2740045487880707
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0124-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.27900615334510803,
+                0.12464678287506104,
+                0.18422666192054749,
+                0.2312743216753006,
+                0.18084610998630524
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-multi_agent_coordination-0150-para-state-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.32892563939094543,
+                0.1604308933019638,
+                0.19019317626953125,
+                0.18110692501068115,
+                0.13934342563152313
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-multi_agent_coordination-0167-shuffle-choice-2",
+              "prediction": 3,
+              "probs": [
+                0.22956210374832153,
+                0.23328913748264313,
+                0.204764723777771,
+                0.3323840796947479
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0051-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.4704686105251312,
+                0.2644118368625641,
+                0.07613179832696915,
+                0.18898779153823853
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-navigation_planning-0062-choice-2",
+              "prediction": 1,
+              "probs": [
+                0.22116400301456451,
+                0.3492349684238434,
+                0.2762218713760376,
+                0.1533791422843933
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-navigation_planning-0102-shuffle-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.48108920454978943,
+                0.2511966824531555,
+                0.11899357289075851,
+                0.14872057735919952
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0152-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.39984050393104553,
+                0.19111143052577972,
+                0.217621847987175,
+                0.19142620265483856
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "accuracy": 0.125,
+          "mean_gold_nll": 1.42672794941039,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0010-cf-choice-0",
+              "prediction": 0,
+              "probs": [
+                0.3956807255744934,
+                0.12132301181554794,
+                0.21129313111305237,
+                0.13749448955059052,
+                0.13420870900154114
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0016-shuffle-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.2631107270717621,
+                0.1891539841890335,
+                0.20941580832004547,
+                0.14683927595615387,
+                0.19148023426532745
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0036-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3894483745098114,
+                0.2903594374656677,
+                0.15625320374965668,
+                0.163938969373703
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0038-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3514668345451355,
+                0.20466439425945282,
+                0.18192294239997864,
+                0.2619458734989166
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0060-shuffle-choice-0",
+              "prediction": 4,
+              "probs": [
+                0.21697990596294403,
+                0.13412994146347046,
+                0.17055940628051758,
+                0.14002762734889984,
+                0.3383030891418457
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0066-choice-0",
+              "prediction": 0,
+              "probs": [
+                0.32510772347450256,
+                0.11625329405069351,
+                0.15540243685245514,
+                0.117701455950737,
+                0.2855350971221924
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0098-para-state-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.5586434006690979,
+                0.15360210835933685,
+                0.14380963146686554,
+                0.14394491910934448
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0109-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.520022988319397,
+                0.2533789575099945,
+                0.10912927985191345,
+                0.11746875941753387
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0128-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.4473058879375458,
+                0.13927006721496582,
+                0.17036965489387512,
+                0.24305443465709686
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0129-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.4240933358669281,
+                0.12632416188716888,
+                0.11040704697370529,
+                0.15705467760562897,
+                0.18212078511714935
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0134-para-state-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3014978766441345,
+                0.1757121980190277,
+                0.16951842606067657,
+                0.16794274747371674,
+                0.18532878160476685
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0139-choice-1",
+              "prediction": 2,
+              "probs": [
+                0.21112631261348724,
+                0.18857094645500183,
+                0.39131298661231995,
+                0.208989679813385
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0155-para-state-choice-1",
+              "prediction": 0,
+              "probs": [
+                0.43425777554512024,
+                0.1765667349100113,
+                0.18470308184623718,
+                0.2044724076986313
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0155-shuffle-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.3016466796398163,
+                0.2584732174873352,
+                0.2671665549278259,
+                0.1727135330438614
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0175-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.382332444190979,
+                0.20980460941791534,
+                0.18771065771579742,
+                0.22015219926834106
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0186-choice-2",
+              "prediction": 0,
+              "probs": [
+                0.31308674812316895,
+                0.3129175007343292,
+                0.2000575214624405,
+                0.17393824458122253
+              ]
+            }
+          ]
+        },
+        "train_losses": [
+          1.5635161399841309,
+          1.4755191802978516,
+          1.265653133392334,
+          1.6001344919204712,
+          1.570086121559143,
+          2.123368263244629,
+          1.6135163307189941,
+          1.138674259185791,
+          1.878631830215454,
+          1.5534453392028809,
+          1.5447067022323608,
+          1.664374589920044
+        ]
+      }
+    },
+    "noul": {
+      "deltas": {
+        "eval_accuracy": 0.0,
+        "eval_nll": -0.0059239113976774505,
+        "selection_nll": 0.01397180918664076
+      },
+      "dense_batched": {
+        "eval": {
+          "accuracy": 0.5,
+          "mean_gold_nll": 1.0969752744359473,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-education_assessment-0082-para-state-noul-threshold",
+              "prediction": 0,
+              "probs": [
+                0.8073388934135437,
+                0.1926611363887787
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-education_assessment-0208-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.915440022945404,
+                0.08455998450517654
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-game_strategy-0054-neg-noul-possibility",
+              "prediction": 0,
+              "probs": [
+                0.8648226857185364,
+                0.13517732918262482
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-game_strategy-0125-para-q-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8868540525436401,
+                0.11314591020345688
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-game_strategy-0167-noul-counterfactual",
+              "prediction": 0,
+              "probs": [
+                0.9385931491851807,
+                0.06140685826539993
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0007-para-q-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.8417063355445862,
+                0.15829366445541382
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0040-para-q-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.7552804350852966,
+                0.24471956491470337
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0098-neg-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8833079934120178,
+                0.11669206619262695
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-multi_agent_coordination-0108-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8219073414802551,
+                0.17809265851974487
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-multi_agent_coordination-0110-neg-noul-fact_verification",
+              "prediction": 0,
+              "probs": [
+                0.8657287955284119,
+                0.13427121937274933
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0032-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.8861909508705139,
+                0.11380904167890549
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0088-cf-noul-counterfactual",
+              "prediction": 0,
+              "probs": [
+                0.8217171430587769,
+                0.17828284204006195
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0127-para-q-noul-counterfactual",
+              "prediction": 0,
+              "probs": [
+                0.7443287372589111,
+                0.2556712329387665
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0149-neg-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.9080696105957031,
+                0.09193035960197449
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0173-para-state-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.9300343990325928,
+                0.06996558606624603
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0186-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8898119926452637,
+                0.1101880893111229
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "accuracy": 0.625,
+          "mean_gold_nll": 1.0217583394541352,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0005-para-q-noul-threshold",
+              "prediction": 0,
+              "probs": [
+                0.9553706645965576,
+                0.044629406183958054
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0038-neg-noul-comparison",
+              "prediction": 0,
+              "probs": [
+                0.9259645342826843,
+                0.07403548806905746
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0040-neg-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.9536920785903931,
+                0.04630786180496216
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0043-neg-noul-fact_verification",
+              "prediction": 0,
+              "probs": [
+                0.9512025713920593,
+                0.04879738390445709
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0048-para-q-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9523807764053345,
+                0.04761917516589165
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0068-cf-noul-consistency",
+              "prediction": 0,
+              "probs": [
+                0.9021368622779846,
+                0.09786314517259598
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0075-para-state-noul-consistency",
+              "prediction": 0,
+              "probs": [
+                0.9029040336608887,
+                0.09709590673446655
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0086-noul-safety",
+              "prediction": 0,
+              "probs": [
+                0.8951544761657715,
+                0.10484553873538971
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0098-neg-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9638676047325134,
+                0.03613240271806717
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0109-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.9625912308692932,
+                0.037408772855997086
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0113-cf-noul-comparison",
+              "prediction": 0,
+              "probs": [
+                0.9314931631088257,
+                0.06850691139698029
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0118-cf-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.9483435750007629,
+                0.05165645480155945
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0120-neg-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9360882639884949,
+                0.06391170620918274
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0149-para-state-noul-possibility",
+              "prediction": 0,
+              "probs": [
+                0.8898793458938599,
+                0.11012068390846252
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0153-para-state-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9752858281135559,
+                0.024714207276701927
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0161-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.8947795033454895,
+                0.10522045195102692
+              ]
+            }
+          ]
+        },
+        "train_losses": [
+          0.7542265057563782,
+          0.6996573805809021,
+          0.5738036036491394,
+          0.7096209526062012,
+          0.22973331809043884,
+          0.27321377396583557,
+          0.17053602635860443,
+          1.1320148706436157,
+          2.0692460536956787,
+          1.9424450397491455,
+          1.0422956943511963,
+          1.8030611276626587
+        ]
+      },
+      "functional_gdn": {
+        "eval": {
+          "accuracy": 0.5,
+          "mean_gold_nll": 1.0910513630382699,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-education_assessment-0082-para-state-noul-threshold",
+              "prediction": 0,
+              "probs": [
+                0.8026313185691833,
+                0.19736868143081665
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-education_assessment-0208-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.9177307486534119,
+                0.08226925134658813
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-game_strategy-0054-neg-noul-possibility",
+              "prediction": 0,
+              "probs": [
+                0.8684531450271606,
+                0.13154682517051697
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-game_strategy-0125-para-q-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8863075971603394,
+                0.11369243264198303
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-game_strategy-0167-noul-counterfactual",
+              "prediction": 0,
+              "probs": [
+                0.9363986253738403,
+                0.06360138952732086
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0007-para-q-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.8396434187889099,
+                0.1603565514087677
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0040-para-q-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.765205442905426,
+                0.23479460179805756
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-multi_agent_coordination-0098-neg-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8798362016677856,
+                0.12016387283802032
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-multi_agent_coordination-0108-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8189366459846497,
+                0.18106338381767273
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-multi_agent_coordination-0110-neg-noul-fact_verification",
+              "prediction": 0,
+              "probs": [
+                0.8691012859344482,
+                0.13089874386787415
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0032-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.8858376741409302,
+                0.11416230350732803
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0088-cf-noul-counterfactual",
+              "prediction": 0,
+              "probs": [
+                0.8230676054954529,
+                0.17693234980106354
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0127-para-q-noul-counterfactual",
+              "prediction": 0,
+              "probs": [
+                0.7481794953346252,
+                0.25182044506073
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0149-neg-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.9165167212486267,
+                0.0834832638502121
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0173-para-state-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.9272640943527222,
+                0.07273584604263306
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0186-noul-causal",
+              "prediction": 0,
+              "probs": [
+                0.8797416090965271,
+                0.12025843560695648
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "accuracy": 0.625,
+          "mean_gold_nll": 1.035730148640776,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0005-para-q-noul-threshold",
+              "prediction": 0,
+              "probs": [
+                0.957843005657196,
+                0.04215700924396515
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0038-neg-noul-comparison",
+              "prediction": 0,
+              "probs": [
+                0.9244989156723022,
+                0.07550115883350372
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0040-neg-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.9581024050712585,
+                0.041897665709257126
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0043-neg-noul-fact_verification",
+              "prediction": 0,
+              "probs": [
+                0.9505120515823364,
+                0.04948792979121208
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0048-para-q-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9520931243896484,
+                0.04790685698390007
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0068-cf-noul-consistency",
+              "prediction": 0,
+              "probs": [
+                0.9065306186676025,
+                0.09346938878297806
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0075-para-state-noul-consistency",
+              "prediction": 0,
+              "probs": [
+                0.9070008993148804,
+                0.09299910813570023
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0086-noul-safety",
+              "prediction": 0,
+              "probs": [
+                0.8957025408744812,
+                0.10429748892784119
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0098-neg-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9646071791648865,
+                0.035392869263887405
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0109-noul-temporal",
+              "prediction": 0,
+              "probs": [
+                0.9611542224884033,
+                0.0388457365334034
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0113-cf-noul-comparison",
+              "prediction": 0,
+              "probs": [
+                0.933301568031311,
+                0.06669838726520538
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0118-cf-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.9522870182991028,
+                0.04771292582154274
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0120-neg-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9383960962295532,
+                0.06160389259457588
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0149-para-state-noul-possibility",
+              "prediction": 0,
+              "probs": [
+                0.890773355960846,
+                0.10922666639089584
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0153-para-state-noul-classification",
+              "prediction": 0,
+              "probs": [
+                0.9744364619255066,
+                0.025563564151525497
+              ]
+            },
+            {
+              "K": 2,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0161-noul-sufficiency",
+              "prediction": 0,
+              "probs": [
+                0.8939806818962097,
+                0.10601933300495148
+              ]
+            }
+          ]
+        },
+        "train_losses": [
+          0.7700111865997314,
+          0.6892873644828796,
+          0.6026161313056946,
+          0.7014718651771545,
+          0.23752352595329285,
+          0.2694680094718933,
+          0.17037424445152283,
+          1.1617400646209717,
+          2.0460641384124756,
+          1.9690499305725098,
+          1.0042901039123535,
+          1.827322244644165
+        ]
+      }
+    },
+    "score": {
+      "deltas": {
+        "eval_accuracy": -0.0625,
+        "eval_nll": 0.011703132596126542,
+        "selection_nll": 0.008368142143986734
+      },
+      "dense_batched": {
+        "eval": {
+          "accuracy": 0.4375,
+          "mean_gold_nll": 1.411629665400003,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-education_assessment-0179-score-0",
+              "prediction": 1,
+              "probs": [
+                0.1468229740858078,
+                0.29146066308021545,
+                0.09762220084667206,
+                0.18544070422649384,
+                0.27865344285964966
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-education_assessment-0221-cf-score-0",
+              "prediction": 1,
+              "probs": [
+                0.12482547760009766,
+                0.4293336272239685,
+                0.09965308010578156,
+                0.1432638019323349,
+                0.20292404294013977
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-game_strategy-0041-score-0",
+              "prediction": 0,
+              "probs": [
+                0.6262431144714355,
+                0.06692494451999664,
+                0.1121252030134201,
+                0.06918065994977951,
+                0.1255260705947876
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-game_strategy-0120-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.6193093061447144,
+                0.06471085548400879,
+                0.1593368947505951,
+                0.06734557449817657,
+                0.08929739892482758
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-game_strategy-0150-score-0",
+              "prediction": 0,
+              "probs": [
+                0.37051036953926086,
+                0.31817105412483215,
+                0.08072377741336823,
+                0.17342358827590942,
+                0.05717124044895172
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-navigation_planning-0053-para-state-score-0",
+              "prediction": 4,
+              "probs": [
+                0.15150058269500732,
+                0.27770572900772095,
+                0.17732253670692444,
+                0.07694802433252335,
+                0.3165231943130493
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0040-para-state-score-0",
+              "prediction": 2,
+              "probs": [
+                0.23922662436962128,
+                0.11973369121551514,
+                0.3548988699913025,
+                0.23985140025615692,
+                0.046289388090372086
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0080-para-state-score-0",
+              "prediction": 1,
+              "probs": [
+                0.08508602529764175,
+                0.439351886510849,
+                0.12855318188667297,
+                0.2364628165960312,
+                0.11054610460996628
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0135-para-state-score-0",
+              "prediction": 3,
+              "probs": [
+                0.22891461849212646,
+                0.04618943855166435,
+                0.10174267739057541,
+                0.36313334107398987,
+                0.260019987821579
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0145-score-0",
+              "prediction": 4,
+              "probs": [
+                0.2552526593208313,
+                0.12812325358390808,
+                0.051744766533374786,
+                0.24993467330932617,
+                0.31494468450546265
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-multi_agent_coordination-0154-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.31667405366897583,
+                0.2608509361743927,
+                0.13670270144939423,
+                0.05168389528989792,
+                0.23408852517604828
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0022-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.4282768964767456,
+                0.07089150696992874,
+                0.04443506896495819,
+                0.296120822429657,
+                0.16027569770812988
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0043-para-state-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5482027530670166,
+                0.047736287117004395,
+                0.13255439698696136,
+                0.1986333727836609,
+                0.07287319749593735
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0089-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5380826592445374,
+                0.25473645329475403,
+                0.05535280331969261,
+                0.11754599958658218,
+                0.03428206592798233
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-navigation_planning-0147-para-state-score-0",
+              "prediction": 2,
+              "probs": [
+                0.1252499371767044,
+                0.26774561405181885,
+                0.36807671189308167,
+                0.17374372482299805,
+                0.06518404930830002
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0149-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.4636990427970886,
+                0.2741081416606903,
+                0.047566741704940796,
+                0.16441777348518372,
+                0.05020830035209656
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "accuracy": 0.0625,
+          "mean_gold_nll": 1.9186060435275547,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0015-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5293589234352112,
+                0.15076200664043427,
+                0.06287799775600433,
+                0.14103978872299194,
+                0.11596129834651947
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0022-cf-score-0",
+              "prediction": 2,
+              "probs": [
+                0.273145854473114,
+                0.12316752225160599,
+                0.31124642491340637,
+                0.09818786382675171,
+                0.19425234198570251
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0023-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.2967647314071655,
+                0.09313900023698807,
+                0.15039637684822083,
+                0.23259776830673218,
+                0.2271021157503128
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0030-score-1",
+              "prediction": 0,
+              "probs": [
+                0.5633671283721924,
+                0.1458144336938858,
+                0.2078857719898224,
+                0.08293263614177704
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0034-para-state-score-1",
+              "prediction": 0,
+              "probs": [
+                0.29906514286994934,
+                0.21246658265590668,
+                0.1835944950580597,
+                0.0695667490363121,
+                0.2353070080280304
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0035-para-state-score-0",
+              "prediction": 0,
+              "probs": [
+                0.4872837960720062,
+                0.10833200067281723,
+                0.08249013870954514,
+                0.13216932117938995,
+                0.18972480297088623
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0065-score-0",
+              "prediction": 0,
+              "probs": [
+                0.44029659032821655,
+                0.1301259696483612,
+                0.21363040804862976,
+                0.09860087931156158,
+                0.11734620481729507
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0077-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.6827878952026367,
+                0.06301572918891907,
+                0.11799350380897522,
+                0.0796908289194107,
+                0.056511953473091125
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0083-score-1",
+              "prediction": 1,
+              "probs": [
+                0.24206334352493286,
+                0.3775624930858612,
+                0.19897200167179108,
+                0.18140222132205963
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0103-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.3901630938053131,
+                0.2521737217903137,
+                0.0732627734541893,
+                0.14114296436309814,
+                0.14325740933418274
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0112-para-state-score-1",
+              "prediction": 0,
+              "probs": [
+                0.528623640537262,
+                0.07689967006444931,
+                0.2352488785982132,
+                0.15922778844833374
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0132-score-0",
+              "prediction": 1,
+              "probs": [
+                0.24086664617061615,
+                0.2690789997577667,
+                0.11904534697532654,
+                0.25118887424468994,
+                0.11982011049985886
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0133-para-state-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5862731337547302,
+                0.10900759696960449,
+                0.1280171424150467,
+                0.06997889280319214,
+                0.10672327131032944
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0138-score-1",
+              "prediction": 1,
+              "probs": [
+                0.15702348947525024,
+                0.43380308151245117,
+                0.1671559065580368,
+                0.048356398940086365,
+                0.19366121292114258
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0148-score-0",
+              "prediction": 0,
+              "probs": [
+                0.3324790894985199,
+                0.24660582840442657,
+                0.1660313904285431,
+                0.11006543040275574,
+                0.14481833577156067
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0174-para-state-score-1",
+              "prediction": 0,
+              "probs": [
+                0.3609360158443451,
+                0.10723036527633667,
+                0.1577807068824768,
+                0.2980048954486847,
+                0.07604804635047913
+              ]
+            }
+          ]
+        },
+        "train_losses": [
+          1.4716436862945557,
+          1.544076681137085,
+          1.4216687679290771,
+          1.2963886260986328,
+          1.4995217323303223,
+          1.185187816619873,
+          1.4138507843017578,
+          1.4095301628112793,
+          1.3040388822555542,
+          1.1630570888519287,
+          1.5546519756317139,
+          1.1940586566925049
+        ]
+      },
+      "functional_gdn": {
+        "eval": {
+          "accuracy": 0.375,
+          "mean_gold_nll": 1.4233327979961294,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-education_assessment-0179-score-0",
+              "prediction": 4,
+              "probs": [
+                0.14740121364593506,
+                0.2752062976360321,
+                0.10004642605781555,
+                0.19331583380699158,
+                0.28403016924858093
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-education_assessment-0221-cf-score-0",
+              "prediction": 1,
+              "probs": [
+                0.12941193580627441,
+                0.4271780550479889,
+                0.09233924746513367,
+                0.15151654183864594,
+                0.19955427944660187
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-game_strategy-0041-score-0",
+              "prediction": 0,
+              "probs": [
+                0.6300991773605347,
+                0.06392040848731995,
+                0.11088217794895172,
+                0.0669342502951622,
+                0.12816400825977325
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-game_strategy-0120-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.6486841440200806,
+                0.06250802427530289,
+                0.14849157631397247,
+                0.060909453779459,
+                0.07940686494112015
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-game_strategy-0150-score-0",
+              "prediction": 0,
+              "probs": [
+                0.3938221037387848,
+                0.31393566727638245,
+                0.07488838583230972,
+                0.16359730064868927,
+                0.053756508976221085
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-navigation_planning-0053-para-state-score-0",
+              "prediction": 4,
+              "probs": [
+                0.1540403813123703,
+                0.2823229730129242,
+                0.18260930478572845,
+                0.07752154767513275,
+                0.3035058081150055
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0040-para-state-score-0",
+              "prediction": 2,
+              "probs": [
+                0.2404872179031372,
+                0.1205146387219429,
+                0.3501739203929901,
+                0.2432076334953308,
+                0.04561660438776016
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0080-para-state-score-0",
+              "prediction": 1,
+              "probs": [
+                0.08700218796730042,
+                0.430757075548172,
+                0.13719993829727173,
+                0.2293836921453476,
+                0.11565705388784409
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0135-para-state-score-0",
+              "prediction": 3,
+              "probs": [
+                0.22912763059139252,
+                0.04545250162482262,
+                0.10313182324171066,
+                0.35563498735427856,
+                0.26665300130844116
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-multi_agent_coordination-0145-score-0",
+              "prediction": 4,
+              "probs": [
+                0.24963492155075073,
+                0.12726712226867676,
+                0.04786793515086174,
+                0.262550413608551,
+                0.312679648399353
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-multi_agent_coordination-0154-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.3095133900642395,
+                0.2609582245349884,
+                0.13757626712322235,
+                0.05362845957279205,
+                0.23832367360591888
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0022-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.418013334274292,
+                0.07507947087287903,
+                0.04597253352403641,
+                0.30050110816955566,
+                0.16043348610401154
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0043-para-state-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5647891759872437,
+                0.049121078103780746,
+                0.12712174654006958,
+                0.18708840012550354,
+                0.07187963277101517
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-navigation_planning-0089-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5318545699119568,
+                0.24953937530517578,
+                0.05646568164229393,
+                0.12433373183012009,
+                0.03780662268400192
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-navigation_planning-0147-para-state-score-0",
+              "prediction": 2,
+              "probs": [
+                0.12776993215084076,
+                0.2688097357749939,
+                0.36605358123779297,
+                0.17862246930599213,
+                0.05874428525567055
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-navigation_planning-0149-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.4637286961078644,
+                0.27947837114334106,
+                0.04662945866584778,
+                0.156960129737854,
+                0.053203362971544266
+              ]
+            }
+          ]
+        },
+        "selection": {
+          "accuracy": 0.0625,
+          "mean_gold_nll": 1.9269741856715414,
+          "n": 16,
+          "per_item": [
+            {
+              "K": 5,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0015-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5491304397583008,
+                0.14410650730133057,
+                0.06299049407243729,
+                0.1302207112312317,
+                0.11355194449424744
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0022-cf-score-0",
+              "prediction": 2,
+              "probs": [
+                0.25363901257514954,
+                0.12581512331962585,
+                0.3294728994369507,
+                0.10095039010047913,
+                0.19012250006198883
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0023-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.29533010721206665,
+                0.09499747306108475,
+                0.14317205548286438,
+                0.24720236659049988,
+                0.21929800510406494
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0030-score-1",
+              "prediction": 0,
+              "probs": [
+                0.5575547814369202,
+                0.14941665530204773,
+                0.20774827897548676,
+                0.08528027683496475
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0034-para-state-score-1",
+              "prediction": 0,
+              "probs": [
+                0.2969612181186676,
+                0.21372631192207336,
+                0.18640321493148804,
+                0.06873584538698196,
+                0.23417344689369202
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0035-para-state-score-0",
+              "prediction": 0,
+              "probs": [
+                0.49779438972473145,
+                0.10377398878335953,
+                0.08034496009349823,
+                0.12403939664363861,
+                0.19404728710651398
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0065-score-0",
+              "prediction": 0,
+              "probs": [
+                0.45615726709365845,
+                0.12337901443243027,
+                0.20509342849254608,
+                0.10083604604005814,
+                0.11453428119421005
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0077-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.7059090733528137,
+                0.05970606952905655,
+                0.10959503799676895,
+                0.07358431816101074,
+                0.051205601543188095
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 2,
+              "id": "corpus:synthetic-product_categorization-0083-score-1",
+              "prediction": 1,
+              "probs": [
+                0.23516379296779633,
+                0.3751366436481476,
+                0.20247159898281097,
+                0.1872279942035675
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 1,
+              "id": "corpus:synthetic-product_categorization-0103-cf-score-0",
+              "prediction": 0,
+              "probs": [
+                0.38257232308387756,
+                0.24909856915473938,
+                0.07510681450366974,
+                0.135475292801857,
+                0.15774698555469513
+              ]
+            },
+            {
+              "K": 4,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0112-para-state-score-1",
+              "prediction": 0,
+              "probs": [
+                0.5212883353233337,
+                0.07742385566234589,
+                0.24756158888339996,
+                0.1537262201309204
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0132-score-0",
+              "prediction": 1,
+              "probs": [
+                0.2388594150543213,
+                0.26383623480796814,
+                0.1154296025633812,
+                0.2604624629020691,
+                0.12141227722167969
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0133-para-state-score-0",
+              "prediction": 0,
+              "probs": [
+                0.5783349275588989,
+                0.11302251368761063,
+                0.13549350202083588,
+                0.06987331062555313,
+                0.10327573865652084
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 0,
+              "id": "corpus:synthetic-product_categorization-0138-score-1",
+              "prediction": 1,
+              "probs": [
+                0.1613248735666275,
+                0.42311710119247437,
+                0.1683449000120163,
+                0.04874467849731445,
+                0.19846847653388977
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 3,
+              "id": "corpus:synthetic-product_categorization-0148-score-0",
+              "prediction": 0,
+              "probs": [
+                0.34387752413749695,
+                0.24518240988254547,
+                0.16197580099105835,
+                0.10508721321821213,
+                0.1438770443201065
+              ]
+            },
+            {
+              "K": 5,
+              "gold": 4,
+              "id": "corpus:synthetic-product_categorization-0174-para-state-score-1",
+              "prediction": 0,
+              "probs": [
+                0.3531865179538727,
+                0.10326410084962845,
+                0.15118242800235748,
+                0.3136369287967682,
+                0.078730009496212
+              ]
+            }
+          ]
+        },
+        "train_losses": [
+          1.4813437461853027,
+          1.5220041275024414,
+          1.40609872341156,
+          1.2910735607147217,
+          1.5261445045471191,
+          1.168670892715454,
+          1.4212177991867065,
+          1.388680338859558,
+          1.3040008544921875,
+          1.1398189067840576,
+          1.4843733310699463,
+          1.1848102807998657
+        ]
+      }
+    }
+  },
+  "role_disjointness": {
+    "all_disjoint": true,
+    "pairs_checked": 3
+  },
+  "scaling": {
+    "2": {
+      "dense_batched": {
+        "K": 2,
+        "samples": 2,
+        "wall_s": 0.04542316775768995
+      },
+      "functional_gdn": {
+        "K": 2,
+        "samples": 2,
+        "wall_s": 0.08996609412133694
+      },
+      "memory_ratio_functional_over_dense": 1.0135896835905716,
+      "wall_ratio_dense_over_functional": 0.5048920729672658
+    },
+    "32": {
+      "dense_batched": {
+        "K": 32,
+        "samples": 2,
+        "wall_s": 0.3446808960288763
+      },
+      "functional_gdn": {
+        "K": 32,
+        "samples": 2,
+        "wall_s": 0.407743182964623
+      },
+      "memory_ratio_functional_over_dense": 0.6458522744648064,
+      "wall_ratio_dense_over_functional": 0.8453382188336472
+    },
+    "4": {
+      "dense_batched": {
+        "K": 4,
+        "samples": 2,
+        "wall_s": 0.04618976078927517
+      },
+      "functional_gdn": {
+        "K": 4,
+        "samples": 2,
+        "wall_s": 0.09086110815405846
+      },
+      "memory_ratio_functional_over_dense": 0.9849346680510118,
+      "wall_ratio_dense_over_functional": 0.5083556840508557
+    },
+    "8": {
+      "dense_batched": {
+        "K": 8,
+        "samples": 2,
+        "wall_s": 0.08975310064852238
+      },
+      "functional_gdn": {
+        "K": 8,
+        "samples": 2,
+        "wall_s": 0.1364407604560256
+      },
+      "memory_ratio_functional_over_dense": 0.9367127820493748,
+      "wall_ratio_dense_over_functional": 0.6578173585997382
+    }
+  },
+  "schema": "krino.qwen35_gdn_functional.pilot/v1",
+  "scope": "exploratory text-only differentiable GDN branch pilot; no claims"
+}
