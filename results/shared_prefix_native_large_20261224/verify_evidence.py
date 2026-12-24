@@ -106,7 +106,7 @@ def main() -> int:
     implementations = {run["implementation_sha256"] for run in runs}
     require(len(implementations) == 1, f"implementation hashes {implementations}")
     implementation = next(iter(implementations))
-    trainer = repo / "model" / "scripts" / "train_candidate_local_matched.py"
+    trainer = repo / "results" / "shared_prefix_native_implementation_32163d50" / "train_candidate_local_matched.py"
     require(trainer.is_file(), "trainer file for implementation binding")
     require(sha256_file(trainer) == implementation, "trainer hash != evidence implementation")
 

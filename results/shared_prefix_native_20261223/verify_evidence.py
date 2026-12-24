@@ -83,7 +83,7 @@ def main() -> int:
     require(len(implementations) == 1, f"implementation hashes {implementations}")
     implementation = next(iter(implementations))
     require(HEX64.match(implementation) is not None, "implementation hash format")
-    trainer = repo / "model" / "scripts" / "train_candidate_local_matched.py"
+    trainer = repo / "results" / "shared_prefix_native_implementation_32163d50" / "train_candidate_local_matched.py"
     require(trainer.is_file(), "trainer file for implementation binding")
     require(
         sha256_file(trainer) == implementation,
