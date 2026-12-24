@@ -123,7 +123,7 @@ def _parse_answer(content: str) -> Any:
         return float(m.group(1))
     m = re.search(r"\b(true|false)\b", s, re.I)
     if m:
-        return m.group(1).lower() == "true"
+        return json.loads(m.group(1).lower())
     m = re.search(r'"([^"\n]{1,200})"', s)
     if m:
         return m.group(1)
