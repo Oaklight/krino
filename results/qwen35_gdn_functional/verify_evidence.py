@@ -32,6 +32,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 TOL = 1e-9
 GRAM_TOL = 1e-4
@@ -54,6 +55,22 @@ R5_PINS = {
     ),
 }
 ROLE_DISJOINTNESS = {"all_disjoint": True, "pairs_checked": 3}
+BASE_COMMIT = "1305e70d3549cf4f5307dadf56409f8a4ff099f3"
+EXECUTED_PILOT_SHA256 = (
+    "9c89fe3bdee6b07abf41973afd64c7737d720fe38790126103abc6a9cbab45f5"
+)
+EXECUTED_NATIVE_TRAINER_SHA256 = (
+    "32163d504a3ec00b7d541ab3c42693097105ba1535b2b874efb6b7a848686d04"
+)
+EXECUTED_POSITION_BIAS_SHA256 = (
+    "655f75df224e2b12f940f298d1d8eaf3853408cbaf6810faa4a483dbe89bd235"
+)
+ORDER_SEMANTICS = (
+    "candidate-local row order with natural-index candidate markers; "
+    "scores are remapped from display slots to natural candidate order"
+)
+LEGACY_PERMUTATION_STATUS = "raw_per_order_scores_unavailable"
+SCORE_TOL = 2e-6
 
 
 def sha256(path: Path) -> str:
@@ -63,6 +80,117 @@ def sha256(path: Path) -> str:
 def close(left, right, label):
     if abs(left - right) > TOL * max(1.0, abs(left), abs(right)):
         raise AssertionError(f"{label}: recorded {left} != recomputed {right}")
+
+
+def close_scores(left, right, label):
+    if abs(left - right) > SCORE_TOL * max(1.0, abs(left), abs(right)):
+        raise AssertionError(f"{label}: recorded {left} != recomputed {right}")
+
+
+def _score_vector(values, label):
+    assert isinstance(values, list) and values, f"{label} empty score vector"
+    assert all(
+        isinstance(value, (int, float)) and math.isfinite(value) for value in values
+    ), f"{label} non-finite score"
+    return [float(value) for value in values]
+
+
+def remap_display_scores(display_scores: list[float], order: list[int]) -> list[float]:
+    """Independently map raw display-slot scores to natural candidate order."""
+    values = _score_vector(display_scores, "display scores")
+    assert len(order) == len(values), "score and order lengths differ"
+    assert sorted(int(candidate) for candidate in order) == list(range(len(values))), (
+        "display_to_natural is not a permutation"
+    )
+    natural = [0.0] * len(values)
+    for slot, candidate in enumerate(order):
+        natural[int(candidate)] = values[slot]
+    return natural
+
+
+def _log_softmax(row):
+    maximum = max(row)
+    normalizer = sum(math.exp(value - maximum) for value in row)
+    return [value - maximum - math.log(normalizer) for value in row]
+
+
+def recompute_order_entry(
+    entry: dict[str, Any], lam: float, label: str = "order entry"
+) -> dict[str, Any]:
+    """Recompute one item's CE, generalized JS and loss from raw scores."""
+    gold = int(entry["gold"])
+    records: list[dict[str, Any]] = entry["orders"]
+    assert isinstance(records, list) and records, f"{label} has no orders"
+    natural_rows = []
+    order_keys = []
+    for index, record in enumerate(records):
+        order = [int(candidate) for candidate in record["order"]]
+        display = _score_vector(record["display_scores"], f"{label}/{index} display")
+        recorded_natural = _score_vector(
+            record["natural_scores"], f"{label}/{index} natural"
+        )
+        natural = remap_display_scores(display, order)
+        assert len(natural) == len(recorded_natural), f"{label}/{index} K mismatch"
+        for slot, (left, right) in enumerate(zip(natural, recorded_natural)):
+            close_scores(left, right, f"{label}/{index} remap[{slot}]")
+        natural_rows.append(natural)
+        order_keys.append(tuple(order))
+    k = len(natural_rows[0])
+    assert all(len(row) == k for row in natural_rows), f"{label} inconsistent K"
+    assert 0 <= gold < k, f"{label} gold out of range"
+    if len(order_keys) > 1:
+        assert len(set(order_keys)) == len(order_keys), f"{label} duplicate order"
+    log_probs = [_log_softmax(row) for row in natural_rows]
+    ce = sum(-value[gold] for value in log_probs) / len(log_probs)
+    probs = [[math.exp(value) for value in row] for row in log_probs]
+    mean = [sum(row[index] for row in probs) / len(probs) for index in range(k)]
+    js = sum(
+        sum(
+            probability
+            * (math.log(max(probability, 1e-12)) - math.log(max(average, 1e-12)))
+            for probability, average in zip(row, mean)
+        )
+        for row in probs
+    ) / len(probs)
+    loss = ce + float(lam) * js
+    close_scores(float(entry["ce"]), ce, f"{label} CE")
+    close_scores(float(entry["js"]), js, f"{label} JS")
+    close_scores(float(entry["loss"]), loss, f"{label} loss")
+    return {"ce": ce, "js": js, "loss": loss, "orders": len(records)}
+
+
+def check_order_diagnostics(
+    diagnostics: list[dict[str, Any]], lam: float, label: str
+) -> list[dict[str, Any]]:
+    assert isinstance(diagnostics, list) and diagnostics, f"{label} missing diagnostics"
+    return [
+        recompute_order_entry(entry, lam, f"{label}/{index}")
+        for index, entry in enumerate(diagnostics)
+    ]
+
+
+def check_permutation_controls(path: Path):
+    payload = json.loads(path.read_text())
+    assert payload["schema"] == "krino.qwen35_gdn_functional.permutation_controls/v1"
+    lam = float(payload["lam"])
+    names = set()
+    for case in payload["cases"]:
+        name = case["name"]
+        assert name not in names, f"duplicate control {name}"
+        names.add(name)
+        if case["expect"] == "pass":
+            result = recompute_order_entry(case["item"], lam, name)
+            for field in ("ce", "js", "loss"):
+                close_scores(case["expected"][field], result[field], f"{name} {field}")
+        else:
+            assert case["expect"] == "reject", f"{name} unknown expectation"
+            try:
+                recompute_order_entry(case["item"], lam, name)
+            except AssertionError as error:
+                assert case["expected_error"] in str(error), f"{name} wrong rejection"
+            else:
+                raise AssertionError(f"{name} negative control was accepted")
+    assert names == {"nonzero_js", "zero_js_distinct_orders", "duplicate_order"}
 
 
 def probs_metrics(rows, label):
@@ -88,16 +216,40 @@ def probs_metrics(rows, label):
     return len(rows), correct / len(rows), nll / len(rows), ids
 
 
-def check_gradient_stats(stats, label, config):
+def check_gradient_stats(stats, label, config, *, require_orders=False):
+    legacy_residuals = []
     for arm in ("dense_batched", "functional_gdn"):
         entry = stats[arm]
         ce = entry["ce"]
         assert len(ce) == config["batch_items"], f"{label} {arm} ce length"
         assert all(math.isfinite(v) for v in ce), f"{label} {arm} ce non-finite"
+        assert math.isfinite(entry["loss"]), f"{label} {arm} loss non-finite"
         ce_mean = sum(ce) / len(ce)
-        assert abs(entry["loss"] - ce_mean) <= 1e-6 * max(1.0, abs(ce_mean)), (
-            f"{label} {arm} loss vs ce mean: {entry['loss']} != {ce_mean}"
-        )
+        if "order_diagnostics" in entry:
+            diagnostics = entry["order_diagnostics"]
+            assert len(diagnostics) == len(ce), f"{label} {arm} diagnostic count"
+            recomputed = check_order_diagnostics(
+                diagnostics, config["lam"], f"{label}/{arm}"
+            )
+            assert len(entry["js"]) == len(ce), f"{label} {arm} js length"
+            for index, result in enumerate(recomputed):
+                close_scores(ce[index], result["ce"], f"{label} {arm} CE[{index}]")
+                close_scores(
+                    entry["js"][index], result["js"], f"{label} {arm} JS[{index}]"
+                )
+            close_scores(
+                entry["loss"],
+                sum(result["loss"] for result in recomputed) / len(recomputed),
+                f"{label} {arm} batch loss",
+            )
+        else:
+            if require_orders:
+                raise AssertionError(f"{label} {arm} lacks raw order diagnostics")
+            residual = abs(entry["loss"] - ce_mean)
+            assert residual <= 1e-6 * max(1.0, abs(ce_mean)), (
+                f"{label} {arm} legacy loss/CE residual {residual}"
+            )
+            legacy_residuals.append(residual)
     for group in ("all", "gdn_only", "head"):
         g = stats[group]
         assert g["tensors"] > 0 and g["elements"] > 0, f"{label} {group} empty"
@@ -135,6 +287,7 @@ def check_gradient_stats(stats, label, config):
         stats["loss_abs_diff"], abs(dense_loss - functional_loss), f"{label} loss diff"
     )
     assert stats["gdn_grad_nonzero"] is True
+    return max(legacy_residuals, default=0.0)
 
 
 def check_cache(pilot):
@@ -153,7 +306,7 @@ def check_cache(pilot):
         assert flags[key] is True, f"functional cache {key}"
 
 
-def check_quality(pilot):
+def check_quality(pilot, *, require_orders=False):
     all_ids = set()
     steps = pilot["config"]["steps"]
     for q_type in Q_TYPES:
@@ -170,6 +323,22 @@ def check_quality(pilot):
             losses = cell[arm]["train_losses"]
             assert len(losses) == steps
             assert all(math.isfinite(v) for v in losses)
+            if "train_diagnostics" in cell[arm]:
+                diagnostics_by_step = cell[arm]["train_diagnostics"]
+                assert len(diagnostics_by_step) == steps
+                for step, diagnostics in enumerate(diagnostics_by_step):
+                    recomputed = check_order_diagnostics(
+                        diagnostics,
+                        pilot["config"]["lam"],
+                        f"{q_type}/{arm}/train[{step}]",
+                    )
+                    close_scores(
+                        losses[step],
+                        sum(result["loss"] for result in recomputed) / len(recomputed),
+                        f"{q_type}/{arm}/train[{step}] loss",
+                    )
+            elif require_orders:
+                raise AssertionError(f"{q_type}/{arm} lacks train order diagnostics")
         for split in ("selection", "eval"):
             dense_rows = cell["dense_batched"][split]["per_item"]
             functional_rows = cell["functional_gdn"][split]["per_item"]
@@ -239,7 +408,41 @@ def check_private(private_path: Path, pilot):
         )
 
 
-def check_summary(summary, pilot, root, *, check_hashes, private_path=None):
+def check_legacy_review(root: Path, repo: Path, pilot, max_residual: float):
+    review_path = root / "permutation_review.json"
+    review = json.loads(review_path.read_text())
+    assert review["schema"] == "krino.qwen35_gdn_functional.permutation_review/v1"
+    assert review["applies_to_schema"] == pilot["schema"]
+    assert review["base_commit"] == BASE_COMMIT
+    assert review["status"] == LEGACY_PERMUTATION_STATUS
+    assert review["claim"] == "no permutation or generalized-JS evidence claim"
+    close(
+        review["recorded_loss_minus_mean_ce_max_abs"], max_residual, "legacy residual"
+    )
+    sources = review["executed_sources"]
+    assert set(sources) == {
+        "pilot.py",
+        "train_candidate_local_matched.py",
+        "position_bias.py",
+    }
+    expected = {
+        "pilot.py": EXECUTED_PILOT_SHA256,
+        "train_candidate_local_matched.py": EXECUTED_NATIVE_TRAINER_SHA256,
+        "position_bias.py": EXECUTED_POSITION_BIAS_SHA256,
+    }
+    for name, meta in sources.items():
+        assert meta["sha256"] == expected[name], f"executed source {name} hash"
+        path = repo / meta["path"]
+        assert path.is_file(), f"executed source {name} missing"
+        assert sha256(path) == expected[name], f"executed source {name} content"
+    limits = review["summary_evidence_limits"]
+    summary = json.loads((root / "summary.json").read_text())
+    assert summary["evidence_limits"] == limits
+
+
+def check_summary(
+    summary, pilot, root, *, check_hashes, private_path=None, require_orders=False
+):
     assert "verification" not in summary, "self-attested verification block present"
     assert "no claims" in summary["status"]
     assert summary["model"] == pilot["model"]
@@ -247,6 +450,8 @@ def check_summary(summary, pilot, root, *, check_hashes, private_path=None):
     assert summary["config"] == pilot["config"]
     assert summary["role_disjointness"] == pilot["role_disjointness"]
     assert pilot["role_disjointness"] == ROLE_DISJOINTNESS
+    assert set(summary["quality"]) == set(pilot["quality"])
+    assert set(summary["scaling"]) == set(pilot["scaling"])
     assert summary["cache"]["functional_layers"] == pilot["cache"]["functional_layers"]
     assert summary["cache"]["stock_backward"]["status"] == "failed"
     assert summary["cache"]["stock_backward"]["type"] == "RuntimeError"
@@ -264,7 +469,12 @@ def check_summary(summary, pilot, root, *, check_hashes, private_path=None):
                 if tag == "bf16"
                 else pilot["gradient_parity_fp32"]
             )[q_type]
-            check_gradient_stats(source, f"{tag}/{q_type}", pilot["config"])
+            check_gradient_stats(
+                source,
+                f"{tag}/{q_type}",
+                pilot["config"],
+                require_orders=require_orders,
+            )
             close(
                 recorded["loss_diff"],
                 source["loss_abs_diff"],
@@ -287,6 +497,7 @@ def check_summary(summary, pilot, root, *, check_hashes, private_path=None):
     for q_type in Q_TYPES:
         summary_cell = summary["quality"][q_type]
         pilot_cell = pilot["quality"][q_type]
+        assert set(summary_cell["deltas"]) == set(pilot_cell["deltas"])
         for arm in ("dense_batched", "functional_gdn"):
             close(
                 summary_cell[arm]["train_loss_first"],
@@ -342,7 +553,13 @@ def check_summary(summary, pilot, root, *, check_hashes, private_path=None):
         "pilot_public.json": root / "pilot_public.json",
         "verify_evidence.py": root / "verify_evidence.py",
         "checks.txt": root / "checks.txt",
-        "pilot.py": repo / "experiments/qwen35_gdn_functional/pilot.py",
+        "pilot_executed.py": root / "pilot_executed.py",
+        "pilot_current.py": repo / "experiments/qwen35_gdn_functional/pilot.py",
+        "position_bias_executed.py": root / "position_bias_executed.py",
+        "native_trainer_executed.py": repo
+        / "results/shared_prefix_native_implementation_32163d50/train_candidate_local_matched.py",
+        "permutation_review.json": root / "permutation_review.json",
+        "permutation_controls.json": root / "permutation_controls.json",
         "functional_hybrid_cache.py": repo / "model/src/functional_hybrid_cache.py",
         "test_hybrid_functional_cache.py": repo
         / "tests/test_hybrid_functional_cache.py",
@@ -369,21 +586,53 @@ def verify(
         assert cell["rows_total"] == rows_total, f"R5 {role} rows_total"
         assert cell["selected_rows"] == selected_rows, f"R5 {role} selected_rows"
         assert cell["subset_seed"] == 42, f"R5 {role} seed"
+    legacy = pilot["schema"] == "krino.qwen35_gdn_functional.pilot/v1"
+    current = pilot["schema"] == "krino.qwen35_gdn_functional.pilot/v2"
+    assert legacy or current, f"unsupported pilot schema {pilot['schema']}"
+    require_orders = current
+    if current:
+        assert pilot["order_semantics"] == ORDER_SEMANTICS
     check_cache(pilot)
+    residuals = []
     for q_type in Q_TYPES:
-        check_gradient_stats(
-            pilot["gradient_parity"][q_type], f"bf16/{q_type}", pilot["config"]
+        residuals.append(
+            check_gradient_stats(
+                pilot["gradient_parity"][q_type],
+                f"bf16/{q_type}",
+                pilot["config"],
+                require_orders=require_orders,
+            )
         )
-        check_gradient_stats(
-            pilot["gradient_parity_fp32"][q_type], f"fp32/{q_type}", pilot["config"]
+        residuals.append(
+            check_gradient_stats(
+                pilot["gradient_parity_fp32"][q_type],
+                f"fp32/{q_type}",
+                pilot["config"],
+                require_orders=require_orders,
+            )
         )
     assert pilot["gradient_parity_fp32"]["choice"]["gdn_only"]["cosine"] > 0.99
-    check_quality(pilot)
+    check_quality(pilot, require_orders=require_orders)
     check_scaling(pilot)
+    repo = Path(__file__).resolve().parents[2]
+    if legacy:
+        check_legacy_review(root, repo, pilot, max(residuals))
+    check_permutation_controls(root / "permutation_controls.json")
     check_summary(
-        summary, pilot, root, check_hashes=check_hashes, private_path=private_path
+        summary,
+        pilot,
+        root,
+        check_hashes=check_hashes,
+        private_path=private_path,
+        require_orders=require_orders,
     )
-    return {"q_types": len(Q_TYPES), "scaling_cells": len(pilot["scaling"])}
+    return {
+        "q_types": len(Q_TYPES),
+        "scaling_cells": len(pilot["scaling"]),
+        "permutation_status": (
+            LEGACY_PERMUTATION_STATUS if legacy else "recomputed_from_raw_scores"
+        ),
+    }
 
 
 def main() -> int:

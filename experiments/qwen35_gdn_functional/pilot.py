@@ -5,7 +5,10 @@ Compares a matched **batched dense** control with a **functional shared-prefix
 branch**.  Dense encodes every candidate as one ``head + suffix`` row in groups
 of ``candidate_batch``.  The branch encodes the head once, forks the functional
 GDN cache per group, and runs the same suffix rows.  Both arms share the
-candidate text, orders, scalar head and loss.
+candidate text, orders, scalar head and loss.  Orders use the native
+candidate-local row-order semantics with natural-index markers; raw display and
+natural scores plus CE/generalized-JS diagnostics are recorded for independent
+recomputation.  This is not a display-marker permutation claim.
 
 Reported: gradient parity at step 0 (loss, cosine, relative L2, max difference
 for all trainable tensors, GDN projections only, and the head), a short matched
@@ -56,7 +59,11 @@ from model.src.functional_hybrid_cache import functional_hybrid_cache  # noqa: E
 from model.src.hybrid_cache import fork_prefix_cache  # noqa: E402
 from model.src.isolated_scalar_head import ScalarHead  # noqa: E402
 
-SCHEMA = "krino.qwen35_gdn_functional.pilot/v1"
+SCHEMA = "krino.qwen35_gdn_functional.pilot/v2"
+ORDER_SEMANTICS = (
+    "candidate-local row order with natural-index candidate markers; "
+    "scores are remapped from display slots to natural candidate order"
+)
 Q_TYPES = ("choice", "noul", "score")
 LORA_TARGETS = (
     "in_proj_qkv",
@@ -95,7 +102,7 @@ def _dense_states(
     device: Any,
     grad: bool,
 ) -> list[torch.Tensor]:
-    """Matched batched dense: every candidate row is a full head+suffix."""
+    """Matched batched dense rows, returned in display-slot order."""
     head_tokens, suffixes = encode_candidate_texts(tok, item)
     pad_id = _pad_id(tok)
     k = len(suffixes)
@@ -128,7 +135,7 @@ def _dense_states(
                 pieces.append(
                     output.last_hidden_state[torch.arange(rows, device=device), last]
                 )
-            out.append(_unpermute(torch.cat(pieces, dim=0), order))
+            out.append(torch.cat(pieces, dim=0))
     return out
 
 
@@ -142,7 +149,7 @@ def _functional_states(
     device: Any,
     grad: bool,
 ) -> list[torch.Tensor]:
-    """One functional prefix pass, then forked suffix groups per order."""
+    """One functional prefix pass, then display-order forked suffix groups."""
     head_tokens, suffixes = encode_candidate_texts(tok, item)
     pad_id = _pad_id(tok)
     k = len(suffixes)
@@ -192,7 +199,7 @@ def _functional_states(
                 pieces.append(
                     output.last_hidden_state[torch.arange(rows, device=device), last]
                 )
-            out.append(_unpermute(torch.cat(pieces, dim=0), order))
+            out.append(torch.cat(pieces, dim=0))
     return out
 
 
@@ -230,6 +237,41 @@ def states_many(
     raise ValueError(representation)
 
 
+def _scores_many(
+    representation: str,
+    backbone: Any,
+    tok: Any,
+    head: ScalarHead,
+    item: dict[str, Any],
+    orders: Sequence[Sequence[int]],
+    *,
+    candidate_batch: int,
+    device: Any,
+    grad: bool,
+) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
+    """Return natural scores and the actual pre-remap display score vectors."""
+    states = states_many(
+        representation,
+        backbone,
+        tok,
+        item,
+        orders,
+        candidate_batch=candidate_batch,
+        device=device,
+        grad=grad,
+    )
+    natural_scores: list[torch.Tensor] = []
+    display_scores: list[torch.Tensor] = []
+    for candidate_states, order in zip(states, orders):
+        valid = torch.ones(
+            (1, candidate_states.shape[0]), dtype=torch.bool, device=device
+        )
+        display = head(candidate_states.unsqueeze(0).float(), valid)[0].float()
+        display_scores.append(display)
+        natural_scores.append(_unpermute(display, order))
+    return natural_scores, display_scores
+
+
 def scores_many(
     representation: str,
     backbone: Any,
@@ -242,23 +284,18 @@ def scores_many(
     device: Any,
     grad: bool,
 ) -> list[torch.Tensor]:
-    states = states_many(
+    """Score orders and remap display slots to natural candidate order."""
+    return _scores_many(
         representation,
         backbone,
         tok,
+        head,
         item,
         orders,
         candidate_batch=candidate_batch,
         device=device,
         grad=grad,
-    )
-    scores: list[torch.Tensor] = []
-    for candidate_states in states:
-        valid = torch.ones(
-            (1, candidate_states.shape[0]), dtype=torch.bool, device=device
-        )
-        scores.append(head(candidate_states.unsqueeze(0).float(), valid)[0].float())
-    return scores
+    )[0]
 
 
 class PilotModel:
@@ -366,19 +403,76 @@ def make_batch(
     return batch
 
 
+def order_diagnostics(
+    item: dict[str, Any],
+    orders: Sequence[Sequence[int]],
+    score_list: Sequence[torch.Tensor],
+    *,
+    loss: torch.Tensor,
+    ce: torch.Tensor,
+    js: torch.Tensor,
+    display_score_list: Sequence[torch.Tensor],
+) -> dict[str, Any]:
+    """Record raw display/natural scores and the item's CE/JS diagnostics.
+
+    The candidate-local encoder keeps natural-index markers, so an order is a
+    row-order permutation rather than a rewrite of candidate text.  Recording
+    both score orientations makes that semantics explicit and lets an
+    independent verifier recompute CE and generalized JS without trusting the
+    training loss.
+    """
+    if len(orders) != len(score_list):
+        raise ValueError("orders and score vectors have different lengths")
+    if len(display_score_list) != len(score_list):
+        raise ValueError("display and natural score vectors have different lengths")
+    records = []
+    order_keys = []
+    for index, (order, scores) in enumerate(zip(orders, score_list)):
+        if scores.ndim != 1:
+            raise ValueError("each order score vector must be one-dimensional")
+        k = int(scores.shape[0])
+        if sorted(int(candidate) for candidate in order) != list(range(k)):
+            raise ValueError("order is not a permutation of the candidates")
+        display = display_score_list[index]
+        if display.ndim != 1 or display.shape != scores.shape:
+            raise ValueError("display and natural score shapes differ")
+        remapped = _unpermute(display, order)
+        if not torch.allclose(remapped, scores):
+            raise RuntimeError("display/natural score remapping mismatch")
+        order_keys.append(tuple(int(candidate) for candidate in order))
+        records.append(
+            {
+                "order": [int(candidate) for candidate in order],
+                "display_scores": [float(value) for value in display.detach().cpu()],
+                "natural_scores": [float(value) for value in scores.detach().cpu()],
+            }
+        )
+    if len(order_keys) > 1 and len(set(order_keys)) != len(order_keys):
+        raise ValueError("duplicate order in permutation diagnostics")
+    return {
+        "id": str(item["id"]),
+        "gold": int(item["gold"]),
+        "orders": records,
+        "loss": float(loss.detach()),
+        "ce": float(ce.detach()),
+        "js": float(js.detach()),
+    }
+
+
 def batch_loss(
     representation: str,
     model: PilotModel,
-    batch: Sequence[tuple[dict[str, Any], list[list[int]]]],
+    batch: Sequence[tuple[dict[str, Any], Sequence[Sequence[int]]]],
     *,
     candidate_batch: int,
     lam: float,
     grad: bool,
-) -> tuple[torch.Tensor, list[float]]:
+    record_diagnostics: bool = True,
+) -> tuple[torch.Tensor, list[dict[str, Any]]]:
     total = None
-    cers: list[float] = []
+    diagnostics: list[dict[str, Any]] = []
     for item, orders in batch:
-        score_list = scores_many(
+        score_list, display_score_list = _scores_many(
             representation,
             model.backbone,
             model.tok,
@@ -389,12 +483,23 @@ def batch_loss(
             device=model.device,
             grad=grad,
         )
-        loss, ce, _ = permutation_loss(score_list, int(item["gold"]), lam)
+        loss, ce, js = permutation_loss(score_list, int(item["gold"]), lam)
         total = loss if total is None else total + loss
-        cers.append(float(ce.detach()))
+        if record_diagnostics:
+            diagnostics.append(
+                order_diagnostics(
+                    item,
+                    orders,
+                    score_list,
+                    loss=loss,
+                    ce=ce,
+                    js=js,
+                    display_score_list=display_score_list,
+                )
+            )
     if total is None:
         raise ValueError("empty batch")
-    return total / len(batch), cers
+    return total / len(batch), diagnostics
 
 
 @torch.no_grad()
@@ -602,7 +707,7 @@ def scaling_run(
     model: PilotModel,
     representation: str,
     item: dict[str, Any],
-    order: list[int],
+    orders: Sequence[Sequence[int]],
     args: argparse.Namespace,
 ) -> None:
     """One forward+backward on one item for the scaling cell."""
@@ -612,10 +717,11 @@ def scaling_run(
     loss, _ = batch_loss(
         representation,
         model,
-        [(item, order)],
+        [(item, orders)],
         candidate_batch=args.candidate_batch,
         lam=args.lam,
         grad=True,
+        record_diagnostics=False,
     )
     loss.backward()
 
@@ -664,7 +770,7 @@ def main() -> int:
         ),
         "eval": (args.eval_plan, args.eval_sha256, args.eval_per_type),
     }
-    items: dict[str, list[dict[str, Any]]] = {}
+    items: dict[str, Sequence[dict[str, Any]]] = {}
     reports: dict[str, dict[str, Any]] = {}
     for role, (path, expected, per_type) in plans.items():
         items[role], reports[role] = load_plan(
@@ -683,6 +789,7 @@ def main() -> int:
     public: dict[str, Any] = {
         "schema": SCHEMA,
         "scope": "exploratory text-only differentiable GDN branch pilot; no claims",
+        "order_semantics": ORDER_SEMANTICS,
         "model": {"id": args.model, "revision": model.revision},
         "env": env_info(),
         "data": {
@@ -783,7 +890,7 @@ def main() -> int:
                 source.set_mode(True)
                 for parameter in source.trainable:
                     parameter.grad = None
-                loss, cers = batch_loss(
+                loss, diagnostics = batch_loss(
                     representation,
                     source,
                     batch,
@@ -797,7 +904,12 @@ def main() -> int:
                     for name, p in source.named_trainable.items()
                 }
                 losses[representation] = float(loss.detach())
-                stats[representation] = {"loss": losses[representation], "ce": cers}
+                stats[representation] = {
+                    "loss": losses[representation],
+                    "ce": [entry["ce"] for entry in diagnostics],
+                    "js": [entry["js"] for entry in diagnostics],
+                    "order_diagnostics": diagnostics,
+                }
             gdn_names = {
                 name for name in grads["dense_batched"] if "linear_attn" in name
             }
@@ -837,6 +949,7 @@ def main() -> int:
             head_opt, backbone_opt = model.optimizers(args)
             model.set_mode(True)
             losses = []
+            train_diagnostics = []
             for step in range(args.steps):
                 batch = make_batch(
                     by_type["train"][q_type],
@@ -848,7 +961,7 @@ def main() -> int:
                 )
                 head_opt.zero_grad(set_to_none=True)
                 backbone_opt.zero_grad(set_to_none=True)
-                loss, _ = batch_loss(
+                loss, diagnostics = batch_loss(
                     representation,
                     model,
                     batch,
@@ -871,6 +984,7 @@ def main() -> int:
                 head_opt.step()
                 backbone_opt.step()
                 losses.append(float(loss.detach()))
+                train_diagnostics.append(diagnostics)
             selection = evaluate(
                 representation,
                 model,
@@ -885,6 +999,7 @@ def main() -> int:
             )
             public["quality"][q_type][representation] = {
                 "train_losses": losses,
+                "train_diagnostics": train_diagnostics,
                 "selection": {
                     "n": selection["n"],
                     "accuracy": selection["accuracy"],

@@ -1,6 +1,6 @@
 # 93 — Functional differentiable GDN branch pilot (Qwen3.5-0.8B, 2026-12-24)
 
-**Status:** implementation `已完成`; tiny-model and real-model differentiability checks `已验证`; bounded gradient/quality/memory pilot `已完成`; artifact arithmetic and hashes `已验证`; targeted CPU tests `已验证` (reference-kernel lane); one in-house review `已完成`; no claims.
+**Status:** implementation `已完成`; tiny-model and real-model differentiability checks `已验证`; bounded gradient/quality/memory pilot `已完成`; artifact arithmetic and hashes `已验证`; targeted CPU tests `已验证` (reference-kernel lane); initial and post-merge in-house reviews `已完成`; post-merge permutation/JS evidence fix `已完成`; historical permutation/JS reproduction `未验证`; no claims.
 
 ## Answer
 
@@ -25,7 +25,36 @@ Matched **batched dense** control (every candidate a full `head + suffix` row in
 
 - `model/src/functional_hybrid_cache.py`: `FunctionalLinearAttentionLayer.update_conv_state` pads the first prefill buffer and concatenates later buffers out of place, then stores the trailing kernel window by assignment; `update_recurrent_state` assigns the kernel's returned state. `functional_hybrid_cache(config)` maps `linear_attention` to this layer and `full_attention` to the stock `DynamicLayer`.
 - Standard `DynamicCache` and `LinearAttentionLayer` are untouched; inference paths that do not need gradients keep them.
-- No model, head or loss change: same candidate text (`encode_candidate_texts`), same scalar head, same permutation loss (`lam=0.5`).
+- The executed v1 pilot used the native candidate-local encoder and scalar head with `lam=0.5`. Its natural-index markers made order a row-order permutation, not a candidate-text rewrite. Current v2 code preserves that native semantics and records actual display/natural score vectors plus CE/generalized-JS diagnostics; no v2 model run is claimed in this correction.
+
+## Permutation/JS evidence correction
+
+The post-merge exact-head review at `a22cfe60` found a blocker: v1's orders did
+not change candidate text because candidate markers were bound to natural
+indices, so the recorded objective was effectively CE and the verifier wrongly
+required `loss == mean(CE)`. The v1 public and private records contain no raw
+per-order score vectors, so historical JS cannot be reconstructed without a new
+model run. No pilot was rerun for this fix.
+
+`results/qwen35_gdn_functional/permutation_review.json` records that limitation,
+the executed base `1305e70d`, and the exact executed source hashes. The maximum
+recorded `abs(loss - mean(CE))` across the 12 gradient-parity arm cells is
+`5.960464477539063e-08`; this is only a residual of the stored aggregates, not
+independent evidence that JS was zero or that display-order invariance held.
+The summary and this note therefore make no permutation/JS consistency claim.
+
+Current v2 code keeps the native candidate-local semantics, returns display-order
+states to the head, remaps the actual display scores to natural order, and records
+both orientations plus CE/JS diagnostics. Scaling explicitly disables diagnostic
+export so its timing path is not changed by CPU score serialization. The verifier
+independently remaps raw display scores, recomputes CE and generalized JS, accepts
+nonzero JS, accepts zero JS for distinct orders, and rejects duplicate orders.
+`permutation_controls.json` contains the offline synthetic positive and negative
+controls; these are verifier tests, not model measurements. The same patch adds
+summary quality/scaling/delta key-set checks for the review's second minor finding.
+
+The review's one-token fused-convolution finding is a separate cache issue and is
+not changed or claimed fixed here.
 
 ## Gradient parity (step 0, matched batch)
 
@@ -74,13 +103,13 @@ python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_fu
 # PASS: 3 task types, 4 scaling cells; gradients, quality, cache, scaling, summary, and artifact hashes verified
 ```
 
-The verifier recomputes gradient cosine/relative-L2 from stored dot/norm/diff components, checks the Gram identity `diff_norm^2 = ||dense||^2 + ||functional||^2 - 2 dot`, max-absolute bounds and trainable tensor/element counts; it recomputes selection and eval accuracy/NLL from per-item probability arrays, checks `(id, gold, K)` identity across arms, deltas, summary first/last train losses, wall ratios, the cache failure/state-graph fields, the registered R5 hashes and row counts, and every artifact SHA-256. With `--private` it also recomputes the memory ratios from the private peaks. The hash chain is a self-consistency check, not independent tamper evidence; the tests mutate recorded numeric fields and assert rejection.
+For v2 records, the verifier independently recomputes CE and generalized JS from raw display/natural score vectors and rejects duplicate orders. For the historical v1 artifact it checks only the recorded loss/CE residual and the explicit legacy limitation; it does not claim JS recomputation. The verifier also recomputes gradient cosine/relative-L2 from stored dot/norm/diff components, checks the Gram identity `diff_norm^2 = ||dense||^2 + ||functional||^2 - 2 dot`, max-absolute bounds and trainable tensor/element counts; it recomputes selection and eval accuracy/NLL from per-item probability arrays, checks `(id, gold, K)` identity across arms, deltas, summary first/last train losses, wall ratios, the cache failure/state-graph fields, the registered R5 hashes and row counts, and every artifact SHA-256. With `--private` it also recomputes the memory ratios from the private peaks. The hash chain is a self-consistency check, not independent tamper evidence; the tests mutate recorded numeric fields and assert rejection.
 
 Reference-kernel CPU tests:
 
 ```bash
-python -m pytest tests/test_hybrid_functional_cache.py   tests/test_qwen35_gdn_functional_pilot.py tests/test_qwen35_gdn_functional_scaling.py   tests/test_hybrid_prefix.py   tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py   tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
-# 81 passed, 1 skipped
+python -m pytest tests/test_hybrid_functional_cache.py   tests/test_qwen35_gdn_functional_pilot.py tests/test_qwen35_gdn_functional_scaling.py   tests/test_hybrid_prefix.py   tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py   tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py   tests/test_qwen35_hybrid_pilot.py -q
+# 105 passed, 1 skipped
 ```
 
 The tiny-model hybrid tests remain on the reference path; the fused-kernel lane's pre-existing CPU `causal_conv1d` CUDA-only failure is unchanged. The real-model pilot ran in an environment where `fla` and `causal_conv1d` were importable; the artifact records package availability, not a profiled kernel dispatch. `py_compile`, `ruff check` and `ruff format --check` pass on the new and changed files; `results/qwen35_gdn_functional/checks.txt` records those outputs and its SHA-256 is in the summary.
@@ -124,7 +153,7 @@ no additional review round was run under the one-review policy.
 ## Limits and next action
 
 - The functional branch is mathematically equivalent on the same kernel path and close in fp32, but bf16 predication is not exact and drifts over 12 steps. Do not call it parity-equivalent without a tolerance gate.
-- The pilot is bounded: 16 eval rows per task, one seed, one short schedule, one representative item for scaling. No quality or speed claim follows.
+- The pilot is bounded: 16 eval rows per task, one seed, one short schedule, one representative item for scaling. No quality, speed, or permutation/JS claim follows. Historical v1 raw per-order scores are unavailable; only a future v2 run can supply them.
 - Candidate batching of four leaves the functional branch slower at K up to 32. Before any speed claim, test larger candidate batches and larger K with a pre-registered parity gate, and measure when the saved prefix compute pays for the fork copies.
 - The branch graph retains prefix state per forked group; peak memory is lower only when dense activations dominate (K=32 here). Check the group-size trade-off before high-K use.
 - Next: extend the shared-prefix representation in `train_candidate_local_matched.py` (currently rejects hybrid) to this functional cache, with a parity gate on states/scores/flips and an explicit tolerance; keep the stock cache for inference.
@@ -149,5 +178,15 @@ protocol, public artifacts, verifier, note and tests. It raised 15 findings
 - nit: malformed tables, `speedup` renamed to wall ratio, test/check outputs
   now recorded in `checks.txt` with a summary hash, added mutation tests.
 
+## Post-merge review disposition
+
+The exact-head post-merge review reported the permutation/JS blocker, the
+one-token fused-path minor, and the summary key-set minor. This correction
+addresses the evidence blocker and key-set minor with offline controls and
+verifier mutations. It does not rerun the pilot, alter the native encoder, or
+claim to fix the separate one-token cache issue.
+
 Artifacts: `results/qwen35_gdn_functional/` (`pilot_public.json`,
-`summary.json`, `verify_evidence.py`, `checks.txt`).
+`summary.json`, `verify_evidence.py`, `permutation_review.json`,
+`permutation_controls.json`, `pilot_executed.py`, `position_bias_executed.py`,
+`checks.txt`).

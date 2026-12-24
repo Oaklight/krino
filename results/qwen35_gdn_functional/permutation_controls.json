@@ -1,0 +1,159 @@
+{
+  "cases": [
+    {
+      "expect": "pass",
+      "expected": {
+        "ce": 0.7446581124789216,
+        "js": 0.019247429697749084,
+        "loss": 0.7542818273277961
+      },
+      "item": {
+        "ce": 0.7446581124789216,
+        "gold": 1,
+        "id": "nonzero_js",
+        "js": 0.019247429697749084,
+        "loss": 0.7542818273277961,
+        "orders": [
+          {
+            "display_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "natural_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "order": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "display_scores": [
+              0.1,
+              0.4,
+              0.5
+            ],
+            "natural_scores": [
+              0.4,
+              0.5,
+              0.1
+            ],
+            "order": [
+              2,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "name": "nonzero_js"
+    },
+    {
+      "expect": "pass",
+      "expected": {
+        "ce": 0.5434055416160293,
+        "js": 0.0,
+        "loss": 0.5434055416160293
+      },
+      "item": {
+        "ce": 0.5434055416160293,
+        "gold": 1,
+        "id": "zero_js_distinct_orders",
+        "js": 0.0,
+        "loss": 0.5434055416160293,
+        "orders": [
+          {
+            "display_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "natural_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "order": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "display_scores": [
+              -0.3,
+              0.2,
+              1.0
+            ],
+            "natural_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "order": [
+              2,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "name": "zero_js_distinct_orders"
+    },
+    {
+      "expect": "reject",
+      "expected_error": "duplicate order",
+      "item": {
+        "ce": 0.7446581124789216,
+        "gold": 1,
+        "id": "duplicate_order",
+        "js": 0.019247429697749084,
+        "loss": 0.7542818273277961,
+        "orders": [
+          {
+            "display_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "natural_scores": [
+              0.2,
+              1.0,
+              -0.3
+            ],
+            "order": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "display_scores": [
+              0.4,
+              0.5,
+              0.1
+            ],
+            "natural_scores": [
+              0.4,
+              0.5,
+              0.1
+            ],
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "name": "duplicate_order"
+    }
+  ],
+  "lam": 0.5,
+  "schema": "krino.qwen35_gdn_functional.permutation_controls/v1",
+  "scope": "offline synthetic verifier controls; not model measurements and not pilot evidence"
+}
