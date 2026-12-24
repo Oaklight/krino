@@ -16,10 +16,16 @@ pytest.importorskip("transformers")
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT_DIR = ROOT / "experiments" / "qwen35_gdn_functional"
-if str(PILOT_DIR) not in sys.path:
-    sys.path.insert(0, str(PILOT_DIR))
 
-import pilot  # noqa: E402
+# Load under a unique name: another experiment also has a ``pilot.py`` and its
+# tests import the generic module name ``pilot``.
+_spec = importlib.util.spec_from_file_location(
+    "qwen35_gdn_functional_pilot", PILOT_DIR / "pilot.py"
+)
+assert _spec.loader is not None
+pilot = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = pilot
+_spec.loader.exec_module(pilot)
 
 
 def _load_verifier():
