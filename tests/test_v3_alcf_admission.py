@@ -399,17 +399,24 @@ def test_unicode_pool_preserves_legacy_records_before_additional_blocks():
     assert [r["codepoint"] for r in larger[:2500]] == expected
 
 
+def _legacy_sources_namespace():
+    """Load the pinned parent implementation without requiring Git metadata."""
+    import hashlib
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "legacy_sources_ba9fa55f.py"
+    source = fixture.read_bytes()
+    assert hashlib.sha256(source).hexdigest() == "c5aed65d78bc7590d2ff0e563a631a910eb7af4a6d078a9b5af0880c5d9cd09a"
+    namespace = {}
+    exec(compile(source, str(fixture), "exec"), namespace)  # noqa: S102 - pinned parent fixture
+    return namespace
+
+
 def test_unicode_pool_preserves_legacy_rng_and_rendered_prompt_bytes():
     import random
-    import subprocess
 
     from data.generator_bakeoff import sources as S
-    parent = subprocess.run(
-        ["git", "show", "ba9fa55f139ec6b82bbb7af3ef09b2ce0ae47762:data/generator_bakeoff/sources.py"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    namespace = {}
-    exec(compile(parent, "parent_sources.py", "exec"), namespace)  # noqa: S102 - parent compatibility fixture
+    namespace = _legacy_sources_namespace()
     for seed in (20261219, 20261221, 42):
         for n in (0, 1, 140, 500, 2500, 5135):
             old_rng = random.Random(seed)
@@ -427,7 +434,6 @@ def test_unicode_pool_preserves_legacy_rng_and_rendered_prompt_bytes():
 
 def test_legacy_compatibility_test_fails_when_additional_shuffle_precedes_return():
     import random
-    import subprocess
     from pathlib import Path
 
     from data.generator_bakeoff import sources as S
@@ -446,12 +452,7 @@ def test_legacy_compatibility_test_fails_when_additional_shuffle_precedes_return
     assert mutated != original
     namespace = {}
     exec(compile(mutated, "mutated_sources.py", "exec"), namespace)  # noqa: S102 - mutation fixture
-    parent = subprocess.run(
-        ["git", "show", "ba9fa55f139ec6b82bbb7af3ef09b2ce0ae47762:data/generator_bakeoff/sources.py"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    parent_namespace = {}
-    exec(compile(parent, "parent_sources.py", "exec"), parent_namespace)  # noqa: S102 - parent fixture
+    parent_namespace = _legacy_sources_namespace()
     old_rng = random.Random(20261221)
     new_rng = random.Random(20261221)
     old_pool = parent_namespace["load_unicode_pool"](old_rng, 140)
