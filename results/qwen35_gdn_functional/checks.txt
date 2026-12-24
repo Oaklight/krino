@@ -21,3 +21,24 @@ $ python -m pytest tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_f
 Note: the artifact SHA-256 chain records what the verifier and tests read; it is
 a self-consistency check of this evidence bundle, not independent tamper
 evidence. The tests mutate recorded numeric fields and assert rejection.
+
+Matched scaling follow-up (same reference-kernel CPU lane for verification;
+the sweep itself ran separately on an operator GPU):
+
+$ python -m py_compile experiments/qwen35_gdn_functional/scaling_sweep.py results/qwen35_gdn_functional/verify_scaling.py tests/test_qwen35_gdn_functional_scaling.py
+PY_COMPILE_OK
+
+$ ruff check experiments/qwen35_gdn_functional/scaling_sweep.py results/qwen35_gdn_functional/verify_scaling.py tests/test_qwen35_gdn_functional_scaling.py
+All checks passed!
+
+$ ruff format --check experiments/qwen35_gdn_functional/scaling_sweep.py results/qwen35_gdn_functional/verify_scaling.py tests/test_qwen35_gdn_functional_scaling.py
+3 files already formatted
+
+$ python -I results/qwen35_gdn_functional/verify_scaling.py results/qwen35_gdn_functional
+PASS: 9 matched scaling cells verified
+
+$ python -I results/qwen35_gdn_functional/verify_scaling.py results/qwen35_gdn_functional --private <operator-private-sweep.json>
+PASS: 9 matched scaling cells verified
+
+$ python -m pytest tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
+81 passed, 1 skipped in 19.95s
