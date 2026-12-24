@@ -33,13 +33,16 @@ shared-prefix encodes it once. Peak VRAM is the training run maximum.
 | shared LoRA s43 | 64 | 0.3621 | 0.307 | 140.1 | 2.74 | 833.9 |
 | dense LoRA s43 | 64 | 0.3587 | 0.354 | 1041.5 | 1.75 | 722.2 |
 | shared full s43 | 48 | 0.1692 | 0.368 | 167.8 | 11.75 | 696.2 |
-| dense full s43 | 48 | 0.2177 | 0.341 | 1001.8 | 9.41 | 733.3 |
+| dense full s43 | 48 | 0.2177 | 0.341 | 1001.8 | 9.41 | 750.9 |
 
-At the native small K of this schedule, shared-prefix is 21-23% slower for
-frozen, 13-15% slower for LoRA, and 5-8% faster for full. It also uses more
-VRAM for LoRA/full because the prefix cache graph is retained across orders.
-The processed-token savings are real (about 6.4x fewer), but GPU wall time at
-small K is dominated by per-group cache/attention work.
+At the native small K of this schedule, shared-prefix is 21-22% slower for
+frozen, 13% slower for LoRA, and 7-8% faster for full, measured by
+`examples/s`. It also uses more VRAM for LoRA/full; the measured peak is
+recorded here, and retaining the prefix-cache graph across orders is a
+plausible contributor, not an isolated cause. The processed-token savings are
+real: a run processes 742,098 (dense) against 115,327 (shared, seed 42) tokens,
+about 6.4x fewer. The `processed tok/s` column is not a speed comparison
+because the wall times differ; `examples/s` is.
 
 ## Choice evaluation (64 rows for K32/K256)
 
@@ -85,12 +88,35 @@ selection, no autograd, a required learned index map, `page_size=1`, and no
 CUDA graph. It is not used for training or evaluation here. Qwen3 dense full
 attention is intentional for exact, differentiable KV-cache semantics.
 
+## Targeted review record
+
+One independent read-only review covered only the second commit's five added
+files. No blocker was found. Majors resolved:
+
+1. A report table copied the seed-42 dense-full wall time into the seed-43 row
+   (`733.3` instead of `750.9`). Corrected.
+2. Throughput percentages mixed wall-time and examples/s bases. Recomputed from
+   `examples/s`: frozen 21-22% slower, LoRA 13% slower, full 7-8% faster.
+3. The verifier did not cross-check several summary fields, the PID ledger,
+   exact cell names/counts, throughput arithmetic, or dense order statistics.
+   It now checks all summary fields, ledger START/END PIDs and rc, the exact
+   four cells with 52/12 (seed 42) and 50/14 (seed 43) K4 splits, 64-row
+   K32/K256 cells, `examples/s` and token/s arithmetic, `order_items=192`,
+   shared order equality, dense order non-zero, and a stricter hygiene key
+   scan. The research note is now required for the hygiene scan.
+
+Nits addressed: the 6.4x token claim now names the source totals; the public
+raw-recomputation wording distinguishes recorded values from public
+recomputation; duplicate summary tags, selected-step range/grid, and negative
+deltas are rejected. The review had no GPU or private-artifact access.
+
 ## Verification and limits
 
 - `python -I results/shared_prefix_native_large_20261224/verify_evidence.py`
   passes, also under `-O`.
-- Raw recomputation matched recorded accuracy, reverse accuracy, NLL, and
-  Brier for all 12 runs within `1e-12`.
+- The evidence records raw recomputation matching accuracy, reverse accuracy,
+  NLL, and Brier for all 12 runs within `1e-12`; the public verifier
+  cross-checks those recorded values against `metrics_by_cell`.
 - All 12 train and eval PIDs returned rc 0; actual PIDs, logs, checkpoints,
   throughput, and VRAM are in `evidence.json`.
 - Limits: one task type, two seeds, 64 rows per K32/K256 cell, exploratory

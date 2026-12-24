@@ -18,6 +18,16 @@ from pathlib import Path
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 TOL = 1e-12
 GPU_UUID_KEY = "gpu_" + "uuid"
+STEPS = 64
+EVAL_EVERY = 8
+TRAIN_PER_TYPE = 256
+SELECTION_PER_TYPE = 64
+EVAL_PER_TYPE = 64
+CELLS = {"choice_K4_native", "choice_K4_native_subset", "choice_K32_random", "choice_K256_random"}
+CELL_COUNTS = {
+    42: {"choice_K4_native": 52, "choice_K4_native_subset": 12, "choice_K32_random": 64, "choice_K256_random": 64},
+    43: {"choice_K4_native": 50, "choice_K4_native_subset": 14, "choice_K32_random": 64, "choice_K256_random": 64},
+}
 
 
 def require(condition: bool, message: str) -> None:
@@ -100,6 +110,7 @@ def main() -> int:
     require(trainer.is_file(), "trainer file for implementation binding")
     require(sha256_file(trainer) == implementation, "trainer hash != evidence implementation")
 
+    require(len(summary["runs"]) == len(tags), "summary run count")
     summary_runs = {entry["tag"]: entry for entry in summary["runs"]}
     require(set(summary_runs) == set(tags), "summary tags")
     shared_runs = 0
@@ -112,29 +123,43 @@ def main() -> int:
         require(HEX64.match(run["predictions_sha256"]) is not None, f"{tag} predictions hash")
         require(run["eval_representation"] == run["representation"], f"{tag} representation")
         require(run["all_recompute_deltas_le_1e_12"] is True, f"{tag} recompute flag")
-        require(int((run["actual_exposure"] or {}).get("steps", 0)) == 64, f"{tag} steps")
+        require(int((run["actual_exposure"] or {}).get("steps", 0)) == STEPS, f"{tag} steps")
+        require(int(run["train_per_type"]) == TRAIN_PER_TYPE, f"{tag} train rows")
+        require(int(run["selection_per_type"]) == SELECTION_PER_TYPE, f"{tag} selection rows")
+        require(int(run["eval_per_type"]) == EVAL_PER_TYPE, f"{tag} eval rows")
+        require(run["q_types"] == "choice", f"{tag} q_types")
+        require(0 <= int(run["selected_step"]) <= STEPS, f"{tag} selected step range")
+        require(int(run["selected_step"]) % EVAL_EVERY == 0, f"{tag} selected step grid")
         require(math.isfinite(float(run["selected_macro_nll"])), f"{tag} macro nll")
-        require(float(run["examples_per_s"]) > 0, f"{tag} examples/s")
-        require(float(run["processed_tokens_per_s"]) > 0, f"{tag} tokens/s")
+        examples = int((run["actual_exposure"] or {}).get("examples", 0))
+        tokens = int((run["actual_exposure"] or {}).get("tokens", 0))
+        require(examples == 256 and tokens > 0, f"{tag} exposure")
+        require(close(float(run["examples_per_s"]), examples / float(run["train_wall_s"])), f"{tag} examples/s arithmetic")
+        require(close(float(run["processed_tokens_per_s"]), tokens / float(run["train_wall_s"])), f"{tag} tokens/s arithmetic")
         require(float(run["peak_gib"]) > 0 and float(run["eval_peak_gib"]) > 0, f"{tag} vram")
 
         entry = summary_runs[tag]
         for field in ("arm", "seed", "representation", "train_pid", "eval_pid", "selected_step", "predictions_sha256"):
             require(entry[field] == run[field], f"{tag} summary {field}")
-        require(close(entry["selected_macro_nll"], run["selected_macro_nll"]), f"{tag} summary nll")
-        require(close(entry["examples_per_s"], run["examples_per_s"]), f"{tag} summary ex/s")
+        for field in ("selected_macro_nll", "train_wall_s", "examples_per_s", "processed_tokens_per_s", "peak_gib", "eval_wall_s", "eval_peak_gib"):
+            require(close(entry[field], run[field]), f"{tag} summary {field}")
+        require(int(entry["tokens"]) == tokens, f"{tag} summary tokens")
         require(entry["recompute_pass"] is True, f"{tag} summary recompute")
 
         cells = run["metrics_by_cell"]
-        require(len(cells) == 4, f"{tag} metric cells {len(cells)}")
+        require(set(cells) == CELLS, f"{tag} metric cells")
+        expected_counts = CELL_COUNTS[int(run["seed"])]
+        for cell, count in expected_counts.items():
+            require(int(cells[cell]["choice"]["n"]) == count, f"{tag} {cell} row count")
         checked = set()
         for check in run["recompute_checks"]:
             cell = check["cell"]
             require(cell in cells and "choice" in cells[cell], f"{tag} metric cell {cell}")
-            require(check["n"] > 0 and check["max_abs_delta"] <= TOL, f"{tag} recompute {cell}")
+            delta = check["max_abs_delta"]
+            require(delta is not None and 0.0 <= delta <= TOL, f"{tag} recompute {cell}")
             got = cells[cell]["choice"]
             rec = check["recomputed"]
-            require(int(got["n"]) == int(check["n"]), f"{tag} {cell} n")
+            require(int(got["n"]) == int(check["n"]) == expected_counts[cell], f"{tag} {cell} n")
             require(close(rec["accuracy"], got["acc"]), f"{tag} {cell} acc")
             require(close(rec["accuracy_reverse"], got["acc_reverse"]), f"{tag} {cell} rev")
             require(close(rec["nll"], got["nll_categorical"]), f"{tag} {cell} nll")
@@ -142,24 +167,51 @@ def main() -> int:
             require(got["flip_canon_vs_rev"] == 0.0 and got["order_tv_mean"] == 0.0, f"{tag} {cell} order")
             checked.add(cell)
         require(checked == set(cells), f"{tag} recompute coverage")
+        require(int(run["order_items"]) == 192, f"{tag} order items")
         if run["representation"] == "candidate_local_shared_prefix_native_v1":
             require(run["order_max_abs_score_diff"] == 0.0, f"{tag} shared order diff")
+            require(run["order_mean_abs_score_diff"] == 0.0, f"{tag} shared order mean")
             require(run["items_with_order_prediction_flip"] == 0, f"{tag} shared order flip")
             shared_runs += 1
+        else:
+            require(float(run["order_max_abs_score_diff"]) > 0.0, f"{tag} dense order diff")
+            require(float(run["order_mean_abs_score_diff"]) > 0.0, f"{tag} dense order mean")
     require(shared_runs == 6, f"shared runs {shared_runs}")
 
+    starts, ends = {}, {}
     for event in evidence["pid_ledger"]:
-        require("gpu" not in event and GPU_UUID_KEY not in event, "gpu fields in ledger")
+        for key in event:
+            low = key.lower()
+            require(
+                "gpu" not in low and "host" not in low and "device" not in low,
+                f"device field {key!r} in ledger",
+            )
         for key in ("log", "outdir"):
             value = event.get(key)
             if value:
                 require(value.startswith("workspace/"), f"ledger {key} not workspace-relative")
+        if event.get("event") == "START":
+            starts[event.get("outdir")] = event
+        elif event.get("event") == "END":
+            ends[event.get("outdir")] = event
+    for run in runs:
+        train_out = run["train_outdir"]
+        eval_out = "workspace/runs/eval_" + run["tag"]
+        require(train_out in starts and train_out in ends, f"{run['tag']} train ledger")
+        require(eval_out in starts and eval_out in ends, f"{run['tag']} eval ledger")
+        require(int(starts[train_out]["pid"]) == int(run["train_pid"]), f"{run['tag']} train pid ledger")
+        require(int(starts[eval_out]["pid"]) == int(run["eval_pid"]), f"{run['tag']} eval pid ledger")
+        require(int(ends[train_out]["rc"]) == int(run["train_rc"]) == 0, f"{run['tag']} train rc ledger")
+        require(int(ends[eval_out]["rc"]) == int(run["eval_rc"]) == 0, f"{run['tag']} eval rc ledger")
 
-    forbidden = ["/" + "home/", "GPU" + "-", "gpu_" + "uuid", "H" + "100"]
+    forbidden = [
+        "/" + "home/", "GPU" + "-", "gpu_" + "uuid", "H" + "100",
+        "host" + "name", "gpu" + "_model",
+    ]
     scan = [evidence_path, summary_path, root / "README.md", Path(__file__).resolve()]
     note = repo / "research" / "91-shared-prefix-native-larger-2026-12-24.md"
-    if note.is_file():
-        scan.append(note)
+    require(note.is_file(), "research note for hygiene scan")
+    scan.append(note)
     for path in scan:
         text = path.read_text()
         for token in forbidden:
