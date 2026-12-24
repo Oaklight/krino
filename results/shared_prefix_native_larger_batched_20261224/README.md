@@ -26,9 +26,12 @@ ledger holds 24 START/END pairs with matching PIDs.
 Files:
 
 - `evidence.json` — sanitized run index, execution fields, throughput, VRAM,
-  metrics, recomputation deltas, order diagnostics, both benchmark artifacts,
-  and the sanitized PID ledger.
+  metrics, recomputation deltas, per-order reverse/random diagnostics, both
+  benchmark artifacts, the archived benchmark script hash, and the sanitized
+  PID ledger. Schema v2 reconciles per-cell and aggregate order metrics.
 - `summary.json` — compact per-run and benchmark summary.
+- `bench_candidate_local_batched.py` — exact archived benchmark entry point;
+  its SHA-256 is bound in the evidence and summary.
 - `bench_frozen.json` — 36-row matched benchmark, frozen arm, K=4/32/256,
   per-item vs batched at row batch 16/32, eval and training-style passes.
 - `bench_lora_k4_32.json` — 24-row matched benchmark, LoRA arm, K=4/32.
@@ -43,17 +46,19 @@ python -I -O results/shared_prefix_native_larger_batched_20261224/verify_evidenc
 ## Headline observations
 
 - Batched shared-prefix training cuts per-item prefix serialization: at K=256
-  the frozen benchmark is 4.68x faster than per-item shared execution and
-  3.7x faster than batched dense (2.49 s vs 9.25 s), with 3.37 GiB vs
-  5.21 GiB peak device memory.
-- The batched dense matched control is 1.29-1.42x faster than per-item dense;
+  the frozen benchmark is 5.02x faster than per-item shared execution and
+  3.62x faster than batched dense (2.279 s vs 8.257 s), with 3.34 GiB vs
+  5.19 GiB peak device memory.
+- The batched dense matched control is 1.29-1.38x faster than per-item dense;
   it starts with lower wall time than shared at small K and approaches the
   shared time as K grows.
-- Batched bf16 logits differ from per-item logits by up to 0.061 (dense) and
-  0.120 (shared) at K=256; the benchmark records these deltas and gates
-  nothing on bitwise equality.
-- LoRA K=32 batched dense memory reaches 78-80 GiB while shared stays at
-  15-16 GiB; the larger training runs used the native-K training mix and
+- Batched bf16 logits differ from per-item logits by up to 0.112 (dense) and
+  0.125 (shared) at K=256; the benchmark records these deltas and gates
+  nothing on bitwise equality. Benchmarks use one backward per item after
+  summing orders, matched loss normalization, synthetic distractors, and the
+  archived public script hash.
+- LoRA K=32 batched dense memory reaches 79.49 GiB while shared stays at
+  15.62 GiB; the larger training runs used the native-K training mix and
   stayed within device memory.
 - Training wall time at 512 steps: shared is 6.9-8.7% slower for frozen,
   0.4-2.9% slower for LoRA, and 15.9-16.2% faster for full. Training peak

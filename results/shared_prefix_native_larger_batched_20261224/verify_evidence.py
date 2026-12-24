@@ -66,6 +66,12 @@ def check_benchmark(path: Path, rows: int, ks, row_batches, arm: str) -> None:
         == "daacdd0c85fe7cc1258eb91dfe86b02a398b545d5de1e2d95ad3bc66c32ccda2",
         f"{path.name} implementation hash",
     )
+    script = path.parent / "bench_candidate_local_batched.py"
+    require(script.is_file(), f"{path.name} benchmark script missing")
+    script_hash = sha256_file(script)
+    require(payload.get("benchmark_script_sha256") == script_hash, f"{path.name} benchmark script hash")
+    require(payload.get("loss_normalization") == "sum of per-order squared-score means divided by total order count", f"{path.name} loss normalization")
+    require(payload.get("distractor_pool_provenance") == "synthetic_content_free", f"{path.name} distractor provenance")
     entries = payload.get("rows") or []
     require(len(entries) == rows, f"{path.name} row count {len(entries)}")
     expected = {
@@ -118,7 +124,7 @@ def main() -> int:
         digest, name = line.split()
         recorded[name] = digest
     require(
-        set(recorded) == {"evidence.json", "summary.json", "bench_frozen.json", "bench_lora_k4_32.json"},
+        set(recorded) == {"evidence.json", "summary.json", "bench_frozen.json", "bench_lora_k4_32.json", "bench_candidate_local_batched.py"},
         "SHA256SUMS names",
     )
     for name, digest in recorded.items():
@@ -127,8 +133,8 @@ def main() -> int:
 
     evidence = json.loads(evidence_path.read_text())
     summary = json.loads(summary_path.read_text())
-    require(evidence["schema"] == "krino.shared_prefix_native_larger_batched_evidence/v1", "schema")
-    require(summary["schema"] == "krino.shared_prefix_native_larger_batched_summary/v1", "summary schema")
+    require(evidence["schema"] == "krino.shared_prefix_native_larger_batched_evidence/v2", "schema")
+    require(summary["schema"] == "krino.shared_prefix_native_larger_batched_summary/v2", "summary schema")
     protocol = evidence["protocol"]
     require(protocol["train_per_type"] == TRAIN_PER_TYPE, "train rows")
     require(protocol["selection_per_type"] == SELECTION_PER_TYPE, "selection rows")
@@ -223,14 +229,36 @@ def main() -> int:
             require(close(rec["accuracy_reverse"], got["acc_reverse"]), f"{tag} {cell} rev")
             require(close(rec["nll"], got["nll_categorical"]), f"{tag} {cell} nll")
             require(close(rec["brier"], got["brier_categorical"]), f"{tag} {cell} brier")
-            require(got["flip_canon_vs_rev"] == 0.0 and got["order_tv_mean"] == 0.0, f"{tag} {cell} order")
+            orders = check.get("orders") or {}
+            require(set(orders) == {"reverse", "random", "items_with_any_flip"}, f"{tag} {cell} order fields")
+            for other in ("reverse", "random"):
+                stats = orders[other]
+                require(0 <= int(stats["flips"]) <= int(check["n"]), f"{tag} {cell} {other} flips")
+                require(close(float(stats["flip_rate"]), int(stats["flips"]) / int(check["n"])), f"{tag} {cell} {other} flip rate")
+                for field in ("tv_mean", "max_abs_score_diff", "mean_max_abs_score_diff"):
+                    require(math.isfinite(float(stats[field])) and float(stats[field]) >= 0, f"{tag} {cell} {other} {field}")
+            reverse = orders["reverse"]
+            require(close(got["flip_canon_vs_rev"], reverse["flip_rate"]), f"{tag} {cell} reverse flip metric")
+            require(close(got["order_tv_mean"], reverse["tv_mean"]), f"{tag} {cell} reverse tv metric")
             checked.add(cell)
         require(checked == set(cells), f"{tag} recompute coverage")
-        require(int(run["order_items"]) == 384, f"{tag} order items")
+        order_items = sum(int(check["n"]) for check in run["recompute_checks"])
+        require(order_items == 384 and int(run["order_items"]) == order_items, f"{tag} order items")
+        expected_max = max(float(check["orders"][other]["max_abs_score_diff"]) for check in run["recompute_checks"] for other in ("reverse", "random"))
+        expected_mean = sum(float(check["orders"][other]["mean_max_abs_score_diff"]) * int(check["n"]) for check in run["recompute_checks"] for other in ("reverse", "random")) / (2 * order_items)
+        expected_flips = sum(int(check["orders"]["items_with_any_flip"]) for check in run["recompute_checks"])
+        require(close(run["order_max_abs_score_diff"], expected_max), f"{tag} aggregate order max")
+        require(close(run["order_mean_abs_score_diff"], expected_mean), f"{tag} aggregate order mean")
+        require(int(run["items_with_order_prediction_flip"]) == expected_flips, f"{tag} aggregate order flips")
         if run["representation"] == "candidate_local_shared_prefix_native_v1":
             require(run["order_max_abs_score_diff"] == 0.0, f"{tag} shared order diff")
             require(run["order_mean_abs_score_diff"] == 0.0, f"{tag} shared order mean")
             require(run["items_with_order_prediction_flip"] == 0, f"{tag} shared order flip")
+            for check in run["recompute_checks"]:
+                for other in ("reverse", "random"):
+                    stats = check["orders"][other]
+                    require(int(stats["flips"]) == 0 and float(stats["tv_mean"]) == 0.0, f"{tag} shared {other} cell order")
+                    require(float(stats["max_abs_score_diff"]) == 0.0, f"{tag} shared {other} cell max")
             shared_runs += 1
         else:
             require(float(run["order_max_abs_score_diff"]) > 0.0, f"{tag} dense order diff")
@@ -238,14 +266,21 @@ def main() -> int:
     require(shared_runs == 6, f"shared runs {shared_runs}")
 
     # Benchmark artifacts and summary.
+    script_hash = sha256_file(root / "bench_candidate_local_batched.py")
     require(evidence["benchmark"]["artifact_sha256"] == sha256_file(root / "bench_frozen.json"), "benchmark hash")
     require(evidence["benchmark_lora"]["artifact_sha256"] == sha256_file(root / "bench_lora_k4_32.json"), "lora benchmark hash")
+    require(evidence["benchmark"]["script_sha256"] == script_hash, "benchmark script binding")
+    require(evidence["benchmark_lora"]["script_sha256"] == script_hash, "lora benchmark script binding")
+    require(evidence["benchmark"]["benchmark_script_sha256"] == script_hash, "benchmark payload script binding")
+    require(evidence["benchmark_lora"]["benchmark_script_sha256"] == script_hash, "lora payload script binding")
     for name, (rows, ks, row_batches, arm) in BENCH_SPECS.items():
         check_benchmark(root / name, rows, ks, row_batches, arm)
     require(summary["benchmark"]["artifact_sha256"] == sha256_file(root / "bench_frozen.json"), "summary benchmark hash")
     require(summary["benchmark"]["rows"] == 36, "summary benchmark rows")
     require(summary["benchmark_lora"]["artifact_sha256"] == sha256_file(root / "bench_lora_k4_32.json"), "summary lora benchmark hash")
     require(summary["benchmark_lora"]["rows"] == 24, "summary lora benchmark rows")
+    require(summary["benchmark"]["script_sha256"] == script_hash, "summary benchmark script")
+    require(summary["benchmark_lora"]["script_sha256"] == script_hash, "summary lora benchmark script")
     require(evidence["wandb"].startswith("unset"), "wandb note")
 
     starts, ends = {}, {}
@@ -299,11 +334,15 @@ def main() -> int:
         root / "README.md",
         root / "bench_frozen.json",
         root / "bench_lora_k4_32.json",
+        root / "bench_candidate_local_batched.py",
         Path(__file__).resolve(),
     ]
     note = repo / "research" / "93-shared-prefix-native-batched-2026-12-24.md"
     require(note.is_file(), "research note for hygiene scan")
     scan.append(note)
+    followup = repo / "research" / "97-native-batched-review-followup-2026-12-24.md"
+    require(followup.is_file(), "follow-up note for hygiene scan")
+    scan.append(followup)
     for path in scan:
         text = path.read_text()
         for token in forbidden:
@@ -313,7 +352,7 @@ def main() -> int:
         "VERIFIED 12 runs; 3 arms x 2 seeds x 2 representations, batched execution, "
         "512 steps, 2048 examples, 128 selection/eval rows per type; "
         "shared order diff 0 and no flips; recorded recompute deltas <= 1e-12; "
-        "36-row frozen and 24-row LoRA benchmark grids bound; summary and ledger "
+        "36-row frozen and 24-row LoRA benchmark grids and script hashes bound; per-order metrics reconcile; summary and ledger "
         "match evidence; trainer hash, public hashes and hygiene pass"
     )
     return 0
