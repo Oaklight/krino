@@ -11,9 +11,11 @@ model-selection macro NLL only; the eval plan is never used for selection.
 Twelve runs cover frozen/LoRA/full x seed 42/43 x dense/shared-prefix.
 
 All 12 train and eval processes returned rc 0. Every run completed 128 steps
-and 512 examples; every selected checkpoint exists and matches its recorded
-SHA-256. W&B was unset and the trainer has no W&B integration; local JSONL
-artifacts are authoritative. No run failed, so none was restarted.
+and 512 examples. Every selected checkpoint was present in the private run
+tree and its recorded SHA-256 matched the saved tensor file; the public package
+carries the digest, not the file. W&B was unset and the trainer has no W&B
+integration; local JSONL artifacts are authoritative. No run failed, so none
+was restarted.
 
 Files:
 

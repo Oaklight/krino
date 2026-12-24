@@ -39,7 +39,7 @@ shared-prefix encodes it once.
 | dense full s43 | 112 | 0.3240 | 0.450 | 1318.9 | 9.43 | 1136.7 |
 
 At the native small K of this schedule, shared-prefix is 30-32% slower for
-frozen, 21-23% slower for LoRA, and 4-5% slower for full by `examples/s`.
+frozen, 21-23% slower for LoRA, and 3.7-4.5% slower for full by `examples/s`.
 Shared-prefix processes about 6.4x fewer tokens per run. Peak VRAM is higher
 for shared LoRA/full (2.54-2.74 vs 1.75-1.78 GiB; 11.27-11.80 vs 9.41-9.43 GiB)
 and slightly lower for frozen.
@@ -79,7 +79,7 @@ equality is structural for isolated candidate rows.
 
 Profile PID `19654`; log `workspace/logs/profile_smallk.log`; artifact
 `smallk_profile.json` (18 rows, K=2/4/5/8/16/32, batch=1/2/4). The sample
-prefix is 577 tokens and candidate suffixes are 16-22 tokens. `batch=4`:
+prefix is 577 tokens and candidate suffixes are 14-22 tokens. `batch=4`:
 
 | K | groups | dense ms | shared ms | ratio | prefix ms | suffix fwd ms | repeat ms | crop ms |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
