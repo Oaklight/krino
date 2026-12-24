@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -154,10 +155,25 @@ def test_seeded_synthetic_domains_excluded_by_lineage_and_project_staged_as_rest
 
 def test_denylist_file_equals_registry_list():
     from data.intake.families import REGISTRY_DENYLIST, match_families
+    from data.v3.__main__ import main
 
-    assert json.load(open("data/intake/benchmark_families.json")) == REGISTRY_DENYLIST
-    for name in ("MedNLI", "ContractNLI", "CodeSearchNet", "2WikiMultihopQA", "2Wiki", "TypedDecisions", "MuSiQue", "STS-B"):
+    recipe_path = "data/v3/recipe.v3.3.json"
+    recipe = json.loads(Path(recipe_path).read_text())
+    denylist = recipe["benchmark_exclusion"]["denylist_families"]
+    assert len(denylist) == 39
+    assert len(set(denylist)) == 39
+    intake_denylist = json.loads(Path("data/intake/benchmark_families.json").read_text())
+    assert intake_denylist == denylist == REGISTRY_DENYLIST
+    assert main(["validate-recipe", recipe_path, "--denylist", "data/intake/benchmark_families.json"]) == 0
+    for name in denylist:
         assert match_families(name), name
+    assert match_families("SST") == {"sst"}
+    assert match_families("DROP") == {"drop"}
+    assert match_families("QuALITY") == {"quality"}
+    assert match_families("synthetic-drop-source") == {"drop"}
+    assert match_families("synthetic-quality-source") == {"quality"}
+    assert match_families("qual_review") == set()
+    assert match_families("synthetic-qual-source") == set()
 
 
 def test_original_text_is_stored_and_hash_is_normalisation_invariant(tmp_path):

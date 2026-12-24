@@ -25,6 +25,7 @@ BENCHMARK_FAMILIES: dict[str, tuple[str, ...]] = {
     "piqa": ("piqa",),
     "commonsenseqa": ("commonsenseqa", "csqa"),
     "glue": ("glue", "sst2", "sst5", "stsb", "mnli", "qnli", "qqp", "rte", "cola", "mrpc", "wnli"),
+    "sst": ("sst",),
     "squad": ("squad", "squadv2"),
     "beir": ("beir", "msmarco", "nfcorpus", "scifact", "fiqa", "treccovid"),
     "bfcl": ("bfcl", "berkeleyfunctioncalling"),
@@ -45,6 +46,8 @@ BENCHMARK_FAMILIES: dict[str, tuple[str, ...]] = {
     "typed_decisions": ("typeddecisions",),
     "codesearchnet": ("codesearchnet", "codesearch"),
     "musique": ("musique",),
+    "drop": ("drop",),
+    "quality": ("quality",),
     "twowiki": ("2wiki", "2wikimultihopqa", "twowikimultihopqa"),
     "jevbench": ("jevbench",),
     "openjev": ("openjev",),
@@ -107,12 +110,12 @@ def check_sources(
     return {"gate": "benchmark_family", "passed": not failures, "failures": failures}
 
 
-# The registry recipe's denylist, verbatim (recipe v3.2). benchmark_families.json must equal it.
+# The registry recipe's denylist, verbatim (recipe v3.3). benchmark_families.json must equal it.
 REGISTRY_DENYLIST = [
     "ARC", "MMLU", "BoolQ", "RACE", "FEVER", "HellaSwag", "PIQA", "CommonsenseQA", "GLUE", "STS-B", "SQuAD", "BEIR", "BFCL",
     "ANLI", "MNLI", "SST", "Winogrande", "MultiRC", "LogiQA", "SWAG", "TabFact", "AGNews", "Banking77", "Yelp", "HotpotQA",
     "LongBench", "JevBench", "CLINC", "SST2", "SST5", "MedNLI", "ContractNLI", "CodeSearchNet", "2WikiMultihopQA", "2Wiki",
-    "TypedDecisions", "MuSiQue",
+    "TypedDecisions", "MuSiQue", "DROP", "QuALITY",
 ]
 
 
