@@ -20,8 +20,11 @@ caches are unchanged for inference-only paths.
   and `functional_hybrid_cache(config)` factory.
 - `experiments/qwen35_gdn_functional/pilot.py` — bounded pilot comparing a
   matched **batched dense** control with the functional shared-prefix branch.
+- `experiments/qwen35_gdn_functional/scaling_sweep.py` — follow-up matched
+  forward+backward grid over K and candidate batch size; no training.
 - `results/qwen35_gdn_functional/` — public evidence (`pilot_public.json`,
-  `summary.json`, `verify_evidence.py`, `checks.txt`). Absolute peak memory,
+  `summary.json`, `verify_evidence.py`, `scaling_sweep_public.json`,
+  `scaling_sweep_summary.json`, `verify_scaling.py`, `checks.txt`). Absolute peak memory,
   device name, paths and PID stay in the operator-private run record.
 - `tests/test_hybrid_functional_cache.py` — gradient parity vs dense, stock
   cache failure, GDN parameter gradients, distinct row suffixes, repeated
@@ -32,6 +35,8 @@ caches are unchanged for inference-only paths.
   verifier tamper rejection (recorded accuracy, Gram identity, diff norm,
   summary losses, R5 row counts, item identity, scaling, memory ratios,
   self-attestation, role disjointness, artifact hashes).
+- `tests/test_qwen35_gdn_functional_scaling.py` — sweep grid, wall-ratio,
+  private-memory-ratio and artifact-hash mutation tests.
 
 ## Pilot protocol
 
@@ -68,6 +73,16 @@ python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_fu
 # Also recompute memory ratios from the operator-private peak record
 python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_functional \
   --private <private.json>
+
+# Matched scaling follow-up: K x candidate_batch, forward+backward only
+python experiments/qwen35_gdn_functional/scaling_sweep.py \
+  --train-plan <r5_train_plan.jsonl> --device cuda:N \
+  --ks 32,64,128 --candidate-batches 4,8,16 --reps 2 \
+  --out-private <private.json> --out-public <public.json> --out-summary <summary.json>
+
+# Recompute the follow-up grid; --private also checks memory ratios
+python -I results/qwen35_gdn_functional/verify_scaling.py results/qwen35_gdn_functional \
+  --private <sweep-private.json>
 ```
 
 ## Tests
@@ -76,15 +91,29 @@ Reference-kernel lane:
 
 ```bash
 python -m pytest tests/test_hybrid_functional_cache.py \
-  tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py \
+  tests/test_qwen35_gdn_functional_pilot.py tests/test_qwen35_gdn_functional_scaling.py \
+  tests/test_hybrid_prefix.py \
   tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py \
   tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
-# 76 passed, 1 skipped
+# 81 passed, 1 skipped
 ```
 
 The tiny CPU hybrid tests run in the reference-kernel lane. The pilot ran in
 an environment where `fla` and `causal_conv1d` were importable; the
 pre-existing CPU `causal_conv1d` CUDA-only limitation is unchanged.
+
+## Scaling follow-up
+
+The follow-up uses one fixed Choice item per K, K={32,64,128} and
+candidate_batch={4,8,16}, with one shape warm-up and two timed repetitions per
+arm. It reuses the reviewed pilot forward+backward paths and does not train or
+evaluate quality. At K=128/candidate_batch=16 the recorded functional wall is
+lower than dense (dense/functional wall ratio 1.428); at K=64/candidate_batch=4
+they are near equal (0.993), and the other seven cells record a slower branch.
+Functional/dense peak-memory ratios are 0.437-0.831. One item, one seed and two
+repetitions do not support a speed claim; the follow-up item and larger option
+pool also differ from the original pilot, so its K=32 cells are not a
+replication of the pilot table.
 
 ## Scope
 

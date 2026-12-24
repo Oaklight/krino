@@ -79,11 +79,47 @@ The verifier recomputes gradient cosine/relative-L2 from stored dot/norm/diff co
 Reference-kernel CPU tests:
 
 ```bash
-python -m pytest tests/test_hybrid_functional_cache.py   tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py   tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py   tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
-# 76 passed, 1 skipped
+python -m pytest tests/test_hybrid_functional_cache.py   tests/test_qwen35_gdn_functional_pilot.py tests/test_qwen35_gdn_functional_scaling.py   tests/test_hybrid_prefix.py   tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py   tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
+# 81 passed, 1 skipped
 ```
 
 The tiny-model hybrid tests remain on the reference path; the fused-kernel lane's pre-existing CPU `causal_conv1d` CUDA-only failure is unchanged. The real-model pilot ran in an environment where `fla` and `causal_conv1d` were importable; the artifact records package availability, not a profiled kernel dispatch. `py_compile`, `ruff check` and `ruff format --check` pass on the new and changed files; `results/qwen35_gdn_functional/checks.txt` records those outputs and its SHA-256 is in the summary.
+
+## Matched scaling follow-up (K x candidate batch)
+
+A bounded follow-up reused the same dense and functional forward+backward
+paths, one fixed Choice item per K, K={32,64,128}, candidate_batch={4,8,16},
+one shape warm-up and two timed repetitions per arm. It ran after the pilot on
+an idle GPU slot with the ledger checked; no training or quality evaluation
+was run. Public artifacts: `scaling_sweep_public.json`,
+`scaling_sweep_summary.json`, `verify_scaling.py`.
+
+| K | Candidate batch | Dense wall s | Functional wall s | Dense/functional wall ratio | Functional/dense peak memory |
+|---:|---:|---:|---:|---:|---:|
+| 32 | 4 | 0.3856 | 0.4335 | 0.890 | 0.676 |
+| 32 | 8 | 0.1743 | 0.2641 | 0.660 | 0.737 |
+| 32 | 16 | 0.1465 | 0.1785 | 0.821 | 0.831 |
+| 64 | 4 | 0.7509 | 0.7561 | 0.993 | 0.532 |
+| 64 | 8 | 0.3716 | 0.4860 | 0.764 | 0.581 |
+| 64 | 16 | 0.1896 | 0.2909 | 0.652 | 0.644 |
+| 128 | 4 | 1.4217 | 1.6309 | 0.872 | 0.437 |
+| 128 | 8 | 0.7147 | 0.9483 | 0.754 | 0.460 |
+| 128 | 16 | 0.6088 | 0.4263 | 1.428 | 0.496 |
+
+The only cell with a lower recorded functional wall is K=128/candidate_batch=16;
+K=64/candidate_batch=4 is near equal and the other seven cells are slower for
+the branch. Peak memory is lower for the functional arm in every cell. This is
+an exploratory observation on one item, one seed and two repetitions, not a
+speed claim. The follow-up uses a different item and a larger train option
+pool (256 per type) than the pilot (24 per type), so its K=32 cells are not a
+replication of the pilot table. `verify_scaling.py` recomputes all nine wall
+ratios and summary values; `--private` recomputed every memory ratio from the
+private peaks and passed. Five mutation tests cover wall ratio, grid
+completeness, private memory ratio and artifact hashes.
+
+The single completed in-house review predates this follow-up. The follow-up
+reuses the reviewed pilot paths and adds its own verifier and mutation tests;
+no additional review round was run under the one-review policy.
 
 ## Limits and next action
 

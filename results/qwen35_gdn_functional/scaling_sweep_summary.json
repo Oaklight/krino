@@ -1,0 +1,132 @@
+{
+  "artifacts": {
+    "functional_hybrid_cache.py": {
+      "sha256": "24db19aecc2c1bee5ff6f89f6affd111fd12b6c5af6b1f48bce4bc7ccb24e5ba"
+    },
+    "scaling_sweep.py": {
+      "sha256": "80dabef806677212c1f4a0ca5e8819bc8be31e1840197254d5e1e5b64db80a54"
+    },
+    "scaling_sweep_public.json": {
+      "bytes": 5355,
+      "sha256": "0596d40013b627c9a64ca82c1e7109dfac87e2bed3adccf400083ae5c0de8e21"
+    },
+    "verify_scaling.py": {
+      "sha256": "889ca802fe9eb448fee30e601b8742854bd88ed4d133cc0670d782533abc6354"
+    }
+  },
+  "cells": {
+    "K128_cb16": {
+      "K": 128,
+      "candidate_batch": 16,
+      "dense_wall_s": 0.6087804036214948,
+      "functional_wall_s": 0.4262529304251075,
+      "memory_ratio": 0.49649269451196865,
+      "wall_ratio": 1.428214001987858
+    },
+    "K128_cb4": {
+      "K": 128,
+      "candidate_batch": 4,
+      "dense_wall_s": 1.421728814020753,
+      "functional_wall_s": 1.6309364326298237,
+      "memory_ratio": 0.4368093127280027,
+      "wall_ratio": 0.8717254612604788
+    },
+    "K128_cb8": {
+      "K": 128,
+      "candidate_batch": 8,
+      "dense_wall_s": 0.7147013796493411,
+      "functional_wall_s": 0.9482606928795576,
+      "memory_ratio": 0.46037456709592817,
+      "wall_ratio": 0.7536971478581768
+    },
+    "K32_cb16": {
+      "K": 32,
+      "candidate_batch": 16,
+      "dense_wall_s": 0.1465379809960723,
+      "functional_wall_s": 0.1785452701151371,
+      "memory_ratio": 0.8308520604223137,
+      "wall_ratio": 0.8207329205728916
+    },
+    "K32_cb4": {
+      "K": 32,
+      "candidate_batch": 4,
+      "dense_wall_s": 0.38564177323132753,
+      "functional_wall_s": 0.43351046554744244,
+      "memory_ratio": 0.6754509911892684,
+      "wall_ratio": 0.8895789234161493
+    },
+    "K32_cb8": {
+      "K": 32,
+      "candidate_batch": 8,
+      "dense_wall_s": 0.17429067194461823,
+      "functional_wall_s": 0.26407800056040287,
+      "memory_ratio": 0.7372743229506743,
+      "wall_ratio": 0.6599969386876379
+    },
+    "K64_cb16": {
+      "K": 64,
+      "candidate_batch": 16,
+      "dense_wall_s": 0.18957483489066362,
+      "functional_wall_s": 0.2909301584586501,
+      "memory_ratio": 0.6441636442156851,
+      "wall_ratio": 0.6516163050782784
+    },
+    "K64_cb4": {
+      "K": 64,
+      "candidate_batch": 4,
+      "dense_wall_s": 0.7508676927536726,
+      "functional_wall_s": 0.7560522863641381,
+      "memory_ratio": 0.5316008292393072,
+      "wall_ratio": 0.9931425462180687
+    },
+    "K64_cb8": {
+      "K": 64,
+      "candidate_batch": 8,
+      "dense_wall_s": 0.37155197001993656,
+      "functional_wall_s": 0.4860488409176469,
+      "memory_ratio": 0.5806220318536068,
+      "wall_ratio": 0.7644334040967089
+    }
+  },
+  "config": {
+    "candidate_batches": [
+      4,
+      8,
+      16
+    ],
+    "ks": [
+      32,
+      64,
+      128
+    ],
+    "lam": 0.5,
+    "lora_alpha": 32,
+    "lora_layers": 4,
+    "lora_rank": 16,
+    "n_lora_modules": 19,
+    "reps": 2,
+    "seed": 42,
+    "train_per_type": 256,
+    "trainable_parameters": 920065
+  },
+  "data": {
+    "train": {
+      "rows_total": 27896,
+      "selected_rows": 768,
+      "sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139",
+      "subset_seed": 42
+    }
+  },
+  "date": "2026-12-24",
+  "item_ids": {
+    "128": "corpus:synthetic-safety_moderation-0065-para-state-choice-0",
+    "32": "corpus:synthetic-safety_moderation-0065-para-state-choice-0",
+    "64": "corpus:synthetic-safety_moderation-0065-para-state-choice-0"
+  },
+  "model": {
+    "id": "Qwen/Qwen3.5-0.8B-Base",
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+  },
+  "schema": "krino.qwen35_gdn_functional.scaling_sweep_summary/v1",
+  "status": "exploratory matched scaling follow-up; no claims"
+}
