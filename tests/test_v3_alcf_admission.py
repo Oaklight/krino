@@ -636,3 +636,10 @@ def test_finalize_fingerprint_validation_never_backfills_legacy(tmp_path):
     with pytest.raises(ValueError, match="fingerprint mismatch"):
         G.validate_request_fingerprints([prompt], {record["key"]:record})
     assert record == original
+
+
+def test_beam_allowlist_and_holiday_gateway_evidence():
+    from pathlib import Path
+    assert "beam-1.0" in A.ALCF_GENERATORS
+    ev = A.validate_gateway_evidence(Path("results/v3_production/holiday/gateway_models_2026-12-24.json"))
+    assert "beam-1.0" in ev["alcf_hosted_ids"]

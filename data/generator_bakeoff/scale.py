@@ -262,7 +262,8 @@ class ScaleClient:
     def __init__(self, post: Callable[[bytes], dict[str, Any]], *, workers: int, initial_per_model: int = 8, max_per_model: int = 64,
                  min_per_model: int = 2, timeout_s: float = 150.0, max_attempts: int = 4, cooldown_s: float = 20.0, trip_after: int = 8,
                  dead_after_trips: int = 5, metrics: Metrics | None = None, sleep: Callable[[float], Any] = asyncio.sleep,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 gate: Callable[[], Any] | None = None) -> None:
         self._post = post
         self.workers = workers
         self.timeout_s = timeout_s
@@ -272,6 +273,7 @@ class ScaleClient:
         self.limiters: dict[str, ModelLimiter] = {}
         self.metrics = metrics or Metrics()
         self._sleep = sleep
+        self._gate = gate
         self.fatal: str | None = None
         self.blocked: set[str] = set()
         self._rng = random.Random(0)
@@ -291,6 +293,8 @@ class ScaleClient:
         for attempt in range(1, self.max_attempts + 1):
             if self.fatal:
                 return CallResult(ok=False, error=self.fatal, attempts=attempt - 1, attempt_log=log)
+            if self._gate is not None:
+                await self._gate()
             if not await lim.acquire():
                 self.blocked.add(model)
                 return CallResult(ok=False, error="unavailable", attempts=attempt - 1, attempt_log=log)

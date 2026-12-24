@@ -155,6 +155,9 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--initial-per-model", type=int, default=8)
     rn.add_argument("--max-per-model", type=int, default=32)
     rn.add_argument("--timeout", type=float, default=150.0)
+    rn.add_argument("--shared-rate-file", help="cross-process token-bucket state shared by every generator process")
+    rn.add_argument("--shared-rate-per-s", type=float, default=18.0, help="aggregate requests/s enforced by the shared bucket")
+    rn.add_argument("--shared-rate-burst", type=float, default=None, help="bucket burst size; defaults to the rate")
     rn.add_argument("--executor-workers", type=int, default=0, help="Explicit HTTP executor size; required above 32 workers")
     rn.add_argument("--admission-manifest", help="Pinned owner decision required before any generation call")
     rn.add_argument("--require-alcf-plan", action="store_true", help="Refuse non-ALCF models or unresolved source domains")
@@ -297,8 +300,12 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--executor-workers is required above 32 workers")
     tc = G.TunnelGatewayClient(key)
     metrics = scale.Metrics()
+    gate = None
+    if a.shared_rate_file:
+        from data.v3.shared_limit import SharedRateLimiter
+        gate = SharedRateLimiter(a.shared_rate_file, a.shared_rate_per_s, a.shared_rate_burst).acquire
     client = scale.ScaleClient(tc._post, workers=a.workers, initial_per_model=a.initial_per_model, max_per_model=a.max_per_model,
-                               timeout_s=a.timeout, metrics=metrics)
+                               timeout_s=a.timeout, metrics=metrics, gate=gate)
     tc._timeout = a.timeout
     spec = scale.Spec(G.gen_text, G.P_MAX, backfill_legacy=a.backfill_legacy_fingerprints)
     Path(a.dir).mkdir(parents=True, exist_ok=True)
