@@ -42,3 +42,32 @@ PASS: 9 matched scaling cells verified
 
 $ python -m pytest tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
 81 passed, 1 skipped in 19.95s
+
+Post-merge permutation/JS evidence correction (offline only; no pilot rerun):
+
+$ python -m py_compile experiments/qwen35_gdn_functional/pilot.py results/qwen35_gdn_functional/verify_evidence.py tests/test_qwen35_gdn_functional_pilot.py
+PY_COMPILE_OK
+
+$ ruff check experiments/qwen35_gdn_functional/pilot.py results/qwen35_gdn_functional/verify_evidence.py tests/test_qwen35_gdn_functional_pilot.py
+All checks passed!
+
+$ ruff format --check experiments/qwen35_gdn_functional/pilot.py results/qwen35_gdn_functional/verify_evidence.py tests/test_qwen35_gdn_functional_pilot.py
+3 files already formatted
+
+$ python -I results/qwen35_gdn_functional/verify_evidence.py results/qwen35_gdn_functional
+PASS: 3 task types, 4 scaling cells; gradients, quality, cache, scaling, summary, and artifact hashes verified
+
+$ python -I results/qwen35_gdn_functional/verify_scaling.py results/qwen35_gdn_functional
+PASS: 9 matched scaling cells verified
+
+$ python -m pytest tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py tests/test_qwen35_hybrid_pilot.py -q
+104 passed, 1 skipped in 16.51s
+
+The permutation controls are synthetic offline verifier fixtures, not model
+measurements. Historical v1 raw per-order scores remain unavailable; no JS or
+display-order claim is inferred from the recorded loss/CE residual.
+
+Final diagnostics-wiring regression (same offline/reference lane):
+
+$ python -m pytest tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py tests/test_qwen35_hybrid_pilot.py -q
+105 passed, 1 skipped in 17.55s

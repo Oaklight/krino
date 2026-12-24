@@ -1,0 +1,34 @@
+{
+  "applies_to_schema": "krino.qwen35_gdn_functional.pilot/v1",
+  "base_commit": "1305e70d3549cf4f5307dadf56409f8a4ff099f3",
+  "claim": "no permutation or generalized-JS evidence claim",
+  "executed_sources": {
+    "pilot.py": {
+      "path": "results/qwen35_gdn_functional/pilot_executed.py",
+      "sha256": "9c89fe3bdee6b07abf41973afd64c7737d720fe38790126103abc6a9cbab45f5"
+    },
+    "position_bias.py": {
+      "path": "results/qwen35_gdn_functional/position_bias_executed.py",
+      "sha256": "655f75df224e2b12f940f298d1d8eaf3853408cbaf6810faa4a483dbe89bd235"
+    },
+    "train_candidate_local_matched.py": {
+      "path": "results/shared_prefix_native_implementation_32163d50/train_candidate_local_matched.py",
+      "sha256": "32163d504a3ec00b7d541ab3c42693097105ba1535b2b874efb6b7a848686d04"
+    }
+  },
+  "reason": "The executed v1 artifact contains aggregate loss and CE only. Its near-zero loss-minus-CE residual is recorded arithmetic, not independent proof of JS or display-order invariance. No pilot was rerun for this correction.",
+  "recorded_loss_minus_mean_ce_max_abs": 5.960464477539063e-08,
+  "review": {
+    "blocker": "natural-index candidate markers made orders text-invariant; raw per-order scores were absent and the verifier required loss==mean(CE)",
+    "head": "a22cfe6042be80beb953a7f50d32150679410a36",
+    "type": "completed exact-head in-house read-only review"
+  },
+  "schema": "krino.qwen35_gdn_functional.permutation_review/v1",
+  "status": "raw_per_order_scores_unavailable",
+  "summary_evidence_limits": {
+    "executed_base_commit": "1305e70d3549cf4f5307dadf56409f8a4ff099f3",
+    "interpretation": "CE-only repeated-order measurements; no permutation or generalized-JS claim",
+    "permutation_js": "not_recomputable_from_v1_artifact",
+    "raw_per_order_scores": false
+  }
+}

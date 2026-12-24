@@ -24,8 +24,10 @@ caches are unchanged for inference-only paths.
   forward+backward grid over K and candidate batch size; no training.
 - `results/qwen35_gdn_functional/` — public evidence (`pilot_public.json`,
   `summary.json`, `verify_evidence.py`, `scaling_sweep_public.json`,
-  `scaling_sweep_summary.json`, `verify_scaling.py`, `checks.txt`). Absolute peak memory,
-  device name, paths and PID stay in the operator-private run record.
+  `scaling_sweep_summary.json`, `verify_scaling.py`, `permutation_review.json`,
+  `permutation_controls.json`, `pilot_executed.py`, `position_bias_executed.py`,
+  `checks.txt`). Absolute peak memory, device name, paths and PID stay in the
+  operator-private run record.
 - `tests/test_hybrid_functional_cache.py` — gradient parity vs dense, stock
   cache failure, GDN parameter gradients, distinct row suffixes, repeated
   prefix forks, short-prefix padding, multi-step continuation, one-token
@@ -47,7 +49,12 @@ caches are unchanged for inference-only paths.
   in groups of `candidate_batch=4`. No per-option sequential control is used.
 - Branch: `functional_gdn` — one functional prefix pass, then one forked
   functional cache per candidate group and batched suffix rows.
-- Same candidate text, orders, scalar head and permutation loss (`lam=0.5`).
+- Same candidate text, orders, scalar head and loss (`lam=0.5`). Orders use the
+  native candidate-local row-order semantics with natural-index markers; they
+  do not rewrite candidate text. Current v2 code records actual display and
+  natural score vectors plus CE/generalized-JS diagnostics for independent
+  recomputation. The merged v1 artifact predates that recording and is explicitly
+  CE-only: it does not support a permutation/JS consistency claim.
 - LoRA: rank 16, alpha 32, last four blocks, targets `in_proj_qkv,z,a,b`,
   `out_proj`, `q/k/v/o_proj` (19 modules, 920,065 trainable params with head).
 - Training: 12 steps, 2 items per step, 2 orders, head LR 1e-3, backbone LR
@@ -94,8 +101,9 @@ python -m pytest tests/test_hybrid_functional_cache.py \
   tests/test_qwen35_gdn_functional_pilot.py tests/test_qwen35_gdn_functional_scaling.py \
   tests/test_hybrid_prefix.py \
   tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py \
-  tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py -q
-# 81 passed, 1 skipped
+  tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py \
+  tests/test_qwen35_hybrid_pilot.py -q
+# 105 passed, 1 skipped
 ```
 
 The tiny CPU hybrid tests run in the reference-kernel lane. The pilot ran in
@@ -115,8 +123,20 @@ repetitions do not support a speed claim; the follow-up item and larger option
 pool also differ from the original pilot, so its K=32 cells are not a
 replication of the pilot table.
 
+## Permutation/JS evidence correction
+
+The post-merge exact-head review found that v1's natural-index candidate markers
+made its orders text-invariant and that its verifier incorrectly required
+`loss == mean(CE)`. This correction does not rerun the pilot or alter the native
+encoder. `permutation_review.json` binds the executed v1 source hashes and marks
+raw per-order scores as unavailable; `permutation_controls.json` supplies offline
+synthetic controls for nonzero JS, distinct-order zero JS, and duplicate-order
+rejection. The verifier recomputes CE and generalized JS from raw scores for v2
+records, accepts legitimate nonzero JS, and checks summary key sets. The v1
+loss-minus-CE residual is reported only as recorded arithmetic, not as JS proof.
+
 ## Scope
 
-Exploratory, bounded and not a quality or speed claim. The functional branch
+Exploratory, bounded and not a quality, speed, or permutation/JS claim. The functional branch
 is differentiable but not bit-exact with the dense batched control (fp32 and
 bf16 kernel paths differ); the stock cache remains the inference choice.

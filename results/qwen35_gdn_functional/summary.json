@@ -1,27 +1,42 @@
 {
   "artifacts": {
     "checks.txt": {
-      "bytes": 3018,
-      "sha256": "5345dbb2d0bbdb8aa1d9634a96a4d8767ab71668ba2bf1fbcd6510e9b8165a46"
+      "bytes": 5007,
+      "sha256": "a94ab2d9c02a756c889dc629bc3c17c860847c1deef05c2bf0572cefbfffaf82"
     },
     "functional_hybrid_cache.py": {
       "sha256": "24db19aecc2c1bee5ff6f89f6affd111fd12b6c5af6b1f48bce4bc7ccb24e5ba"
     },
-    "pilot.py": {
+    "native_trainer_executed.py": {
+      "sha256": "32163d504a3ec00b7d541ab3c42693097105ba1535b2b874efb6b7a848686d04"
+    },
+    "permutation_controls.json": {
+      "sha256": "f810ef0d9c9052eca3f7729d715cf8dc331aba110ab8158e07ae445c2abe842c"
+    },
+    "permutation_review.json": {
+      "sha256": "3d070f22294899aa8e6001c3ab6de6f529f68dc5fd2dc2ab456b333c833cb486"
+    },
+    "pilot_current.py": {
+      "sha256": "f3326e8e3d69c55eaf7762da0cfb5f60f61b0028efe5891dfdf25defc1926ab6"
+    },
+    "pilot_executed.py": {
       "sha256": "9c89fe3bdee6b07abf41973afd64c7737d720fe38790126103abc6a9cbab45f5"
     },
     "pilot_public.json": {
       "bytes": 89030,
       "sha256": "bc5c0b4c268e218c78cfae85b3de7a58cc508e8f0cbf91f4503c7804b7e3f9d0"
     },
+    "position_bias_executed.py": {
+      "sha256": "655f75df224e2b12f940f298d1d8eaf3853408cbaf6810faa4a483dbe89bd235"
+    },
     "test_hybrid_functional_cache.py": {
       "sha256": "542617235607adc47b023cc460cd0237737214341fe783bc5cced932e9f3c24b"
     },
     "test_qwen35_gdn_functional_pilot.py": {
-      "sha256": "777d3362c5da7e69d98f8eb98b42bbc262abc27e9fe8eff169389d9730f321f1"
+      "sha256": "15112c16290a22b45bda5c2597ee7bc163cdf2f3c8195e9d8add7938e41ac38c"
     },
     "verify_evidence.py": {
-      "sha256": "a5cc1dedf4cb86a8bb5857020d23bf8656759a35d7e49c1e03fb4c8d89690724"
+      "sha256": "ee7ccde1ad02346f6f9b84a0e79199dc592592472bf57cd85cde2b41426066c1"
     }
   },
   "cache": {
@@ -45,11 +60,12 @@
     }
   },
   "claims_forbidden": [
-    "quality claim",
-    "calibrated metric",
     "P2/JevBench acceptance",
-    "trained-model comparison",
-    "speed guarantee"
+    "calibrated metric",
+    "permutation/JS consistency claim",
+    "quality claim",
+    "speed guarantee",
+    "trained-model comparison"
   ],
   "config": {
     "backbone_lr": 1e-05,
@@ -88,6 +104,12 @@
     }
   },
   "date": "2026-12-24",
+  "evidence_limits": {
+    "executed_base_commit": "1305e70d3549cf4f5307dadf56409f8a4ff099f3",
+    "interpretation": "CE-only repeated-order measurements; no permutation or generalized-JS claim",
+    "permutation_js": "not_recomputable_from_v1_artifact",
+    "raw_per_order_scores": false
+  },
   "gradient_parity": {
     "bf16": {
       "choice": {
@@ -339,9 +361,14 @@
       "nit": 4
     },
     "passes": 1,
+    "post_merge": {
+      "disposition": "targeted evidence/verifier fix; no pilot rerun; one-token cache finding outside this PR scope",
+      "finding": "permutation/JS evidence blocker and two minor findings",
+      "head": "a22cfe6042be80beb953a7f50d32150679410a36"
+    },
     "scope": "independent read-only local review of the functional cache, pilot protocol, artifacts, verifier, note and tests",
     "status": "completed",
-    "verification": "all findings fixed; targeted tests and verifier rerun; see PR body for the finding-to-fix table"
+    "verification": "initial PR457 findings addressed in the merged PR; post-merge permutation/JS blocker and summary key-set minor addressed by this targeted PR; separate one-token cache finding not claimed fixed"
   },
   "role_disjointness": {
     "all_disjoint": true,
@@ -378,6 +405,6 @@
     }
   },
   "schema": "krino.qwen35_gdn_functional.summary/v1",
-  "scope": "exploratory text-only differentiable GDN branch pilot; no claims",
-  "status": "exploratory; bounded gradient/quality/memory pilot completed; no claims"
+  "scope": "exploratory text-only differentiable GDN branch pilot; legacy CE-only order evidence; no permutation/JS claims",
+  "status": "exploratory; bounded gradient/quality/memory pilot completed; legacy v1 permutation/JS evidence unavailable; no claims"
 }

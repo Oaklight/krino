@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import math
@@ -16,12 +17,27 @@ pytest.importorskip("transformers")
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT_DIR = ROOT / "experiments" / "qwen35_gdn_functional"
+ARTIFACT_FILES = (
+    "pilot_public.json",
+    "summary.json",
+    "checks.txt",
+    "permutation_review.json",
+    "permutation_controls.json",
+    "pilot_executed.py",
+    "position_bias_executed.py",
+)
+LEGACY_RESULT = {
+    "q_types": 3,
+    "scaling_cells": 4,
+    "permutation_status": "raw_per_order_scores_unavailable",
+}
 
 # Load under a unique name: another experiment also has a ``pilot.py`` and its
 # tests import the generic module name ``pilot``.
 _spec = importlib.util.spec_from_file_location(
     "qwen35_gdn_functional_pilot", PILOT_DIR / "pilot.py"
 )
+assert _spec is not None
 assert _spec.loader is not None
 pilot = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = pilot
@@ -31,8 +47,9 @@ _spec.loader.exec_module(pilot)
 def _load_verifier():
     path = ROOT / "results" / "qwen35_gdn_functional" / "verify_evidence.py"
     spec = importlib.util.spec_from_file_location("qwen35_gdn_verify", path)
-    module = importlib.util.module_from_spec(spec)
+    assert spec is not None
     assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
@@ -94,7 +111,7 @@ def test_gradient_stats_rejects_a_missing_gradient():
 def test_verifier_recomputes_the_committed_artifacts():
     verifier = _load_verifier()
     result = verifier.verify(ROOT / "results" / "qwen35_gdn_functional")
-    assert result == {"q_types": 3, "scaling_cells": 4}
+    assert result == LEGACY_RESULT
 
 
 @pytest.mark.skipif(
@@ -104,7 +121,7 @@ def test_verifier_recomputes_the_committed_artifacts():
 def test_verifier_rejects_a_tampered_eval_accuracy(tmp_path):
     verifier = _load_verifier()
     source = ROOT / "results" / "qwen35_gdn_functional"
-    for name in ("pilot_public.json", "summary.json", "checks.txt"):
+    for name in ARTIFACT_FILES:
         path = source / name
         if path.is_file():
             shutil.copy2(path, tmp_path / name)
@@ -124,7 +141,7 @@ def test_verifier_rejects_a_tampered_eval_accuracy(tmp_path):
 def test_verifier_rejects_a_tampered_gradient_cosine(tmp_path):
     verifier = _load_verifier()
     source = ROOT / "results" / "qwen35_gdn_functional"
-    for name in ("pilot_public.json", "summary.json", "checks.txt"):
+    for name in ARTIFACT_FILES:
         path = source / name
         if path.is_file():
             shutil.copy2(path, tmp_path / name)
@@ -137,7 +154,7 @@ def test_verifier_rejects_a_tampered_gradient_cosine(tmp_path):
 
 def _copy_artifacts(tmp_path):
     source = ROOT / "results" / "qwen35_gdn_functional"
-    for name in ("pilot_public.json", "summary.json", "checks.txt"):
+    for name in ARTIFACT_FILES:
         path = source / name
         if path.is_file():
             shutil.copy2(path, tmp_path / name)
@@ -266,7 +283,7 @@ def test_verifier_checks_memory_ratio_against_private_peaks(tmp_path):
     private = tmp_path / "private.json"
     private.write_text(json.dumps({"private": {"scaling_peak_allocated_gib": peaks}}))
     result = verifier.verify(tmp_path, check_hashes=False, private_path=private)
-    assert result == {"q_types": 3, "scaling_cells": 4}
+    assert result == LEGACY_RESULT
     peaks["8"]["functional_gdn"] *= 1.5
     private.write_text(json.dumps({"private": {"scaling_peak_allocated_gib": peaks}}))
     with pytest.raises(AssertionError):
@@ -310,3 +327,223 @@ def test_verifier_rejects_artifact_hash_mismatch(tmp_path):
     )
     with pytest.raises(AssertionError, match="hash changed"):
         verifier.verify(tmp_path, check_hashes=True)
+
+
+def test_order_diagnostics_preserves_raw_display_and_natural_scores():
+    import torch
+
+    item = {"id": "synthetic", "gold": 1}
+    orders = [[0, 1, 2], [2, 0, 1]]
+    scores = [
+        torch.tensor([0.2, 1.0, -0.3], requires_grad=True),
+        torch.tensor([0.4, 0.5, 0.1], requires_grad=True),
+    ]
+    loss, ce, js = pilot.permutation_loss(scores, item["gold"], 0.5)
+    display_scores = [
+        torch.tensor([0.2, 1.0, -0.3]),
+        torch.tensor([0.1, 0.4, 0.5]),
+    ]
+    recorded = pilot.order_diagnostics(
+        item,
+        orders,
+        scores,
+        loss=loss,
+        ce=ce,
+        js=js,
+        display_score_list=display_scores,
+    )
+    assert recorded["js"] > 0
+    assert recorded["orders"][0]["display_scores"] == pytest.approx([0.2, 1.0, -0.3])
+    assert recorded["orders"][1]["display_scores"] == pytest.approx([0.1, 0.4, 0.5])
+    assert recorded["orders"][1]["natural_scores"] == pytest.approx([0.4, 0.5, 0.1])
+    with pytest.raises(RuntimeError, match="remapping mismatch"):
+        pilot.order_diagnostics(
+            item,
+            orders,
+            scores,
+            loss=loss,
+            ce=ce,
+            js=js,
+            display_score_list=[display_scores[0], display_scores[0]],
+        )
+    with pytest.raises(ValueError, match="duplicate order"):
+        pilot.order_diagnostics(
+            item,
+            [orders[0], orders[0]],
+            [scores[0], scores[0]],
+            loss=loss,
+            ce=ce,
+            js=js,
+            display_score_list=[display_scores[0], display_scores[0]],
+        )
+
+
+@ARTIFACTS
+def test_permutation_controls_recompute_nonzero_zero_and_duplicate_cases():
+    verifier = _load_verifier()
+    path = ROOT / "results" / "qwen35_gdn_functional" / "permutation_controls.json"
+    verifier.check_permutation_controls(path)
+    payload = json.loads(path.read_text())
+    positive = payload["cases"][0]
+    result = verifier.recompute_order_entry(positive["item"], payload["lam"])
+    assert result["js"] > 0
+    duplicate = payload["cases"][2]
+    with pytest.raises(AssertionError, match="duplicate order"):
+        verifier.recompute_order_entry(duplicate["item"], payload["lam"])
+
+
+@ARTIFACTS
+def test_verifier_rejects_permutation_control_tamper(tmp_path):
+    verifier = _load_verifier()
+    source = ROOT / "results" / "qwen35_gdn_functional" / "permutation_controls.json"
+    payload = json.loads(source.read_text())
+    payload["cases"][0]["expected"]["js"] += 0.1
+    path = tmp_path / "permutation_controls.json"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(AssertionError):
+        verifier.check_permutation_controls(path)
+
+
+@ARTIFACTS
+def test_verifier_rejects_summary_key_omissions(tmp_path):
+    verifier = _load_verifier()
+    _copy_artifacts(tmp_path)
+    _edit_summary(tmp_path, lambda summary: summary["scaling"].pop("32"))
+    with pytest.raises(AssertionError):
+        verifier.verify(tmp_path, check_hashes=False)
+    _copy_artifacts(tmp_path)
+    _edit_summary(
+        tmp_path,
+        lambda summary: summary["quality"]["choice"]["deltas"].pop("eval_nll"),
+    )
+    with pytest.raises(AssertionError):
+        verifier.verify(tmp_path, check_hashes=False)
+
+
+@ARTIFACTS
+def test_verifier_rejects_legacy_loss_ce_residual_tamper(tmp_path):
+    verifier = _load_verifier()
+    _copy_artifacts(tmp_path)
+    _edit_public(
+        tmp_path,
+        lambda public: public["gradient_parity"]["choice"]["dense_batched"].update(
+            loss=99.0
+        ),
+    )
+    with pytest.raises(AssertionError):
+        verifier.verify(tmp_path, check_hashes=False)
+
+
+@ARTIFACTS
+def test_v2_gradient_check_accepts_nonzero_js_from_raw_scores():
+    verifier = _load_verifier()
+    source = ROOT / "results" / "qwen35_gdn_functional"
+    public = json.loads((source / "pilot_public.json").read_text())
+    controls = json.loads((source / "permutation_controls.json").read_text())
+    stats = copy.deepcopy(public["gradient_parity"]["choice"])
+    positive = controls["cases"][0]["item"]
+    zero = controls["cases"][1]["item"]
+    for arm in ("dense_batched", "functional_gdn"):
+        entry = stats[arm]
+        diagnostics = [copy.deepcopy(positive), copy.deepcopy(zero)]
+        entry["order_diagnostics"] = diagnostics
+        entry["ce"] = [item["ce"] for item in diagnostics]
+        entry["js"] = [item["js"] for item in diagnostics]
+        entry["loss"] = sum(item["loss"] for item in diagnostics) / len(diagnostics)
+    stats["loss_abs_diff"] = abs(
+        stats["dense_batched"]["loss"] - stats["functional_gdn"]["loss"]
+    )
+    result = verifier.check_gradient_stats(
+        stats,
+        "synthetic-v2",
+        public["config"],
+        require_orders=True,
+    )
+    assert result == 0.0
+    assert stats["dense_batched"]["js"][0] > 0
+
+
+def test_scores_many_uses_actual_display_scores_before_natural_remap(monkeypatch):
+    import torch
+
+    display_states = [
+        torch.tensor([[1.0], [2.0], [3.0]]),
+        torch.tensor([[3.0], [1.0], [2.0]]),
+    ]
+    monkeypatch.setattr(pilot, "states_many", lambda *args, **kwargs: display_states)
+
+    class IdentityHead:
+        def __call__(self, states, valid):
+            return states.squeeze(-1)
+
+    natural, display = pilot._scores_many(
+        "dense_batched",
+        None,
+        None,
+        IdentityHead(),
+        {"id": "synthetic"},
+        [[0, 1, 2], [2, 0, 1]],
+        candidate_batch=2,
+        device=torch.device("cpu"),
+        grad=False,
+    )
+    assert display[0].tolist() == [1.0, 2.0, 3.0]
+    assert display[1].tolist() == [3.0, 1.0, 2.0]
+    assert natural[0].tolist() == [1.0, 2.0, 3.0]
+    assert natural[1].tolist() == [1.0, 2.0, 3.0]
+
+
+def test_batch_loss_wires_diagnostics_and_can_disable_export(monkeypatch):
+    import torch
+
+    item = {"id": "synthetic", "gold": 1, "texts": ["a", "b", "c"]}
+    orders = [[0, 1, 2], [2, 0, 1]]
+    natural = [
+        torch.tensor([0.2, 1.0, -0.3], requires_grad=True),
+        torch.tensor([0.4, 0.5, 0.1], requires_grad=True),
+    ]
+    display = [
+        torch.tensor([0.2, 1.0, -0.3]),
+        torch.tensor([0.1, 0.4, 0.5]),
+    ]
+    monkeypatch.setattr(
+        pilot,
+        "_scores_many",
+        lambda *args, **kwargs: (natural, display),
+    )
+    model = type(
+        "FakeModel",
+        (),
+        {
+            "backbone": None,
+            "tok": None,
+            "head": None,
+            "device": torch.device("cpu"),
+        },
+    )()
+    loss, diagnostics = pilot.batch_loss(
+        "dense_batched",
+        model,
+        [(item, orders)],
+        candidate_batch=2,
+        lam=0.5,
+        grad=True,
+    )
+    expected, _, _ = pilot.permutation_loss(natural, item["gold"], 0.5)
+    assert float(loss.detach()) == pytest.approx(float(expected.detach()))
+    assert len(diagnostics) == 1
+    assert diagnostics[0]["js"] > 0
+    assert diagnostics[0]["orders"][1]["display_scores"] == pytest.approx(
+        [0.1, 0.4, 0.5]
+    )
+    without_export, empty = pilot.batch_loss(
+        "dense_batched",
+        model,
+        [(item, orders)],
+        candidate_batch=2,
+        lam=0.5,
+        grad=True,
+        record_diagnostics=False,
+    )
+    assert float(without_export.detach()) == pytest.approx(float(loss.detach()))
+    assert empty == []
