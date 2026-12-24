@@ -24,9 +24,10 @@ python -I results/shared_prefix_native_large_20261224/verify_evidence.py
 python -I -O results/shared_prefix_native_large_20261224/verify_evidence.py
 ```
 
-All 12 evals reproduced recorded accuracy, reverse accuracy, NLL, and Brier
-from raw predictions within `1e-12`. Shared-prefix canonical/reverse/random
-scores are exactly equal with no prediction flips. Raw predictions,
+The evidence records raw recomputation matching accuracy, reverse accuracy,
+NLL, and Brier for all 12 evals within `1e-12`; the verifier cross-checks those
+recorded values against `metrics_by_cell`. Shared-prefix
+canonical/reverse/random scores are exactly equal with no prediction flips. Raw predictions,
 checkpoints, logs, and the full ledger remain in the private workspace; the
 sanitized ledger carries actual PIDs and return codes.
 
