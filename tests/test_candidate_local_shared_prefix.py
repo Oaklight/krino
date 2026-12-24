@@ -212,3 +212,202 @@ def test_shared_prefix_is_deterministic(tiny):
         backbone, head_tokens, suffixes, [[0, 1, 2, 3]], **_args()
     )
     assert torch.equal(first[0], second[0])
+
+
+def _two_items(tokenizer):
+    first = _item(4)
+    first["id"] = "shared-prefix-item-a"
+    second = {
+        "id": "shared-prefix-item-b",
+        "state": "a noticeably longer state text for the second item",
+        "instr": "pick exactly one option",
+        "texts": [f"second item candidate {index}" for index in range(3)],
+        "gold": 2,
+        "q_type": "choice",
+    }
+    encoded = [matched.encode_candidate_texts(tokenizer, item) for item in (first, second)]
+    heads = [head for head, _ in encoded]
+    suffixes = [suffix for _, suffix in encoded]
+    assert len(heads[0]) != len(heads[1])
+    return heads, suffixes
+
+
+def test_batched_shared_prefix_matches_per_item_path(tiny):
+    backbone, tokenizer, _, _ = tiny
+    heads, suffixes = _two_items(tokenizer)
+    orders = [[[0, 1, 2, 3], [3, 2, 1, 0]], [[2, 0, 1]]]
+    batched, resources, _ = matched.shared_prefix_batch_order_states(
+        backbone,
+        heads,
+        suffixes,
+        orders,
+        row_batch=4,
+        pad_id=0,
+        max_ctx=256,
+        device=torch.device("cpu"),
+        grad=False,
+    )
+    for item, (head, item_suffixes, item_orders) in enumerate(zip(heads, suffixes, orders)):
+        for order_index, order in enumerate(item_orders):
+            expected, _, _ = matched.shared_prefix_order_states(
+                backbone,
+                head,
+                item_suffixes,
+                [order],
+                candidate_batch=2,
+                pad_id=0,
+                max_ctx=256,
+                device=torch.device("cpu"),
+                grad=False,
+            )
+            assert torch.allclose(batched[item][order_index], expected[0], atol=1e-4, rtol=0)
+            assert resources[item][order_index]["tokens"] == (
+                (len(head) if order_index == 0 else 0)
+                + sum(len(item_suffixes[n]) for n in order)
+            )
+
+
+def test_batched_shared_prefix_row_batch_invariance(tiny):
+    backbone, tokenizer, _, _ = tiny
+    heads, suffixes = _two_items(tokenizer)
+    orders = [[[0, 1, 2, 3], [1, 0, 3, 2]], [[2, 0, 1], [0, 2, 1]]]
+    small, _, _ = matched.shared_prefix_batch_order_states(
+        backbone, heads, suffixes, orders, row_batch=1,
+        pad_id=0, max_ctx=256, device=torch.device("cpu"), grad=False,
+    )
+    large, _, _ = matched.shared_prefix_batch_order_states(
+        backbone, heads, suffixes, orders, row_batch=32,
+        pad_id=0, max_ctx=256, device=torch.device("cpu"), grad=False,
+    )
+    for item in range(2):
+        for order_index in range(2):
+            assert torch.allclose(small[item][order_index], large[item][order_index], atol=1e-5, rtol=0)
+
+
+def test_batched_shared_prefix_keeps_items_and_candidates_isolated(tiny):
+    backbone, tokenizer, _, _ = tiny
+    heads, suffixes = _two_items(tokenizer)
+    orders = [[[0, 1, 2, 3]], [[2, 0, 1]]]
+    base, _, _ = matched.shared_prefix_batch_order_states(
+        backbone, heads, suffixes, orders, row_batch=8,
+        pad_id=0, max_ctx=256, device=torch.device("cpu"), grad=False,
+    )
+    changed = [list(values) for values in suffixes]
+    changed[1][0] = tokenizer.encode("an entirely different second candidate")
+    other, _, _ = matched.shared_prefix_batch_order_states(
+        backbone, heads, changed, orders, row_batch=8,
+        pad_id=0, max_ctx=256, device=torch.device("cpu"), grad=False,
+    )
+    assert torch.allclose(base[0][0], other[0][0], atol=1e-6, rtol=0)
+    # In item B's order [2, 0, 1], display slots 0 and 2 are unchanged.
+    assert torch.allclose(base[1][0][[0, 2]], other[1][0][[0, 2]], atol=1e-6, rtol=0)
+    assert not torch.allclose(base[1][0][1], other[1][0][1], atol=1e-4, rtol=0)
+
+
+def test_batched_shared_prefix_gradient_matches_per_item_path(tiny):
+    backbone, tokenizer, _, _ = tiny
+    heads, suffixes = _two_items(tokenizer)
+    orders = [[[0, 1, 2, 3], [3, 2, 1, 0]], [[2, 0, 1]]]
+    for parameter in backbone.parameters():
+        parameter.requires_grad_(True)
+    backbone.zero_grad(set_to_none=True)
+    for head, item_suffixes, item_orders in zip(heads, suffixes, orders):
+        states, _, _ = matched.shared_prefix_order_states(
+            backbone, head, item_suffixes, item_orders,
+            candidate_batch=2, pad_id=0, max_ctx=256,
+            device=torch.device("cpu"), grad=True,
+        )
+        sum(value.square().sum() for value in states).backward()
+    expected = [
+        None if parameter.grad is None else parameter.grad.detach().clone()
+        for parameter in backbone.parameters()
+    ]
+    backbone.zero_grad(set_to_none=True)
+    batched, _, _ = matched.shared_prefix_batch_order_states(
+        backbone, heads, suffixes, orders, row_batch=8,
+        pad_id=0, max_ctx=256, device=torch.device("cpu"), grad=True,
+    )
+    (sum(value.square().sum() for item in batched for value in item)).backward()
+    for parameter, reference in zip(backbone.parameters(), expected):
+        if reference is None:
+            assert parameter.grad is None
+            continue
+        assert parameter.grad is not None
+        assert torch.allclose(parameter.grad, reference, atol=2e-4, rtol=1e-4), (
+            "batched gradient differs from the per-item path"
+        )
+
+
+def test_batched_dense_matches_per_item_path(tiny):
+    backbone, tokenizer, _, _ = tiny
+    heads, suffixes = _two_items(tokenizer)
+    orders = [[[0, 1, 2, 3], [3, 2, 1, 0]], [[2, 0, 1]]]
+    batched, _, _ = matched.dense_batch_order_states(
+        backbone, heads, suffixes, orders, row_batch=3,
+        pad_id=0, max_ctx=256, device=torch.device("cpu"), grad=False,
+    )
+    for item, (head, item_suffixes, item_orders) in enumerate(zip(heads, suffixes, orders)):
+        for order_index, order in enumerate(item_orders):
+            expected, _ = matched.dense_independent_states(
+                backbone, head, item_suffixes, order,
+                candidate_batch=2, pad_id=0, max_ctx=256,
+                device=torch.device("cpu"), grad=False,
+            )
+            assert torch.allclose(batched[item][order_index], expected, atol=1e-4, rtol=0)
+
+
+
+def _bare_model(backbone, tokenizer, representation, execution):
+    from model.src.isolated_scalar_head import ScalarHead
+
+    torch.manual_seed(0)
+    model = object.__new__(matched.CandidateLocalModel)
+    model.backbone = backbone
+    model.tok = tokenizer
+    model.representation = representation
+    model.execution = execution
+    model.candidate_batch = 2
+    model.row_batch = 4
+    model.max_ctx = 256
+    model.device = torch.device("cpu")
+    model.head = ScalarHead(32)
+    return model
+
+
+@pytest.mark.parametrize(
+    "representation",
+    [matched.SHARED_PREFIX_REPRESENTATION, matched.DENSE_REPRESENTATION],
+)
+def test_model_batched_scores_match_item_execution(tiny, representation):
+    backbone, tokenizer, _, _ = tiny
+    first = _item(4)
+    second = {
+        "id": "shared-prefix-item-b",
+        "state": "a longer second state",
+        "instr": "choose",
+        "texts": ["alpha", "beta", "gamma"],
+        "gold": 2,
+        "q_type": "choice",
+    }
+    entries = [
+        (first, [[0, 1, 2, 3], [3, 2, 1, 0]]),
+        (second, [[2, 0, 1], [0, 2, 1]]),
+    ]
+    torch.manual_seed(0)
+    head_state = None
+    outputs = {}
+    for execution in ("item", "batched"):
+        model = _bare_model(backbone, tokenizer, representation, execution)
+        if head_state is None:
+            head_state = {k: v.clone() for k, v in model.head.state_dict().items()}
+        else:
+            model.head.load_state_dict(head_state)
+        outputs[execution] = model.scores_batch_many(entries, grad=False)
+    for (item_scores, item_resources), (batch_scores, batch_resources) in zip(
+        outputs["item"], outputs["batched"]
+    ):
+        for left, right in zip(item_scores, batch_scores):
+            assert torch.allclose(left, right, atol=1e-4, rtol=0)
+        assert [entry["tokens"] for entry in item_resources] == [
+            entry["tokens"] for entry in batch_resources
+        ]
