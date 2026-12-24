@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import hashlib
 from collections import Counter
 from pathlib import Path
 
@@ -373,13 +373,13 @@ def test_shortest_name_rejects_ties_and_is_order_independent():
 
 
 def test_legacy_dsl_behavior_matches_pinned_parent():
-    parent = subprocess.run(
-        ["git", "show", "cfe5092963f5574f60da59e687e118cd45f892b1:data/generator_bakeoff/dsl.py"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout
-    namespace = {"__name__": "data.generator_bakeoff.dsl", "__package__": "data.generator_bakeoff", "__file__": str(ROOT / "data/generator_bakeoff/dsl.py")}
-    exec(compile(parent, "parent_dsl.py", "exec"), namespace)  # noqa: S102 - pinned compatibility fixture
     from data.generator_bakeoff import dsl
+
+    parent_path = ROOT / "data/generator_bakeoff/dsl.py"
+    parent = parent_path.read_bytes()
+    assert hashlib.sha256(parent).hexdigest() == "c7dfafbbaa8b7da306dcfa97851eeed2c053ebea47132fd0bcfcd24fbbc32aa2"
+    namespace = {"__name__": "data.generator_bakeoff.dsl", "__package__": "data.generator_bakeoff", "__file__": str(parent_path)}
+    exec(compile(parent, "parent_dsl.py", "exec"), namespace)  # noqa: S102 - pinned compatibility fixture
     records = [{"n": "a", "s": 3}, {"n": "b", "s": 5}]
     expressions = [
         'max(records, key=lambda r: r["s"])["n"]',
@@ -521,11 +521,17 @@ def test_alcf_only_rejects_explicit_unresolved_domain_before_planning(tmp_path, 
 
 
 def test_parent_prompt_builder_is_byte_identical_without_family():
-    parent = subprocess.run(
-        ["git", "show", "cfe5092963f5574f60da59e687e118cd45f892b1:data/generator_bakeoff/prompts.py"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout
-    namespace = {"__name__": "data.generator_bakeoff.prompts", "__package__": "data.generator_bakeoff", "__file__": str(ROOT / "data/generator_bakeoff/prompts.py")}
+    parent_path = ROOT / "data/generator_bakeoff/prompts.py"
+    parent = parent_path.read_text()
+    additions = (
+        '    if "family" in p:\n        from . import families\n\n        return families.build_generation_prompt(p)\n',
+        '    if item.get("family"):\n        head += "Answer the fixed question exactly; do not rewrite it.\\n"\n',
+    )
+    for addition in additions:
+        assert parent.count(addition) == 1
+        parent = parent.replace(addition, "", 1)
+    assert hashlib.sha256(parent.encode()).hexdigest() == "9c6b7de13561dd42d9174967d2719da6b7b710bda3a7a1f9b820c0f3f449b685"
+    namespace = {"__name__": "data.generator_bakeoff.prompts", "__package__": "data.generator_bakeoff", "__file__": str(parent_path)}
     exec(compile(parent, "parent_prompts.py", "exec"), namespace)  # noqa: S102 - pinned compatibility fixture
     p = prompt()
     del p["family"]
