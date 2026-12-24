@@ -354,6 +354,140 @@ def test_unicode_pool_has_no_duplicate_codepoints():
     assert len(identities) == len(set(identities))
 
 
+
+def test_unicode_pool_expands_beyond_legacy_ranges_without_duplicates():
+    import random
+    import unicodedata
+
+    from data.generator_bakeoff import sources as S
+    legacy = {cp for lo, hi in S._LEGACY_UNICODE_RANGES for cp in range(lo, hi + 1)}
+    pool = S.load_unicode_pool(random.Random(20261224), 20000)
+    assert len(pool) == 20000
+    codepoints = [r["codepoint"] for r in pool]
+    assert len(codepoints) == len(set(codepoints))
+    assert any(int(cp.removeprefix("U+"), 16) not in legacy for cp in codepoints)
+    for record in pool:
+        char = record["char"]
+        assert unicodedata.name(char, "")
+        assert unicodedata.category(char)[0] in "LNSP"
+        assert not unicodedata.combining(char)
+        assert record["category"] == unicodedata.category(char)
+        assert record["name"] == unicodedata.name(char)
+
+
+def test_unicode_pool_preserves_legacy_records_before_additional_blocks():
+    import random
+    import unicodedata
+
+    from data.generator_bakeoff import sources as S
+    legacy_cps = list({cp for lo, hi in S._LEGACY_UNICODE_RANGES for cp in range(lo, hi + 1)})
+    expected_rng = random.Random(20261221)
+    expected_rng.shuffle(legacy_cps)
+    expected = []
+    for cp in legacy_cps:
+        char = chr(cp)
+        category = unicodedata.category(char)
+        name = unicodedata.name(char, "")
+        if not name or category[0] not in "LNSP" or unicodedata.combining(char):
+            continue
+        expected.append(f"U+{cp:04X}")
+        if len(expected) == 2500:
+            break
+    pool = S.load_unicode_pool(random.Random(20261221), 2500)
+    assert [r["codepoint"] for r in pool] == expected
+    larger = S.load_unicode_pool(random.Random(20261221), 20000)
+    assert [r["codepoint"] for r in larger[:2500]] == expected
+
+
+def test_unicode_pool_preserves_legacy_rng_and_rendered_prompt_bytes():
+    import random
+    import subprocess
+
+    from data.generator_bakeoff import sources as S
+    parent = subprocess.run(
+        ["git", "show", "ba9fa55f139ec6b82bbb7af3ef09b2ce0ae47762:data/generator_bakeoff/sources.py"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    namespace = {}
+    exec(compile(parent, "parent_sources.py", "exec"), namespace)  # noqa: S102 - parent compatibility fixture
+    for seed in (20261219, 20261221, 42):
+        for n in (0, 1, 140, 500, 2500, 5135):
+            old_rng = random.Random(seed)
+            new_rng = random.Random(seed)
+            old_pool = namespace["load_unicode_pool"](old_rng, n)
+            new_pool = S.load_unicode_pool(new_rng, n)
+            assert new_pool == old_pool
+            assert new_rng.getstate() == old_rng.getstate()
+            for size in ("short", "long"):
+                old_state = namespace["render_state"]("unicode", old_pool[:3], size, old_rng)
+                new_state = S.render_state("unicode", new_pool[:3], size, new_rng)
+                assert new_state == old_state
+                assert new_rng.getstate() == old_rng.getstate()
+
+
+def test_legacy_compatibility_test_fails_when_additional_shuffle_precedes_return():
+    import random
+    import subprocess
+    from pathlib import Path
+
+    from data.generator_bakeoff import sources as S
+
+    original = Path(S.__file__).read_text()
+    legacy_shuffle = "    rng.shuffle(legacy_cps)\n    pool = []\n"
+    additional_shuffle = """    additional_cps = list({cp for lo, hi in _ADDITIONAL_UNICODE_RANGES for cp in range(lo, hi + 1)} - set(legacy_cps))
+    rng.shuffle(additional_cps)
+"""
+    assert legacy_shuffle in original and additional_shuffle in original
+    # Preserve the early return and record sequence, but consume the additional
+    # RNG before it. This is the reviewer's exact prompt-compatibility failure.
+    insert_at = original.index("    pool = []", original.index("def load_unicode_pool"))
+    remove_at = original.index(additional_shuffle, insert_at)
+    mutated = original[:insert_at] + additional_shuffle + original[insert_at:remove_at] + original[remove_at + len(additional_shuffle):]
+    assert mutated != original
+    namespace = {}
+    exec(compile(mutated, "mutated_sources.py", "exec"), namespace)  # noqa: S102 - mutation fixture
+    parent = subprocess.run(
+        ["git", "show", "ba9fa55f139ec6b82bbb7af3ef09b2ce0ae47762:data/generator_bakeoff/sources.py"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    parent_namespace = {}
+    exec(compile(parent, "parent_sources.py", "exec"), parent_namespace)  # noqa: S102 - parent fixture
+    old_rng = random.Random(20261221)
+    new_rng = random.Random(20261221)
+    old_pool = parent_namespace["load_unicode_pool"](old_rng, 140)
+    new_pool = namespace["load_unicode_pool"](new_rng, 140)
+    assert new_pool == old_pool  # Records alone do not detect the mutation.
+    assert new_rng.getstate() != old_rng.getstate()
+    old_state = parent_namespace["render_state"]("unicode", old_pool[:3], "short", old_rng)
+    new_state = namespace["render_state"]("unicode", new_pool[:3], "short", new_rng)
+    assert new_state != old_state
+
+
+def test_unicode_pool_excludes_noncharacters_private_use_and_surrogates():
+    import random
+    import unicodedata
+
+    from data.generator_bakeoff import sources as S
+    pool = S.load_unicode_pool(random.Random(20261224), 100000)
+    for record in pool:
+        cp = int(record["codepoint"].removeprefix("U+"), 16)
+        category = unicodedata.category(record["char"])
+        assert category not in {"Cn", "Co", "Cs"}
+        assert cp & 0xFFFF not in {0xFFFE, 0xFFFF}
+        assert not 0xFDD0 <= cp <= 0xFDEF
+
+
+def test_unicode_pool_is_deterministic_and_supports_large_capacity():
+    import random
+
+    from data.generator_bakeoff import sources as S
+    first = S.load_unicode_pool(random.Random(42), 12000)
+    second = S.load_unicode_pool(random.Random(42), 12000)
+    assert first == second
+    assert len(first) == 12000
+    assert len({r["codepoint"] for r in first}) == 12000
+
+
 def test_reordered_choice_options_are_normalized():
     prompt = {"option_count":4, "state":"alpha value 3", "records":[{"value":3}]}
     obj = {"question":"Which value?", "options":{"b":"1", "a":"0", "d":"3", "c":"2"},
