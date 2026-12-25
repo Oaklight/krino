@@ -7,8 +7,8 @@ from typing import Any
 from model.evaluation import lmhead_readout as lh
 from model.evaluation import marker_local as ml
 
-TEMPLATE_ID = "candidate_local_marker"
-TEMPLATE_REVISION = "head-v1+candidate-v1"
+TEMPLATE_ID = ml.MARKER_LOCAL_ARM
+TEMPLATE_REVISION = ml.MARKER_LOCAL_TEMPLATE
 
 
 def encode_candidate_texts(

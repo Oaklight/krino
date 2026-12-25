@@ -67,6 +67,59 @@ def _export(source: Path, out: Path, rows: list[dict] | None = None) -> dict:
     return snapshots.export_snapshot(source, out, dataset_version="V3.0.0-test", batch_rows=2)
 
 
+def _check_parquet_schema_mutations_rejected(tmp_path: Path):
+    tmp_path.mkdir(parents=True)
+    source = tmp_path / "schema-source.jsonl"
+    out = tmp_path / "schema-snapshot"
+    _export(source, out, _rows())
+    parquet_path = out / "rows.parquet"
+    manifest_path = out / "manifest.json"
+    original_parquet = parquet_path.read_bytes()
+    original_manifest = manifest_path.read_bytes()
+    table = pq.read_table(parquet_path)
+    manifest = json.loads(original_manifest)
+    expected = snapshots._parquet_schema(
+        pa, manifest["dataset_version"], manifest["source_jsonl"]["sha256"]
+    )
+
+    mutations = [(field.name, pa.float64(), field.nullable) for field in expected]
+    mutations.append(("row_index", pa.bool_(), False))
+    mutations.extend((field.name, field.type, True) for field in expected)
+    for field_name, wrong_type, nullable in mutations:
+        records = table.to_pylist()
+        for row_index, record in enumerate(records):
+            if wrong_type == pa.float64():
+                record[field_name] = float(row_index)
+            elif wrong_type == pa.bool_():
+                record[field_name] = bool(row_index % 2)
+        fields = [
+            pa.field(field.name, wrong_type if field.name == field_name else field.type, nullable)
+            if field.name == field_name
+            else field
+            for field in expected
+        ]
+        wrong_schema = pa.schema(fields, metadata=table.schema.metadata)
+        pq.write_table(
+            pa.Table.from_pylist(records, schema=wrong_schema),
+            parquet_path,
+            compression="zstd",
+        )
+        changed_manifest = json.loads(original_manifest)
+        changed_manifest["parquet"].update(
+            snapshots._file_spec(parquet_path, snapshots.PARQUET_NAME)
+        )
+        snapshots._seal_manifest(changed_manifest)
+        manifest_path.write_text(snapshots.canonical_json(changed_manifest) + "\n")
+        try:
+            snapshots.verify_snapshot(out)
+        except snapshots.SnapshotError as exc:
+            assert "schema types or nullability" in str(exc)
+        else:
+            pytest.fail(f"accepted Parquet {field_name} type={wrong_type} nullable={nullable}")
+        parquet_path.write_bytes(original_parquet)
+        manifest_path.write_bytes(original_manifest)
+
+
 def test_export_verify_and_byte_exact_materialize(tmp_path: Path):
     source = tmp_path / "rows.jsonl"
     rows = _rows()
@@ -115,6 +168,12 @@ def test_expected_source_hash_is_enforced_before_export(tmp_path: Path):
             source, out, dataset_version="V3.0.0-test", expected_source_sha256="0" * 64
         )
     assert not out.exists()
+    for invalid_batch_rows in (True, 1.0, "2"):
+        with pytest.raises(snapshots.SnapshotError, match="positive integer"):
+            snapshots.export_snapshot(
+                source, out, dataset_version="V3.0.0-test", batch_rows=invalid_batch_rows
+            )
+        assert not out.exists()
 
 
 def test_verify_rejects_parquet_and_source_tampering(tmp_path: Path):
@@ -157,6 +216,8 @@ def test_verify_rechecks_rows_even_if_file_hash_is_updated(tmp_path: Path):
     manifest_path.write_text(snapshots.canonical_json(manifest) + "\n")
     with pytest.raises(snapshots.SnapshotError, match="Parquet split differs"):
         snapshots.verify_snapshot(out)
+
+    _check_parquet_schema_mutations_rejected(tmp_path / "schema-mutations")
 
 
 def test_diff_distinguishes_content_format_order_and_split_changes(tmp_path: Path):

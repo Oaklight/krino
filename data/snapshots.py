@@ -163,8 +163,8 @@ def export_snapshot(
     """Create a new verified snapshot; never overwrite an existing directory."""
     if not dataset_version or not isinstance(dataset_version, str):
         raise SnapshotError("dataset_version must be a non-empty string")
-    if batch_rows < 1:
-        raise SnapshotError("batch_rows must be positive")
+    if type(batch_rows) is not int or batch_rows < 1:
+        raise SnapshotError("batch_rows must be a positive integer")
     source = Path(source_jsonl)
     out = Path(out_dir)
     source_hash = sha256_file(source)
@@ -311,7 +311,7 @@ def _verify_snapshot(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     root = Path(snapshot_dir)
     manifest = _load_manifest(root)
-    _, pq = _pyarrow()
+    pa, pq = _pyarrow()
     parquet_path = root / PARQUET_NAME
     _check_file(manifest["parquet"], parquet_path)
     parquet = pq.ParquetFile(parquet_path)
@@ -327,9 +327,11 @@ def _verify_snapshot(
     for key, value in expected_metadata.items():
         if file_metadata.get(key) != value:
             raise SnapshotError(f"Parquet metadata mismatch for {key.decode()}")
-    expected_columns = ["row_index", "id", "source", "split", "question_type", "row_sha256", "source_line"]
-    if parquet.schema_arrow.names != expected_columns:
-        raise SnapshotError(f"Parquet columns must be exactly {expected_columns}")
+    expected_schema = _parquet_schema(
+        pa, manifest["dataset_version"], manifest["source_jsonl"]["sha256"]
+    )
+    if not parquet.schema_arrow.equals(expected_schema, check_metadata=False):
+        raise SnapshotError("Parquet schema types or nullability differ from the required schema")
     for group_index in range(metadata.num_row_groups):
         group = metadata.row_group(group_index)
         for column_index in range(group.num_columns):
@@ -342,7 +344,7 @@ def _verify_snapshot(
     for batch in parquet.iter_batches(batch_size=1024):
         for record in batch.to_pylist():
             context = f"{PARQUET_NAME}:row {rows}"
-            if record["row_index"] != rows:
+            if type(record["row_index"]) is not int or record["row_index"] != rows:
                 raise SnapshotError(f"{context}: non-contiguous row_index")
             raw_line = bytes(record["source_line"])
             row, canonical = _read_source_line(raw_line, context)

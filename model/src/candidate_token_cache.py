@@ -146,6 +146,8 @@ class CacheBinding:
         _text(self.tokenizer_revision, "tokenizer_revision")
         _text(self.template_id, "template_id")
         _text(self.template_revision, "template_revision")
+        if self.template_id != TEMPLATE_ID or self.template_revision != TEMPLATE_REVISION:
+            raise CacheError("template identity must match the candidate encoder")
         _hash64(self.tokenizer_fingerprint_sha256, "tokenizer_fingerprint_sha256")
         _hash64(self.scope_sha256, "scope_sha256")
 
@@ -299,6 +301,8 @@ def build_cache(
     tokenizer: Any,
 ) -> dict[str, Any]:
     """Build and fully verify one new cache; existing caches are never overwritten."""
+    if binding.template_id != TEMPLATE_ID or binding.template_revision != TEMPLATE_REVISION:
+        raise CacheError("template identity must match the candidate encoder")
     live_fingerprint = tokenizer_fingerprint(
         tokenizer, binding.tokenizer_id, binding.tokenizer_revision
     )
@@ -433,7 +437,12 @@ def _load_manifest(directory: Path, binding: CacheBinding) -> dict[str, Any]:
     if not isinstance(files, dict) or set(files) != {"tokens", "offsets", "items", "index"}:
         raise CacheError("cache manifest must name tokens, offsets, items, and index files")
     for name, spec in files.items():
-        if not isinstance(spec, dict) or spec.get("path") != {
+        if not isinstance(spec, dict):
+            raise CacheError(f"invalid cache file spec for {name}")
+        expected_fields = {"path", "bytes", "sha256"}
+        if name in ("items", "index"):
+            expected_fields.add("rows")
+        if set(spec) != expected_fields or spec.get("path") != {
             "tokens": TOKENS_NAME,
             "offsets": OFFSETS_NAME,
             "items": ITEMS_NAME,
@@ -443,6 +452,10 @@ def _load_manifest(directory: Path, binding: CacheBinding) -> dict[str, Any]:
         _hash64(spec.get("sha256"), f"files.{name}.sha256")
         if type(spec.get("bytes")) is not int or spec["bytes"] < 1:
             raise CacheError(f"files.{name}.bytes must be a positive integer")
+        if name in ("items", "index") and (
+            type(spec.get("rows")) is not int or spec["rows"] != manifest["items"]
+        ):
+            raise CacheError(f"files.{name}.rows must equal cache items")
     return manifest
 
 
@@ -567,7 +580,11 @@ class MMapTokenCache:
         return cls(root, binding)
 
     def _validate_index_record(self, record: Any, row_index: int) -> None:
-        if not isinstance(record, dict) or record.get("row_index") != row_index:
+        if (
+            not isinstance(record, dict)
+            or type(record.get("row_index")) is not int
+            or record["row_index"] != row_index
+        ):
             raise CacheError("cache index row_index is not contiguous")
         _text(record.get("item_id"), "index.item_id")
         _hash64(record.get("item_sha256"), "index.item_sha256")
@@ -608,7 +625,12 @@ class MMapTokenCache:
         record = parse_json(raw)
         if not isinstance(record, dict) or raw != (canonical_json(record) + "\n").encode("utf-8"):
             raise CacheError("cache item record is not canonical JSONL")
-        for field in ("row_index", "item_id", "item_sha256"):
+        if (
+            type(record.get("row_index")) is not int
+            or record["row_index"] != index["row_index"]
+        ):
+            raise CacheError("cache item row_index differs from its index")
+        for field in ("item_id", "item_sha256"):
             if record.get(field) != index[field]:
                 raise CacheError(f"cache item {field} differs from its index")
         identity = record.get("identity")
@@ -619,7 +641,11 @@ class MMapTokenCache:
         return record
 
     def _read_sequence(self, sequence: Any, expected_index: int) -> tuple[int, ...]:
-        if not isinstance(sequence, dict) or sequence.get("offset_index") != expected_index:
+        if (
+            not isinstance(sequence, dict)
+            or type(sequence.get("offset_index")) is not int
+            or sequence["offset_index"] != expected_index
+        ):
             raise CacheError("cache sequence offset_index is not contiguous")
         if type(sequence.get("length")) is not int or sequence["length"] < 1:
             raise CacheError("cache sequence length must be positive")
@@ -657,13 +683,22 @@ class MMapTokenCache:
         if not sequences or not isinstance(sequences[0], dict):
             raise CacheError(f"cache item {index['item_id']} has no head sequence")
         first_offset = sequences[0].get("offset_index")
-        if first_offset != index["first_offset_index"] or len(sequences) != index["sequences"]:
+        if (
+            type(first_offset) is not int
+            or first_offset != index["first_offset_index"]
+            or len(sequences) != index["sequences"]
+        ):
             raise CacheError(f"cache item sequence layout differs from its index for {index['item_id']}")
         head_sequence, candidate_sequences = sequences[0], sequences[1:]
         if head_sequence.get("kind") != "head" or head_sequence.get("candidate_index") is not None:
             raise CacheError(f"cache item {index['item_id']} has no leading head sequence")
         for natural, sequence in enumerate(candidate_sequences):
-            if not isinstance(sequence, dict) or sequence.get("kind") != "candidate" or sequence.get("candidate_index") != natural:
+            if (
+                not isinstance(sequence, dict)
+                or sequence.get("kind") != "candidate"
+                or type(sequence.get("candidate_index")) is not int
+                or sequence["candidate_index"] != natural
+            ):
                 raise CacheError(f"cache item {index['item_id']} candidate natural order mismatch")
         if first_offset + len(sequences) > self.manifest["sequences"]:
             raise CacheError(f"cache item {index['item_id']} sequences exceed manifest count")
