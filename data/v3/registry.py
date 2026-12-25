@@ -76,6 +76,18 @@ def normalise_row(rec: Mapping[str, Any]) -> dict[str, Any]:
     for k in ("cluster_id", "benchmark_family", "provenance_tier", "source_row_id", "raw_sha256"):
         if rec.get(k):
             row[k] = str(rec[k])
+    for k in (
+        "seed_scenario",
+        "internal_research_authorization",
+        "public_release",
+        "research_use_tier",
+        "upstream_dataset",
+        "derivation_recipe",
+        "license_key",
+        "generator_authorization"
+    ):
+        if rec.get(k) is not None:
+            row[k] = rec[k]
     if rec.get("label_sentinel") or str(rec.get("label_status", "verified")) != "verified":
         row["label_sentinel"] = True
     if isinstance(rec.get("migration"), dict):

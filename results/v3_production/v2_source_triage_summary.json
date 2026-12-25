@@ -1,0 +1,98 @@
+{
+ "admissible_internal_research_rows": 8759,
+ "artifact_sha256": {
+  "internal_research_salvage_rows.jsonl": "7f767e76dbc20b6cf9febb8631222d0bde924eb53cfa5a2c3b198977a96ca3b3",
+  "triage_rows.jsonl": "d9e362a445219f150a0ef8daa50be63a67a47ada4667a8dbcff4ac297a3eeaee",
+  "v2_source_triage_manifest.json": "26742282b26659e25a189e69489188b6e6e3fe8b7b756e15b095bdd7b6d5a651"
+ },
+ "audit_exclusions": 44123,
+ "by_class": {
+  "clean": 8759,
+  "quarantine": 216021,
+  "rederive": 9505
+ },
+ "by_priority": {
+  "composite": 29849,
+  "other": 139849,
+  "semantic": 55086,
+  "tool": 9501
+ },
+ "cross_split": {
+  "clean_rows": 8759,
+  "cluster_disjoint_violations": 0,
+  "exact_content_hashes_in_two_splits": 0,
+  "near_duplicate_audit": "reused from existing clean_salvage and S2R4/S4R5 audits; not rerun"
+ },
+ "current_recipe_reclassification": {
+  "2wiki_long_choice": "2Wiki benchmark-family quarantine",
+  "code_review": "CodeSearchNet benchmark-family quarantine",
+  "long_document": "QuALITY benchmark-family quarantine",
+  "numerical_reasoning": "DROP benchmark-family quarantine",
+  "typed_decisions": "TypedDecisions benchmark-family quarantine"
+ },
+ "date": "2026-12-24",
+ "generator_terms_reconciliation": {
+  "candidates_blocked_only_by_generator_terms": 8907,
+  "clean_internal_research": 8759,
+  "kept_in_benchmark_quarantine": 148,
+  "reason": "typed_decisions hits the current TypedDecisions benchmark family; benchmark isolation is not relaxed"
+ },
+ "input_pins": {
+  "audit_sha256": {
+   "S2R4_manifest": "1286a688b108603e7088ae58700a1aa9722cfc89d63a2fb34ad10fec3ad8835f",
+   "S4R5_manifest": "d31306f6a50920390a76e43c14bc6b1ea4228bad9a09747758c8261ba8f42fc4",
+   "dropped_lineage": "852cbabb38af6ce86f9420d66ac6d3990e56e67d114db1963fe59237539190c3",
+   "lineage_exclusions_S2R3": "3f5d04fd60f271f05006fa9f63705888958eae217c4a615fbe574de30b532aee",
+   "lineage_exclusions_S4R3": "5fb66d543e15e7d1397d54793a4399f021a81e1134084a6aad42bc26b3b7eb32",
+   "registry_verify_all": "42a42f19d362d25602f379c858b3bbc1bf8cbd87ee7d945ddc93f0555502debb"
+  },
+  "authorization_sha256": "05cebe840d2c5651af9f06dcd0c5ed7a9475ab6a8ed1c1752b192df9ff0bb5e9",
+  "clean_ledger_sha256": "2a4570b60a3bc46d9fcf624a372f323546550a3a8963abf903a3aaed73251cfc",
+  "clean_manifest_sha256": "ae1c715ed8fcbcbda8814c497d9775aac8823f51037d67fb4613ea153880aa48",
+  "licenses_sha256": "ebfecf33f6798e2e3a0339e500b7482bd2c14a504d8735a62d3b27bf8ea345a1",
+  "recipe_sha256": "b174b1fc9b46b56cfcd6067afe1f7be37479198a704e02e32e5de4f9cc6595b7",
+  "research_tiers_sha256": "1094d17aa6e2ed889ef9c356b144c2ae50e27cc0e9fa1ebcdb2c1de7915abc23",
+  "v2_rows": 234285,
+  "v2_sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+ },
+ "missing_lineage": {
+  "generator_model": 234285,
+  "judge_model": 234285,
+  "label_model": 185168,
+  "source_row_id": 21671
+ },
+ "note": "Aggregate counts and hashes only. Canonical V2 remains FAIL; unknown sources and unresolved licences are not clean; public release is not cleared.",
+ "owner_authorization": {
+  "authorization_id": "owner-2026-12-24-internal-research-v2",
+  "not_provider_license": true,
+  "public_release": "not_cleared",
+  "scope": "internal research training only"
+ },
+ "public_seed_registry_import": false,
+ "quarantine_rows": 216021,
+ "rederive_breakdown": {
+  "apigen_invalid_label": 9501,
+  "openjev_authored144_invalid_label": 4
+ },
+ "rederive_candidates": 9505,
+ "review_hardening": "Known-source/domain allowlists, authorization scope/model checks, strict completion markers, hash-bound artifact reuse, predecessor admission binding, and required audit validation added after in-house review.",
+ "rows": 234285,
+ "scale001_admission": {
+  "accepted_by_split": {
+   "eval": 58,
+   "train": 937
+  },
+  "accepted_by_type": {
+   "choice": 450,
+   "noul": 298,
+   "score": 247
+  },
+  "final_manifest_file_sha256": "4d141e91774bed866cb5a01b4dc9914c57114079cd6da5b6893354f11065ff90",
+  "final_manifest_sha256": "ddb0440e5bcfbe5a12239a6871b55cb24b7cb0090cae45c77df19da4772ce801",
+  "registry_accepted": 995,
+  "verification": "PASS",
+  "verification_sha256": "52f53c902d88a7e6e0225ce2251855e6ad319a51da855924a90331f88aef38f3"
+ },
+ "schema": "krino.v3.v2_source_triage_summary/v1",
+ "v2_status": "FAIL (unchanged)"
+}
