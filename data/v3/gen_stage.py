@@ -643,7 +643,7 @@ def ngram_leak(rows: list[dict], ref_dir: Path, n: int = 8, expected_hashes: dic
     return {"reference_files": files, "reference_ngrams": len(ref), "rows_with_hit": hits, "rows": len(rows), "checked": files > 0, "reference_sha256": seen_hashes, "examples": examples}
 
 
-def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes: dict[str, str]) -> dict[str, Any]:
+def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes: dict[str, str], near_cache: Path | None = None) -> dict[str, Any]:
     """Apply established exact/near state gates and full-item protected hashes.
 
     This screens textual overlap, not memorization. Candidate cluster IDs are
@@ -692,7 +692,12 @@ def independent_protected_gate(rows: list[dict], ref_dir: Path, expected_hashes:
     within_pool_exact = int(exact["detail"]["within_pool_pairs"])
     candidate_within_exact = int(candidate_exact["detail"]["within_pool_pairs"])
     reference_only_exact = within_pool_exact - candidate_within_exact
-    near = lg.check_near(parsed, {"near_jaccard": 0.7, "near_shingle_chars": 5})
+    near = lg.check_near(
+        parsed,
+        {"near_jaccard": 0.7, "near_shingle_chars": 5},
+        cache_path=near_cache,
+        cache_pools=frozenset({"external"}) if near_cache is not None else None,
+    )
     item_hits = [r["id"] for r in rows if ha.item_sha256(r) in protected_items]
     violations = cross_pool_exact + candidate_within_exact + int(near["violations"]) + len(item_hits)
     if not train or not other:
@@ -725,6 +730,7 @@ def main(argv=None) -> int:
     ap.add_argument("--require-distinct-solver", action="store_true", help="Reject rows whose solver equals their generator")
     ap.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
     ap.add_argument("--generation-evidence", help="Run evidence JSON written by scale_cli run")
+    ap.add_argument("--near-index-cache", help="Optional reusable deterministic near-index cache for the protected reference pool")
     a = ap.parse_args(argv)
     d = Path(a.dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -832,7 +838,8 @@ def main(argv=None) -> int:
     if a.reference_dir and expected_hashes is None:
         raise SystemExit("production finalize requires --reference-manifest with exact protected hashes")
     leak = ngram_leak(sel, Path(a.reference_dir), expected_hashes=expected_hashes) if a.reference_dir else {"checked": False}
-    independent = independent_protected_gate(sel, Path(a.reference_dir), expected_hashes) if a.reference_dir else {"checked": False}
+    near_cache = Path(a.near_index_cache) if a.near_index_cache else None
+    independent = independent_protected_gate(sel, Path(a.reference_dir), expected_hashes, near_cache) if a.reference_dir else {"checked": False}
     if not independent.get("checked") or independent.get("violations"):
         raise SystemExit(f"independent protected gate failed: {independent}")
     (d / "rows.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sel))

@@ -1,0 +1,228 @@
+{
+ "dimensions": {
+  "difficulty": {
+   "basis": "Existing structural easy/hard planner alternation; explicitly uncalibrated, not a measured difficulty claim",
+   "calibrated": false,
+   "values_by_task": {
+    "choice": {
+     "easy": {
+      "min_share": 0.05,
+      "share": 0.5
+     },
+     "hard": {
+      "min_share": 0.05,
+      "share": 0.5
+     },
+     "unknown": {
+      "monitor_only": true,
+      "share": 0.0
+     }
+    },
+    "noul": {
+     "easy": {
+      "share": 0.5
+     },
+     "hard": {
+      "share": 0.5
+     },
+     "unknown": {
+      "monitor_only": true,
+      "share": 0.0
+     }
+    },
+    "score": {
+     "easy": {
+      "share": 0.5
+     },
+     "hard": {
+      "share": 0.5
+     },
+     "unknown": {
+      "monitor_only": true,
+      "share": 0.0
+     }
+    }
+   }
+  },
+  "distractor_hardness": {
+   "allocation_enabled": false,
+   "basis": "No validated deterministic metric or independent dev calibration exists",
+   "unknown_monitored": true
+  },
+  "domain": {
+   "applies_to": [
+    "choice",
+    "noul",
+    "score"
+   ],
+   "basis": "Existing data.v3.admission.ALCF_DOMAIN_WEIGHTS; provisional until fresh zone capacity is measured",
+   "values": {
+    "unicode": {
+     "max_share": 0.85,
+     "min_share": 0.05,
+     "share": 0.8
+    },
+    "zone": {
+     "min_share": 0.05,
+     "share": 0.2
+    }
+   }
+  },
+  "family": {
+   "basis": "Provisional concentration correction, not measured difficulty; valid surplus is preserved",
+   "values_by_task": {
+    "choice": {
+     "legacy": {
+      "min_share": 0.05,
+      "share": 0.15
+     },
+     "shortest_name": {
+      "max_share": 0.9,
+      "min_share": 0.05,
+      "share": 0.85
+     }
+    },
+    "noul": {
+     "legacy": {
+      "max_share": 1.0,
+      "min_share": 0.0,
+      "note": "No balanced alternative family is currently validated",
+      "share": 1.0
+     }
+    },
+    "score": {
+     "legacy": {
+      "min_share": 0.05,
+      "share": 0.5
+     },
+     "numeric_fraction": {
+      "max_share": 0.6,
+      "min_share": 0.05,
+      "share": 0.5
+     }
+    }
+   }
+  },
+  "k_bucket": {
+   "applies_to": [
+    "choice"
+   ],
+   "basis": "Existing controlled high-K design; plans that emit only K=4 report a deficit and withhold training readiness",
+   "values": {
+    "32": {
+     "min_share": 0.1,
+     "share": 0.3333333333333334
+    },
+    "4": {
+     "min_share": 0.1,
+     "share": 0.3333333333333333
+    },
+    "8": {
+     "min_share": 0.1,
+     "share": 0.3333333333333333
+    }
+   }
+  },
+  "noul_label": {
+   "applies_to": [
+    "noul"
+   ],
+   "basis": "Existing deterministic select_quota label balance",
+   "values": {
+    "false": {
+     "min_share": 0.1,
+     "share": 0.5
+    },
+    "true": {
+     "min_share": 0.1,
+     "share": 0.5
+    }
+   }
+  },
+  "position": {
+   "applies_to": [
+    "choice"
+   ],
+   "basis": "Uniform position blocks within K are enforced by gen_stage.balance_choice_positions; the scheduler reports marginal counts only",
+   "uniform_within_k": true
+  },
+  "reasoning_skill": {
+   "applies_to": [
+    "choice",
+    "score"
+   ],
+   "basis": "Deterministic family mapping; noul has no validated alternative skill family, so it is not bounded",
+   "max_share": 0.9,
+   "unknown_monitored": true
+  },
+  "score_level": {
+   "applies_to": [
+    "score"
+   ],
+   "basis": "Provisional marginal coverage across possible ordinal levels; planner must recompute gold and may report infeasibility",
+   "values": {
+    "0": {
+     "max_share": 0.4,
+     "min_share": 0.02,
+     "share": 0.16666666666666666
+    },
+    "1": {
+     "min_share": 0.02,
+     "share": 0.16666666666666666
+    },
+    "2": {
+     "min_share": 0.02,
+     "share": 0.16666666666666666
+    },
+    "3": {
+     "min_share": 0.02,
+     "share": 0.16666666666666666
+    },
+    "4": {
+     "min_share": 0.02,
+     "share": 0.16666666666666666
+    },
+    "5": {
+     "min_share": 0.02,
+     "share": 0.16666666666666669
+    }
+   }
+  },
+  "subdomain": {
+   "basis": "Deterministic Unicode category / zone taxonomy; concentration bound only until a registered distribution exists",
+   "max_share": 0.8,
+   "minimum_coverage": 0.01,
+   "unknown_monitored": true
+  }
+ },
+ "scheduler": {
+  "default_acceptance_rate": 0.5,
+  "default_batch_prompts": 5000,
+  "priority": "largest normalized deficit first; required prompts=deficit/observed acceptance rate",
+  "protected_feedback": "never use protected test feedback; fixed independent dev only after scaleout",
+  "rate_fallback": "parent_task_then_policy_default",
+  "snapshot": "publish training-ready snapshot only when all enabled marginal bounds pass; otherwise reservoir only",
+  "surplus": "throttle new allocation; preserve all valid existing rows in reservoir"
+ },
+ "schema": "krino.training_distribution/v1",
+ "status": "provisional_hierarchical_policy",
+ "target_rows": 20000,
+ "tasks": {
+  "choice": {
+   "min_share": 0.1,
+   "share": 0.45,
+   "target": 9000
+  },
+  "noul": {
+   "min_share": 0.1,
+   "share": 0.3,
+   "target": 6000
+  },
+  "score": {
+   "min_share": 0.1,
+   "share": 0.25,
+   "target": 5000
+  }
+ },
+ "version": "2026-12-24.1"
+}
