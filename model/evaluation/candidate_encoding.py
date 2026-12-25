@@ -7,8 +7,15 @@ from typing import Any
 from model.evaluation import lmhead_readout as lh
 from model.evaluation import marker_local as ml
 
-TEMPLATE_ID = ml.MARKER_LOCAL_ARM
-TEMPLATE_REVISION = ml.MARKER_LOCAL_TEMPLATE
+_RENDERER_LAYOUT = ml.layout_marker_local(
+    state="",
+    instructions="",
+    texts=["candidate"],
+    ids=lh.stable_ids(1),
+    display_to_natural=[0],
+)
+TEMPLATE_ID = _RENDERER_LAYOUT.arm
+TEMPLATE_REVISION = _RENDERER_LAYOUT.template
 
 
 def encode_candidate_texts(

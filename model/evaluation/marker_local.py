@@ -47,7 +47,6 @@ from model.evaluation import lmhead_readout as lh
 from model.src.feature_flags import feature_disabled
 
 MARKER_LOCAL_ARM = "marker_local"
-MARKER_LOCAL_TEMPLATE = "plain"
 #: Kill switch for the mutation-checked isolation test.
 MARKER_LOCAL_ISOLATION_SWITCH = "KRINO_DISABLE_MARKER_LOCAL_ISOLATION"
 
@@ -85,7 +84,7 @@ def layout_marker_local(
         segs,
         MARKER_LOCAL_ARM,
         MARKER_LOCAL_ARM,
-        MARKER_LOCAL_TEMPLATE,
+        "plain",
         len(texts),
         list(display_to_natural),
     )
