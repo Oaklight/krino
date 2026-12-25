@@ -144,7 +144,7 @@ def test_score_gold_recomputes_from_rendered_conditions():
     assert len(questions) == 12
     assert {question["gold"]["value"] for question in questions} >= {0.0, 0.3333, 0.6667, 1.0}
     for question in questions:
-        target = re.search(r"satisfied by (.+?)\.\nConditions:", question["state"]).group(1)
+        target = re.search(r"satisfied for (.+?)\.\nConditions:", question["state"]).group(1)
         condition_text = re.search(r"Conditions: (.+?)\.\nReturn", question["state"]).group(1)
         conditions = [part.strip().split(" = ", 1) for part in condition_text.split("; ")]
         row = next(row for row in question["records"] if row["label"] == target)
