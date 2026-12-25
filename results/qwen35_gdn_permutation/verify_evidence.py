@@ -250,8 +250,22 @@ def require_derived_equal(recorded: Any, recomputed: Any, label: str) -> None:
     counts, booleans, strings, keys, and container shapes remain exact.
     """
     if isinstance(recomputed, float):
-        require(isinstance(recorded, (int, float)), f"{label}: not numeric")
-        close(float(recorded), recomputed, label)
+        require(
+            type(recorded) is float,
+            f"{label}: expected float, got {type(recorded).__name__}",
+        )
+        close(recorded, recomputed, label)
+        return
+    if isinstance(recomputed, bool):
+        require(type(recorded) is bool, f"{label}: expected bool")
+        require(recorded == recomputed, f"{label}: boolean mismatch")
+        return
+    if isinstance(recomputed, int):
+        require(
+            type(recorded) is int,
+            f"{label}: expected int, got {type(recorded).__name__}",
+        )
+        require(recorded == recomputed, f"{label}: integer mismatch")
         return
     if isinstance(recomputed, dict):
         require(isinstance(recorded, dict), f"{label}: not an object")
@@ -265,7 +279,11 @@ def require_derived_equal(recorded: Any, recomputed: Any, label: str) -> None:
         for index, value in enumerate(recomputed):
             require_derived_equal(recorded[index], value, f"{label}/{index}")
         return
-    require(recorded == recomputed, f"{label}: {recorded} != {recomputed}")
+    require(
+        type(recorded) is type(recomputed) and recorded == recomputed,
+        f"{label}: {recorded!r} ({type(recorded).__name__}) != "
+        f"{recomputed!r} ({type(recomputed).__name__})",
+    )
 
 
 def compute_summary(public: dict[str, Any]) -> dict[str, Any]:
@@ -385,7 +403,9 @@ def check_summary(
     )
     computed_summary = compute_summary(public)
     require_derived_equal(summary["summary"], computed_summary, "summary metrics")
-    require_derived_equal(public["summary"], computed_summary, "recorded summary metrics")
+    require_derived_equal(
+        public["summary"], computed_summary, "recorded summary metrics"
+    )
     paths = {
         "probe_public.json": root / "probe_public.json",
         "fixture_provenance.json": root / "fixture_provenance.json",
@@ -497,9 +517,16 @@ def verify(
             for key in ("id", "mode", "K", "gold", "q_type", "orders", "order_inputs"):
                 require(executed[key] == reviewed[key], f"private/public record {key}")
             for arm in ARMS:
-                executed_orders = executed["arms"][arm]["order_diagnostics"][0]["orders"]
-                reviewed_orders = reviewed["arms"][arm]["order_diagnostics"][0]["orders"]
-                require(executed_orders == reviewed_orders, f"private/public raw scores {arm}")
+                executed_orders = executed["arms"][arm]["order_diagnostics"][0][
+                    "orders"
+                ]
+                reviewed_orders = reviewed["arms"][arm]["order_diagnostics"][0][
+                    "orders"
+                ]
+                require(
+                    executed_orders == reviewed_orders,
+                    f"private/public raw scores {arm}",
+                )
         require(raw["private"]["peak_allocated_gib"] > 0, "private peak")
     repo = Path(__file__).resolve().parents[2]
     check_summary(summary, public, root, repo, check_hashes)
