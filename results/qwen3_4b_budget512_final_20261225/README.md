@@ -20,17 +20,20 @@ the registered eval role and K=4/32 cells in a separate process.
 
 Files:
 
-- `evidence.json` — sanitized run index, attempt provenance, model identity,
-  carried admission records, original failure inventory, both ledger sources,
-  metrics, recomputation deltas, and explicit reverse/random order diagnostics.
-- `summary.json` — compact per-run summary.
+- `evidence.json` — sanitized run index, attempt and code-commit provenance,
+  model identity, carried admission records, original failure inventory with
+  ledger/result/checkpoint hashes and fresh start steps, both ledger sources,
+  metrics, recomputation deltas, and explicit reverse/random order diagnostics
+  with cell-row and `source_id`-deduplicated flip counts.
+- `summary.json` — compact per-run summary including attempt and code commit.
 - `SHA256SUMS` — public file hashes.
 - `verify_evidence.py` — explicit checks; runs under `python -O` too.
 
 Headline observations:
 
 - Shared-prefix order scores are exactly equal (0 diff, 0 flips) in all 6
-  shared runs; dense controls show max order diff 0.1420-0.7380 and 0-1 flips.
+  shared runs; dense controls show max order diff 0.1420-0.7380 and 0-1 flips
+  per cell-row. Each run has 64 cell-rows from 32 distinct source questions.
 - Eval wall reduction is 16.1%-28.0%; eval peak memory is 7.76-7.80 GiB shared
   vs 7.99-8.07 GiB dense.
 - Full training peaks are 75.83-75.92 GiB; headroom remains limited.

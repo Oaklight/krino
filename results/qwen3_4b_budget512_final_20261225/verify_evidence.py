@@ -79,8 +79,8 @@ def main() -> int:
 
     evidence = json.loads(evidence_path.read_text())
     summary = json.loads(summary_path.read_text())
-    require(evidence["schema"] == "krino.qwen3_4b_budget512_final_evidence/v1", "schema")
-    require(summary["schema"] == "krino.qwen3_4b_budget512_final_summary/v1", "summary schema")
+    require(evidence["schema"] == "krino.qwen3_4b_budget512_final_evidence/v2", "schema")
+    require(summary["schema"] == "krino.qwen3_4b_budget512_final_summary/v2", "summary schema")
     protocol = evidence["protocol"]
     require(protocol["train_per_type"] == TRAIN_PER_TYPE, "train rows")
     require(protocol["selection_per_type"] == SELECTION_PER_TYPE, "selection rows")
@@ -155,6 +155,8 @@ def main() -> int:
         entry = summary_runs[tag]
         for field in ("arm", "seed", "representation", "execution", "train_pid", "eval_pid", "selected_step", "predictions_sha256"):
             require(entry[field] == run[field], f"{tag} summary {field}")
+        for field in ("attempt", "code_commit"):
+            require(field in entry and entry[field] == run[field], f"{tag} summary {field}")
         for field in ("selected_macro_nll", "train_wall_s", "examples_per_s", "processed_tokens_per_s", "peak_gib", "eval_wall_s", "eval_peak_gib"):
             require(close(entry[field], run[field]), f"{tag} summary {field}")
         require(int(entry["tokens"]) == tokens, f"{tag} summary tokens")
@@ -181,14 +183,57 @@ def main() -> int:
             require(close(rec["accuracy_reverse"], got["acc_reverse"]), f"{tag} {cell} rev")
             require(close(rec["nll"], got["nll_categorical"]), f"{tag} {cell} nll")
             require(close(rec["brier"], got["brier_categorical"]), f"{tag} {cell} brier")
-            require(got["flip_canon_vs_rev"] == 0.0 and got["order_tv_mean"] == 0.0, f"{tag} {cell} order")
+            orders = check.get("orders") or {}
+            require(
+                set(orders)
+                == {"reverse", "random", "items_with_any_flip", "distinct_source_questions", "sources_with_any_flip"},
+                f"{tag} {cell} order fields",
+            )
+            for other in ("reverse", "random"):
+                stats = orders[other]
+                require(0 <= int(stats["flips"]) <= int(check["n"]), f"{tag} {cell} {other} flips")
+                require(close(float(stats["flip_rate"]), int(stats["flips"]) / int(check["n"])), f"{tag} {cell} {other} flip rate")
+                for field in ("tv_mean", "max_abs_score_diff", "mean_max_abs_score_diff"):
+                    require(math.isfinite(float(stats[field])) and float(stats[field]) >= 0, f"{tag} {cell} {other} {field}")
+            reverse = orders["reverse"]
+            require(close(got["flip_canon_vs_rev"], reverse["flip_rate"]), f"{tag} {cell} reverse flip metric")
+            require(close(got["order_tv_mean"], reverse["tv_mean"]), f"{tag} {cell} reverse tv metric")
+            require(int(orders["distinct_source_questions"]) > 0, f"{tag} {cell} source count")
+            require(0 <= int(orders["sources_with_any_flip"]) <= int(orders["distinct_source_questions"]), f"{tag} {cell} source flips")
             checked.add(cell)
         require(checked == set(cells), f"{tag} recompute coverage")
-        require(int(run["order_items"]) == 64, f"{tag} order items")
+        order_items = sum(int(check["n"]) for check in run["recompute_checks"])
+        require(order_items == 64 and int(run["order_items"]) == order_items == int(run["order_cell_rows"]), f"{tag} order cell rows")
+        expected_max = max(
+            float(check["orders"][other]["max_abs_score_diff"])
+            for check in run["recompute_checks"] for other in ("reverse", "random")
+        )
+        expected_mean = sum(
+            float(check["orders"][other]["mean_max_abs_score_diff"]) * int(check["n"])
+            for check in run["recompute_checks"] for other in ("reverse", "random")
+        ) / (2 * order_items)
+        expected_cell_flips = sum(int(check["orders"]["items_with_any_flip"]) for check in run["recompute_checks"])
+        expected_sources = int(run["distinct_source_questions"])
+        expected_source_flips = int(run["sources_with_order_prediction_flip"])
+        require(expected_sources == 32, f"{tag} expected distinct source population")
+        require(0 <= expected_source_flips <= expected_sources, f"{tag} source flip bound")
+        require(all(int(check["orders"]["distinct_source_questions"]) == int(check["n"]) for check in run["recompute_checks"]), f"{tag} per-cell source counts")
+        require(close(run["order_max_abs_score_diff"], expected_max), f"{tag} aggregate order max")
+        require(close(run["order_mean_abs_score_diff"], expected_mean), f"{tag} aggregate order mean")
+        require(int(run["items_with_order_prediction_flip"]) == expected_cell_flips == int(run["cell_rows_with_order_prediction_flip"]), f"{tag} aggregate cell-row flips")
+        require(int(run["distinct_source_questions"]) == expected_sources, f"{tag} distinct source count")
+        require(int(run["sources_with_order_prediction_flip"]) == expected_source_flips, f"{tag} distinct source flips")
         if run["representation"] == "candidate_local_shared_prefix_native_v1":
             require(run["order_max_abs_score_diff"] == 0.0, f"{tag} shared order diff")
             require(run["order_mean_abs_score_diff"] == 0.0, f"{tag} shared order mean")
             require(run["items_with_order_prediction_flip"] == 0, f"{tag} shared order flip")
+            require(run["sources_with_order_prediction_flip"] == 0, f"{tag} shared source flip")
+            for check in run["recompute_checks"]:
+                for other in ("reverse", "random"):
+                    stats = check["orders"][other]
+                    require(int(stats["flips"]) == 0 and float(stats["tv_mean"]) == 0.0, f"{tag} shared {other} cell order")
+                    require(float(stats["max_abs_score_diff"]) == 0.0, f"{tag} shared {other} cell max")
+                require(int(check["orders"]["sources_with_any_flip"]) == 0, f"{tag} shared cell source flip")
             shared_runs += 1
         else:
             require(float(run["order_max_abs_score_diff"]) > 0.0, f"{tag} dense order diff")
@@ -251,6 +296,17 @@ def main() -> int:
         require(failure["status"] == "incomplete_wall_cap" and failure["completed_steps"] < STEPS, f"{failure['tag']} original failure")
         require(failure["failure"]["type"] == "TimeoutError", f"{failure['tag']} timeout type")
         require(HEX64.match(failure["result_sha256"]) is not None, f"{failure['tag']} failure hash")
+        require(failure["ledger_end_rc"] == 2, f"{failure['tag']} original ledger rc")
+        require(failure["ledger_end_result_sha256"] == failure["result_sha256"], f"{failure['tag']} result/ledger hash")
+        require(HEX64.match(failure["train_result_canonical_payload_sha256"]) is not None, f"{failure['tag']} canonical hash")
+        require(isinstance(failure["ledger_end_pid"], int) and failure["ledger_end_pid"] > 0, f"{failure['tag']} ledger pid")
+        require(float(failure["ledger_end_wall_s"]) >= 1800 and float(failure["wall_s"]) >= 1800, f"{failure['tag']} wall cap")
+        require(int(failure["latest_checkpoint_step"]) <= int(failure["completed_steps"]), f"{failure['tag']} checkpoint step bound")
+        require(failure["latest_checkpoint_step"] % EVAL_EVERY == 0, f"{failure['tag']} checkpoint grid")
+        require(HEX64.match(failure["latest_checkpoint_sha256"]) is not None, f"{failure['tag']} checkpoint hash format")
+        require(failure["latest_checkpoint_file_sha256"] == failure["latest_checkpoint_sha256"], f"{failure['tag']} checkpoint file hash")
+        require(failure["latest_checkpoint_path"].startswith("workspace/"), f"{failure['tag']} checkpoint path")
+        require(failure["retry_start_step"] == 0 and failure["retry_mode"] == "fresh_full_budget", f"{failure['tag']} retry mode")
     starts, ends = {}, {}
     count = 0
     for event in evidence["pid_ledger"]:
@@ -292,6 +348,7 @@ def main() -> int:
         require(int(ends[eval_key]["rc"]) == int(run["eval_rc"]) == 0, f"{run['tag']} eval rc")
         if attempt == "retry":
             require(starts[train_key].get("retry") is True and ends[train_key].get("retry") is True, f"{run['tag']} retry marker")
+            require(starts[train_key].get("start_step") == 0, f"{run['tag']} fresh retry start step")
     require(sum(run["attempt"] == "original" for run in runs) == 6, "original run count")
     require(sum(run["attempt"] == "retry" for run in runs) == 6, "retry run count")
 
@@ -305,13 +362,20 @@ def main() -> int:
         root / "README.md",
         Path(__file__).resolve(),
     ]
-    note = repo / "research" / "103-qwen3-4b-budget512-final-2026-12-25.md"
-    require(note.is_file(), "research note for hygiene scan")
-    scan.append(note)
+    for note_name in (
+        "101-qwen3-4b-budget512-launch-2026-12-25.md",
+        "102-qwen3-4b-budget512-recovery-2026-12-25.md",
+        "103-qwen3-4b-budget512-final-2026-12-25.md",
+    ):
+        note = repo / "research" / note_name
+        require(note.is_file(), f"research note for hygiene scan: {note_name}")
+        scan.append(note)
     for path in scan:
         text = path.read_text()
         for token in forbidden:
             require(token not in text, f"forbidden public token {token!r} in {path.name}")
+        if path.suffix == ".md":
+            require("| GPU |" not in text and "GPU 0" not in text and "GPU 1" not in text, f"public GPU index in {path.name}")
 
     print(
         "VERIFIED 12 Qwen3-4B budget-512 runs; 3 arms x seeds 42/43 x 2 representations, "

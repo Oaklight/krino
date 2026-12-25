@@ -56,14 +56,15 @@ repeat uncheckpointed tail steps and complicate matched comparison.
 
 ## Actual retry PIDs
 
-| GPU | Run | Retry train PID | Log |
-| ---: | --- | ---: | --- |
-| 0 | shared lora s42 | 4029948 | `q4b512_shared_lora_s42.log` |
-| 1 | shared lora s43 | 4030048 | `q4b512_shared_lora_s43.log` |
-| 2 | shared full s42 | 4030172 | `q4b512_shared_full_s42.log` |
-| 3 | shared full s43 | 4030277 | `q4b512_shared_full_s43.log` |
-| 4 | dense full s42 | 4030392 | `q4b512_dense_full_s42.log` |
-| 5 | dense full s43 | 4030532 | `q4b512_dense_full_s43.log` |
+| Run | Retry train PID | Log |
+| --- | ---: | --- |
+| shared lora s42 | 4029948 | `q4b512_shared_lora_s42.log` |
+| shared lora s43 | 4030048 | `q4b512_shared_lora_s43.log` |
+| shared full s42 | 4030172 | `q4b512_shared_full_s42.log` |
+| shared full s43 | 4030277 | `q4b512_shared_full_s43.log` |
+| dense full s42 | 4030392 | `q4b512_dense_full_s42.log` |
+| dense full s43 | 4030532 | `q4b512_dense_full_s43.log` |
 
-Early logs confirm live step records. Retry completion, independent eval row
+Early logs confirm live step records. Device indices and per-device queue
+assignments remain operator-private. Retry completion, independent eval row
 counts, and final metrics remain unverified until the processes finish.

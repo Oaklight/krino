@@ -2,6 +2,8 @@
  "runs": [
   {
    "arm": "frozen",
+   "attempt": "original",
+   "code_commit": "d97cf31b+qwen3-4b-budget512",
    "eval_peak_gib": 7.7940497398376465,
    "eval_pid": 3455273,
    "eval_wall_s": 102.52125144004822,
@@ -22,6 +24,8 @@
   },
   {
    "arm": "lora",
+   "attempt": "retry",
+   "code_commit": "d97cf31b+qwen3-4b-budget512-retry",
    "eval_peak_gib": 7.802552700042725,
    "eval_pid": 4085550,
    "eval_wall_s": 108.10281843040138,
@@ -42,6 +46,8 @@
   },
   {
    "arm": "full",
+   "attempt": "retry",
+   "code_commit": "d97cf31b+qwen3-4b-budget512-retry",
    "eval_peak_gib": 7.7940497398376465,
    "eval_pid": 4084929,
    "eval_wall_s": 199.01871990971267,
@@ -62,6 +68,8 @@
   },
   {
    "arm": "frozen",
+   "attempt": "original",
+   "code_commit": "d97cf31b+qwen3-4b-budget512",
    "eval_peak_gib": 8.064522743225098,
    "eval_pid": 3443854,
    "eval_wall_s": 142.19853409472853,
@@ -82,6 +90,8 @@
   },
   {
    "arm": "lora",
+   "attempt": "original",
+   "code_commit": "d97cf31b+qwen3-4b-budget512",
    "eval_peak_gib": 8.07426929473877,
    "eval_pid": 3571184,
    "eval_wall_s": 145.86521520651877,
@@ -102,6 +112,8 @@
   },
   {
    "arm": "full",
+   "attempt": "retry",
+   "code_commit": "d97cf31b+qwen3-4b-budget512-retry",
    "eval_peak_gib": 8.064522743225098,
    "eval_pid": 4082026,
    "eval_wall_s": 238.60905914008617,
@@ -122,6 +134,8 @@
   },
   {
    "arm": "frozen",
+   "attempt": "original",
+   "code_commit": "d97cf31b+qwen3-4b-budget512",
    "eval_peak_gib": 7.762360095977783,
    "eval_pid": 3456391,
    "eval_wall_s": 100.08747608680278,
@@ -142,6 +156,8 @@
   },
   {
    "arm": "lora",
+   "attempt": "retry",
+   "code_commit": "d97cf31b+qwen3-4b-budget512-retry",
    "eval_peak_gib": 7.772116184234619,
    "eval_pid": 4092070,
    "eval_wall_s": 107.07343557476997,
@@ -162,6 +178,8 @@
   },
   {
    "arm": "full",
+   "attempt": "retry",
+   "code_commit": "d97cf31b+qwen3-4b-budget512-retry",
    "eval_peak_gib": 7.762360095977783,
    "eval_pid": 4085748,
    "eval_wall_s": 195.23707150667906,
@@ -182,6 +200,8 @@
   },
   {
    "arm": "frozen",
+   "attempt": "original",
+   "code_commit": "d97cf31b+qwen3-4b-budget512",
    "eval_peak_gib": 7.992424964904785,
    "eval_pid": 3601187,
    "eval_wall_s": 139.00317054707557,
@@ -202,6 +222,8 @@
   },
   {
    "arm": "lora",
+   "attempt": "original",
+   "code_commit": "d97cf31b+qwen3-4b-budget512",
    "eval_peak_gib": 8.006264686584473,
    "eval_pid": 3619110,
    "eval_wall_s": 142.6408597463742,
@@ -222,6 +244,8 @@
   },
   {
    "arm": "full",
+   "attempt": "retry",
+   "code_commit": "d97cf31b+qwen3-4b-budget512-retry",
    "eval_peak_gib": 7.992424964904785,
    "eval_pid": 4081591,
    "eval_wall_s": 232.6417134879157,
@@ -241,5 +265,5 @@
    "train_wall_s": 1913.9505351353437
   }
  ],
- "schema": "krino.qwen3_4b_budget512_final_summary/v1"
+ "schema": "krino.qwen3_4b_budget512_final_summary/v2"
 }

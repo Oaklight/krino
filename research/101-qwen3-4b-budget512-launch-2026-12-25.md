@@ -38,19 +38,20 @@ Logs: `scratch/native-efficient-training-qwen3-4b-budget512-20261224/logs/`.
 W&B is unset and recorded as `wandb: unset` in every ledger event; the trainer
 has no W&B integration.
 
-| GPU | Run | Train PID | Log |
-| ---: | --- | ---: | --- |
-| 0 | shared frozen s42 | 3420746 | `q4b512_shared_frozen_s42.log` |
-| 1 | shared lora s42 | 3420850 | `q4b512_shared_lora_s42.log` |
-| 2 | shared full s42 | 3421045 | `q4b512_shared_full_s42.log` |
-| 3 | dense frozen s42 | 3421151 | `q4b512_dense_frozen_s42.log` |
-| 4 | shared frozen s43 | 3421245 | `q4b512_shared_frozen_s43.log` |
-| 5 | shared lora s43 | 3421348 | `q4b512_shared_lora_s43.log` |
-| 6 | dense lora s42 | 3421473 | `q4b512_dense_lora_s42.log` |
-| 7 | dense full s42 | 3421591 | `q4b512_dense_full_s42.log` |
+| Run | Train PID | Log |
+| --- | ---: | --- |
+| shared frozen s42 | 3420746 | `q4b512_shared_frozen_s42.log` |
+| shared lora s42 | 3420850 | `q4b512_shared_lora_s42.log` |
+| shared full s42 | 3421045 | `q4b512_shared_full_s42.log` |
+| dense frozen s42 | 3421151 | `q4b512_dense_frozen_s42.log` |
+| shared frozen s43 | 3421245 | `q4b512_shared_frozen_s43.log` |
+| shared lora s43 | 3421348 | `q4b512_shared_lora_s43.log` |
+| dense lora s42 | 3421473 | `q4b512_dense_lora_s42.log` |
+| dense full s42 | 3421591 | `q4b512_dense_full_s42.log` |
 
-Queued after the first run on their respective GPUs: dense full s43 (GPU 0),
-dense lora s43 (GPU 1), dense frozen s43 (GPU 2), shared full s43 (GPU 3).
+Queued after the first run on their assigned workers: dense full s43,
+dense lora s43, dense frozen s43, and shared full s43. Device indices and
+per-device queue assignments remain operator-private.
 Each queue runs the independent eval immediately after its training process
 finishes and records separate START/END events with the eval PID and rc.
 
