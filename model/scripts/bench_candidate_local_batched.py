@@ -15,7 +15,9 @@ to match exactly.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -34,7 +36,9 @@ def build_items(train_plan: Path, plan_sha256: str, ks: list[int], count: int, s
     items, _ = matched.load_plan(
         train_plan, plan_sha256, "train", per_type=None, q_types=("choice",)
     )
-    pool = matched.choice_option_pool(items)
+    if not ks:
+        raise ValueError("benchmark needs at least one K")
+    pool = matched.synthetic_distractor_pool(max(ks))
     out = []
     for k in ks:
         cells = matched.build_eval_cells(
@@ -55,8 +59,12 @@ def build_items(train_plan: Path, plan_sha256: str, ks: list[int], count: int, s
 
 
 def run_once(model, entries, *, grad):
+    """Run one matched pass with identical loss normalization in both modes."""
     model.backbone.zero_grad(set_to_none=True)
     model.head.zero_grad(set_to_none=True)
+    normalization = sum(len(orders) for _, orders in entries)
+    if normalization < 1:
+        raise ValueError("benchmark needs at least one order")
     if grad and model.execution == "item":
         scores = []
         resources = []
@@ -64,15 +72,22 @@ def run_once(model, entries, *, grad):
             score_list, resource = model.scores_many(item, orders, grad=True)
             scores.append([value.detach().float().cpu() for value in score_list])
             resources.append(resource)
+            item_loss = None
             for value in score_list:
-                (value.float().square().mean() / len(entries)).backward()
+                piece = value.float().square().mean() / normalization
+                item_loss = piece if item_loss is None else item_loss + piece
+            if item_loss is None:
+                raise RuntimeError("benchmark item produced no loss")
+            # All orders of one item share its prefix graph.  Backward once
+            # after summing them; separate order backwards can free that graph.
+            item_loss.backward()
         return scores, resources
     if grad:
         result = model.scores_batch_many(entries, grad=True)
         loss = None
         for score_list, _ in result:
             for value in score_list:
-                piece = value.float().square().mean()
+                piece = value.float().square().mean() / normalization
                 loss = piece if loss is None else loss + piece
         if loss is None:
             raise RuntimeError("benchmark produced no loss")
@@ -108,7 +123,7 @@ def measure(model, entries, *, grad, repeats):
         )
     times.sort()
     return {
-        "median_s": times[len(times) // 2],
+        "median_s": statistics.median(times),
         "min_s": times[0],
         "peak_gib": max(peaks),
         "scores": scores,
@@ -207,6 +222,9 @@ def main(argv=None):
         "arm": args.arm,
         "dtype": args.dtype,
         "implementation_sha256": matched.IMPLEMENTATION_SHA256,
+        "benchmark_script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "loss_normalization": "sum of per-order squared-score means divided by total order count",
+        "distractor_pool_provenance": "synthetic_content_free",
         "note": "Diagnostic. Batched execution changes bf16 reduction order; score deltas are recorded, not gated.",
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

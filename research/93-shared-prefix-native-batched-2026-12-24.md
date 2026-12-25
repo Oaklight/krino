@@ -36,8 +36,12 @@ at implementation SHA-256 `daacdd0c85fe7cc1258eb91dfe86b02a398b545d5de1e2d95ad3b
   prefix rows fails the equivalence, gradient and model tests.
 - `model/scripts/bench_candidate_local_batched.py` records the benchmark.
 
-The benchmark imports the private copies of the executed scripts; the public
-package binds `bench_frozen.json` and `bench_lora_k4_32.json` by SHA-256.
+The benchmark artifacts were regenerated from the archived public entry point
+`bench_candidate_local_batched.py` (SHA-256 recorded in the evidence). The fixed
+script uses one backward per item after summing its orders, identical loss
+normalization in both execution modes, synthetic content-free distractors, and
+`statistics.median`. The package binds the script, trainer, and both JSON
+artifacts by SHA-256.
 
 ## Matched GPU benchmark
 
@@ -47,17 +51,17 @@ candidate batch 4.
 
 | rep | K | per-item s | batched s (rb32) | ratio | per-item GiB | batched GiB (rb32) | score max delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| dense | 4 | 0.203 | 0.147 | 1.38x | 1.45 | 3.38 | 0.000 |
-| dense | 32 | 1.510 | 1.146 | 1.32x | 1.68 | 5.20 | 0.055 |
-| dense | 256 | 11.909 | 9.250 | 1.29x | 1.68 | 5.21 | 0.061 |
-| shared | 4 | 0.282 | 0.104 | 2.70x | 1.41 | 2.35 | 0.053 |
-| shared | 32 | 1.547 | 0.352 | 4.40x | 1.41 | 3.34 | 0.095 |
-| shared | 256 | 11.676 | 2.493 | 4.68x | 1.42 | 3.37 | 0.120 |
+| dense | 4 | 0.197 | 0.142 | 1.38x | 1.45 | 3.38 | 0.000 |
+| dense | 32 | 1.412 | 1.098 | 1.29x | 1.67 | 5.19 | 0.107 |
+| dense | 256 | 10.809 | 8.257 | 1.31x | 1.67 | 5.19 | 0.112 |
+| shared | 4 | 0.271 | 0.096 | 2.83x | 1.41 | 2.35 | 0.053 |
+| shared | 32 | 1.507 | 0.330 | 4.57x | 1.41 | 3.34 | 0.116 |
+| shared | 256 | 11.441 | 2.279 | 5.02x | 1.41 | 3.34 | 0.125 |
 
-At K=256, batched shared is 3.71x faster than batched dense (2.493 vs 9.250 s)
-and uses 3.37 vs 5.21 GiB. At K=4, batched shared is also faster than batched
-dense (0.104 vs 0.147 s), while per-item dense is faster than per-item shared
-(0.203 vs 0.282 s). Batched dense differs from per-item dense at K=32/256
+At K=256, batched shared is 3.62x faster than batched dense (2.279 vs 8.257 s)
+and uses 3.34 vs 5.19 GiB. At K=4, batched shared is also faster than batched
+dense (0.096 vs 0.142 s), while per-item dense is faster than per-item shared
+(0.197 vs 0.271 s). Batched dense differs from per-item dense at K=32/256
 because bf16 reductions change with row packing. No bitwise gate is enforced.
 
 LoRA arm (K=4/32 only; a K=256 attempt ran out of device memory and was not
@@ -65,10 +69,10 @@ retained):
 
 | rep | K | per-item s | batched s (rb32) | ratio | per-item GiB | batched GiB (rb32) | score max delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| dense | 4 | 0.388 | 0.224 | 1.74x | 7.36 | 12.81 | 0.000 |
-| dense | 32 | 2.996 | 1.752 | 1.71x | 48.65 | 80.28 | 0.055 |
-| shared | 4 | 0.519 | 0.183 | 2.83x | 2.09 | 4.92 | 0.053 |
-| shared | 32 | 2.955 | 0.572 | 5.16x | 5.35 | 16.40 | 0.095 |
+| dense | 4 | 0.373 | 0.225 | 1.66x | 3.83 | 12.81 | 0.000 |
+| dense | 32 | 2.799 | 1.747 | 1.60x | 19.86 | 79.49 | 0.112 |
+| shared | 4 | 0.507 | 0.161 | 3.16x | 2.03 | 4.92 | 0.053 |
+| shared | 32 | 2.916 | 0.509 | 5.73x | 4.70 | 15.62 | 0.108 |
 
 Dense LoRA batched K=32 memory is high because the full backward graph for
 all four items is retained; shared stays much lower because each suffix row
@@ -102,10 +106,12 @@ authoritative. No run failed.
 
 Relative training wall time shared vs dense: frozen 6.9% (s42) and 8.7%
 (s43) slower; LoRA 0.4% and 2.9% slower; full 16.2% and 15.9% faster. Eval
-wall is 2.1-8.7% faster for shared, with lower eval peak memory (1.44-1.46
-vs 1.76-1.80 GiB). Shared processes about 6.4-6.9x fewer tokens per second,
-but the smaller token count does not translate directly into wall time because
-LoRA/full steps are dominated by other costs.
+wall reduction, computed as `1 - shared_wall / dense_wall`, is 4.06-6.65%
+for shared, with lower eval peak memory (1.44-1.46 vs 1.76-1.80 GiB).
+Dense/shared processed-token-rate ratios span 5.35-7.00; total processed
+token-count ratios span 6.38-6.44. These are different metrics. The smaller
+token count does not translate directly into wall time because LoRA/full steps
+are dominated by other costs.
 
 ## Evaluation and order robustness
 
