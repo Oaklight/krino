@@ -309,3 +309,15 @@ def test_derived_comparison_rejects_nonzero_metric_tamper():
     tampered["display"]["arms"]["functional_gdn"]["mean_js_nats"] += 1e-3
     with pytest.raises(AssertionError, match="mean_js_nats"):
         verifier.require_derived_equal(tampered, recomputed, "summary")
+
+
+def test_derived_comparison_enforces_json_types():
+    verifier = _load_verifier()
+    with pytest.raises(AssertionError, match="int.*float|float.*int"):
+        verifier.require_derived_equal(6, 6.0, "count")
+    with pytest.raises(AssertionError, match="bool"):
+        verifier.require_derived_equal(True, 1, "flag")
+    with pytest.raises(AssertionError, match="bool"):
+        verifier.require_derived_equal(False, 0.0, "flag")
+    verifier.require_derived_equal(6, 6, "count")
+    verifier.require_derived_equal(6.0, 6.0, "metric")
