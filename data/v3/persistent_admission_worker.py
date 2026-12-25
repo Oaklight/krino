@@ -498,7 +498,7 @@ def process_batch(args: argparse.Namespace, batch: str, plan: Path, previous_bat
     }
 
 
-def discover_seed_batches(roots: list[Path], state: Mapping[str, Any]) -> list[tuple[str, Path]]:
+def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes: list[str] | None = None) -> list[tuple[str, Path]]:
     admitted = {
         str(value.get("report"))
         for value in (state.get("batches") or {}).values()
@@ -521,8 +521,16 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any]) -> list[t
                 continue
             if not (batch_dir / "prompts.jsonl").is_file() or not (batch_dir / "generations.jsonl").is_file():
                 continue
-            found.append((batch_dir.name, batch_dir))
-    return sorted(found, key=lambda item: (str(item[1]), item[0]))
+            name = str(read_json(batch_dir / "build_report.json").get("namespace") or batch_dir.name) if (batch_dir / "build_report.json").is_file() else batch_dir.name
+            if prefixes and not any(name.startswith(prefix) for prefix in prefixes):
+                continue
+            found.append((name, batch_dir))
+    unique: dict[str, Path] = {}
+    for name, path in found:
+        if name in unique and unique[name] != path:
+            raise ValueError(f"duplicate seed batch namespace across roots: {name}")
+        unique[name] = path
+    return sorted(unique.items(), key=lambda item: (str(item[1]), item[0]))
 
 
 def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, known: list[Path]) -> dict[str, Any]:
@@ -589,6 +597,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--admission-script", type=Path, required=True)
     parser.add_argument("--seed-admission-script", type=Path)
     parser.add_argument("--seed-root", type=Path, action="append", default=[])
+    parser.add_argument("--seed-namespace-prefix", action="append", default=[])
     parser.add_argument("--seed-recipe", type=Path)
     parser.add_argument("--seed-protected-dir", type=Path)
     parser.add_argument("--seed-protected-manifest", type=Path)
@@ -655,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
                     candidate = Path(result["manifest"]).parent / "m3-split.json"
                     if candidate.is_file():
                         known_manifests = sorted(set(known_manifests) | {candidate.resolve()})
-            for batch, batch_dir in discover_seed_batches(args.seed_root, state):
+            for batch, batch_dir in discover_seed_batches(args.seed_root, state, args.seed_namespace_prefix):
                 try:
                     result = process_seed_batch(args, batch, batch_dir, known_manifests)
                 except Exception as exc:

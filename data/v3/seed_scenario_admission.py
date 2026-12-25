@@ -150,18 +150,42 @@ def _table_rows(state: str) -> list[dict[str, str]]:
 
 
 def _conditions(state: str, marker: str) -> list[tuple[str, str]]:
+    lines = state.splitlines()
     prefix = marker + " "
-    for line in state.splitlines():
+    for line in lines:
         if line.startswith(prefix):
             text = line[len(prefix) :].rstrip(".")
-            conditions = []
-            for part in re.split(r"; | and ", text):
-                if " = " not in part:
-                    raise ValueError(f"malformed condition: {part!r}")
-                key, value = part.split(" = ", 1)
-                conditions.append((key.strip(), value.strip()))
-            return conditions
+            return _parse_conditions(text)
+    # Legacy controller wording: "Intent: pick the single item that satisfies
+    # both constraints required_param = x and method = y." or "... every
+    # constraint: ...". Only these explicit forms are accepted.
+    for line in lines:
+        if line.startswith("Intent: pick the single item that satisfies "):
+            text = line
+            for marker_text in (
+                "satisfies both constraints ",
+                "satisfies every constraint: ",
+                "satisfies every constraint ",
+            ):
+                if marker_text in text:
+                    text = text.split(marker_text, 1)[1]
+                    break
+            else:
+                continue
+            return _parse_conditions(text.rstrip("."))
     raise ValueError(f"condition marker not found: {marker}")
+
+
+def _parse_conditions(text: str) -> list[tuple[str, str]]:
+    conditions = []
+    for part in re.split(r"; | and ", text):
+        if " = " not in part:
+            raise ValueError(f"malformed condition: {part!r}")
+        key, value = part.split(" = ", 1)
+        conditions.append((key.strip(), value.strip()))
+    if not conditions:
+        raise ValueError("empty condition list")
+    return conditions
 
 
 def _structured_records(prompt: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -199,8 +223,8 @@ def _choice_gold(prompt: Mapping[str, Any], records: Mapping[str, dict[str, Any]
     if len(matches) != 1:
         raise ValueError(f"choice gold is not unique: {matches}")
     expected = matches[0]
-    constraints = set(prompt.get("constraint_attrs") or [])
-    if {key for key, _ in conditions} != constraints:
+    declared = prompt.get("constraint_attrs")
+    if declared is not None and {key for key, _ in conditions} != set(declared):
         raise ValueError("choice constraints do not match constraint_attrs")
     candidates_line = next((line for line in state.splitlines() if line.startswith("Candidates: ")), None)
     if candidates_line is None:
@@ -236,8 +260,8 @@ def _noul_gold(prompt: Mapping[str, Any], records: Mapping[str, dict[str, Any]],
         expected = all(row.get(key) == value for key, value in conditions)
     if negated:
         expected = not expected
-    constraints = set(prompt.get("constraint_attrs") or [])
-    if {key for key, _ in conditions} != constraints:
+    declared = prompt.get("constraint_attrs")
+    if declared is not None and {key for key, _ in conditions} != set(declared):
         raise ValueError("noul constraints do not match constraint_attrs")
     return expected
 
@@ -255,8 +279,8 @@ def _score_gold(prompt: Mapping[str, Any], records: Mapping[str, dict[str, Any]]
     row = records[item]
     satisfied = sum(row.get(key) == value for key, value in conditions)
     total = len(conditions)
-    constraints = set(prompt.get("constraint_attrs") or [])
-    if {key for key, _ in conditions} != constraints or total != len(constraints):
+    declared = prompt.get("constraint_attrs")
+    if declared is not None and ({key for key, _ in conditions} != set(declared) or total != len(declared)):
         raise ValueError("score constraints do not match constraint_attrs")
     if check == "exact_count_match":
         return satisfied
@@ -368,7 +392,8 @@ def to_typed_question(prompt: Mapping[str, Any], gold_value: Any) -> TypedQuesti
         check = (prompt.get("gold") or {}).get("check")
         k = len(prompt.get("constraint_attrs") or [])
         if k <= 0:
-            raise ValueError("score constraint_attrs are required")
+            # Legacy prompts omit constraint_attrs; conditions are parsed later.
+            k = len(_conditions(state, "Conditions:"))
         if check == "exact_count_match":
             answers = [float(index) for index in range(k + 1)]
         elif check == "exact_float_match":
