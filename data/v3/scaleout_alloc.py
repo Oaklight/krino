@@ -16,45 +16,64 @@ from typing import Mapping
 
 def normalized_allocation(deficits: Mapping[str, float], targets: Mapping[str, float],
                           n_prompts: int, slack: float = 0.25, slack_floor: int = 10) -> dict[str, int]:
-    """Return per-type prompt counts for ``n_prompts`` given remaining deficits."""
+    """Allocate by normalized deficit with iterative caps and largest-remainder rounding.
+
+    If every remaining type is capped, the unallocatable remainder is returned as a
+    shortfall (the counts sum to less than ``n_prompts``); it is never assigned to a
+    zero-deficit or capped type.
+    """
     if n_prompts < 0:
         raise ValueError(f"n_prompts must be non-negative, got {n_prompts!r}")
-    if slack < 0:
-        raise ValueError(f"slack must be non-negative, got {slack!r}")
-    for t, target in targets.items():
+    if slack < 0 or slack_floor < 0:
+        raise ValueError("slack and slack_floor must be non-negative")
+    for task, target in targets.items():
         if target <= 0:
-            raise ValueError(f"target for {t!r} must be positive, got {target!r}")
-    weights = {}
-    for t in targets:
-        d = max(0.0, float(deficits.get(t, 0.0)))
-        weights[t] = d / float(targets[t]) if d > 0 else 0.0
-    total_w = sum(weights.values())
-    if total_w <= 0 or n_prompts == 0:
-        return {t: 0 for t in targets}
-    counts = {t: int(round(n_prompts * weights[t] / total_w)) for t in targets}
-    for t in counts:
-        d = max(0.0, float(deficits.get(t, 0.0)))
-        cap = int(d * (1.0 + slack)) + (slack_floor if d > 0 else 0)
-        if d <= 0:
-            counts[t] = 0
-        else:
-            counts[t] = min(counts[t], cap)
-    # Reconcile rounding on the largest positive weight, never on a zero-deficit type.
-    diff = n_prompts - sum(counts.values())
-    order = sorted((t for t in targets if weights[t] > 0), key=lambda t: (-weights[t], t))
-    i = 0
-    while diff != 0 and order:
-        t = order[i % len(order)]
-        d = max(0.0, float(deficits.get(t, 0.0)))
-        cap = int(d * (1.0 + slack)) + slack_floor
-        if diff > 0 and counts[t] < cap:
-            counts[t] += 1; diff -= 1
-        elif diff < 0 and counts[t] > 0:
-            counts[t] -= 1; diff += 1
-        i += 1
-        if i > 10 * n_prompts + 100:
+            raise ValueError(f"target for {task!r} must be positive, got {target!r}")
+    weights = {task: max(0.0, float(deficits.get(task, 0.0))) / float(target)
+               for task, target in targets.items()}
+    caps = {task: int(max(0.0, float(deficits.get(task, 0.0))) * (1.0 + slack))
+            + (slack_floor if float(deficits.get(task, 0.0)) > 0 else 0)
+            for task in targets}
+    counts = {task: 0.0 for task in targets}
+    active = {task for task in targets if weights[task] > 0 and caps[task] > 0}
+    remaining = float(n_prompts)
+    while active and remaining > 1e-9:
+        total_weight = sum(weights[task] for task in active)
+        tentative = {task: remaining * weights[task] / total_weight for task in active}
+        over = [task for task in active if counts[task] + tentative[task] > caps[task] + 1e-9]
+        if not over:
+            for task in active:
+                counts[task] += tentative[task]
+            remaining = 0.0
             break
-    return counts
+        for task in over:
+            allocation = max(0.0, caps[task] - counts[task])
+            counts[task] = caps[task]
+            remaining -= allocation
+            active.remove(task)
+    integer = {task: int(counts[task] + 1e-9) for task in targets}
+    target_total = min(int(n_prompts), sum(caps.values()))
+    difference = target_total - sum(integer.values())
+    order = sorted(targets, key=lambda task: (-(counts[task] - integer[task]), task))
+    while difference > 0:
+        changed = False
+        for task in order:
+            if integer[task] < caps[task]:
+                integer[task] += 1; difference -= 1; changed = True
+                if difference == 0:
+                    break
+        if not changed:
+            break
+    while difference < 0:
+        changed = False
+        for task in reversed(order):
+            if integer[task] > 0:
+                integer[task] -= 1; difference += 1; changed = True
+                if difference == 0:
+                    break
+        if not changed:
+            break
+    return integer
 
 
 def expected_inflight(batches: list[dict], yields: Mapping[str, float]) -> dict[str, float]:

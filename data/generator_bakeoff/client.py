@@ -68,6 +68,10 @@ class GatewayClient:
         timeout_s: float = 240.0,
         max_transport_attempts: int = 3,
         breaker_threshold: int = 6,
+        shared_rate_file: str | None = None,
+        shared_rate_per_s: float = 18.0,
+        shared_rate_burst: float | None = None,
+        no_shared_limiter: bool = False,
     ) -> None:
         self._url, self._key = url, api_key
         self._global = asyncio.Semaphore(global_concurrency)
@@ -80,6 +84,16 @@ class GatewayClient:
         self._breaker_threshold = breaker_threshold
         self._consecutive_failures: dict[str, int] = {}
         self.blocked: set[str] = set()
+        self._shared_gate = None
+        offline_fake = os.environ.get("KRINO_OFFLINE_FAKE_TRANSPORT") == "1"
+        rate_file = shared_rate_file or os.environ.get("KRINO_SHARED_RATE_FILE")
+        if no_shared_limiter and rate_file:
+            raise RuntimeError("no_shared_limiter cannot be combined with a shared rate file")
+        if rate_file and not no_shared_limiter and not offline_fake:
+            from data.v3.shared_limit import SharedRateLimiter
+            self._shared_gate = SharedRateLimiter(rate_file, shared_rate_per_s, shared_rate_burst).acquire
+        elif not rate_file and not no_shared_limiter and not offline_fake:
+            raise RuntimeError("shared limiter is required for real gateway clients")
 
     def _sem(self, model: str) -> asyncio.Semaphore:
         return self._per_model.setdefault(model, asyncio.Semaphore(self._per_model_n))
@@ -113,6 +127,8 @@ class GatewayClient:
                 self._last_start[model] = time.monotonic()
                 t0 = time.monotonic()
                 try:
+                    if self._shared_gate is not None:
+                        await self._shared_gate()
                     resp = await loop.run_in_executor(None, self._post, body)
                     latency = time.monotonic() - t0
                     choice = resp["choices"][0]

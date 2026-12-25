@@ -14,6 +14,7 @@ import pytest
 from data.generator_allowlist import GeneratorNotAllowed
 from data.generator_bakeoff import prompts as P
 from data.generator_bakeoff import scale as SC
+from tests.gateway_fixtures import write_gateway
 
 RESULTS = Path(__file__).resolve().parents[1] / "results" / "generator_bakeoff"
 MODELS = ["ergo", "inkling-2-small", "nemochonk-flash", "nemochonk-nano"]
@@ -72,7 +73,7 @@ def client_for(post, workers=8, **kw) -> SC.ScaleClient:
     async def nosleep(_s):
         await asyncio.sleep(0)
 
-    return SC.ScaleClient(post, workers=workers, sleep=nosleep, **kw)
+    return SC.ScaleClient(post, workers=workers, sleep=nosleep, offline_transport=True, **kw)
 
 
 def spec() -> SC.Spec:
@@ -379,8 +380,8 @@ def _merge_policy(tmp_path):
 
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps(A.decision_record()))
-    gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-minerva"} for model in sorted(A.ALCF_GENERATORS)]}))
+    gateway = tmp_path / "gateway_models.json"
+    write_gateway(gateway)
     return policy, gateway, A.validate_gateway_evidence(gateway)
 
 
@@ -524,8 +525,9 @@ def test_plan_run_merge_finalize_sharded_path(tmp_path, monkeypatch):
     from data.generator_bakeoff import scale_cli as CLI
     from data.v3 import admission as A
     monkeypatch.setenv("LLM_API_KEY", "test-only")
+    monkeypatch.setenv("KRINO_OFFLINE_FAKE_TRANSPORT", "1")
     from data.v3 import gen_stage as G
-    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key: FakeClient())
+    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key, **kwargs: FakeClient())
     class FakeClient:
         def __init__(self): self._timeout = 1
         def _post(self, body):
@@ -536,8 +538,8 @@ def test_plan_run_merge_finalize_sharded_path(tmp_path, monkeypatch):
                     "usage":{"prompt_tokens":1, "completion_tokens":1, "completion_tokens_details":{"reasoning_tokens":0}}}
     policy = tmp_path/"policy.json"
     policy.write_text(json.dumps(A.decision_record()))
-    gateway = tmp_path/"gateway.json"
-    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway = tmp_path/"gateway_models.json"
+    write_gateway(gateway)
     plan = tmp_path/"plan"
     CLI.main(["plan", "--out",str(plan), "--per-task","noul=2", "--shards","2", "--seed","7", "--prefix","s",
               "--alcf-only", "--generator","nemochonk-flash", "--solver","ergo",
@@ -588,6 +590,7 @@ def test_backfill_migrates_whole_ledger_before_replay(tmp_path, monkeypatch):
     from data.v3 import gen_stage as G
 
     monkeypatch.setenv("LLM_API_KEY", "test-only")
+    monkeypatch.setenv("KRINO_OFFLINE_FAKE_TRANSPORT", "1")
 
     class FakeClient:
         def __init__(self):
@@ -603,11 +606,11 @@ def test_backfill_migrates_whole_ledger_before_replay(tmp_path, monkeypatch):
                     "usage":{"prompt_tokens":1, "completion_tokens":1, "completion_tokens_details":{"reasoning_tokens":0}}}
 
     fake = FakeClient()
-    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key: fake)
+    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key, **kwargs: fake)
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps(A.decision_record()))
-    gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway = tmp_path / "gateway_models.json"
+    write_gateway(gateway)
     plan = tmp_path / "plan"
     CLI.main(["plan", "--out", str(plan), "--per-task", "noul=2", "--shards", "1", "--seed", "7", "--prefix", "b",
               "--alcf-only", "--generator", "nemochonk-flash", "--solver", "ergo", "--gateway-evidence", str(gateway)])
@@ -677,8 +680,8 @@ def test_backfill_rejects_stale_evidence_without_writing(tmp_path):
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps(A.decision_record()))
     evidence_path = shard / "generation_admission_evidence.json"
-    gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway = tmp_path / "gateway_models.json"
+    write_gateway(gateway)
     gateway_evidence = A.validate_gateway_evidence(gateway)
     evidence_path.write_text(json.dumps({
         "prompts_sha256": hashlib.sha256(prompt_bytes).hexdigest(),
@@ -716,8 +719,8 @@ def _backfill_fixture(tmp_path, ledger_bytes):
     ledger_path.write_bytes(ledger_bytes)
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps(A.decision_record()))
-    gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway = tmp_path / "gateway_models.json"
+    write_gateway(gateway)
     gateway_evidence = A.validate_gateway_evidence(gateway)
     evidence_path = shard / "generation_admission_evidence.json"
     evidence_path.write_text(json.dumps({
@@ -777,6 +780,7 @@ def test_shard_filter_preserves_selected_source_lines(tmp_path, monkeypatch):
     from data.v3 import gen_stage as G
 
     monkeypatch.setenv("LLM_API_KEY", "test-only")
+    monkeypatch.setenv("KRINO_OFFLINE_FAKE_TRANSPORT", "1")
 
     class FakeClient:
         def __init__(self): self._timeout = 1
@@ -787,7 +791,7 @@ def test_shard_filter_preserves_selected_source_lines(tmp_path, monkeypatch):
             return {"choices":[{"message":{"content":content}, "finish_reason":"stop"}],
                     "usage":{"prompt_tokens":1, "completion_tokens":1, "completion_tokens_details":{"reasoning_tokens":0}}}
 
-    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key: FakeClient())
+    monkeypatch.setattr(G, "TunnelGatewayClient", lambda key, **kwargs: FakeClient())
     prompts = noul_prompts(8)
     raw_lines = [("  " + json.dumps(prompt, ensure_ascii=False, separators=(",", " : ")) + "  ").encode() for prompt in prompts]
     source = tmp_path / "source.jsonl"

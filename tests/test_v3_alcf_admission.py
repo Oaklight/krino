@@ -1,4 +1,5 @@
 import json
+import pytest
 from collections import Counter
 
 from data.generator_bakeoff import prompts as P
@@ -8,6 +9,7 @@ from data.v3 import admission as A
 from data.v3 import gates as VG
 from data.v3 import gen_stage as G
 from data.v3 import option_shuffle as OS
+from tests.gateway_fixtures import write_gateway
 
 
 def row(domain="unicode", generator="nemochonk-flash", solver="ergo"):
@@ -144,14 +146,27 @@ def test_prior_source_records_are_excluded(tmp_path):
 
 
 def test_gateway_evidence_must_cover_every_active_alcf_generator(tmp_path):
-    import pytest
-    path = tmp_path / "models.json"
-    path.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    path = tmp_path / "gateway_models.json"
+    write_gateway(path)
     evidence = A.validate_gateway_evidence(path)
-    assert set(evidence["alcf_hosted_ids"]) == set(A.ALCF_GENERATORS)
-    path.write_text(json.dumps({"models":[{"id":"ergo","owned_by":"alcf-minerva"}]}))
+    assert set(A.ALCF_GENERATORS) <= set(evidence["alcf_hosted_ids"])
+    assert "inkling" in evidence["alcf_hosted_ids"] and "inkling" not in A.ALCF_GENERATORS
+    listing = json.loads(path.read_text())
+    listing["models"] = [{"id":"ergo","owned_by":"alcf-minerva"}]
+    path.write_text(json.dumps(listing))
     with pytest.raises(ValueError, match="missing from hosting evidence"):
         A.validate_gateway_evidence(path)
+
+
+def test_gateway_evidence_rejects_http_failure_and_hash_mismatch(tmp_path):
+    path = tmp_path / "gateway_models.json"
+    write_gateway(path, http_status=500)
+    with pytest.raises(ValueError, match="HTTP status"):
+        A.validate_gateway_evidence(path)
+    write_gateway(path)
+    decision = dict(A.decision_record(), gateway_evidence_sha256="0"*64)
+    with pytest.raises(ValueError, match="sha256 is not pinned"):
+        A.validate_gateway_evidence(path, decision)
 
 
 def test_distinct_solver_filter_rejects_same_model_lineage():
@@ -188,8 +203,8 @@ def test_finalize_manifest_records_admission_and_quota_shortfalls(tmp_path):
     (tmp_path/"references.json").write_text(json.dumps({ref.name:hashlib.sha256(ref.read_bytes()).hexdigest()}))
     policy = tmp_path/"policy.json"
     policy.write_text(json.dumps(A.decision_record()))
-    gateway = tmp_path/"gateway.json"
-    gateway.write_text(json.dumps({"models":[{"id":m,"owned_by":"alcf-minerva"} for m in sorted(A.ALCF_GENERATORS)]}))
+    gateway = tmp_path/"gateway_models.json"
+    write_gateway(gateway)
     evidence = tmp_path/"generation_evidence.json"
     evidence.write_text(json.dumps({
         "prompts_sha256":hashlib.sha256((tmp_path/"prompts.jsonl").read_bytes()).hexdigest(),
@@ -636,10 +651,3 @@ def test_finalize_fingerprint_validation_never_backfills_legacy(tmp_path):
     with pytest.raises(ValueError, match="fingerprint mismatch"):
         G.validate_request_fingerprints([prompt], {record["key"]:record})
     assert record == original
-
-
-def test_beam_allowlist_and_holiday_gateway_evidence():
-    from pathlib import Path
-    assert "beam-1.0" in A.ALCF_GENERATORS
-    ev = A.validate_gateway_evidence(Path("results/v3_production/holiday/gateway_models_2026-12-24.json"))
-    assert "beam-1.0" in ev["alcf_hosted_ids"]

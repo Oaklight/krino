@@ -48,7 +48,7 @@ def level(models=MODELS, workers=4, name="t", **kw) -> dict:
 def test_summary_separates_logical_calls_and_http_attempts():
     # one 502 before a 200 -> one logical call, two attempts, one error
     post = fake_post(fail=lambda n, req: http(502) if n == 1 else None)
-    summary, records = asyncio.run(CP.run_level(level(models=["ergo"], workers=1, requests_per_worker=1), post))
+    summary, records = asyncio.run(CP.run_level(level(models=["ergo"], workers=1, requests_per_worker=1), post, offline_transport=True))
     assert summary["logical_calls"] == 1 and summary["logical_ok"] == 1
     assert summary["http_attempts"] == 2 and summary["http_errors"] == 1
     assert summary["http_error_statuses"] == {"http_502": 1}
@@ -59,14 +59,14 @@ def test_summary_separates_logical_calls_and_http_attempts():
 
 def test_failed_logical_call_counts_all_attempts():
     post = fake_post(fail=lambda n, req: http(503))
-    summary, _ = asyncio.run(CP.run_level(level(models=["ergo"], workers=1, requests_per_worker=1), post))
+    summary, _ = asyncio.run(CP.run_level(level(models=["ergo"], workers=1, requests_per_worker=1), post, offline_transport=True))
     assert summary["logical_calls"] == 1 and summary["logical_failed"] == 1
     assert summary["http_attempts"] == 3 and summary["http_errors"] == 3
     assert summary["logical_failure_rate"] == 1.0
 
 
 def test_records_omit_prompt_and_completion_text():
-    summary, records = asyncio.run(CP.run_level(level(workers=2), fake_post()))
+    summary, records = asyncio.run(CP.run_level(level(workers=2), fake_post(), offline_transport=True))
     assert summary["logical_calls"] == len(MODELS) and not summary["deadline_hit"]
     for rec in records:
         assert "content" not in rec and "prompt" not in rec
@@ -110,7 +110,7 @@ def test_deadline_bounds_the_level():
     def slow(body):
         time.sleep(0.2)
         return {"choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}], "usage": {}}
-    summary, _ = asyncio.run(CP.run_level(level(workers=2, requests_per_worker=100, level_seconds=0.25), slow))
+    summary, _ = asyncio.run(CP.run_level(level(workers=2, requests_per_worker=100, level_seconds=0.25), slow, offline_transport=True))
     assert summary["deadline_hit"] and summary["logical_calls"] < 200
 
 

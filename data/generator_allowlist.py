@@ -28,7 +28,6 @@ ALLOWED_GENERATORS: tuple[str, ...] = (
     "muse-spark-open",
     "nemochonk-flash",
     "nemochonk-nano",
-    "beam-1.0",
 )
 
 #: Owner-approved models that are currently disabled because the gateway cannot

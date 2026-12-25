@@ -232,14 +232,14 @@ def test_sources_never_touch_benchmark_modules():
 
 
 def test_client_refuses_a_forbidden_model_before_any_request():
-    client = GatewayClient("http://gateway.invalid:1/v1/chat/completions", "sk-secret")
+    client = GatewayClient("http://gateway.invalid:1/v1/chat/completions", "sk-secret", no_shared_limiter=True)
     client._post = lambda body: pytest.fail("request was sent")  # type: ignore[method-assign]
     with pytest.raises(GeneratorNotAllowed):
         asyncio.run(client.chat("gpt-5.6-luna", "x", max_tokens=5, temperature=0))
 
 
 def test_client_errors_never_carry_the_url_or_key():
-    client = GatewayClient("http://secret-host.invalid:1/v1/chat/completions", "sk-secret", max_transport_attempts=2)
+    client = GatewayClient("http://secret-host.invalid:1/v1/chat/completions", "sk-secret", max_transport_attempts=2, no_shared_limiter=True)
 
     def boom(_body):
         raise urllib.error.URLError("http://secret-host.invalid:1 sk-secret")
@@ -262,7 +262,7 @@ def test_client_errors_never_carry_the_url_or_key():
 
 
 def test_circuit_breaker_blocks_a_failing_model():
-    client = GatewayClient("http://x.invalid/v1/chat/completions", "k", max_transport_attempts=1, breaker_threshold=2)
+    client = GatewayClient("http://x.invalid/v1/chat/completions", "k", max_transport_attempts=1, breaker_threshold=2, no_shared_limiter=True)
     client._post = lambda _b: (_ for _ in ()).throw(urllib.error.HTTPError("u", 429, "rate", {}, None))  # type: ignore[arg-type,method-assign]
 
     async def go():

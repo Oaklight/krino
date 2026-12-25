@@ -148,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--domains", help="Comma-separated domain weights, for example unicode=1.0; required for family plans")
     pl.add_argument("--zone-year", type=int, default=S.YEAR)
     pl.add_argument("--gateway-evidence", help="Existing gateway listing binding ALCF model hosting")
+    pl.add_argument("--reserve-ledger", help="Shared reservation ledger; defaults to KRINO_RESERVATION_LEDGER")
+    pl.add_argument("--reservation-owner", default=os.environ.get("KRINO_PRODUCER_OWNER", "scale-cli-planner"))
+    pl.add_argument("--reservation-phase", default="generation")
     rn = sub.add_parser("run")
     rn.add_argument("--prompts", required=True)
     rn.add_argument("--dir", required=True)
@@ -155,7 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--initial-per-model", type=int, default=8)
     rn.add_argument("--max-per-model", type=int, default=32)
     rn.add_argument("--timeout", type=float, default=150.0)
-    rn.add_argument("--shared-rate-file", help="cross-process token-bucket state shared by every generator process")
+    rn.add_argument("--shared-rate-file", help="cross-process token-bucket state; defaults to KRINO_SHARED_RATE_FILE")
+    rn.add_argument("--no-shared-limiter", action="store_true", help="offline fake transport only; refuses real gateway use")
     rn.add_argument("--shared-rate-per-s", type=float, default=18.0, help="aggregate requests/s enforced by the shared bucket")
     rn.add_argument("--shared-rate-burst", type=float, default=None, help="bucket burst size; defaults to the rate")
     rn.add_argument("--executor-workers", type=int, default=0, help="Explicit HTTP executor size; required above 32 workers")
@@ -246,6 +250,19 @@ def main(argv: list[str] | None = None) -> int:
                "excluded_prior_records": build_scale_prompts.last_excluded,  # type: ignore[attr-defined]
                "zone_year": a.zone_year, "gateway_evidence": validate_gateway_evidence(Path(a.gateway_evidence)) if a.gateway_evidence else None,
                "prompt_ids_sha256": hashlib.sha256("\n".join(p["prompt_id"] for p in prompts).encode()).hexdigest()}
+        ledger_path = a.reserve_ledger or os.environ.get("KRINO_RESERVATION_LEDGER")
+        if ledger_path:
+            from data.v3.shared_ledger import ReservationLedger
+            prompt_ids = [p["prompt_id"] for p in prompts]
+            exclusions = [{"path": str(x), "sha256": hashlib.sha256(x.read_bytes()).hexdigest()}
+                          for x in (Path(p) for p in a.exclude_prompts)]
+            exclusions_sha256 = hashlib.sha256(json.dumps(exclusions, sort_keys=True).encode()).hexdigest()
+            reservation = ReservationLedger(ledger_path).reserve(
+                round=a.prefix, prefix=a.prefix, prompt_ids_sha256=man["prompt_ids_sha256"],
+                models=sorted({p["generator"] for p in prompts} | {p["solver"] for p in prompts}),
+                owner=a.reservation_owner, prompts=len(prompts), shards=a.shards,
+                exclusions_sha256=exclusions_sha256, phase=a.reservation_phase)
+            man["reservation"] = reservation
         (out / "plan.json").write_text(json.dumps(man, indent=1) + "\n")
         print(json.dumps(man))
         return 0
@@ -298,14 +315,20 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("no prompts selected; refusing to start an empty generation run")
     if a.workers > 32 and not a.executor_workers:
         raise SystemExit("--executor-workers is required above 32 workers")
-    tc = G.TunnelGatewayClient(key)
+    rate_file = a.shared_rate_file or os.environ.get("KRINO_SHARED_RATE_FILE")
+    if a.no_shared_limiter and rate_file:
+        raise SystemExit("--no-shared-limiter cannot be combined with a shared rate file")
+    offline_fake = os.environ.get("KRINO_OFFLINE_FAKE_TRANSPORT") == "1"
+    if not a.no_shared_limiter and not rate_file and not offline_fake:
+        raise SystemExit("shared limiter is required for generation; set KRINO_SHARED_RATE_FILE or --shared-rate-file")
+    tc = G.TunnelGatewayClient(key, shared_rate_file=rate_file if not offline_fake else None,
+                               shared_rate_per_s=a.shared_rate_per_s, shared_rate_burst=a.shared_rate_burst,
+                               no_shared_limiter=a.no_shared_limiter or offline_fake)
     metrics = scale.Metrics()
+    # The transport owns the single shared gate; ScaleClient must not charge it again.
     gate = None
-    if a.shared_rate_file:
-        from data.v3.shared_limit import SharedRateLimiter
-        gate = SharedRateLimiter(a.shared_rate_file, a.shared_rate_per_s, a.shared_rate_burst).acquire
     client = scale.ScaleClient(tc._post, workers=a.workers, initial_per_model=a.initial_per_model, max_per_model=a.max_per_model,
-                               timeout_s=a.timeout, metrics=metrics, gate=gate)
+                               timeout_s=a.timeout, metrics=metrics, gate=gate, transport_limiter_owned=True)
     tc._timeout = a.timeout
     spec = scale.Spec(G.gen_text, G.P_MAX, backfill_legacy=a.backfill_legacy_fingerprints)
     Path(a.dir).mkdir(parents=True, exist_ok=True)
