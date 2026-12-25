@@ -8,6 +8,7 @@ from data.v3.seed_scenario_admission import (
     recompute_gold,
     to_typed_question,
     verify_artifacts,
+    verify_existing_admission,
     write_verification_report,
 )
 
@@ -153,6 +154,146 @@ def test_verify_artifacts_binds_complete_hashes(tmp_path):
     (batch / "prompts.jsonl").write_text(json.dumps({"prompt_id": "changed"}) + "\n")
     with pytest.raises(ValueError, match="hash mismatch|prompt count"):
         verify_artifacts(batch)
+
+
+def _artifact_batch(tmp_path):
+    batch = tmp_path / "batch"
+    batch.mkdir(parents=True)
+    for name in (
+        "seeds.jsonl", "generations.jsonl", "build_report.json",
+        "screen_report.json", "generation_report.json", "rejections.jsonl",
+    ):
+        (batch / name).write_text("{}\n")
+    (batch / "prompts.jsonl").write_text(json.dumps({"prompt_id": "p"}) + "\n")
+    files = {
+        name: hashlib.sha256((batch / name).read_bytes()).hexdigest()
+        for name in (
+            "prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json",
+            "screen_report.json", "generation_report.json", "rejections.jsonl",
+        )
+    }
+    complete = {"complete": True, "prompt_total": 1, "failed_prompt_ids": [], "files": files}
+    (batch / "COMPLETE.json").write_text(json.dumps(complete, indent=1, sort_keys=True) + "\n")
+    return batch
+
+
+def _compact(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def _pretty(value):
+    data = (json.dumps(value, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    return hashlib.sha256(data).hexdigest()
+
+
+def _write_nested_manifest(batch, legacy):
+    complete_hash = hashlib.sha256((batch / "COMPLETE.json").read_bytes()).hexdigest()
+    manifest = {
+        "batch_id": "C001",
+        "artifacts_sha256": {
+            "prompts.jsonl": hashlib.sha256((batch / "prompts.jsonl").read_bytes()).hexdigest(),
+            "COMPLETE.json": complete_hash,
+        },
+        "complete_sha256": complete_hash,
+    }
+    if legacy:
+        content_body = {k: v for k, v in manifest.items() if k not in {"manifest_sha256", "content_sha256", "file_sha256"}}
+        manifest["content_sha256"] = _compact(content_body)
+        manifest["manifest_sha256"] = _pretty({k: v for k, v in manifest.items() if k != "manifest_sha256"})
+    else:
+        body = {k: v for k, v in manifest.items() if k not in {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}}
+        digest = _compact(body)
+        manifest.pop("complete_sha256")
+        manifest["content_sha256"] = digest
+        manifest["manifest_sha256"] = digest
+    path = batch / "admission" / "manifest.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+
+
+def test_verify_artifacts_accepts_current_and_legacy_manifest_contracts(tmp_path):
+    for legacy in (False, True):
+        batch = _artifact_batch(tmp_path / str(legacy))
+        _write_nested_manifest(batch, legacy)
+        hashes = verify_artifacts(batch)
+        assert hashes["admission/manifest.json"] == hashlib.sha256((batch / "admission/manifest.json").read_bytes()).hexdigest()
+
+
+def test_verify_artifacts_accepts_legacy_root_manifest(tmp_path):
+    batch = _artifact_batch(tmp_path)
+    manifest = {
+        "batch_id": "C001",
+        "artifacts_sha256": {
+            "prompts.jsonl": hashlib.sha256((batch / "prompts.jsonl").read_bytes()).hexdigest(),
+        },
+    }
+    manifest["manifest_sha256"] = _compact(manifest)
+    (batch / "admission_manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    assert verify_artifacts(batch)["admission_manifest.json"]
+
+
+def test_verify_artifacts_rejects_stale_complete_binding(tmp_path):
+    batch = _artifact_batch(tmp_path)
+    _write_nested_manifest(batch, legacy=True)
+    complete_path = batch / "COMPLETE.json"
+    complete = json.loads(complete_path.read_text())
+    complete["artifact_contract_updated"] = "later"
+    complete_path.write_text(json.dumps(complete, indent=1, sort_keys=True) + "\n")
+    with pytest.raises(ValueError, match="COMPLETE hash mismatch|artifact mismatch"):
+        verify_artifacts(batch)
+
+
+def test_existing_admission_rejects_stale_complete_report(tmp_path, monkeypatch):
+    batch = _artifact_batch(tmp_path)
+    admitted = tmp_path / "C001-admitted"
+    admitted.mkdir()
+    manifest_path = admitted / "m3-split.json"
+    manifest = {
+        "manifest_sha256": "registry-manifest",
+        "rows": [{"row_id": "p", "state": "accepted", "task_type": "choice", "split": "train"}],
+    }
+    manifest_path.write_text(json.dumps(manifest))
+    monkeypatch.setattr("data.v3.seed_scenario_admission.REG.verify_manifest", lambda value: [])
+    report = {
+        "verification": "PASS",
+        "batch_id": "C001",
+        "artifact_sha256": verify_artifacts(batch),
+        "screen_report_sha256": hashlib.sha256((batch / "screen_report.json").read_bytes()).hexdigest(),
+        "final_manifest_sha256": "registry-manifest",
+        "final_manifest_file_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "registry_accepted": 1,
+        "accepted_by_type": {"choice": 1},
+        "accepted_by_split": {"train": 1},
+    }
+    report_path = admitted / "admission-verification.json"
+    report_path.write_text(json.dumps(report))
+    assert verify_existing_admission(report_path, batch, admitted, "C001") == report
+    complete_path = batch / "COMPLETE.json"
+    complete = json.loads(complete_path.read_text())
+    complete["artifact_contract_updated"] = "later"
+    complete_path.write_text(json.dumps(complete, indent=1, sort_keys=True) + "\n")
+    with pytest.raises(ValueError, match="artifact binding mismatch: .*COMPLETE.json"):
+        verify_existing_admission(report_path, batch, admitted, "C001")
+
+
+def test_existing_admission_rejects_screen_and_recipe_mismatch(tmp_path):
+    batch = _artifact_batch(tmp_path)
+    report_path = tmp_path / "admission-verification.json"
+    screen_hash = hashlib.sha256((batch / "screen_report.json").read_bytes()).hexdigest()
+    report_path.write_text(json.dumps({
+        "verification": "PASS",
+        "batch_id": "C001",
+        "screen_report_sha256": "0" * 64,
+    }))
+    with pytest.raises(ValueError, match="screen report hash mismatch"):
+        verify_existing_admission(report_path, batch, tmp_path / "unused", "C001")
+    report = json.loads(report_path.read_text())
+    report["screen_report_sha256"] = screen_hash
+    report_path.write_text(json.dumps(report))
+    recipe = tmp_path / "recipe.json"
+    recipe.write_text("{}")
+    with pytest.raises(ValueError, match="recipe hash mismatch"):
+        verify_existing_admission(report_path, batch, tmp_path / "unused", "C001", recipe)
 
 
 def test_verification_report_embeds_body_self_hash(tmp_path):

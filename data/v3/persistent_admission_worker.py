@@ -133,7 +133,7 @@ def active_stage_processes() -> list[str]:
     completed = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True, check=True)
     active = []
     for line in completed.stdout.splitlines():
-        if any(token in line for token in ("data.v3.gen_stage finalize", "pipeline_verify.py", "wave3-registry-admission-generic.py", "data.generator_bakeoff.scale_cli merge")):
+        if any(token in line for token in ("data.v3.gen_stage finalize", "pipeline_verify.py", "wave3-registry-admission-generic.py", "seed_scenario_admission.py", "data.generator_bakeoff.scale_cli merge")):
             if "persistent_admission_worker.py" not in line and "ps -eo" not in line:
                 active.append(line.strip())
     return active
@@ -571,7 +571,7 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes:
                 continue
             decision_root = output_root.resolve() if output_root is not None else batch_dir.parent
             decision = _seed_decision(decision_root, name)
-            if decision is not None:
+            if decision is not None and decision[0] == "reservoir":
                 continue
             found.append((name, batch_dir))
     unique: dict[str, Path] = {}
@@ -582,27 +582,15 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes:
     return sorted(unique.items(), key=lambda item: (str(item[1]), item[0]))
 
 
-def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, known: list[Path]) -> dict[str, Any]:
-    if _is_excluded_artifact(batch_dir):
-        raise ValueError(f"excluded seed artifact cannot be admitted: {batch_dir}")
-    if not args.seed_admission_script:
-        raise ValueError("--seed-admission-script is required for seed batches")
-    required = (
-        args.seed_recipe,
-        args.seed_protected_dir,
-        args.seed_protected_manifest,
-        args.seed_protected_hashes,
-    )
-    if any(path is None for path in required):
-        raise ValueError("seed recipe/protected arguments are required")
-    decision = _seed_decision(args.root, batch)
-    if decision is not None:
-        status, report_path = decision
-        if status == "reservoir":
-            return {"batch": batch, "status": "reservoir_skipped", "report": str(report_path), "registry_accepted": 0}
-        return {"batch": batch, "status": "already_admitted", "report": str(report_path)}
-    out = args.root / f"{batch}-admitted"
-    report_path = out / "admission-verification.json"
+def _seed_admission_command(
+    args: argparse.Namespace,
+    batch: str,
+    batch_dir: Path,
+    out: Path,
+    known: list[Path],
+    *,
+    verify_existing: bool = False,
+) -> list[str]:
     command = [
         sys.executable,
         str(args.seed_admission_script),
@@ -623,9 +611,40 @@ def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, kn
         "--out",
         str(out),
     ]
+    if verify_existing:
+        command.append("--verify-existing")
     for manifest in known:
         command.extend(["--known-manifest", str(manifest)])
+    return command
+
+
+def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, known: list[Path]) -> dict[str, Any]:
+    if _is_excluded_artifact(batch_dir):
+        raise ValueError(f"excluded seed artifact cannot be admitted: {batch_dir}")
+    if not args.seed_admission_script:
+        raise ValueError("--seed-admission-script is required for seed batches")
+    required = (
+        args.seed_recipe,
+        args.seed_protected_dir,
+        args.seed_protected_manifest,
+        args.seed_protected_hashes,
+    )
+    if any(path is None for path in required):
+        raise ValueError("seed recipe/protected arguments are required")
+    decision = _seed_decision(args.root, batch)
+    if decision is not None:
+        status, report_path = decision
+        if status == "reservoir":
+            return {"batch": batch, "status": "reservoir_skipped", "report": str(report_path), "registry_accepted": 0}
+        command = _seed_admission_command(args, batch, batch_dir, report_path.parent, [], verify_existing=True)
+        run_command(command, cwd=args.repo, log_prefix=args.root / "logs" / f"{batch}-seed-reverification", root=args.root)
+        return {"batch": batch, "status": "already_admitted", "report": str(report_path)}
+    out = args.root / f"{batch}-admitted"
+    report_path = out / "admission-verification.json"
+    command = _seed_admission_command(args, batch, batch_dir, out, known)
     run_command(command, cwd=args.repo, log_prefix=args.root / "logs" / f"{batch}-seed-admission", root=args.root)
+    verify_command = _seed_admission_command(args, batch, batch_dir, out, [], verify_existing=True)
+    run_command(verify_command, cwd=args.repo, log_prefix=args.root / "logs" / f"{batch}-seed-admission-binding", root=args.root)
     report = read_json(report_path)
     if report.get("verification") != "PASS" or report.get("batch_id") != batch:
         raise ValueError(f"seed admission failed: {report_path}")
@@ -728,7 +747,9 @@ def main(argv: list[str] | None = None) -> int:
                     candidate = Path(result["manifest"]).parent / "m3-split.json"
                     if candidate.is_file():
                         known_manifests = sorted(set(known_manifests) | {candidate.resolve()})
-            for batch, batch_dir in discover_seed_batches(args.seed_root, state, args.seed_namespace_prefix, output_root=args.root):
+            seed_batches = discover_seed_batches(args.seed_root, state, args.seed_namespace_prefix, output_root=args.root)
+            seed_batches.sort(key=lambda item: (_seed_decision(args.root, item[0]) is None, str(item[1]), item[0]))
+            for batch, batch_dir in seed_batches:
                 try:
                     result = process_seed_batch(args, batch, batch_dir, known_manifests)
                 except Exception as exc:

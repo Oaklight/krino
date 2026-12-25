@@ -91,6 +91,58 @@ def write_verification_report(path: Path, result: Mapping[str, Any]) -> dict[str
     return report
 
 
+def _compact_sha256(value: Mapping[str, Any]) -> str:
+    data = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
+def _pretty_sha256(value: Mapping[str, Any]) -> str:
+    data = (json.dumps(value, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    return hashlib.sha256(data).hexdigest()
+
+
+def _verify_admission_manifest(batch_dir: Path, relative: str, complete_path: Path) -> str:
+    """Verify current and legacy producer manifest hash contracts."""
+    path = batch_dir / relative
+    manifest = read_json(path)
+    hash_fields = {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}
+    current_body = {key: value for key, value in manifest.items() if key not in hash_fields}
+    current_digest = _compact_sha256(current_body)
+    legacy_content_body = {
+        key: value
+        for key, value in manifest.items()
+        if key not in {"manifest_sha256", "content_sha256", "file_sha256"}
+    }
+    legacy_content_digest = _compact_sha256(legacy_content_body)
+    full_body = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    full_digests = {_compact_sha256(full_body), _pretty_sha256(full_body)}
+    claimed_content = manifest.get("content_sha256")
+    claimed_manifest = manifest.get("manifest_sha256")
+    current_pair = claimed_content == current_digest and claimed_manifest == current_digest
+    legacy_pair = claimed_content in (None, legacy_content_digest) and (
+        claimed_manifest == legacy_content_digest or claimed_manifest in full_digests
+    )
+    if relative == "admission/manifest.json":
+        if not claimed_manifest or not (current_pair or legacy_pair):
+            raise ValueError(f"admission manifest content hash mismatch: {relative}")
+    elif (
+        claimed_manifest not in {current_digest, legacy_content_digest, *full_digests}
+        or claimed_content not in (None, current_digest, legacy_content_digest)
+    ):
+        raise ValueError(f"admission manifest content hash mismatch: {relative}")
+    claimed_complete = manifest.get("complete_sha256")
+    if claimed_complete is not None and claimed_complete != sha256_file(complete_path):
+        raise ValueError(f"admission manifest COMPLETE hash mismatch: {relative}")
+    claimed_file = manifest.get("file_sha256")
+    if claimed_file is not None and claimed_file != sha256_file(path):
+        raise ValueError(f"admission manifest file hash mismatch: {relative}")
+    for name, digest in (manifest.get("artifacts_sha256") or {}).items():
+        artifact = batch_dir / name
+        if not artifact.is_file() or sha256_file(artifact) != digest:
+            raise ValueError(f"admission manifest artifact mismatch: {name}")
+    return sha256_file(path)
+
+
 def verify_artifacts(batch_dir: Path) -> dict[str, str]:
     complete_path = batch_dir / "COMPLETE.json"
     if not complete_path.is_file():
@@ -110,37 +162,13 @@ def verify_artifacts(batch_dir: Path) -> dict[str, str]:
         if name in files and files[name] != digest:
             raise ValueError(f"artifact hash mismatch: {name}")
         hashes[name] = digest
-    # A manifest cannot ordinarily contain its own file SHA-256. Nested
-    # admission/manifest.json uses a content self-hash over all fields except
-    # manifest_sha256; root admission_manifest.json is legacy and optional.
     for relative in ("admission/manifest.json", "admission_manifest.json"):
-        admission_manifest_path = batch_dir / relative
-        if not admission_manifest_path.is_file():
+        if not (batch_dir / relative).is_file():
             continue
-        admission_manifest = read_json(admission_manifest_path)
-        hash_fields = {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}
-        body = {key: value for key, value in admission_manifest.items() if key not in hash_fields}
-        expected_content_hash = hashlib.sha256(
-            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-        ).hexdigest()
-        if relative == "admission/manifest.json":
-            claimed_content_hash = admission_manifest.get("content_sha256") or admission_manifest.get("manifest_sha256")
-            if claimed_content_hash != expected_content_hash:
-                raise ValueError(f"admission manifest content hash mismatch: {relative}")
-            # file_sha256 is optional and, when present, must match current bytes.
-            claimed_file_hash = admission_manifest.get("file_sha256")
-            if claimed_file_hash is not None and claimed_file_hash != sha256_file(admission_manifest_path):
-                raise ValueError(f"admission manifest file hash mismatch: {relative}")
-        else:
-            # Legacy root manifest: manifest_sha256 is a content hash, not file bytes.
-            if admission_manifest.get("manifest_sha256") != expected_content_hash:
-                raise ValueError(f"admission manifest content hash mismatch: {relative}")
-        for name, digest in (admission_manifest.get("artifacts_sha256") or {}).items():
-            path = batch_dir / name
-            if not path.is_file() or sha256_file(path) != digest:
-                raise ValueError(f"admission manifest artifact mismatch: {name}")
-            hashes[name] = digest
-        hashes[relative] = sha256_file(admission_manifest_path)
+        manifest = read_json(batch_dir / relative)
+        hashes[relative] = _verify_admission_manifest(batch_dir, relative, complete_path)
+        for name in (manifest.get("artifacts_sha256") or {}):
+            hashes[name] = sha256_file(batch_dir / name)
     prompt_ids = {row["prompt_id"] for row in read_jsonl(batch_dir / "prompts.jsonl")}
     failed = set(complete.get("failed_prompt_ids") or [])
     if len(prompt_ids) != int(complete.get("prompt_total") or -1):
@@ -148,6 +176,62 @@ def verify_artifacts(batch_dir: Path) -> dict[str, str]:
     if failed - prompt_ids:
         raise ValueError("COMPLETE failed prompt ids are not in prompts.jsonl")
     return hashes
+
+
+CORE_REPORT_ARTIFACTS = (
+    "prompts.jsonl",
+    "seeds.jsonl",
+    "generations.jsonl",
+    "build_report.json",
+    "generation_report.json",
+    "rejections.jsonl",
+    "COMPLETE.json",
+)
+
+
+def verify_existing_admission(report_path: Path, batch_dir: Path, admitted_dir: Path, batch_id: str, recipe_path: Path | None = None) -> dict[str, Any]:
+    """Revalidate an existing PASS report against current source and registry bytes."""
+    report = read_json(report_path)
+    if report.get("verification") != "PASS" or report.get("batch_id") != batch_id:
+        raise ValueError(f"existing seed admission is not a PASS for {batch_id}: {report_path}")
+    current_hashes = verify_artifacts(batch_dir)
+    if "screen_report_sha256" in report:
+        screen_report, current_screen_hash = load_screen_report(batch_dir)
+        if report["screen_report_sha256"] != current_screen_hash:
+            raise ValueError(f"seed admission screen report hash mismatch: {report_path}")
+        if recipe_path is not None and screen_report.get("recipe_sha256") != sha256_file(recipe_path):
+            raise ValueError(f"seed admission recipe hash mismatch: {report_path}")
+    recorded_hashes = report.get("artifact_sha256")
+    if not isinstance(recorded_hashes, dict):
+        raise ValueError(f"seed admission lacks artifact bindings: {report_path}")
+    missing = [name for name in CORE_REPORT_ARTIFACTS if name not in recorded_hashes]
+    if missing:
+        raise ValueError(f"seed admission lacks core artifact bindings: {report_path}:{missing}")
+    for name, digest in recorded_hashes.items():
+        if current_hashes.get(name) != digest:
+            raise ValueError(f"seed admission artifact binding mismatch: {report_path}:{name}")
+    manifest_path = admitted_dir / "m3-split.json"
+    final = read_json(manifest_path)
+    errors = REG.verify_manifest(final)
+    if errors:
+        raise ValueError(f"seed registry manifest is invalid: {manifest_path}:{errors}")
+    if report.get("final_manifest_sha256") != final.get("manifest_sha256"):
+        raise ValueError(f"seed admission manifest hash mismatch: {report_path}")
+    if report.get("final_manifest_file_sha256") != sha256_file(manifest_path):
+        raise ValueError(f"seed admission manifest file hash mismatch: {report_path}")
+    accepted = [row for row in final["rows"] if row["state"] == "accepted"]
+    if report.get("registry_accepted") != len(accepted):
+        raise ValueError(f"seed admission accepted count mismatch: {report_path}")
+    by_type = dict(Counter(row["task_type"] for row in accepted))
+    by_split = dict(Counter(row.get("split") for row in accepted))
+    if report.get("accepted_by_type") != by_type or report.get("accepted_by_split") != by_split:
+        raise ValueError(f"seed admission accepted strata mismatch: {report_path}")
+    claimed_self_hash = report.get("verification_sha256")
+    if claimed_self_hash is not None:
+        body = {key: value for key, value in report.items() if key != "verification_sha256"}
+        if claimed_self_hash != _pretty_sha256(body):
+            raise ValueError(f"seed admission report self-hash mismatch: {report_path}")
+    return report
 
 
 def _table_rows(state: str) -> list[dict[str, str]]:
@@ -765,8 +849,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--known-manifest", action="append", default=[], type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--reservoir", action="store_true", help="verify and screen but do not registry-admit; record reservoir status")
+    parser.add_argument("--verify-existing", action="store_true", help="revalidate an existing report without registry writes")
     args = parser.parse_args(argv)
-    result = admit_batch(args)
+    if args.verify_existing:
+        if args.reservoir:
+            parser.error("--verify-existing and --reservoir are mutually exclusive")
+        result = verify_existing_admission(args.out / "admission-verification.json", args.batch_dir, args.out, args.batch_id, args.recipe)
+    else:
+        result = admit_batch(args)
     print(json.dumps(result, indent=1, sort_keys=True))
     return 0
 

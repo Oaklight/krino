@@ -4,6 +4,7 @@ import json
 import pytest
 
 from data.v3.persistent_admission_worker import (
+    active_stage_processes,
     corpus_dir_name,
     discover_known_seed_manifests,
     discover_seed_batches,
@@ -56,6 +57,14 @@ def test_merge_verification_reuses_matching_existing_report(tmp_path):
     first = path.read_bytes()
     assert merge_verification(root, "hs1", merged) == path
     assert path.read_bytes() == first
+
+
+def test_active_stage_processes_includes_seed_admission(monkeypatch):
+    seed = "123 python3 /tmp/seed_scenario_admission.py --verify-existing"
+    finalize = "456 python3 -m data.v3.gen_stage finalize"
+    output = "\n".join((seed, finalize, "789 python3 /tmp/persistent_admission_worker.py", "ps -eo pid,args"))
+    monkeypatch.setattr("data.v3.persistent_admission_worker.subprocess.run", lambda *args, **kwargs: argparse.Namespace(stdout=output))
+    assert active_stage_processes() == [seed, finalize]
 
 
 def test_strict_completion_rejects_truthy_and_missing_markers():
@@ -146,13 +155,71 @@ def test_root_reservoir_decision_prevents_readmission(tmp_path):
     assert json.loads((admitted / "admission-verification.json").read_text())["registry_accepted"] == 90
 
 
-def test_discovery_uses_output_root_not_source_parent(tmp_path):
+def test_discovery_returns_existing_batch_for_reverification(tmp_path):
     output = tmp_path / "output"
     output.mkdir()
     source = tmp_path / "source"
-    _complete_seed(source, "C008")
+    batch_dir = _complete_seed(source, "C008")
     _decision(output, "C008", "PASS", 120)
-    assert discover_seed_batches([source], {}, output_root=output) == []
+    assert discover_seed_batches([source], {}, output_root=output) == [("C008", batch_dir)]
+
+
+def test_existing_admission_is_reverified_before_reuse(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    output.mkdir()
+    source = tmp_path / "source"
+    batch_dir = _complete_seed(source, "C008")
+    _decision(output, "C008", "PASS", 120)
+    calls = []
+    monkeypatch.setattr("data.v3.persistent_admission_worker.run_command", lambda command, **kwargs: calls.append(command))
+    args = argparse.Namespace(
+        root=output,
+        repo=tmp_path / "repo",
+        seed_admission_script=tmp_path / "admission.py",
+        seed_recipe=tmp_path / "recipe",
+        seed_protected_dir=tmp_path / "refs",
+        seed_protected_manifest=tmp_path / "manifest",
+        seed_protected_hashes=tmp_path / "hashes",
+    )
+    result = process_seed_batch(args, "C008", batch_dir, [])
+    assert result["status"] == "already_admitted"
+    assert len(calls) == 1
+    assert calls[0][-1] == "--verify-existing"
+
+
+def test_new_admission_is_binding_checked_before_return(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    output.mkdir()
+    source = tmp_path / "source"
+    batch_dir = _complete_seed(source, "C008")
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        if "--verify-existing" not in command:
+            out = output / "C008-admitted"
+            out.mkdir()
+            (out / "admission-verification.json").write_text(json.dumps({
+                "batch_id": "C008",
+                "verification": "PASS",
+                "registry_accepted": 120,
+            }))
+
+    monkeypatch.setattr("data.v3.persistent_admission_worker.run_command", fake_run)
+    args = argparse.Namespace(
+        root=output,
+        repo=tmp_path / "repo",
+        seed_admission_script=tmp_path / "admission.py",
+        seed_recipe=tmp_path / "recipe",
+        seed_protected_dir=tmp_path / "refs",
+        seed_protected_manifest=tmp_path / "manifest",
+        seed_protected_hashes=tmp_path / "hashes",
+    )
+    result = process_seed_batch(args, "C008", batch_dir, [])
+    assert result["status"] == "admitted"
+    assert len(calls) == 2
+    assert "--verify-existing" not in calls[0]
+    assert calls[1][-1] == "--verify-existing"
 
 
 def test_known_manifests_exclude_reservoir_superseded_and_salvage(tmp_path):
