@@ -37,9 +37,9 @@ def test_classify_owner_generator_authorization_is_internal_only():
         {"_generator_terms": "unresolved", "synthetic:safety_moderation": "permissive"},
         ["TypedDecisions"],
         {
-            "authorization_id": "owner-test",
+            "authorization_id": "owner-2026-12-24-internal-research-v2",
             "scope": "internal research training only",
-            "models": ["gpt-5.6-luna"],
+            "models": ["gpt-5.6-luna", "deepseek-v4.1-flash"],
             "generator_terms_keys": ["_generator_terms"],
             "not_provider_license": True,
             "public_release": "not_cleared",
@@ -112,6 +112,7 @@ def test_unknown_source_is_never_clean(tmp_path):
         authorization=None,
         audit_refs={},
         research_tiers_path=tiers,
+        enforce_pins=False,
     )
     assert result["by_class"] == {"quarantine": 1}
     assert triage[0]["classification"] == "quarantine"

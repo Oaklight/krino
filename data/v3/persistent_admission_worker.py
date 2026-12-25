@@ -498,6 +498,87 @@ def process_batch(args: argparse.Namespace, batch: str, plan: Path, previous_bat
     }
 
 
+def discover_seed_batches(roots: list[Path], state: Mapping[str, Any]) -> list[tuple[str, Path]]:
+    admitted = {
+        str(value.get("report"))
+        for value in (state.get("batches") or {}).values()
+        if isinstance(value, Mapping) and value.get("report")
+    }
+    found: list[tuple[str, Path]] = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for complete in sorted(root.rglob("COMPLETE.json")):
+            batch_dir = complete.parent
+            report = batch_dir.parent / f"{batch_dir.name}-admitted" / "admission-verification.json"
+            if str(report) in admitted or report.is_file():
+                continue
+            try:
+                marker = read_json(complete)
+            except Exception:
+                continue
+            if marker.get("complete") is not True:
+                continue
+            if not (batch_dir / "prompts.jsonl").is_file() or not (batch_dir / "generations.jsonl").is_file():
+                continue
+            found.append((batch_dir.name, batch_dir))
+    return sorted(found, key=lambda item: (str(item[1]), item[0]))
+
+
+def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, known: list[Path]) -> dict[str, Any]:
+    if not args.seed_admission_script:
+        raise ValueError("--seed-admission-script is required for seed batches")
+    required = (
+        args.seed_recipe,
+        args.seed_protected_dir,
+        args.seed_protected_manifest,
+        args.seed_protected_hashes,
+    )
+    if any(path is None for path in required):
+        raise ValueError("seed recipe/protected arguments are required")
+    out = args.root / f"{batch}-admitted"
+    report_path = out / "admission-verification.json"
+    if report_path.is_file():
+        report = read_json(report_path)
+        if report.get("verification") != "PASS" or report.get("batch_id") != batch:
+            raise ValueError(f"existing seed admission is not a PASS for {batch}: {report_path}")
+        return {"batch": batch, "status": "already_admitted", "report": str(report_path)}
+    command = [
+        sys.executable,
+        str(args.seed_admission_script),
+        "--batch-dir",
+        str(batch_dir),
+        "--repo",
+        str(args.repo),
+        "--recipe",
+        str(args.seed_recipe),
+        "--batch-id",
+        batch,
+        "--protected-dir",
+        str(args.seed_protected_dir),
+        "--protected-manifest",
+        str(args.seed_protected_manifest),
+        "--protected-hashes",
+        str(args.seed_protected_hashes),
+        "--out",
+        str(out),
+    ]
+    for manifest in known:
+        command.extend(["--known-manifest", str(manifest)])
+    run_command(command, cwd=args.repo, log_prefix=args.root / "logs" / f"{batch}-seed-admission", root=args.root)
+    report = read_json(report_path)
+    if report.get("verification") != "PASS" or report.get("batch_id") != batch:
+        raise ValueError(f"seed admission failed: {report_path}")
+    return {
+        "batch": batch,
+        "status": "admitted",
+        "report": str(report_path),
+        "registry_accepted": report.get("registry_accepted"),
+        "accepted_by_type": report.get("accepted_by_type"),
+        "final_manifest_sha256": report.get("final_manifest_sha256"),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
@@ -506,6 +587,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--previous", action="append", default=[], metavar="NAME=PREVIOUS_BATCH")
     parser.add_argument("--verify-script", type=Path, required=True)
     parser.add_argument("--admission-script", type=Path, required=True)
+    parser.add_argument("--seed-admission-script", type=Path)
+    parser.add_argument("--seed-root", type=Path, action="append", default=[])
+    parser.add_argument("--seed-recipe", type=Path)
+    parser.add_argument("--seed-protected-dir", type=Path)
+    parser.add_argument("--seed-protected-manifest", type=Path)
+    parser.add_argument("--seed-protected-hashes", type=Path)
     parser.add_argument("--state", type=Path)
     parser.add_argument("--poll-seconds", type=float, default=60.0)
     parser.add_argument("--once", action="store_true")
@@ -541,6 +628,13 @@ def main(argv: list[str] | None = None) -> int:
         }
         atomic_json(state_path, state)
         print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path)}), flush=True)
+        known_manifests = sorted(
+            {
+                path.resolve()
+                for pattern in ("wave3-*-registry-admitted/m3-split.json", "*-admitted/m3-split.json")
+                for path in args.root.glob(pattern)
+            }
+        )
         while True:
             for index, (batch, plan) in enumerate(batches):
                 previous = previous_map.get(batch) or (batches[index - 1][0] if index else None)
@@ -557,6 +651,25 @@ def main(argv: list[str] | None = None) -> int:
                 state["batches"][batch] = result
                 atomic_json(state_path, state)
                 print(json.dumps({"status": "batch_done", **result}), flush=True)
+                if "manifest" in result:
+                    candidate = Path(result["manifest"]).parent / "m3-split.json"
+                    if candidate.is_file():
+                        known_manifests = sorted(set(known_manifests) | {candidate.resolve()})
+            for batch, batch_dir in discover_seed_batches(args.seed_root, state):
+                try:
+                    result = process_seed_batch(args, batch, batch_dir, known_manifests)
+                except Exception as exc:
+                    state["batches"][batch] = {"status": "failed", "error": str(exc)}
+                    state["last_error"] = str(exc)
+                    atomic_json(state_path, state)
+                    print(json.dumps({"status": "batch_failed", "batch": batch, "error": str(exc)}), flush=True)
+                    return 1
+                state["batches"][batch] = result
+                atomic_json(state_path, state)
+                print(json.dumps({"status": "batch_done", **result}), flush=True)
+                manifest = Path(result["report"]).parent / "m3-split.json"
+                if manifest.is_file():
+                    known_manifests = sorted(set(known_manifests) | {manifest.resolve()})
             if args.once:
                 print(json.dumps({"status": "worker_once_complete", "pid": os.getpid()}), flush=True)
                 return 0

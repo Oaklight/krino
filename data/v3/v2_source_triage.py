@@ -60,6 +60,45 @@ KNOWN_APIGEN_SOURCES = frozenset(
 )
 KNOWN_SOURCES = frozenset(DATASET_SOURCES) | frozenset(AUTHORED_SOURCES) | KNOWN_APIGEN_SOURCES | {"synthetic", "openjev_authored144"}
 
+PINNED_V2_SHA256 = "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5"
+PINNED_V2_ROWS = 234285
+PINNED_RECIPE_SHA256 = "b174b1fc9b46b56cfcd6067afe1f7be37479198a704e02e32e5de4f9cc6595b7"
+PINNED_LICENSES_SHA256 = "ebfecf33f6798e2e3a0339e500b7482bd2c14a504d8735a62d3b27bf8ea345a1"
+PINNED_RESEARCH_TIERS_SHA256 = "1094d17aa6e2ed889ef9c356b144c2ae50e27cc0e9fa1ebcdb2c1de7915abc23"
+PINNED_AUTHORIZATION_SHA256 = "05cebe840d2c5651af9f06dcd0c5ed7a9475ab6a8ed1c1752b192df9ff0bb5e9"
+PINNED_CLEAN_MANIFEST_SHA256 = "ae1c715ed8fcbcbda8814c497d9775aac8823f51037d67fb4613ea153880aa48"
+PINNED_CLEAN_LEDGER_SHA256 = "2a4570b60a3bc46d9fcf624a372f323546550a3a8963abf903a3aaed73251cfc"
+PINNED_AUDIT_SHA256 = {
+    "S2R4_manifest": "1286a688b108603e7088ae58700a1aa9722cfc89d63a2fb34ad10fec3ad8835f",
+    "S4R5_manifest": "d31306f6a50920390a76e43c14bc6b1ea4228bad9a09747758c8261ba8f42fc4",
+    "registry_verify_all": "42a42f19d362d25602f379c858b3bbc1bf8cbd87ee7d945ddc93f0555502debb",
+    "dropped_lineage": "852cbabb38af6ce86f9420d66ac6d3990e56e67d114db1963fe59237539190c3",
+    "lineage_exclusions_S2R3": "3f5d04fd60f271f05006fa9f63705888958eae217c4a615fbe574de30b532aee",
+    "lineage_exclusions_S4R3": "5fb66d543e15e7d1397d54793a4399f021a81e1134084a6aad42bc26b3b7eb32",
+}
+REQUIRED_AUDITS = frozenset(PINNED_AUDIT_SHA256)
+EXACT_RESEARCH_TIERS = frozenset(
+    {
+        "a_research_training_allowed",
+        "b_commercial_or_redistribution_restricted",
+        "d_unresolved",
+        "d_credentialed",
+        "d_provider_terms_owner_decision",
+    }
+)
+RESEARCH_ALLOWED_TIERS = frozenset(
+    {"a_research_training_allowed", "b_commercial_or_redistribution_restricted"}
+)
+OWNER_DECISION_TIER = "d_provider_terms_owner_decision"
+PINNED_AUTHORIZATION = {
+    "authorization_id": "owner-2026-12-24-internal-research-v2",
+    "scope": "internal research training only",
+    "models": ["gpt-5.6-luna", "deepseek-v4.1-flash"],
+    "generator_terms_keys": ["_generator_terms"],
+    "not_provider_license": True,
+    "public_release": "not_cleared",
+}
+
 
 PRIORITY_COMPOSITE = {
     "multi_hop_reasoning",
@@ -200,21 +239,27 @@ def _label_lineage(row: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
-def _owner_authorization(authorization: Mapping[str, Any] | None, why: str) -> tuple[bool, str]:
+def _owner_authorization(
+    authorization: Mapping[str, Any] | None, why: str, row: Mapping[str, Any]
+) -> tuple[bool, str]:
+    """Return (authorized, evidence) using exact pinned scope and model membership."""
     if not authorization:
         return False, "not_recorded"
-    scope = str(authorization.get("scope") or "")
-    models = authorization.get("models")
+    expected = PINNED_AUTHORIZATION
     valid = (
-        "internal research" in scope.lower()
+        authorization.get("authorization_id") == expected["authorization_id"]
+        and authorization.get("scope") == expected["scope"]
+        and authorization.get("models") == expected["models"]
+        and authorization.get("generator_terms_keys") == expected["generator_terms_keys"]
         and authorization.get("not_provider_license") is True
         and authorization.get("public_release") == "not_cleared"
-        and isinstance(models, list)
-        and bool(models)
-        and all(isinstance(model, str) and model for model in models)
-        and why in set(authorization.get("generator_terms_keys") or [])
+        and why in expected["generator_terms_keys"]
     )
-    return valid, ("batch_level:" + "|".join(models)) if valid else "not_recorded"
+    explicit_model = row.get("generator")
+    if explicit_model and explicit_model not in expected["models"]:
+        valid = False
+    evidence = "batch_level:" + "|".join(expected["models"]) if valid else "not_recorded"
+    return valid, evidence
 
 
 def _source_group(source: str, synthetic_domain: str | None, seed: str | None) -> str:
@@ -239,6 +284,7 @@ def classify_row(
     families: list[str],
     authorization: Mapping[str, Any] | None,
     research_tiers: Mapping[str, Mapping[str, Any]] | None = None,
+    audit_exclusions: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Classify one row without treating missing evidence as permission."""
     source = str(row.get("source") or "unknown")
@@ -256,11 +302,14 @@ def classify_row(
     group = _source_group(source, synthetic_domain, seed)
     tier_spec = (research_tiers or {}).get(group, {})
     research_tier = str(tier_spec.get("tier") or "unknown")
-    research_allowed = research_tier.startswith(("a_", "b_"))
+    if research_tier not in EXACT_RESEARCH_TIERS:
+        research_tier = "unknown"
+    research_allowed = research_tier in RESEARCH_ALLOWED_TIERS
     ledger_state = str((ledger or {}).get("state") or "missing_ledger")
     ledger_reason = str((ledger or {}).get("reason") or "missing_ledger")
     protected_hit = ledger_reason.startswith(("protected_", "public_eval_split", "benchmark_family", "sentinel"))
-    owner_generator, generator_model = _owner_authorization(authorization, license_key)
+    owner_generator, generator_authorization = _owner_authorization(authorization, license_key, row)
+    audit_exclusion = (audit_exclusions or {}).get(row_id)
 
     source_row_id, source_row_basis = _source_row_id(row)
     upstream = _upstream_dataset(row, synthetic_domain, seed)
@@ -272,7 +321,7 @@ def classify_row(
             ("source_row_id", source_row_basis != "missing"),
             ("upstream_dataset", upstream != "unknown"),
             ("derivation_recipe", recipe != "unknown"),
-            ("generator_model", bool(generator_model != "not_recorded" or row.get("generator"))),
+            ("generator_model", bool(row.get("generator"))),
             ("label_model", lineage["label_model"] != "not_recorded"),
             ("judge_model", lineage["judge_model"] != "not_recorded"),
         )
@@ -282,6 +331,8 @@ def classify_row(
     if not known_source or not known_synthetic_domain:
         classification = "quarantine"
         reason = "unknown_source" if not known_source else "unknown_synthetic_domain"
+    elif audit_exclusion:
+        classification, reason = "quarantine", f"audit_exclusion:{audit_exclusion}"
     elif family_hit:
         classification = "quarantine"
         reason = f"benchmark_family:{family_hit}"
@@ -290,13 +341,13 @@ def classify_row(
     elif protected_hit:
         classification, reason = "quarantine", ledger_reason
     elif label_issue:
-        can_rederive = research_allowed and upstream != "unknown" and research_tier != "d_credentialed"
+        can_rederive = research_allowed and upstream != "unknown"
         classification = "rederive" if can_rederive else "quarantine"
         reason = f"rederive:{label_issue}" if classification == "rederive" else f"invalid_label:{label_issue}"
     elif ledger_state == "eligible" and verdict == "permissive" and upstream != "unknown" and research_allowed:
         classification, reason = "clean", "existing_eligible_and_permissive"
     elif ledger_state == "eligible_pending_license":
-        owner_allowed = research_allowed or research_tier == "d_provider_terms_owner_decision"
+        owner_allowed = research_allowed or research_tier == OWNER_DECISION_TIER
         if verdict == "unresolved" and license_key == "_generator_terms" and owner_generator and owner_allowed:
             classification, reason = "clean", "owner_internal_research_generator_authorization"
         elif verdict in {"unresolved", "conditional"} and upstream != "unknown" and research_allowed:
@@ -304,7 +355,7 @@ def classify_row(
         else:
             classification, reason = "quarantine", f"license_{verdict}:{license_key}:tier_{research_tier}"
     elif ledger_reason.startswith(("exact_duplicate_of", "near_duplicate_of", "label_conflict")):
-        can_rederive = research_allowed and upstream != "unknown" and research_tier != "d_credentialed"
+        can_rederive = research_allowed and upstream != "unknown"
         classification = "rederive" if can_rederive else "quarantine"
         reason = f"rederive:{ledger_reason}" if classification == "rederive" else ledger_reason
     elif ledger_reason.startswith("license_restrictive"):
@@ -333,7 +384,8 @@ def classify_row(
         "label_issue": label_issue or "none",
         "label_model": lineage["label_model"],
         "judge_model": lineage["judge_model"],
-        "generator_model": generator_model if generator_model != "not_recorded" else (str(row.get("generator")) if row.get("generator") else "not_recorded"),
+        "generator_model": str(row.get("generator")) if row.get("generator") else "not_recorded",
+        "generator_authorization": generator_authorization,
         "generator_lineage": "batch_level_owner_supplied" if owner_generator else "not_recorded",
         "ledger_state": ledger_state,
         "ledger_reason": ledger_reason,
@@ -344,6 +396,24 @@ def classify_row(
         "internal_research_only": classification == "clean" and owner_generator,
         "public_release": "not_cleared",
     }
+
+
+def load_audit_exclusions(audit_refs: Mapping[str, Path]) -> dict[str, str]:
+    """Load pinned row-level audit exclusions; missing evidence fails closed."""
+    exclusions: dict[str, str] = {}
+    for name in ("dropped_lineage", "lineage_exclusions_S2R3", "lineage_exclusions_S4R3"):
+        path = audit_refs.get(name)
+        if path is None or not path.is_file():
+            raise FileNotFoundError(f"required audit exclusion file is missing: {name}")
+        for row in read_jsonl(path):
+            old_id = row.get("old_id")
+            if not old_id:
+                raise ValueError(f"audit exclusion without old_id: {name}")
+            reason = row.get("reason") or ";".join(row.get("lineage_causes") or []) or "audit_exclusion"
+            previous = exclusions.setdefault(str(old_id), str(reason))
+            if previous != str(reason):
+                raise ValueError(f"conflicting audit exclusions for {old_id}")
+    return exclusions
 
 
 def build_manifest(
@@ -357,36 +427,60 @@ def build_manifest(
     authorization: Mapping[str, Any] | None,
     audit_refs: Mapping[str, Path],
     research_tiers_path: Path | None = None,
+    enforce_pins: bool = True,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-    input_paths = [corpus, clean_manifest, clean_ledger, licenses_path, recipe_path]
-    if research_tiers_path and research_tiers_path.exists():
-        input_paths.append(research_tiers_path)
+    if research_tiers_path is None or not research_tiers_path.is_file():
+        raise FileNotFoundError("pinned research-use tiers are required")
+    input_paths = [corpus, clean_manifest, clean_ledger, licenses_path, recipe_path, research_tiers_path]
     before_hashes = {path: sha256_file(path) for path in input_paths}
+    expected_hashes = {
+        corpus: PINNED_V2_SHA256,
+        clean_manifest: PINNED_CLEAN_MANIFEST_SHA256,
+        clean_ledger: PINNED_CLEAN_LEDGER_SHA256,
+        licenses_path: PINNED_LICENSES_SHA256,
+        recipe_path: PINNED_RECIPE_SHA256,
+        research_tiers_path: PINNED_RESEARCH_TIERS_SHA256,
+    }
+    if enforce_pins:
+        for path, expected in expected_hashes.items():
+            if before_hashes[path] != expected:
+                raise ValueError(f"input hash is not pinned: {path} expected {expected} got {before_hashes[path]}")
     clean_meta = json.loads(clean_manifest.read_text())
-    if clean_meta.get("ledger_sha256") and clean_meta["ledger_sha256"] != before_hashes[clean_ledger]:
-        raise ValueError("clean manifest ledger hash does not match the supplied ledger")
-    if clean_meta.get("v2_corpus_sha256") and clean_meta["v2_corpus_sha256"] != before_hashes[corpus]:
-        raise ValueError("clean manifest corpus hash does not match the supplied corpus")
+    if enforce_pins:
+        if clean_meta.get("ledger_sha256") != PINNED_CLEAN_LEDGER_SHA256:
+            raise ValueError("clean manifest ledger hash is not pinned")
+        if clean_meta.get("v2_corpus_sha256") != PINNED_V2_SHA256:
+            raise ValueError("clean manifest corpus hash is not pinned")
+        if clean_meta.get("v2_rows") != PINNED_V2_ROWS:
+            raise ValueError("clean manifest row count is not pinned")
+        missing_audits = REQUIRED_AUDITS - set(audit_refs)
+        if missing_audits:
+            raise ValueError(f"required audits are missing: {sorted(missing_audits)}")
     audit_status = {}
     for name, path in audit_refs.items():
         if not path.is_file():
             raise FileNotFoundError(f"required audit is missing: {name}={path}")
         digest = sha256_file(path)
+        pinned = PINNED_AUDIT_SHA256.get(name)
+        if enforce_pins and pinned is not None and digest != pinned:
+            raise ValueError(f"audit hash is not pinned: {name} expected {pinned} got {digest}")
         if name.startswith("S2R") or name.startswith("S4R"):
             audit = json.loads(path.read_text())
             if audit.get("status") != "candidate_not_accepted" or not str(audit.get("v2_status", "")).startswith("FAIL"):
                 raise ValueError(f"adverse or unexpected salvage audit: {name}")
-        if "verify_all" in name:
+        if name == "registry_verify_all":
             text = path.read_text(errors="ignore")
             if "ALL CHECKS PASS" not in text or "FAIL " in text:
                 raise ValueError(f"registry audit is not clean: {name}")
-        audit_status[name] = {"path": str(path), "sha256": digest, "status": "reused"}
+        audit_status[name] = {"path": str(path), "sha256": digest, "status": "reused", "pinned": pinned is not None}
+    audit_before_hashes = {name: entry["sha256"] for name, entry in audit_status.items()}
+    audit_exclusions = load_audit_exclusions(audit_refs) if enforce_pins else {}
     licenses = json.loads(licenses_path.read_text())
-    research_tiers = (
-        json.loads(research_tiers_path.read_text()).get("groups", {})
-        if research_tiers_path and research_tiers_path.exists()
-        else {}
-    )
+    research_document = json.loads(research_tiers_path.read_text())
+    research_tiers = research_document.get("groups", {})
+    declared_tiers = {str(spec.get("tier")) for spec in research_tiers.values()}
+    if enforce_pins and declared_tiers != EXACT_RESEARCH_TIERS:
+        raise ValueError(f"research tier vocabulary is not pinned: {sorted(declared_tiers)}")
     recipe = json.loads(recipe_path.read_text())
     families = recipe["benchmark_exclusion"]["denylist_families"]
     ledger = {entry["old_id"]: entry for entry in read_jsonl(clean_ledger)}
@@ -416,6 +510,7 @@ def build_manifest(
             families,
             authorization,
             research_tiers,
+            audit_exclusions,
         )
         triage_rows.append(entry)
         classification = entry["classification"]
@@ -463,7 +558,12 @@ def build_manifest(
         elif classification == "rederive":
             rederive_rows.append(entry)
 
+    if enforce_pins and total != PINNED_V2_ROWS:
+        raise ValueError(f"corpus row count is not pinned: expected {PINNED_V2_ROWS} got {total}")
     after_hashes = {path: sha256_file(path) for path in input_paths}
+    for name, path in audit_refs.items():
+        if sha256_file(path) != audit_before_hashes[name]:
+            raise ValueError(f"audit file changed during triage: {name}")
     if after_hashes != before_hashes:
         changed = [str(path) for path in input_paths if after_hashes[path] != before_hashes[path]]
         raise ValueError(f"input files changed during triage: {changed}")
@@ -484,9 +584,22 @@ def build_manifest(
             "clean_ledger": {"path": str(clean_ledger), "sha256": before_hashes[clean_ledger]},
             "licenses": {"path": str(licenses_path), "sha256": before_hashes[licenses_path]},
             "recipe": {"path": str(recipe_path), "sha256": before_hashes[recipe_path]},
+            "research_use_tiers": {"path": str(research_tiers_path), "sha256": before_hashes[research_tiers_path]},
         },
+        "input_pins": {
+            "v2_sha256": PINNED_V2_SHA256,
+            "v2_rows": PINNED_V2_ROWS,
+            "recipe_sha256": PINNED_RECIPE_SHA256,
+            "licenses_sha256": PINNED_LICENSES_SHA256,
+            "research_tiers_sha256": PINNED_RESEARCH_TIERS_SHA256,
+            "authorization_sha256": PINNED_AUTHORIZATION_SHA256,
+            "clean_manifest_sha256": PINNED_CLEAN_MANIFEST_SHA256,
+            "clean_ledger_sha256": PINNED_CLEAN_LEDGER_SHA256,
+            "audit_sha256": PINNED_AUDIT_SHA256,
+        },
+        "audit_exclusions": len(audit_exclusions),
         "existing_audits": audit_status,
-        "audit_reuse": "required audits validated before classification" if audit_refs else "not_supplied",
+        "audit_reuse": "required pinned audits validated before classification",
         "owner_authorization": authorization,
         "authorization_scope": "internal research training only; not a provider licence and not public release",
         "public_release": "not_cleared",
@@ -528,7 +641,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args(argv)
 
-    authorization = json.loads(args.authorization.read_text()) if args.authorization else None
+    if args.authorization is None:
+        raise SystemExit("--authorization is required and must match the pinned owner authorization")
+    if sha256_file(args.authorization) != PINNED_AUTHORIZATION_SHA256:
+        raise SystemExit("authorization hash is not pinned")
+    authorization = json.loads(args.authorization.read_text())
     audit_refs = {}
     for item in args.audit_ref:
         name, _, path = item.partition("=")
