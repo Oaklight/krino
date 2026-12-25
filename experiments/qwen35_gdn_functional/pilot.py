@@ -42,6 +42,8 @@ if str(ROOT) not in sys.path:
 
 from transformers.cache_utils import DynamicCache  # noqa: E402
 
+from model.evaluation import lmhead_readout as lh  # noqa: E402
+from model.evaluation import marker_local as ml  # noqa: E402
 from model.evaluation import position_bias as pb  # noqa: E402
 from model.scripts.train_candidate_local_matched import (  # noqa: E402
     R5_PLAN_PINS,
@@ -92,6 +94,41 @@ def _unpermute(states: torch.Tensor, order: Sequence[int]) -> torch.Tensor:
     return torch.stack(natural)  # type: ignore[arg-type]
 
 
+def encode_ordered_candidate_texts(
+    tok: Any, item: dict[str, Any], order: Sequence[int], *, display_markers: bool
+) -> tuple[list[int], list[list[int]]]:
+    """Encode one order with native or display-slot candidate markers.
+
+    Native mode returns natural-index suffixes for the established row-order
+    protocol.  Display mode binds each marker to its display slot, so distinct
+    orders genuinely change candidate text while preserving natural gold IDs.
+    """
+    k = len(item["texts"])
+    if sorted(int(candidate) for candidate in order) != list(range(k)):
+        raise ValueError("order is not a permutation of the candidates")
+    if not display_markers:
+        head_tokens, natural_suffixes = encode_candidate_texts(tok, item)
+        return head_tokens, [natural_suffixes[int(candidate)] for candidate in order]
+    ids = lh.stable_ids(k)
+    head_text = ml.head_text(str(item["state"]), str(item["instr"]))
+    head_tokens = tok.encode(head_text, add_special_tokens=False)
+    suffixes = []
+    for slot, candidate in enumerate(order):
+        natural = int(candidate)
+        suffix_text = ml.candidate_text([ids[slot]], [item["texts"][natural]], 0)
+        suffix_tokens = tok.encode(suffix_text, add_special_tokens=False)
+        joined = tok.encode(head_text + suffix_text, add_special_tokens=False)
+        if joined != head_tokens + suffix_tokens:
+            raise ValueError(
+                f"head/candidate tokenization boundary mismatch for {item.get('id')} "
+                f"display slot {slot}"
+            )
+        if not suffix_tokens:
+            raise ValueError(f"display slot {slot} of {item.get('id')} is empty")
+        suffixes.append(suffix_tokens)
+    return head_tokens, suffixes
+
+
 def _dense_states(
     backbone: Any,
     tok: Any,
@@ -101,16 +138,19 @@ def _dense_states(
     candidate_batch: int,
     device: Any,
     grad: bool,
+    display_markers: bool = False,
 ) -> list[torch.Tensor]:
     """Matched batched dense rows, returned in display-slot order."""
-    head_tokens, suffixes = encode_candidate_texts(tok, item)
     pad_id = _pad_id(tok)
-    k = len(suffixes)
+    k = len(item["texts"])
     context = torch.enable_grad() if grad else torch.no_grad()
     out: list[torch.Tensor] = []
     with context:
         for order in orders:
-            encoded = [list(head_tokens) + list(suffixes[int(n)]) for n in order]
+            head_tokens, suffixes = encode_ordered_candidate_texts(
+                tok, item, order, display_markers=display_markers
+            )
+            encoded = [list(head_tokens) + list(suffix) for suffix in suffixes]
             width = max(len(tokens) for tokens in encoded)
             pieces: list[torch.Tensor] = []
             for start in range(0, k, candidate_batch):
@@ -148,13 +188,21 @@ def _functional_states(
     candidate_batch: int,
     device: Any,
     grad: bool,
+    display_markers: bool = False,
 ) -> list[torch.Tensor]:
     """One functional prefix pass, then display-order forked suffix groups."""
-    head_tokens, suffixes = encode_candidate_texts(tok, item)
     pad_id = _pad_id(tok)
-    k = len(suffixes)
+    k = len(item["texts"])
+    encoded_orders = [
+        encode_ordered_candidate_texts(
+            tok, item, order, display_markers=display_markers
+        )
+        for order in orders
+    ]
+    head_tokens = encoded_orders[0][0]
+    if any(head != head_tokens for head, _ in encoded_orders[1:]):
+        raise RuntimeError("shared prefix tokens differ across orders")
     prefix_len = len(head_tokens)
-    width = max(len(tokens) for tokens in suffixes)
     context = torch.enable_grad() if grad else torch.no_grad()
     out: list[torch.Tensor] = []
     with context:
@@ -166,12 +214,13 @@ def _functional_states(
             past_key_values=cache,
             use_cache=True,
         )
-        for order in orders:
+        for order, (_, suffixes) in zip(orders, encoded_orders):
+            # Match the dense arm's per-order padding width exactly.
+            width = max(len(tokens) for tokens in suffixes)
             pieces: list[torch.Tensor] = []
             for start in range(0, k, candidate_batch):
                 group = [
-                    list(suffixes[int(n)])
-                    for n in order[start : start + candidate_batch]
+                    list(suffix) for suffix in suffixes[start : start + candidate_batch]
                 ]
                 rows = len(group)
                 ids = torch.full((rows, width), pad_id, dtype=torch.long, device=device)
@@ -213,6 +262,7 @@ def _display_states_many(
     candidate_batch: int,
     device: Any,
     grad: bool,
+    display_markers: bool = False,
 ) -> list[torch.Tensor]:
     if representation == "dense_batched":
         return _dense_states(
@@ -223,6 +273,7 @@ def _display_states_many(
             candidate_batch=candidate_batch,
             device=device,
             grad=grad,
+            display_markers=display_markers,
         )
     if representation == "functional_gdn":
         return _functional_states(
@@ -233,6 +284,7 @@ def _display_states_many(
             candidate_batch=candidate_batch,
             device=device,
             grad=grad,
+            display_markers=display_markers,
         )
     raise ValueError(representation)
 
@@ -247,6 +299,7 @@ def states_many(
     candidate_batch: int,
     device: Any,
     grad: bool,
+    display_markers: bool = False,
 ) -> list[torch.Tensor]:
     """Return candidate states in natural order for existing callers."""
     display_states = _display_states_many(
@@ -258,6 +311,7 @@ def states_many(
         candidate_batch=candidate_batch,
         device=device,
         grad=grad,
+        display_markers=display_markers,
     )
     return [
         _unpermute(candidate_states, order)
@@ -276,6 +330,7 @@ def _scores_many(
     candidate_batch: int,
     device: Any,
     grad: bool,
+    display_markers: bool = False,
 ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
     """Return natural scores and the actual pre-remap display score vectors."""
     states = _display_states_many(
@@ -287,6 +342,7 @@ def _scores_many(
         candidate_batch=candidate_batch,
         device=device,
         grad=grad,
+        display_markers=display_markers,
     )
     natural_scores: list[torch.Tensor] = []
     display_scores: list[torch.Tensor] = []
@@ -311,6 +367,7 @@ def scores_many(
     candidate_batch: int,
     device: Any,
     grad: bool,
+    display_markers: bool = False,
 ) -> list[torch.Tensor]:
     """Score orders and remap display slots to natural candidate order."""
     return _scores_many(
@@ -323,6 +380,7 @@ def scores_many(
         candidate_batch=candidate_batch,
         device=device,
         grad=grad,
+        display_markers=display_markers,
     )[0]
 
 
@@ -496,6 +554,7 @@ def batch_loss(
     lam: float,
     grad: bool,
     record_diagnostics: bool = True,
+    display_markers: bool = False,
 ) -> tuple[torch.Tensor, list[dict[str, Any]]]:
     total = None
     diagnostics: list[dict[str, Any]] = []
@@ -510,6 +569,7 @@ def batch_loss(
             candidate_batch=candidate_batch,
             device=model.device,
             grad=grad,
+            display_markers=display_markers,
         )
         loss, ce, js = permutation_loss(score_list, int(item["gold"]), lam)
         total = loss if total is None else total + loss

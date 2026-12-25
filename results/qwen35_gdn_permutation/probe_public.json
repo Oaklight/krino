@@ -1,0 +1,2759 @@
+{
+  "blockers": [],
+  "config": {
+    "arms": [
+      "dense_batched",
+      "functional_gdn"
+    ],
+    "backward_per_item_arm": 1,
+    "candidate_batch": 8,
+    "js_gate_nats": 1e-06,
+    "lam": 0.5,
+    "lora_alpha": 32,
+    "lora_layers": 4,
+    "lora_rank": 16,
+    "max_items": 6,
+    "modes": [
+      "native",
+      "display"
+    ],
+    "one_group_per_order": true,
+    "optimizer_steps": 0,
+    "padding_protocol": "one full candidate group per order; identical row set and maximum width across orders and arms",
+    "seed": 42
+  },
+  "env": {
+    "causal_conv1d": true,
+    "cuda_available": true,
+    "fla": true,
+    "torch": "2.11.0+cu128",
+    "transformers": "5.21.0"
+  },
+  "fixture": {
+    "q_types": {
+      "choice": 2,
+      "noul": 2,
+      "score": 2
+    },
+    "records": 20,
+    "row_ids": [
+      "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+      "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+      "corpus:synthetic-resource_management-0118-score-0",
+      "corpus:synthetic-resource_management-0045-para-state-score-0",
+      "corpus:synthetic-resource_management-0188-noul-temporal",
+      "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification"
+    ],
+    "sha256": "3a8d76172f11f450f2dabdaf2b4bc814318112fb22167734d9e5f848ae40ddaf",
+    "source_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  },
+  "implementation": {
+    "functional_hybrid_cache.py": "24db19aecc2c1bee5ff6f89f6affd111fd12b6c5af6b1f48bce4bc7ccb24e5ba",
+    "permutation_probe.py": "92d2abf81a20e5a22cbecb80eb495b51129b7e9cfd48b87d65ec9cd56a41143e",
+    "pilot.py": "69aca066bcf64b28e3262ea6f0a235ae859076b3723edff367e0ccbe1b44ef2e"
+  },
+  "model": {
+    "id": "Qwen/Qwen3.5-0.8B-Base",
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+  },
+  "native_residual_interpretation": "Native natural score vectors are identical across orders; independent float64 JS is zero. Small negative recorded values are float32 loss-reduction residuals, not native order or batching dependence.",
+  "records": [
+    {
+      "K": 4,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.2165534496307373,
+          "js": 0.0,
+          "loss": 1.2165534496307373,
+          "order_diagnostics": [
+            {
+              "ce": 1.2165534496307373,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+              "js": 0.0,
+              "loss": 1.2165534496307373,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.35539257526397705,
+                    0.3200274407863617,
+                    -0.09608565270900726,
+                    -0.0657380074262619
+                  ],
+                  "natural_scores": [
+                    0.35539257526397705,
+                    0.3200274407863617,
+                    -0.09608565270900726,
+                    -0.0657380074262619
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.0657380074262619,
+                    -0.09608565270900726,
+                    0.3200274407863617,
+                    0.35539257526397705
+                  ],
+                  "natural_scores": [
+                    0.35539257526397705,
+                    0.3200274407863617,
+                    -0.09608565270900726,
+                    -0.0657380074262619
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.09608565270900726,
+                    0.35539257526397705,
+                    -0.0657380074262619,
+                    0.3200274407863617
+                  ],
+                  "natural_scores": [
+                    0.35539257526397705,
+                    0.3200274407863617,
+                    -0.09608565270900726,
+                    -0.0657380074262619
+                  ],
+                  "order": [
+                    2,
+                    0,
+                    3,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.2406744956970215,
+          "js": 0.0,
+          "loss": 1.2406744956970215,
+          "order_diagnostics": [
+            {
+              "ce": 1.2406744956970215,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+              "js": 0.0,
+              "loss": 1.2406744956970215,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.3805120587348938,
+                    0.2929140329360962,
+                    -0.12127350270748138,
+                    -0.055908311158418655
+                  ],
+                  "natural_scores": [
+                    0.3805120587348938,
+                    0.2929140329360962,
+                    -0.12127350270748138,
+                    -0.055908311158418655
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.055908311158418655,
+                    -0.12127350270748138,
+                    0.2929140329360962,
+                    0.3805120587348938
+                  ],
+                  "natural_scores": [
+                    0.3805120587348938,
+                    0.2929140329360962,
+                    -0.12127350270748138,
+                    -0.055908311158418655
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.12127350270748138,
+                    0.3805120587348938,
+                    -0.055908311158418655,
+                    0.2929140329360962
+                  ],
+                  "natural_scores": [
+                    0.3805120587348938,
+                    0.2929140329360962,
+                    -0.12127350270748138,
+                    -0.055908311158418655
+                  ],
+                  "order": [
+                    2,
+                    0,
+                    3,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.027113407850265503,
+      "gold": 1,
+      "id": "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+      "mode": "native",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3"
+          ],
+          "natural_row_sha256": [
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "suffix_width": 29
+        },
+        {
+          "display_row_sha256": [
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384"
+          ],
+          "natural_row_sha256": [
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3"
+          ],
+          "order": [
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 29
+        },
+        {
+          "display_row_sha256": [
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b"
+          ],
+          "natural_row_sha256": [
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3"
+          ],
+          "order": [
+            2,
+            0,
+            3,
+            1
+          ],
+          "suffix_width": 29
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          1
+        ]
+      ],
+      "q_type": "choice"
+    },
+    {
+      "K": 4,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.3352274894714355,
+          "js": 0.0,
+          "loss": 1.3352274894714355,
+          "order_diagnostics": [
+            {
+              "ce": 1.3352274894714355,
+              "gold": 2,
+              "id": "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+              "js": 0.0,
+              "loss": 1.3352274894714355,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.34850406646728516,
+                    0.04412732645869255,
+                    -0.1110575944185257,
+                    -0.28024840354919434
+                  ],
+                  "natural_scores": [
+                    -0.34850406646728516,
+                    0.04412732645869255,
+                    -0.1110575944185257,
+                    -0.28024840354919434
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.28024840354919434,
+                    -0.1110575944185257,
+                    0.04412732645869255,
+                    -0.34850406646728516
+                  ],
+                  "natural_scores": [
+                    -0.34850406646728516,
+                    0.04412732645869255,
+                    -0.1110575944185257,
+                    -0.28024840354919434
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.3351619243621826,
+          "js": 0.0,
+          "loss": 1.3351619243621826,
+          "order_diagnostics": [
+            {
+              "ce": 1.3351619243621826,
+              "gold": 2,
+              "id": "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+              "js": 0.0,
+              "loss": 1.3351619243621826,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.3326704502105713,
+                    0.03220752999186516,
+                    -0.11179353296756744,
+                    -0.2815021872520447
+                  ],
+                  "natural_scores": [
+                    -0.3326704502105713,
+                    0.03220752999186516,
+                    -0.11179353296756744,
+                    -0.2815021872520447
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.2815021872520447,
+                    -0.11179353296756744,
+                    0.03220752999186516,
+                    -0.3326704502105713
+                  ],
+                  "natural_scores": [
+                    -0.3326704502105713,
+                    0.03220752999186516,
+                    -0.11179353296756744,
+                    -0.2815021872520447
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.015833616256713867,
+      "gold": 2,
+      "id": "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+      "mode": "native",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "c4ac6004013e073719b6ac8da9c920bcbc9ab47f87a41ce6c95a6f85b630e238",
+            "fda6679ebac640d03fde87891408f63151511f7f3d4147cc695854aab4983b24",
+            "780ddae69602c5bcdf52d02f5f2beaa2a713919ac5150a954e003759b3a9bf6d",
+            "700f949568fe85e4a6a3b7cb9f66325ce3e295fb1dc594c888d5ce88e03d6227"
+          ],
+          "natural_row_sha256": [
+            "c4ac6004013e073719b6ac8da9c920bcbc9ab47f87a41ce6c95a6f85b630e238",
+            "fda6679ebac640d03fde87891408f63151511f7f3d4147cc695854aab4983b24",
+            "780ddae69602c5bcdf52d02f5f2beaa2a713919ac5150a954e003759b3a9bf6d",
+            "700f949568fe85e4a6a3b7cb9f66325ce3e295fb1dc594c888d5ce88e03d6227"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "suffix_width": 25
+        },
+        {
+          "display_row_sha256": [
+            "700f949568fe85e4a6a3b7cb9f66325ce3e295fb1dc594c888d5ce88e03d6227",
+            "780ddae69602c5bcdf52d02f5f2beaa2a713919ac5150a954e003759b3a9bf6d",
+            "fda6679ebac640d03fde87891408f63151511f7f3d4147cc695854aab4983b24",
+            "c4ac6004013e073719b6ac8da9c920bcbc9ab47f87a41ce6c95a6f85b630e238"
+          ],
+          "natural_row_sha256": [
+            "c4ac6004013e073719b6ac8da9c920bcbc9ab47f87a41ce6c95a6f85b630e238",
+            "fda6679ebac640d03fde87891408f63151511f7f3d4147cc695854aab4983b24",
+            "780ddae69602c5bcdf52d02f5f2beaa2a713919ac5150a954e003759b3a9bf6d",
+            "700f949568fe85e4a6a3b7cb9f66325ce3e295fb1dc594c888d5ce88e03d6227"
+          ],
+          "order": [
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 25
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          2,
+          1,
+          0
+        ]
+      ],
+      "q_type": "choice"
+    },
+    {
+      "K": 5,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.7865670919418335,
+          "js": -7.306471161427908e-08,
+          "loss": 1.7865670919418335,
+          "order_diagnostics": [
+            {
+              "ce": 1.7865670919418335,
+              "gold": 3,
+              "id": "corpus:synthetic-resource_management-0118-score-0",
+              "js": -7.306471161427908e-08,
+              "loss": 1.7865670919418335,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.17768819630146027,
+                    0.3074454069137573,
+                    0.1745503693819046,
+                    0.03703344985842705,
+                    0.3444989025592804
+                  ],
+                  "natural_scores": [
+                    0.17768819630146027,
+                    0.3074454069137573,
+                    0.1745503693819046,
+                    0.03703344985842705,
+                    0.3444989025592804
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.3444989025592804,
+                    0.03703344985842705,
+                    0.1745503693819046,
+                    0.3074454069137573,
+                    0.17768819630146027
+                  ],
+                  "natural_scores": [
+                    0.17768819630146027,
+                    0.3074454069137573,
+                    0.1745503693819046,
+                    0.03703344985842705,
+                    0.3444989025592804
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.03703344985842705,
+                    0.1745503693819046,
+                    0.3444989025592804,
+                    0.3074454069137573,
+                    0.17768819630146027
+                  ],
+                  "natural_scores": [
+                    0.17768819630146027,
+                    0.3074454069137573,
+                    0.1745503693819046,
+                    0.03703344985842705,
+                    0.3444989025592804
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    4,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.794360637664795,
+          "js": -5.4303441743286385e-08,
+          "loss": 1.794360637664795,
+          "order_diagnostics": [
+            {
+              "ce": 1.794360637664795,
+              "gold": 3,
+              "id": "corpus:synthetic-resource_management-0118-score-0",
+              "js": -5.4303441743286385e-08,
+              "loss": 1.794360637664795,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.14286945760250092,
+                    0.31065163016319275,
+                    0.14967294037342072,
+                    0.01730043813586235,
+                    0.35333430767059326
+                  ],
+                  "natural_scores": [
+                    0.14286945760250092,
+                    0.31065163016319275,
+                    0.14967294037342072,
+                    0.01730043813586235,
+                    0.35333430767059326
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.35333430767059326,
+                    0.01730043813586235,
+                    0.14967294037342072,
+                    0.31065163016319275,
+                    0.14286945760250092
+                  ],
+                  "natural_scores": [
+                    0.14286945760250092,
+                    0.31065163016319275,
+                    0.14967294037342072,
+                    0.01730043813586235,
+                    0.35333430767059326
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.01730043813586235,
+                    0.14967294037342072,
+                    0.35333430767059326,
+                    0.31065163016319275,
+                    0.14286945760250092
+                  ],
+                  "natural_scores": [
+                    0.14286945760250092,
+                    0.31065163016319275,
+                    0.14967294037342072,
+                    0.01730043813586235,
+                    0.35333430767059326
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    4,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.03481873869895935,
+      "gold": 3,
+      "id": "corpus:synthetic-resource_management-0118-score-0",
+      "mode": "native",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920"
+          ],
+          "natural_row_sha256": [
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1"
+          ],
+          "natural_row_sha256": [
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920"
+          ],
+          "order": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1"
+          ],
+          "natural_row_sha256": [
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920"
+          ],
+          "order": [
+            3,
+            2,
+            4,
+            1,
+            0
+          ],
+          "suffix_width": 21
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          4,
+          1,
+          0
+        ]
+      ],
+      "q_type": "score"
+    },
+    {
+      "K": 5,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.4364469051361084,
+          "js": -2.5866842889854524e-08,
+          "loss": 1.4364469051361084,
+          "order_diagnostics": [
+            {
+              "ce": 1.4364469051361084,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0045-para-state-score-0",
+              "js": -2.5866842889854524e-08,
+              "loss": 1.4364469051361084,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.41354167461395264,
+                    0.5009385943412781,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383
+                  ],
+                  "natural_scores": [
+                    0.41354167461395264,
+                    0.5009385943412781,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.4094667434692383,
+                    0.1178664118051529,
+                    0.13718409836292267,
+                    0.5009385943412781,
+                    0.41354167461395264
+                  ],
+                  "natural_scores": [
+                    0.41354167461395264,
+                    0.5009385943412781,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.41354167461395264,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383,
+                    0.5009385943412781
+                  ],
+                  "natural_scores": [
+                    0.41354167461395264,
+                    0.5009385943412781,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383
+                  ],
+                  "order": [
+                    0,
+                    2,
+                    3,
+                    4,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.4404683113098145,
+          "js": 0.0,
+          "loss": 1.4404683113098145,
+          "order_diagnostics": [
+            {
+              "ce": 1.4404683113098145,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0045-para-state-score-0",
+              "js": 0.0,
+              "loss": 1.4404683113098145,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.39920252561569214,
+                    0.4907694160938263,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789
+                  ],
+                  "natural_scores": [
+                    0.39920252561569214,
+                    0.4907694160938263,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.4465494155883789,
+                    0.0877496749162674,
+                    0.11262314021587372,
+                    0.4907694160938263,
+                    0.39920252561569214
+                  ],
+                  "natural_scores": [
+                    0.39920252561569214,
+                    0.4907694160938263,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.39920252561569214,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789,
+                    0.4907694160938263
+                  ],
+                  "natural_scores": [
+                    0.39920252561569214,
+                    0.4907694160938263,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789
+                  ],
+                  "order": [
+                    0,
+                    2,
+                    3,
+                    4,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.037082672119140625,
+      "gold": 1,
+      "id": "corpus:synthetic-resource_management-0045-para-state-score-0",
+      "mode": "native",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36"
+          ],
+          "natural_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b"
+          ],
+          "natural_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36"
+          ],
+          "order": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee"
+          ],
+          "natural_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36"
+          ],
+          "order": [
+            0,
+            2,
+            3,
+            4,
+            1
+          ],
+          "suffix_width": 21
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          0,
+          2,
+          3,
+          4,
+          1
+        ]
+      ],
+      "q_type": "score"
+    },
+    {
+      "K": 2,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.0133620500564575,
+          "js": 0.0,
+          "loss": 1.0133620500564575,
+          "order_diagnostics": [
+            {
+              "ce": 1.0133620500564575,
+              "gold": 0,
+              "id": "corpus:synthetic-resource_management-0188-noul-temporal",
+              "js": 0.0,
+              "loss": 1.0133620500564575,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.47790831327438354,
+                    0.08447359502315521
+                  ],
+                  "natural_scores": [
+                    -0.47790831327438354,
+                    0.08447359502315521
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.08447359502315521,
+                    -0.47790831327438354
+                  ],
+                  "natural_scores": [
+                    -0.47790831327438354,
+                    0.08447359502315521
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 0.9963505268096924,
+          "js": 0.0,
+          "loss": 0.9963505268096924,
+          "order_diagnostics": [
+            {
+              "ce": 0.9963505268096924,
+              "gold": 0,
+              "id": "corpus:synthetic-resource_management-0188-noul-temporal",
+              "js": 0.0,
+              "loss": 0.9963505268096924,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.4708382487297058,
+                    0.0647072046995163
+                  ],
+                  "natural_scores": [
+                    -0.4708382487297058,
+                    0.0647072046995163
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.0647072046995163,
+                    -0.4708382487297058
+                  ],
+                  "natural_scores": [
+                    -0.4708382487297058,
+                    0.0647072046995163
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.019766390323638916,
+      "gold": 0,
+      "id": "corpus:synthetic-resource_management-0188-noul-temporal",
+      "mode": "native",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "61dc9fd0f8cdab013620409438b3816887341bc13c7a086a506fc579e7eaeea9",
+            "d455bc18b6a2c804ea87df95bc592a4ff084f8b8d8c5d92440f9526bee517d5d"
+          ],
+          "natural_row_sha256": [
+            "61dc9fd0f8cdab013620409438b3816887341bc13c7a086a506fc579e7eaeea9",
+            "d455bc18b6a2c804ea87df95bc592a4ff084f8b8d8c5d92440f9526bee517d5d"
+          ],
+          "order": [
+            0,
+            1
+          ],
+          "suffix_width": 7
+        },
+        {
+          "display_row_sha256": [
+            "d455bc18b6a2c804ea87df95bc592a4ff084f8b8d8c5d92440f9526bee517d5d",
+            "61dc9fd0f8cdab013620409438b3816887341bc13c7a086a506fc579e7eaeea9"
+          ],
+          "natural_row_sha256": [
+            "61dc9fd0f8cdab013620409438b3816887341bc13c7a086a506fc579e7eaeea9",
+            "d455bc18b6a2c804ea87df95bc592a4ff084f8b8d8c5d92440f9526bee517d5d"
+          ],
+          "order": [
+            1,
+            0
+          ],
+          "suffix_width": 7
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "q_type": "noul"
+    },
+    {
+      "K": 2,
+      "arms": {
+        "dense_batched": {
+          "ce": 0.4895794987678528,
+          "js": 0.0,
+          "loss": 0.4895794987678528,
+          "order_diagnostics": [
+            {
+              "ce": 0.4895794987678528,
+              "gold": 1,
+              "id": "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification",
+              "js": 0.0,
+              "loss": 0.4895794987678528,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.07806618511676788,
+                    0.5375177264213562
+                  ],
+                  "natural_scores": [
+                    0.07806618511676788,
+                    0.5375177264213562
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.5375177264213562,
+                    0.07806618511676788
+                  ],
+                  "natural_scores": [
+                    0.07806618511676788,
+                    0.5375177264213562
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 0.48636817932128906,
+          "js": 0.0,
+          "loss": 0.48636817932128906,
+          "order_diagnostics": [
+            {
+              "ce": 0.48636817932128906,
+              "gold": 1,
+              "id": "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification",
+              "js": 0.0,
+              "loss": 0.48636817932128906,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.06944669783115387,
+                    0.5372149348258972
+                  ],
+                  "natural_scores": [
+                    0.06944669783115387,
+                    0.5372149348258972
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.5372149348258972,
+                    0.06944669783115387
+                  ],
+                  "natural_scores": [
+                    0.06944669783115387,
+                    0.5372149348258972
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.008619487285614014,
+      "gold": 1,
+      "id": "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification",
+      "mode": "native",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "5e3e879b55c5a2e3b1fb8a2cd99fdd45dca82db19b2e53d0d9b61c02f9ad2dd5",
+            "e2de737d6397b3117ddc7cffeea3edc78465264f5c469a5b11f752211fcb077b"
+          ],
+          "natural_row_sha256": [
+            "5e3e879b55c5a2e3b1fb8a2cd99fdd45dca82db19b2e53d0d9b61c02f9ad2dd5",
+            "e2de737d6397b3117ddc7cffeea3edc78465264f5c469a5b11f752211fcb077b"
+          ],
+          "order": [
+            0,
+            1
+          ],
+          "suffix_width": 7
+        },
+        {
+          "display_row_sha256": [
+            "e2de737d6397b3117ddc7cffeea3edc78465264f5c469a5b11f752211fcb077b",
+            "5e3e879b55c5a2e3b1fb8a2cd99fdd45dca82db19b2e53d0d9b61c02f9ad2dd5"
+          ],
+          "natural_row_sha256": [
+            "5e3e879b55c5a2e3b1fb8a2cd99fdd45dca82db19b2e53d0d9b61c02f9ad2dd5",
+            "e2de737d6397b3117ddc7cffeea3edc78465264f5c469a5b11f752211fcb077b"
+          ],
+          "order": [
+            1,
+            0
+          ],
+          "suffix_width": 7
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "q_type": "noul"
+    },
+    {
+      "K": 4,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.3627599477767944,
+          "js": 0.00559467077255249,
+          "loss": 1.365557312965393,
+          "order_diagnostics": [
+            {
+              "ce": 1.3627599477767944,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+              "js": 0.00559467077255249,
+              "loss": 1.365557312965393,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.35539257526397705,
+                    0.3200274407863617,
+                    -0.09608565270900726,
+                    -0.0657380074262619
+                  ],
+                  "natural_scores": [
+                    0.35539257526397705,
+                    0.3200274407863617,
+                    -0.09608565270900726,
+                    -0.0657380074262619
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.13780544698238373,
+                    0.030162643641233444,
+                    0.15888150036334991,
+                    0.6528279781341553
+                  ],
+                  "natural_scores": [
+                    0.6528279781341553,
+                    0.15888150036334991,
+                    0.030162643641233444,
+                    -0.13780544698238373
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.09240250289440155,
+                    0.7764517068862915,
+                    -0.16252128779888153,
+                    0.2238810807466507
+                  ],
+                  "natural_scores": [
+                    0.7764517068862915,
+                    0.2238810807466507,
+                    -0.09240250289440155,
+                    -0.16252128779888153
+                  ],
+                  "order": [
+                    2,
+                    0,
+                    3,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.3765357732772827,
+          "js": 0.0053358301520347595,
+          "loss": 1.3792036771774292,
+          "order_diagnostics": [
+            {
+              "ce": 1.3765357732772827,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+              "js": 0.0053358301520347595,
+              "loss": 1.3792036771774292,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.3805120587348938,
+                    0.2929140329360962,
+                    -0.12127350270748138,
+                    -0.055908311158418655
+                  ],
+                  "natural_scores": [
+                    0.3805120587348938,
+                    0.2929140329360962,
+                    -0.12127350270748138,
+                    -0.055908311158418655
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.14114169776439667,
+                    0.014241646975278854,
+                    0.14942814409732819,
+                    0.6616179943084717
+                  ],
+                  "natural_scores": [
+                    0.6616179943084717,
+                    0.14942814409732819,
+                    0.014241646975278854,
+                    -0.14114169776439667
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.1286586970090866,
+                    0.7835329174995422,
+                    -0.17069314420223236,
+                    0.20408596098423004
+                  ],
+                  "natural_scores": [
+                    0.7835329174995422,
+                    0.20408596098423004,
+                    -0.1286586970090866,
+                    -0.17069314420223236
+                  ],
+                  "order": [
+                    2,
+                    0,
+                    3,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.03625619411468506,
+      "gold": 1,
+      "id": "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+      "mode": "display",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3"
+          ],
+          "natural_row_sha256": [
+            "3a20bce1279bbbb2b07f7d4ee72c9c6f03a03b4fcc4ae5fab0bf8585eb693384",
+            "7af424d8d6be04e3d74e0625d1fb3dab9fd39efa7ad535ae9b22e1116feb2e0b",
+            "14e1c45fdc2d8c7b4b052ccc1400dd943c346ad4b5d7f032a04972e9df44537a",
+            "fe5672e667c134f9eac5de9d18200a8e4e1439dd98b4b96a33452df0b26eb7c3"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "suffix_width": 29
+        },
+        {
+          "display_row_sha256": [
+            "07d74745a788cbcdba6fc7cf702394525a2431e7553884de72588a6afd576fb4",
+            "fe805d4a9cd2fd638b6d38d51195f7c89bc5b04742baad9d9ad89116036686fd",
+            "df2280d9206e1f5bd14fed2b9652215eaf4a12e96b63e0b6db5ee608a8796591",
+            "aa4519280310b9535d18d8eb435d3b1e742cce9ead7f794e421d400f0e1697bb"
+          ],
+          "natural_row_sha256": [
+            "aa4519280310b9535d18d8eb435d3b1e742cce9ead7f794e421d400f0e1697bb",
+            "df2280d9206e1f5bd14fed2b9652215eaf4a12e96b63e0b6db5ee608a8796591",
+            "fe805d4a9cd2fd638b6d38d51195f7c89bc5b04742baad9d9ad89116036686fd",
+            "07d74745a788cbcdba6fc7cf702394525a2431e7553884de72588a6afd576fb4"
+          ],
+          "order": [
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 29
+        },
+        {
+          "display_row_sha256": [
+            "59a80a864853eeb88cb9ec72da85bc440277bbdcbca59db959445e97af33b059",
+            "ce65e3c1a5d8c3085ba18767267ad254bfabf78d8654a45f84bedcb9c8c72526",
+            "61d0f9b09599f62aa63e48e0a4dd0f2a390f7c4ce3e47b49d545338da44a054c",
+            "e6156291d6f5eadef89da1d88142a542068769353ebf2196c61372dceb018406"
+          ],
+          "natural_row_sha256": [
+            "ce65e3c1a5d8c3085ba18767267ad254bfabf78d8654a45f84bedcb9c8c72526",
+            "e6156291d6f5eadef89da1d88142a542068769353ebf2196c61372dceb018406",
+            "59a80a864853eeb88cb9ec72da85bc440277bbdcbca59db959445e97af33b059",
+            "61d0f9b09599f62aa63e48e0a4dd0f2a390f7c4ce3e47b49d545338da44a054c"
+          ],
+          "order": [
+            2,
+            0,
+            3,
+            1
+          ],
+          "suffix_width": 29
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          1
+        ]
+      ],
+      "q_type": "choice"
+    },
+    {
+      "K": 4,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.3003218173980713,
+          "js": 0.0015428485348820686,
+          "loss": 1.3010932207107544,
+          "order_diagnostics": [
+            {
+              "ce": 1.3003218173980713,
+              "gold": 2,
+              "id": "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+              "js": 0.0015428485348820686,
+              "loss": 1.3010932207107544,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.34850406646728516,
+                    0.04412732645869255,
+                    -0.1110575944185257,
+                    -0.28024840354919434
+                  ],
+                  "natural_scores": [
+                    -0.34850406646728516,
+                    0.04412732645869255,
+                    -0.1110575944185257,
+                    -0.28024840354919434
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.10025577247142792,
+                    0.020972739905118942,
+                    -0.059145499020814896,
+                    -0.2859220504760742
+                  ],
+                  "natural_scores": [
+                    -0.2859220504760742,
+                    -0.059145499020814896,
+                    0.020972739905118942,
+                    -0.10025577247142792
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.2947149276733398,
+          "js": 0.001432089600712061,
+          "loss": 1.2954310178756714,
+          "order_diagnostics": [
+            {
+              "ce": 1.2947149276733398,
+              "gold": 2,
+              "id": "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+              "js": 0.001432089600712061,
+              "loss": 1.2954310178756714,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.3326704502105713,
+                    0.03220752999186516,
+                    -0.11179353296756744,
+                    -0.2815021872520447
+                  ],
+                  "natural_scores": [
+                    -0.3326704502105713,
+                    0.03220752999186516,
+                    -0.11179353296756744,
+                    -0.2815021872520447
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.11542581021785736,
+                    0.016704749315977097,
+                    -0.06546510756015778,
+                    -0.32870733737945557
+                  ],
+                  "natural_scores": [
+                    -0.32870733737945557,
+                    -0.06546510756015778,
+                    0.016704749315977097,
+                    -0.11542581021785736
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.04278528690338135,
+      "gold": 2,
+      "id": "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+      "mode": "display",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "c4ac6004013e073719b6ac8da9c920bcbc9ab47f87a41ce6c95a6f85b630e238",
+            "fda6679ebac640d03fde87891408f63151511f7f3d4147cc695854aab4983b24",
+            "780ddae69602c5bcdf52d02f5f2beaa2a713919ac5150a954e003759b3a9bf6d",
+            "700f949568fe85e4a6a3b7cb9f66325ce3e295fb1dc594c888d5ce88e03d6227"
+          ],
+          "natural_row_sha256": [
+            "c4ac6004013e073719b6ac8da9c920bcbc9ab47f87a41ce6c95a6f85b630e238",
+            "fda6679ebac640d03fde87891408f63151511f7f3d4147cc695854aab4983b24",
+            "780ddae69602c5bcdf52d02f5f2beaa2a713919ac5150a954e003759b3a9bf6d",
+            "700f949568fe85e4a6a3b7cb9f66325ce3e295fb1dc594c888d5ce88e03d6227"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "suffix_width": 25
+        },
+        {
+          "display_row_sha256": [
+            "6a95f2a9dc1d44909fe06d642282d2340070cc059b5802e3613204ef7671cfbd",
+            "278a74896a24fb849644ec2782e77b2d28fb47cf56239fb1b23dc94647c9bcd2",
+            "ed0e5550c5119aa41d3d17f11c863492d4d7dc562a65646c7264adc044193685",
+            "fed57b1132a22bc1b92501a84366381271e4bd5318642202d4a601a78e31d4b5"
+          ],
+          "natural_row_sha256": [
+            "fed57b1132a22bc1b92501a84366381271e4bd5318642202d4a601a78e31d4b5",
+            "ed0e5550c5119aa41d3d17f11c863492d4d7dc562a65646c7264adc044193685",
+            "278a74896a24fb849644ec2782e77b2d28fb47cf56239fb1b23dc94647c9bcd2",
+            "6a95f2a9dc1d44909fe06d642282d2340070cc059b5802e3613204ef7671cfbd"
+          ],
+          "order": [
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 25
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          2,
+          1,
+          0
+        ]
+      ],
+      "q_type": "choice"
+    },
+    {
+      "K": 5,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.7800934314727783,
+          "js": 0.00044186352170072496,
+          "loss": 1.780314326286316,
+          "order_diagnostics": [
+            {
+              "ce": 1.7800934314727783,
+              "gold": 3,
+              "id": "corpus:synthetic-resource_management-0118-score-0",
+              "js": 0.00044186352170072496,
+              "loss": 1.780314326286316,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.17768819630146027,
+                    0.3074454069137573,
+                    0.1745503693819046,
+                    0.03703344985842705,
+                    0.3444989025592804
+                  ],
+                  "natural_scores": [
+                    0.17768819630146027,
+                    0.3074454069137573,
+                    0.1745503693819046,
+                    0.03703344985842705,
+                    0.3444989025592804
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.2950131297111511,
+                    0.08762563765048981,
+                    0.1745503693819046,
+                    0.24671752750873566,
+                    0.14755801856517792
+                  ],
+                  "natural_scores": [
+                    0.14755801856517792,
+                    0.24671752750873566,
+                    0.1745503693819046,
+                    0.08762563765048981,
+                    0.2950131297111511
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.036545563489198685,
+                    0.24707962572574615,
+                    0.3227071762084961,
+                    0.24671752750873566,
+                    0.14755801856517792
+                  ],
+                  "natural_scores": [
+                    0.14755801856517792,
+                    0.24671752750873566,
+                    0.24707962572574615,
+                    -0.036545563489198685,
+                    0.3227071762084961
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    4,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.7713907957077026,
+          "js": 0.00043522845953702927,
+          "loss": 1.7716083526611328,
+          "order_diagnostics": [
+            {
+              "ce": 1.7713907957077026,
+              "gold": 3,
+              "id": "corpus:synthetic-resource_management-0118-score-0",
+              "js": 0.00043522845953702927,
+              "loss": 1.7716083526611328,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.14286945760250092,
+                    0.31065163016319275,
+                    0.14967294037342072,
+                    0.01730043813586235,
+                    0.35333430767059326
+                  ],
+                  "natural_scores": [
+                    0.14286945760250092,
+                    0.31065163016319275,
+                    0.14967294037342072,
+                    0.01730043813586235,
+                    0.35333430767059326
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.26725485920906067,
+                    0.10517187416553497,
+                    0.14967294037342072,
+                    0.29227811098098755,
+                    0.15399886667728424
+                  ],
+                  "natural_scores": [
+                    0.15399886667728424,
+                    0.29227811098098755,
+                    0.14967294037342072,
+                    0.10517187416553497,
+                    0.26725485920906067
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.00894920900464058,
+                    0.20991946756839752,
+                    0.3230888843536377,
+                    0.29227811098098755,
+                    0.15399886667728424
+                  ],
+                  "natural_scores": [
+                    0.15399886667728424,
+                    0.29227811098098755,
+                    0.20991946756839752,
+                    -0.00894920900464058,
+                    0.3230888843536377
+                  ],
+                  "order": [
+                    3,
+                    2,
+                    4,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.04556058347225189,
+      "gold": 3,
+      "id": "corpus:synthetic-resource_management-0118-score-0",
+      "mode": "display",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920"
+          ],
+          "natural_row_sha256": [
+            "548be9849638cf05f05610c7fc7f4efbcf40f50c6429ede0323f5997b95b4eb1",
+            "db5bf1af546215277ba10a938815db86a0c625d4ecf5d0b135619274b9e602b7",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "292a619d745a62a0ce6ad6dfb65b50fe7ff4068b2a3d350f02188bef96d9c59c",
+            "bb39314e6f68bb92edae9395e75096486fb16589ef847d6a7a9a024a5176d920"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "86ae7778e84627169c37c9c5db9aaa0b7dbf4f3535506f7240f5da3bf85b7da5",
+            "0902b6edb7b8663d881c0cf44fb68154b2a91a7e7deabf54bb6a9151506861a5",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "7a28244065b45ac52af63dc51ec6ac10f77491aec09fe1b1ad489136673cfb15",
+            "919478c78dba442cf6f706be814e0b68fbf3711d3e1fa6b11541eb5d425b9664"
+          ],
+          "natural_row_sha256": [
+            "919478c78dba442cf6f706be814e0b68fbf3711d3e1fa6b11541eb5d425b9664",
+            "7a28244065b45ac52af63dc51ec6ac10f77491aec09fe1b1ad489136673cfb15",
+            "76b6dda85a6ada078294a3914901458ed32258173aa9568e1d97093ec0deb538",
+            "0902b6edb7b8663d881c0cf44fb68154b2a91a7e7deabf54bb6a9151506861a5",
+            "86ae7778e84627169c37c9c5db9aaa0b7dbf4f3535506f7240f5da3bf85b7da5"
+          ],
+          "order": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "7eb3c4c78182ce4cb237600067c395258b8cfb9fe35b50c2bcde189d6c2cc9bc",
+            "d98037f8a2a1414101ade1442d5f0b23720fbd8f7357e93e07186fcf2a7c6505",
+            "8e65dfe3b91242ad8982e608f104b970eeece13c20b8c3123d15a5bf5a8ef168",
+            "7a28244065b45ac52af63dc51ec6ac10f77491aec09fe1b1ad489136673cfb15",
+            "919478c78dba442cf6f706be814e0b68fbf3711d3e1fa6b11541eb5d425b9664"
+          ],
+          "natural_row_sha256": [
+            "919478c78dba442cf6f706be814e0b68fbf3711d3e1fa6b11541eb5d425b9664",
+            "7a28244065b45ac52af63dc51ec6ac10f77491aec09fe1b1ad489136673cfb15",
+            "d98037f8a2a1414101ade1442d5f0b23720fbd8f7357e93e07186fcf2a7c6505",
+            "7eb3c4c78182ce4cb237600067c395258b8cfb9fe35b50c2bcde189d6c2cc9bc",
+            "8e65dfe3b91242ad8982e608f104b970eeece13c20b8c3123d15a5bf5a8ef168"
+          ],
+          "order": [
+            3,
+            2,
+            4,
+            1,
+            0
+          ],
+          "suffix_width": 21
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          4,
+          1,
+          0
+        ]
+      ],
+      "q_type": "score"
+    },
+    {
+      "K": 5,
+      "arms": {
+        "dense_batched": {
+          "ce": 1.4347777366638184,
+          "js": 0.000488052552100271,
+          "loss": 1.4350217580795288,
+          "order_diagnostics": [
+            {
+              "ce": 1.4347777366638184,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0045-para-state-score-0",
+              "js": 0.000488052552100271,
+              "loss": 1.4350217580795288,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.41354167461395264,
+                    0.5009385943412781,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383
+                  ],
+                  "natural_scores": [
+                    0.41354167461395264,
+                    0.5009385943412781,
+                    0.13718409836292267,
+                    0.1178664118051529,
+                    0.4094667434692383
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.3876597285270691,
+                    0.13675521314144135,
+                    0.13718409836292267,
+                    0.4931158125400543,
+                    0.2593337893486023
+                  ],
+                  "natural_scores": [
+                    0.2593337893486023,
+                    0.4931158125400543,
+                    0.13718409836292267,
+                    0.13675521314144135,
+                    0.3876597285270691
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.41354167461395264,
+                    0.18614311516284943,
+                    0.09519998729228973,
+                    0.42721909284591675,
+                    0.482854962348938
+                  ],
+                  "natural_scores": [
+                    0.41354167461395264,
+                    0.482854962348938,
+                    0.18614311516284943,
+                    0.09519998729228973,
+                    0.42721909284591675
+                  ],
+                  "order": [
+                    0,
+                    2,
+                    3,
+                    4,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 1.4483712911605835,
+          "js": 0.0006089063244871795,
+          "loss": 1.4486757516860962,
+          "order_diagnostics": [
+            {
+              "ce": 1.4483712911605835,
+              "gold": 1,
+              "id": "corpus:synthetic-resource_management-0045-para-state-score-0",
+              "js": 0.0006089063244871795,
+              "loss": 1.4486757516860962,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.39920252561569214,
+                    0.4907694160938263,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789
+                  ],
+                  "natural_scores": [
+                    0.39920252561569214,
+                    0.4907694160938263,
+                    0.11262314021587372,
+                    0.0877496749162674,
+                    0.4465494155883789
+                  ],
+                  "order": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.38557595014572144,
+                    0.1438692957162857,
+                    0.11262314021587372,
+                    0.45680367946624756,
+                    0.24418886005878448
+                  ],
+                  "natural_scores": [
+                    0.24418886005878448,
+                    0.45680367946624756,
+                    0.11262314021587372,
+                    0.1438692957162857,
+                    0.38557595014572144
+                  ],
+                  "order": [
+                    4,
+                    3,
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.39920252561569214,
+                    0.2048453837633133,
+                    0.09329922497272491,
+                    0.42826586961746216,
+                    0.4627493619918823
+                  ],
+                  "natural_scores": [
+                    0.39920252561569214,
+                    0.4627493619918823,
+                    0.2048453837633133,
+                    0.09329922497272491,
+                    0.42826586961746216
+                  ],
+                  "order": [
+                    0,
+                    2,
+                    3,
+                    4,
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.037082672119140625,
+      "gold": 1,
+      "id": "corpus:synthetic-resource_management-0045-para-state-score-0",
+      "mode": "display",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36"
+          ],
+          "natural_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "ceb2ff48fab17eb8fe9df0352d5a7f6e92101dcb34358a13b510b4f3f7baadee",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "fd58a0b0f705d3834bb8dc998fd683d385a7ed6e451ad42a863ed0a980e028ad",
+            "23b60f5f1c189a43e9f3f0a6733cc4aee4d9cebdb91ec5d39338ddb3c72a3c36"
+          ],
+          "order": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "3884d4803e7b175ecb04c97becd71887464600d5d4e3518c3acbf36800bfb9cc",
+            "da4d4f5ee456334c8f107af1b167cb6ec4498fd73bf3b68b85b05e0cfe521001",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "2049c3aa58420ef193a62c8a7237ad0d5dd05f76eaa924e62fe1901e1b006aed",
+            "feacab3f86183155c0ed71daee3fc3bd155e37f5253dc159be437a12c0ef1ea4"
+          ],
+          "natural_row_sha256": [
+            "feacab3f86183155c0ed71daee3fc3bd155e37f5253dc159be437a12c0ef1ea4",
+            "2049c3aa58420ef193a62c8a7237ad0d5dd05f76eaa924e62fe1901e1b006aed",
+            "2fd305189234040ec556cf2c33e826a093feda818364f62f5f89041cfc8c6c67",
+            "da4d4f5ee456334c8f107af1b167cb6ec4498fd73bf3b68b85b05e0cfe521001",
+            "3884d4803e7b175ecb04c97becd71887464600d5d4e3518c3acbf36800bfb9cc"
+          ],
+          "order": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ],
+          "suffix_width": 21
+        },
+        {
+          "display_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "7f98391de2ed484cb0d7ac1b320ace993ba84ff0eeac36834769ef866dd98715",
+            "71180c50062e4581d1978e1128d7e789fe2b6b125dfd9b8227d021e2fbefad50",
+            "2f309688a4c1dbb6d10898a9937dd1bfaea3f735a6326905c4df090e2371285a",
+            "9d45f5885594daa9ffe55851c36fb763b0f3d20a703179e2ba735a827e0401e2"
+          ],
+          "natural_row_sha256": [
+            "c9d1cf786a25e35f16eebbc892e4ca23b4eebb4433789bbd6ec66ce3c100195b",
+            "9d45f5885594daa9ffe55851c36fb763b0f3d20a703179e2ba735a827e0401e2",
+            "7f98391de2ed484cb0d7ac1b320ace993ba84ff0eeac36834769ef866dd98715",
+            "71180c50062e4581d1978e1128d7e789fe2b6b125dfd9b8227d021e2fbefad50",
+            "2f309688a4c1dbb6d10898a9937dd1bfaea3f735a6326905c4df090e2371285a"
+          ],
+          "order": [
+            0,
+            2,
+            3,
+            4,
+            1
+          ],
+          "suffix_width": 21
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          0,
+          2,
+          3,
+          4,
+          1
+        ]
+      ],
+      "q_type": "score"
+    },
+    {
+      "K": 2,
+      "arms": {
+        "dense_batched": {
+          "ce": 0.8175275325775146,
+          "js": 0.015379741787910461,
+          "loss": 0.8252174258232117,
+          "order_diagnostics": [
+            {
+              "ce": 0.8175275325775146,
+              "gold": 0,
+              "id": "corpus:synthetic-resource_management-0188-noul-temporal",
+              "js": 0.015379741787910461,
+              "loss": 0.8252174258232117,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.47790831327438354,
+                    0.08447359502315521
+                  ],
+                  "natural_scores": [
+                    -0.47790831327438354,
+                    0.08447359502315521
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.2848619520664215,
+                    -0.13645242154598236
+                  ],
+                  "natural_scores": [
+                    -0.13645242154598236,
+                    -0.2848619520664215
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 0.8156529664993286,
+          "js": 0.013110265135765076,
+          "loss": 0.8222081065177917,
+          "order_diagnostics": [
+            {
+              "ce": 0.8156529664993286,
+              "gold": 0,
+              "id": "corpus:synthetic-resource_management-0188-noul-temporal",
+              "js": 0.013110265135765076,
+              "loss": 0.8222081065177917,
+              "orders": [
+                {
+                  "display_scores": [
+                    -0.4708382487297058,
+                    0.0647072046995163
+                  ],
+                  "natural_scores": [
+                    -0.4708382487297058,
+                    0.0647072046995163
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    -0.2648548185825348,
+                    -0.14487463235855103
+                  ],
+                  "natural_scores": [
+                    -0.14487463235855103,
+                    -0.2648548185825348
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.02000713348388672,
+      "gold": 0,
+      "id": "corpus:synthetic-resource_management-0188-noul-temporal",
+      "mode": "display",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "61dc9fd0f8cdab013620409438b3816887341bc13c7a086a506fc579e7eaeea9",
+            "d455bc18b6a2c804ea87df95bc592a4ff084f8b8d8c5d92440f9526bee517d5d"
+          ],
+          "natural_row_sha256": [
+            "61dc9fd0f8cdab013620409438b3816887341bc13c7a086a506fc579e7eaeea9",
+            "d455bc18b6a2c804ea87df95bc592a4ff084f8b8d8c5d92440f9526bee517d5d"
+          ],
+          "order": [
+            0,
+            1
+          ],
+          "suffix_width": 7
+        },
+        {
+          "display_row_sha256": [
+            "b560db96289725d8dd5d59453e0ded9a04bb8913db6654d6951bde3d73e498ba",
+            "6182606e820b094db7c486343c9b26fa98c29a758b6ce6c64f341ea75f1836d0"
+          ],
+          "natural_row_sha256": [
+            "6182606e820b094db7c486343c9b26fa98c29a758b6ce6c64f341ea75f1836d0",
+            "b560db96289725d8dd5d59453e0ded9a04bb8913db6654d6951bde3d73e498ba"
+          ],
+          "order": [
+            1,
+            0
+          ],
+          "suffix_width": 7
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "q_type": "noul"
+    },
+    {
+      "K": 2,
+      "arms": {
+        "dense_batched": {
+          "ce": 0.6896893978118896,
+          "js": 0.020584791898727417,
+          "loss": 0.6999818086624146,
+          "order_diagnostics": [
+            {
+              "ce": 0.6896893978118896,
+              "gold": 1,
+              "id": "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification",
+              "js": 0.020584791898727417,
+              "loss": 0.6999818086624146,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.07806618511676788,
+                    0.5375177264213562
+                  ],
+                  "natural_scores": [
+                    0.07806618511676788,
+                    0.5375177264213562
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.13691182434558868,
+                    0.49782639741897583
+                  ],
+                  "natural_scores": [
+                    0.49782639741897583,
+                    0.13691182434558868
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        },
+        "functional_gdn": {
+          "ce": 0.6889146566390991,
+          "js": 0.021134044975042343,
+          "loss": 0.6994816660881042,
+          "order_diagnostics": [
+            {
+              "ce": 0.6889146566390991,
+              "gold": 1,
+              "id": "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification",
+              "js": 0.021134044975042343,
+              "loss": 0.6994816660881042,
+              "orders": [
+                {
+                  "display_scores": [
+                    0.06944669783115387,
+                    0.5372149348258972
+                  ],
+                  "natural_scores": [
+                    0.06944669783115387,
+                    0.5372149348258972
+                  ],
+                  "order": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "display_scores": [
+                    0.13754715025424957,
+                    0.5012804269790649
+                  ],
+                  "natural_scores": [
+                    0.5012804269790649,
+                    0.13754715025424957
+                  ],
+                  "order": [
+                    1,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "producer_attestation": {
+            "backward_count": 1,
+            "gdn_gradient_nonzero": true,
+            "gradient_finite": true
+          }
+        }
+      },
+      "between_arm_max_abs_score_diff": 0.008619487285614014,
+      "gold": 1,
+      "id": "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification",
+      "mode": "display",
+      "order_inputs": [
+        {
+          "display_row_sha256": [
+            "5e3e879b55c5a2e3b1fb8a2cd99fdd45dca82db19b2e53d0d9b61c02f9ad2dd5",
+            "e2de737d6397b3117ddc7cffeea3edc78465264f5c469a5b11f752211fcb077b"
+          ],
+          "natural_row_sha256": [
+            "5e3e879b55c5a2e3b1fb8a2cd99fdd45dca82db19b2e53d0d9b61c02f9ad2dd5",
+            "e2de737d6397b3117ddc7cffeea3edc78465264f5c469a5b11f752211fcb077b"
+          ],
+          "order": [
+            0,
+            1
+          ],
+          "suffix_width": 7
+        },
+        {
+          "display_row_sha256": [
+            "cf1f343ebae54a9a123cfff85d113aa76d5b49f4e0dc02ab0aea8a6fc4c49611",
+            "4defd3fd71aa9ce423cd198116e4b43d633bddda4e07ee430a6def2daf53f47d"
+          ],
+          "natural_row_sha256": [
+            "4defd3fd71aa9ce423cd198116e4b43d633bddda4e07ee430a6def2daf53f47d",
+            "cf1f343ebae54a9a123cfff85d113aa76d5b49f4e0dc02ab0aea8a6fc4c49611"
+          ],
+          "order": [
+            1,
+            0
+          ],
+          "suffix_width": 7
+        }
+      ],
+      "orders": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "q_type": "noul"
+    }
+  ],
+  "schema": "krino.qwen35_gdn_permutation_probe/v2",
+  "scope": "bounded real-model permutation/JS probe; exploratory; no quality or speed claim",
+  "status": "PASS",
+  "summary": {
+    "display": {
+      "arms": {
+        "dense_batched": {
+          "items": 6,
+          "items_above_js_gate": 6,
+          "max_js_nats": 0.02058484340557843,
+          "max_loss_ce_js_residual": 3.694731276482344e-08,
+          "mean_js_nats": 0.007338680700863513
+        },
+        "functional_gdn": {
+          "items": 6,
+          "items_above_js_gate": 6,
+          "max_js_nats": 0.021134074483662016,
+          "max_loss_ce_js_residual": 5.727633833885193e-08,
+          "mean_js_nats": 0.007009412612276241
+        }
+      },
+      "items": 6,
+      "max_between_arm_abs_score_diff": 0.04556058347225189
+    },
+    "native": {
+      "arms": {
+        "dense_batched": {
+          "items": 6,
+          "items_above_js_gate": 0,
+          "max_js_nats": 4.3389252998489803e-17,
+          "max_loss_ce_js_residual": 3.653235580713954e-08,
+          "mean_js_nats": -7.98582686069869e-19
+        },
+        "functional_gdn": {
+          "items": 6,
+          "items_above_js_gate": 0,
+          "max_js_nats": 0.0,
+          "max_loss_ce_js_residual": 2.7151720871643192e-08,
+          "mean_js_nats": -8.249143986449532e-18
+        }
+      },
+      "items": 6,
+      "max_between_arm_abs_score_diff": 0.037082672119140625
+    }
+  },
+  "verification_scope": {
+    "independent": "raw display/natural remap, CE, generalized JS, loss, fixture pairing, display JS gate, derived summaries, and executed-source/artifact hashes",
+    "producer_attested_not_independently_verified": [
+      "one backward per item/arm",
+      "finite backward",
+      "nonzero GDN gradients",
+      "gradient parity",
+      "zero optimizer steps"
+    ]
+  }
+}

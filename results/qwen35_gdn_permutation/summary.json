@@ -1,0 +1,157 @@
+{
+  "artifacts": {
+    "checks.txt": {
+      "bytes": 2940,
+      "sha256": "13f1d44abf66c5e29f39def490f5d6021678fcd0011866c33725b5c0fac200a7"
+    },
+    "executed/functional_hybrid_cache.py": {
+      "sha256": "24db19aecc2c1bee5ff6f89f6affd111fd12b6c5af6b1f48bce4bc7ccb24e5ba"
+    },
+    "executed/permutation_probe.py": {
+      "sha256": "92d2abf81a20e5a22cbecb80eb495b51129b7e9cfd48b87d65ec9cd56a41143e"
+    },
+    "executed/pilot.py": {
+      "sha256": "69aca066bcf64b28e3262ea6f0a235ae859076b3723edff367e0ccbe1b44ef2e"
+    },
+    "experiments/qwen35_gdn_functional/permutation_probe.py": {
+      "sha256": "92d2abf81a20e5a22cbecb80eb495b51129b7e9cfd48b87d65ec9cd56a41143e"
+    },
+    "fixture_provenance.json": {
+      "sha256": "c625e7be01131cafbfa5ebe8911bb92573acdf6b62d13b9d44c97d63d32f3049"
+    },
+    "probe_public.json": {
+      "sha256": "41d265fcdffb3034b7af9a7e53eb5e66c1ce336f49dd45a9f2bdb82c773857a7"
+    },
+    "research/94-qwen35-gdn-permutation-evidence-2026-12-25.md": {
+      "sha256": "8f5908445ca50f280cf07be75a9257e82adbd0f9cc7ad9b64d6557a266e8da76"
+    },
+    "tests/test_qwen35_gdn_permutation_probe.py": {
+      "sha256": "4b2ec783c92236402b54e940f9b50f9e8af7753b8599be85d2da62e60e5b92db"
+    },
+    "verify_evidence.py": {
+      "sha256": "6507b5e1ac00996d0ed61c25e51deabe589ff6db5cc1edd82ea83833039a346b"
+    }
+  },
+  "blockers": [],
+  "config": {
+    "arms": [
+      "dense_batched",
+      "functional_gdn"
+    ],
+    "backward_per_item_arm": 1,
+    "candidate_batch": 8,
+    "js_gate_nats": 1e-06,
+    "lam": 0.5,
+    "lora_alpha": 32,
+    "lora_layers": 4,
+    "lora_rank": 16,
+    "max_items": 6,
+    "modes": [
+      "native",
+      "display"
+    ],
+    "one_group_per_order": true,
+    "optimizer_steps": 0,
+    "padding_protocol": "one full candidate group per order; identical row set and maximum width across orders and arms",
+    "seed": 42
+  },
+  "fixture": {
+    "q_types": {
+      "choice": 2,
+      "noul": 2,
+      "score": 2
+    },
+    "records": 20,
+    "row_ids": [
+      "corpus:synthetic-resource_management-0032-shuffle-choice-2",
+      "corpus:synthetic-resource_management-0030-shuffle-choice-2",
+      "corpus:synthetic-resource_management-0118-score-0",
+      "corpus:synthetic-resource_management-0045-para-state-score-0",
+      "corpus:synthetic-resource_management-0188-noul-temporal",
+      "corpus:synthetic-spatial_reasoning-0189-para-state-noul-fact_verification"
+    ],
+    "sha256": "3a8d76172f11f450f2dabdaf2b4bc814318112fb22167734d9e5f848ae40ddaf",
+    "source_sha256": "af6cca9b5681ba65b85418fb19cbda30ab932ca925071ae8c7f0a67b01133139"
+  },
+  "implementation": {
+    "functional_hybrid_cache.py": "24db19aecc2c1bee5ff6f89f6affd111fd12b6c5af6b1f48bce4bc7ccb24e5ba",
+    "permutation_probe.py": "92d2abf81a20e5a22cbecb80eb495b51129b7e9cfd48b87d65ec9cd56a41143e",
+    "pilot.py": "69aca066bcf64b28e3262ea6f0a235ae859076b3723edff367e0ccbe1b44ef2e"
+  },
+  "independent_review": {
+    "mutation_tests": "13 passed",
+    "real_model_rerun_during_review": false,
+    "scope": "initial independent review plus targeted rechecks of verifier gate, key sets, fixture pairing, attestation scope, diagnostics, native wording, and pinned JS gate",
+    "status": "completed_no_remaining_substantive_blocker_or_major"
+  },
+  "independent_status": "PASS_RAW_CE_JS",
+  "model": {
+    "id": "Qwen/Qwen3.5-0.8B-Base",
+    "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+  },
+  "native_residual_interpretation": "Native natural score vectors are identical across orders; independent float64 JS is zero. Small negative recorded values are float32 loss-reduction residuals, not native order or batching dependence.",
+  "private_record_relationship": "Executed private payload is preserved unchanged; public artifact is the independently reviewed normalization. Optional private verification compares immutable execution fields and raw order scores, not derived summary/attestation fields.",
+  "records_sha256": "eb90e5b26117351d9036ad4a7901914cbe67a4ce232f2362aa60954b578204a9",
+  "schema": "krino.qwen35_gdn_permutation_summary/v3",
+  "scope": "bounded real-model permutation/JS probe; exploratory; no quality or speed claim",
+  "status": "PASS",
+  "summary": {
+    "display": {
+      "arms": {
+        "dense_batched": {
+          "items": 6,
+          "items_above_js_gate": 6,
+          "max_js_nats": 0.02058484340557843,
+          "max_loss_ce_js_residual": 3.694731276482344e-08,
+          "mean_js_nats": 0.007338680700863513
+        },
+        "functional_gdn": {
+          "items": 6,
+          "items_above_js_gate": 6,
+          "max_js_nats": 0.021134074483662016,
+          "max_loss_ce_js_residual": 5.727633833885193e-08,
+          "mean_js_nats": 0.007009412612276241
+        }
+      },
+      "items": 6,
+      "max_between_arm_abs_score_diff": 0.04556058347225189
+    },
+    "native": {
+      "arms": {
+        "dense_batched": {
+          "items": 6,
+          "items_above_js_gate": 0,
+          "max_js_nats": 4.3389252998489803e-17,
+          "max_loss_ce_js_residual": 3.653235580713954e-08,
+          "mean_js_nats": -7.98582686069869e-19
+        },
+        "functional_gdn": {
+          "items": 6,
+          "items_above_js_gate": 0,
+          "max_js_nats": 0.0,
+          "max_loss_ce_js_residual": 2.7151720871643192e-08,
+          "mean_js_nats": -8.249143986449532e-18
+        }
+      },
+      "items": 6,
+      "max_between_arm_abs_score_diff": 0.037082672119140625
+    }
+  },
+  "unresolved_limits": [
+    "Six existing R5 fixture items only; no powered quality, speed, or calibration claim.",
+    "Display-slot markers are a targeted challenge protocol, not the native candidate-local row-order protocol.",
+    "Native row-order results do not establish display-permutation invariance; small nonzero native values are numerical/batching observations.",
+    "Dense and functional arms are matched but not bit-exact; between-arm score differences are reported, not hidden.",
+    "No optimizer step or full pilot was run; the separate one-token fused-cache finding remains outside this probe."
+  ],
+  "verification_scope": {
+    "independent": "raw display/natural remap, CE, generalized JS, loss, fixture pairing, display JS gate, derived summaries, and executed-source/artifact hashes",
+    "producer_attested_not_independently_verified": [
+      "one backward per item/arm",
+      "finite backward",
+      "nonzero GDN gradients",
+      "gradient parity",
+      "zero optimizer steps"
+    ]
+  }
+}
