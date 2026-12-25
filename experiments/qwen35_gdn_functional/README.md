@@ -135,6 +135,23 @@ rejection. The verifier recomputes CE and generalized JS from raw scores for v2
 records, accepts legitimate nonzero JS, and checks summary key sets. The v1
 loss-minus-CE residual is reported only as recorded arithmetic, not as JS proof.
 
+
+## Targeted real-model permutation/JS probe
+
+`permutation_probe.py` adds a bounded real-model check with two explicit
+protocols: the established native row-order control and a display-slot marker
+challenge. The display mode is opt-in through `display_markers=True`; native
+semantics remain the default. Six existing R5 fixture items are evaluated with
+one full candidate group per order and one backward per item/arm. Raw display
+and natural scores, token hashes, CE/JS diagnostics, and exact executed source
+hashes are recorded under `results/qwen35_gdn_permutation/`.
+
+The final full-group probe passed the pre-registered display JS gate in both
+arms (6/6 items). Native row-order results are only a control and are not
+presented as display-permutation evidence. See
+`research/94-qwen35-gdn-permutation-evidence-2026-12-25.md` for the bounded
+claims, numerical-zero handling, independent verifier, and unresolved limits.
+
 ## Scope
 
 Exploratory, bounded and not a quality, speed, or permutation/JS claim. The functional branch

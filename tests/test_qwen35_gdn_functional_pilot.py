@@ -549,3 +549,30 @@ def test_batch_loss_wires_diagnostics_and_can_disable_export(monkeypatch):
     )
     assert float(without_export.detach()) == pytest.approx(float(loss.detach()))
     assert empty == []
+
+
+def test_ordered_encoding_distinguishes_native_and_display_markers():
+    class CharTokenizer:
+        def encode(self, text, add_special_tokens=False):
+            return [ord(character) for character in text]
+
+    item = {
+        "id": "synthetic",
+        "state": "S",
+        "instr": "Q",
+        "texts": ["alpha", "b", "gamma"],
+    }
+    order = [2, 0, 1]
+    native_head, native = pilot.encode_ordered_candidate_texts(
+        CharTokenizer(), item, order, display_markers=False
+    )
+    display_head, display = pilot.encode_ordered_candidate_texts(
+        CharTokenizer(), item, order, display_markers=True
+    )
+    assert native_head == display_head
+    assert native != display
+    tokenizer = CharTokenizer()
+    assert display[0] == tokenizer.encode("C001. gamma\n")
+    assert display[1] == tokenizer.encode("C002. alpha\n")
+    assert display[2] == tokenizer.encode("C003. b\n")
+    assert native[0] == tokenizer.encode("C003. gamma\n")

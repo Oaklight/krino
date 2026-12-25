@@ -17,7 +17,7 @@
       "sha256": "3d070f22294899aa8e6001c3ab6de6f529f68dc5fd2dc2ab456b333c833cb486"
     },
     "pilot_current.py": {
-      "sha256": "a9113a85e07ca62af1077e52c630849214e7a297e1cd1328c037af407d8e7cdc"
+      "sha256": "69aca066bcf64b28e3262ea6f0a235ae859076b3723edff367e0ccbe1b44ef2e"
     },
     "pilot_executed.py": {
       "sha256": "9c89fe3bdee6b07abf41973afd64c7737d720fe38790126103abc6a9cbab45f5"
@@ -33,7 +33,7 @@
       "sha256": "542617235607adc47b023cc460cd0237737214341fe783bc5cced932e9f3c24b"
     },
     "test_qwen35_gdn_functional_pilot.py": {
-      "sha256": "d268af2f6fa5f2a27183f5467808109bc455b1e45a2665fa7d7d0eb2a1e01805"
+      "sha256": "5d4e8ef4ed96996c0c30a7a80f7b13a58ae782f96e6e5c24a7b18114d34d6c81"
     },
     "verify_evidence.py": {
       "sha256": "ee7ccde1ad02346f6f9b84a0e79199dc592592472bf57cd85cde2b41426066c1"
@@ -352,6 +352,12 @@
         "train_loss_last": 1.1848102807998657
       }
     }
+  },
+  "real_model_permutation_followup": {
+    "artifact": "results/qwen35_gdn_permutation/probe_public.json",
+    "report": "research/94-qwen35-gdn-permutation-evidence-2026-12-25.md",
+    "scope": "six-item display-marker challenge and native control; no general position-bias or quality claim",
+    "status": "completed_bounded_probe_pass"
   },
   "review": {
     "findings": {

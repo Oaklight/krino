@@ -1,0 +1,44 @@
+Bounded real-model GDN permutation/JS probe checks
+Date: 2026-12-25
+
+Real-model execution: six existing R5 fixture items, native and display-slot
+marker modes, dense_batched and functional_gdn arms, candidate_batch=8,
+one full candidate group per order, one backward per item/arm, zero optimizer
+steps. Final full-group probe status: PASS; blockers: [].
+
+$ python3 -I results/qwen35_gdn_permutation/verify_evidence.py results/qwen35_gdn_permutation
+PASS_RAW_CE_JS: 12 item/mode records; raw CE/JS, pairing, gate, summaries, and hashes verified. Backward/GDN/optimizer claims remain producer-attested, not independently verified.
+
+$ python3 -I results/qwen35_gdn_permutation/verify_evidence.py results/qwen35_gdn_permutation --fixture <operator-fixture> --private <operator-private-record>
+PASS_RAW_CE_JS: 12 item/mode records; raw CE/JS, pairing, gate, summaries, and hashes verified. Backward/GDN/optimizer claims remain producer-attested, not independently verified.
+
+$ python3 -m pytest tests/test_qwen35_gdn_permutation_probe.py -q
+13 passed
+
+$ python3 -m pytest tests/test_qwen35_gdn_permutation_probe.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py tests/test_qwen35_hybrid_pilot.py -q
+113 passed, 1 skipped (pre-review-fix suite); post-fix mutation module: 13 passed
+
+The fixture and private run record are operator-local and are not committed.
+Synthetic mutation fixtures are verifier tests, not model measurements.
+
+Targeted review-fix verification:
+
+$ python3 -I results/qwen35_gdn_permutation/verify_evidence.py results/qwen35_gdn_permutation
+PASS_RAW_CE_JS: 12 item/mode records; raw CE/JS, pairing, gate, summaries, and hashes verified. Backward/GDN/optimizer claims remain producer-attested, not independently verified.
+
+$ python3 -m pytest tests/test_qwen35_gdn_permutation_probe.py -q
+13 passed
+
+Pre-registered gate pinning:
+
+$ python3 -m pytest tests/test_qwen35_gdn_permutation_probe.py -q
+13 passed
+
+The verifier pins JS_GATE_NATS=1e-6 and rejects lowering the recorded gate to 6e-7.
+
+Final reference-lane suite after review corrections:
+
+$ python3 -m pytest tests/test_qwen35_gdn_permutation_probe.py tests/test_qwen35_gdn_functional_pilot.py tests/test_hybrid_functional_cache.py tests/test_qwen35_gdn_functional_scaling.py tests/test_hybrid_prefix.py tests/test_marker_hybrid_cache.py tests/test_logit_scorer_hybrid.py tests/test_qwen35_loading.py tests/test_candidate_local_shared_prefix.py tests/test_qwen35_hybrid_pilot.py -q
+119 passed, 1 skipped in 17.32s
+
+Optional --private compares immutable execution fields and raw order scores against the preserved original private payload; it does not compare review-derived summary fields or independently prove execution.
