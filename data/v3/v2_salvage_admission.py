@@ -293,6 +293,8 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
     protected_hashes = set(reference.protected_hashes())
     if not protected_hashes:
         raise ValueError("independent protected reference index is empty")
+    independent_hashes_path = args.out.resolve().parent / f"{args.batch_id}-independent-protected-hashes.txt"
+    independent_hashes_path.write_text("".join(sorted(protected_hashes)) + "\n")
     leaked = []
     for row in typed_rows:
         hit = reference.check(row)
@@ -362,7 +364,7 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
         if row["state"] == "accepted"
     ]
     candidate = REG.new_batch(args.batch_id, recipe, catalog, normalized)
-    screened = REG.screen(candidate, recipe, protected_hashes, known_hashes)
+    screened = REG.screen(candidate, recipe, sorted(protected_hashes), known_hashes)
     blocked = [row for row in screened["rows"] if row["state"] != "candidate"]
     if blocked:
         raise ValueError(f"salvage pre-screen rejected selected rows: {[(row['row_id'], row.get('reason')) for row in blocked[:5]]}")
@@ -391,7 +393,7 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
         rows_path=rows_path,
         out_dir=out_dir,
         batch_id=args.batch_id,
-        protected_hashes=args.protected_hashes.resolve(),
+        protected_hashes=independent_hashes_path,
         known_manifests=known,
     )
     registry_screen_sha256 = sha256_file(out_dir / "m1-screened.json")
@@ -410,6 +412,8 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
         "protected_rejected": len(leaked),
         "protected_rejected_by_reason": dict(Counter(item["reason"].split(":", 1)[0] for item in leaked)),
         "reference_evidence": reference_evidence,
+        "independent_protected_hashes_path": str(independent_hashes_path),
+        "independent_protected_hash_count": len(protected_hashes),
         "registry_screen_sha256": registry_screen_sha256,
         "template_cluster_evidence_sha256": cluster_evidence,
         "registry_accepted": len(accepted),
