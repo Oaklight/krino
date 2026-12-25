@@ -242,6 +242,32 @@ def check_record(record: dict[str, Any], config: dict[str, Any]) -> None:
     )
 
 
+def require_derived_equal(recorded: Any, recomputed: Any, label: str) -> None:
+    """Compare derived summaries without hiding non-numeric tampering.
+
+    Python versions can differ in the last bits of libm and summation.  Float
+    fields use the same strict tolerance as raw metric reconciliation; integer
+    counts, booleans, strings, keys, and container shapes remain exact.
+    """
+    if isinstance(recomputed, float):
+        require(isinstance(recorded, (int, float)), f"{label}: not numeric")
+        close(float(recorded), recomputed, label)
+        return
+    if isinstance(recomputed, dict):
+        require(isinstance(recorded, dict), f"{label}: not an object")
+        require(set(recorded) == set(recomputed), f"{label}: key set")
+        for key in recomputed:
+            require_derived_equal(recorded[key], recomputed[key], f"{label}/{key}")
+        return
+    if isinstance(recomputed, list):
+        require(isinstance(recorded, list), f"{label}: not a list")
+        require(len(recorded) == len(recomputed), f"{label}: list length")
+        for index, value in enumerate(recomputed):
+            require_derived_equal(recorded[index], value, f"{label}/{index}")
+        return
+    require(recorded == recomputed, f"{label}: {recorded} != {recomputed}")
+
+
 def compute_summary(public: dict[str, Any]) -> dict[str, Any]:
     """Derive summary metrics from raw scores, not recorded JS or flags."""
     lam = float(public["config"]["lam"])
@@ -357,8 +383,9 @@ def check_summary(
     require(
         summary["records_sha256"] == canonical_hash(public["records"]), "records hash"
     )
-    require(summary["summary"] == compute_summary(public), "summary metrics")
-    require(summary["summary"] == public["summary"], "recorded summary metrics")
+    computed_summary = compute_summary(public)
+    require_derived_equal(summary["summary"], computed_summary, "summary metrics")
+    require_derived_equal(public["summary"], computed_summary, "recorded summary metrics")
     paths = {
         "probe_public.json": root / "probe_public.json",
         "fixture_provenance.json": root / "fixture_provenance.json",
@@ -448,7 +475,7 @@ def verify(
         for field in ("K", "gold", "q_type", "orders"):
             require(native[field] == display[field], f"{row_id}: paired {field}")
     computed = compute_summary(public)
-    require(computed == public["summary"], "summary recomputation")
+    require_derived_equal(public["summary"], computed, "summary recomputation")
     for arm in ARMS:
         display = computed["display"]["arms"][arm]
         require(
