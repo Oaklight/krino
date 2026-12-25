@@ -89,6 +89,17 @@ class Producer:
         for batch in state["batches"]:
             keys = {batch["round"].lower(), batch["namespace"].lower(), str(batch["dir"]).lower(),
                     Path(batch["dir"]).name.lower()}
+            manifest_path = Path(batch["dir"]) / "admission" / "manifest.json"
+            if manifest_path.exists():
+                try:
+                    manifest = json.loads(manifest_path.read_text())
+                    for key in (manifest.get("batch_id"), manifest.get("namespace"),
+                                manifest.get("prompt_ids_sha256"), manifest.get("manifest_sha256"),
+                                manifest.get("content_sha256"), manifest.get("file_sha256")):
+                        if key:
+                            keys.add(str(key).lower())
+                except (OSError, ValueError):
+                    pass
             if not batch.get("admitted") and any(key in index for key in keys):
                 batch["admitted"] = True
                 batch["admitted_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -169,6 +180,14 @@ class Producer:
                   "generation_report": report, "split": "unassigned",
                   "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         atomic_json(directory / "COMPLETE.json", marker)
+        from data.v3.seeds.admission import write_admission_manifest
+        admission = write_admission_manifest(directory)
+        batch["admission_manifest_sha256"] = admission.get("file_sha256")
+        if self.cfg.get("seed_index_root"):
+            from data.v3.seeds.index import SeedIndex
+            used_seeds = read_jsonl(directory / "seeds.jsonl")
+            usage = SeedIndex(self.cfg["seed_index_root"]).mark_used(batch["round"], used_seeds)
+            batch["seed_usage_sha256"] = usage["usage_sha256"]
         if self.cfg.get("release_reservation_on_complete", True):
             from data.v3.shared_ledger import ReservationLedger
             owner = self.cfg.get("owner", "krino-public-seed-producer")
@@ -206,7 +225,7 @@ class Producer:
             self.log(f"stop: enabled allocation below minimum: {counts} deficits={deficits}")
             return False
         sequence = state["next_seq"]
-        round_id = f"PS{sequence:03d}"
+        round_id = f"{self.cfg.get('namespace_prefix', 'PS')}{sequence:03d}"
         directory = self.root / round_id
         seed_paths, prompt_paths = self.exclusion_paths(state)
         command = [sys.executable, "-m", "data.v3.seeds.run", "build", "--out", str(directory),
@@ -272,9 +291,16 @@ class Producer:
                 else:
                     self.complete(batch, state)
             state = self.load()
-            if any(batch["status"] == "generating" for batch in state["batches"]):
+            active = [batch for batch in state["batches"] if batch["status"] == "generating"]
+            if active:
                 time.sleep(self.cfg.get("poll_seconds", 10))
                 continue
+            if self.cfg.get("require_admission_before_next", True):
+                latest_complete = next((batch for batch in reversed(state["batches"])
+                                        if batch["status"] == "complete"), None)
+                if latest_complete and not latest_complete.get("admitted"):
+                    time.sleep(self.cfg.get("poll_seconds", 10))
+                    continue
             if self.stop_path.exists():
                 self.log("stop: operator STOP file present")
                 break

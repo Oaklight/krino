@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 import re
 import urllib.parse
 import urllib.request
@@ -255,4 +256,107 @@ def kubernetes_definition_seeds(spec: dict[str, Any], *, source_url: str, source
             template_id="k8s_openapi/schema_validate/group+required+type/v1", family="k8s_api_definitions"))
         if len(seeds) >= limit:
             break
+    return seeds
+
+
+# --------------------------------------------------------------------------- Google Discovery
+def discovery_method_seeds(document: dict[str, Any], *, source_name: str, source_url: str,
+                           source_revision: str, retrieved_at: str, limit: int = 5000) -> list[dict[str, Any]]:
+    """One seed per Discovery method with resource/method/required-parameter constraints."""
+    seeds = []
+    resources = document.get("resources") or {}
+    for resource_name, resource in sorted(resources.items()):
+        for method_name, method in sorted((resource.get("methods") or {}).items()):
+            parameters = method.get("parameters") or {}
+            required = sorted(name for name, spec in parameters.items()
+                              if isinstance(spec, dict) and spec.get("required") is True)
+            attrs = {"resource": resource_name, "method": method_name,
+                     "http_method": str(method.get("httpMethod") or "UNKNOWN").upper(),
+                     "required_param": required[0] if required else "none"}
+            path = str(method.get("path") or "")
+            seeds.append(_seed(
+                source_name=source_name, source_kind="api_tool_spec", source_url=source_url,
+                source_revision=source_revision, retrieved_at=retrieved_at, license_id="Apache-2.0",
+                license_evidence_url="https://github.com/googleapis/google-api-python-client/blob/main/LICENSE",
+                domain="api_schema", operation="schema_validate",
+                label=f"{resource_name}.{method_name} {attrs['http_method']} {path}", attrs=attrs,
+                template_id=f"{source_name}/schema_validate/resource+method+param/v1",
+                family=f"{source_name}_methods"))
+            if len(seeds) >= limit:
+                return seeds
+    return seeds
+
+
+def discovery_schema_seeds(document: dict[str, Any], *, source_name: str, source_url: str,
+                           source_revision: str, retrieved_at: str, limit: int = 5000) -> list[dict[str, Any]]:
+    """One seed per Discovery schema with type/required-field/property-type constraints."""
+    seeds = []
+    for name, schema in sorted((document.get("schemas") or {}).items()):
+        if not isinstance(schema, dict):
+            continue
+        required = schema.get("required") or []
+        properties = schema.get("properties") or {}
+        if not required or not isinstance(properties, dict):
+            continue
+        first = required[0]
+        prop = properties.get(first) or {}
+        attrs = {"schema_type": str(schema.get("type") or "object"),
+                 "required_field": first,
+                 "field_type": str(prop.get("type") or "object"),
+                 "field_format": str(prop.get("format") or "none")}
+        seeds.append(_seed(
+            source_name=source_name, source_kind="api_tool_spec", source_url=source_url,
+            source_revision=source_revision, retrieved_at=retrieved_at, license_id="Apache-2.0",
+            license_evidence_url="https://github.com/googleapis/google-api-python-client/blob/main/LICENSE",
+            domain="api_schema", operation="schema_validate", label=name, attrs=attrs,
+            template_id=f"{source_name}/schema_validate/type+required+format/v1",
+            family=f"{source_name}_schemas"))
+        if len(seeds) >= limit:
+            break
+    return seeds
+
+
+# --------------------------------------------------------------------------- Generic Wikidata entities
+def wikidata_entity_seeds(data: dict[str, Any], *, source_name: str, source_url: str,
+                          source_revision: str, retrieved_at: str, label_key: str,
+                          attribute_keys: dict[str, str], family: str,
+                          domain: str = "public_knowledge", operation: str = "filter",
+                          limit: int = 5000) -> list[dict[str, Any]]:
+    """Build seeds from arbitrary Wikidata bindings while rejecting conflicting values.
+
+    ``attribute_keys`` maps output attribute names to binding keys such as
+    ``symbolLabel`` or ``directorLabel``.  Every attribute must have exactly one
+    distinct value per entity; ambiguous entities are excluded rather than guessed.
+    """
+    collected: dict[str, dict[str, Any]] = {}
+    for binding in data.get("results", {}).get("bindings", []):
+        item = binding.get("item", {}).get("value")
+        label = binding.get(label_key, {}).get("value")
+        if not item or not label:
+            continue
+        row = collected.setdefault(item, {"label": label, "values": {}})
+        for attr, binding_key in attribute_keys.items():
+            value = binding.get(binding_key, {}).get("value")
+            if value is not None:
+                row["values"].setdefault(attr, set()).add(str(value))
+    rows = []
+    for row in collected.values():
+        if any(len(values) != 1 for values in row["values"].values()):
+            continue
+        attrs = {attr: next(iter(values)) for attr, values in row["values"].items()}
+        if len(attrs) < 2:
+            continue
+        rows.append({"label": row["label"], "attrs": attrs})
+    labels = Counter(row["label"] for row in rows)
+    seeds = []
+    for row in rows[:limit]:
+        if labels[row["label"]] != 1:
+            continue
+        attrs = row["attrs"]
+        seeds.append(_seed(
+            source_name=source_name, source_kind="verified_label_set", source_url=source_url,
+            source_revision=source_revision, retrieved_at=retrieved_at, license_id="CC0-1.0",
+            license_evidence_url="https://www.wikidata.org/wiki/Wikidata:Licensing",
+            domain=domain, operation=operation, label=row["label"], attrs=attrs,
+            template_id=f"{source_name}/{operation}/{'+'.join(sorted(attrs))}/v1", family=family))
     return seeds

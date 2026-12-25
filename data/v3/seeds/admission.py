@@ -62,16 +62,32 @@ def build_admission_manifest(batch_dir: str | Path) -> dict[str, Any]:
         "verification_method":"recompute check_gold(prompt, latest.attempt.answer); do not trust reported yield",
         "v2_rows_imported":False,
     }
-    manifest["manifest_sha256"] = hashlib.sha256(json.dumps(
-        {k:v for k,v in manifest.items() if k != "manifest_sha256"},
+    manifest["content_sha256"] = hashlib.sha256(json.dumps(
+        {k:v for k,v in manifest.items() if k not in ("manifest_sha256", "content_sha256")},
         sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return manifest
 
 
 def write_admission_manifest(batch_dir: str | Path) -> dict[str, Any]:
+    """Write the nested manifest using the worker's canonical hash contract."""
     directory = Path(batch_dir)
     manifest = build_admission_manifest(directory)
-    temporary = directory/f"admission_manifest.json.{os.getpid()}.tmp"
-    temporary.write_text(json.dumps(manifest, indent=1, sort_keys=True, ensure_ascii=False)+"\n")
-    temporary.replace(directory/"admission_manifest.json")
+    hash_fields = {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}
+    for field in hash_fields:
+        manifest.pop(field, None)
+    body = {key: value for key, value in manifest.items() if key not in hash_fields}
+    digest = hashlib.sha256(json.dumps(
+        body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    manifest["manifest_sha256"] = digest
+    manifest["content_sha256"] = digest
+    destination = directory/"admission"/"manifest.json"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    # file_sha256 is optional; omitting it avoids a second self-reference.
+    output = json.dumps(manifest, indent=1, sort_keys=True, ensure_ascii=False)+"\n"
+    temporary = destination.with_name(destination.name+f".{os.getpid()}.tmp")
+    temporary.write_text(output)
+    temporary.replace(destination)
+    root_optional = directory/"admission_manifest.json"
+    if root_optional.exists():
+        root_optional.unlink()
     return manifest

@@ -163,7 +163,7 @@ def _derive_group(seeds: list[dict[str, Any]], per_task: dict[str, int], *, seed
                 labels = [option["label"] for option in options]
                 state = (f"{context(options)}Intent: pick the single item that satisfies both constraints "
                          f"{a1} = {v1} and {a2} = {v2}.\nCandidates: " + "; ".join(labels) +
-                         '.\nReturn exactly one JSON object {"answer": "<candidate label>"} and nothing else.')
+                         '.\nReturn exactly one JSON object {"answer": "<complete candidate label, including resource.method, HTTP method and path>"} and nothing else.')
                 question = {**_base(item, options), "task": task, "template_id": template_id, "state": state,
                             "records": [{"label": row["label"], "attrs": row["attrs"]} for row in options],
                             "gold": {"kind": "program_gold", "value": item["label"], "check": "exact_label_match"},
@@ -212,7 +212,7 @@ def _derive_group(seeds: list[dict[str, Any]], per_task: dict[str, int], *, seed
                     continue
                 gold = round(satisfied / k, 4)
                 condition_text = "; ".join(f"{attr} = {value}" for attr, value in conditions)
-                state = (f"{context(window, used)}Intent: compute the fraction of the listed conditions satisfied by {item['label']}.\n"
+                state = (f"{context(window, used)}Intent: compute the fraction of the listed conditions satisfied for {item['label']}.\n"
                          f"Conditions: {condition_text}.\n"
                          'Return exactly one JSON object {"answer": <float 0.0-1.0 rounded to 4 decimals>} and nothing else.')
                 question = {**_base(item, window), "task": task,

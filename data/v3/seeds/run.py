@@ -318,6 +318,9 @@ async def _run(a: argparse.Namespace) -> int:
     models = [m.strip() for m in a.models.split(",") if m.strip()]
     for model in models:
         require_allowed_generator(model)
+    from .router import ProviderRouter
+    router = ProviderRouter(a.provider_state, models, failure_threshold=a.circuit_threshold,
+                            cooldown_s=a.circuit_cooldown) if a.provider_state else None
     gate = None
     if a.shared_rate_file:
         from data.v3.shared_limit import SharedRateLimiter
@@ -348,7 +351,7 @@ async def _run(a: argparse.Namespace) -> int:
         http_log: list[dict[str, Any]] = []
         latency = 0.0
         for retry in range(a.retries + 1):
-            model = models[(index + retry) % len(models)]
+            model = router.choose(index + retry) if router is not None else models[(index + retry) % len(models)]
             tried.append(model)
             payload: dict[str, Any] = {"model": model, "temperature": 0.0, "max_tokens": a.max_tokens,
                                        "messages": [{"role": "user", "content": build_chat_prompt(question)}]}
@@ -377,6 +380,8 @@ async def _run(a: argparse.Namespace) -> int:
             if status not in RETRYABLE or retry == a.retries:
                 break
             await asyncio.sleep(min(30.0, 2 ** retry) * (0.5 + rng.random()))
+        if router is not None:
+            router.record(tried[-1], status)
         exact = False
         if status == "ok":
             try:
@@ -495,6 +500,9 @@ def main(argv: list[str] | None = None) -> int:
     generate.add_argument("--shared-rate-file")
     generate.add_argument("--shared-rate-per-s", type=float, default=18.0)
     generate.add_argument("--shared-rate-burst", type=float)
+    generate.add_argument("--provider-state", help="persistent provider router/circuit-breaker state")
+    generate.add_argument("--circuit-threshold", type=int, default=5)
+    generate.add_argument("--circuit-cooldown", type=float, default=60.0)
     args = parser.parse_args(argv)
     return cmd_build(args) if args.cmd == "build" else asyncio.run(_run(args))
 
