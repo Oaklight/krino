@@ -299,3 +299,13 @@ def test_verifier_rejects_weakened_preregistered_js_gate(tmp_path):
     _write(summary_path, summary)
     with pytest.raises(AssertionError, match="pre-registered 1e-6"):
         verifier.verify(tmp_path, check_hashes=False)
+
+
+def test_derived_comparison_rejects_nonzero_metric_tamper():
+    verifier = _load_verifier()
+    public = _read(RESULTS / "probe_public.json")
+    recomputed = verifier.compute_summary(public)
+    tampered = copy.deepcopy(recomputed)
+    tampered["display"]["arms"]["functional_gdn"]["mean_js_nats"] += 1e-3
+    with pytest.raises(AssertionError, match="mean_js_nats"):
+        verifier.require_derived_equal(tampered, recomputed, "summary")
