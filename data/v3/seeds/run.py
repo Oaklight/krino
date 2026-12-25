@@ -273,6 +273,11 @@ def check_gold(question: dict[str, Any], answer: Any) -> bool:
     if check == "exact_float_match":
         return (type(answer) in (int, float) and math.isfinite(float(answer))
                 and round(float(answer), 4) == round(float(value), 4))
+    if check == "exact_count_match":
+        return type(answer) is int and answer == value
+    if check == "exact_percent_match":
+        return (type(answer) in (int, float) and math.isfinite(float(answer))
+                and round(float(answer), 2) == round(float(value), 2))
     if check == "exact_label_match":
         return type(answer) is str and answer == value
     return False
@@ -331,6 +336,7 @@ async def _run(a: argparse.Namespace) -> int:
     write_lock = asyncio.Lock()
     new_records: list[dict[str, Any]] = []
     started_all = time.monotonic()
+    previous_started = min((float(row.get("started_monotonic", started_all)) for row in previous), default=started_all)
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
 
     async def one(index: int, question: dict[str, Any]) -> None:
@@ -379,6 +385,7 @@ async def _run(a: argparse.Namespace) -> int:
             except Exception:
                 status = "parse_error"
         record = {"prompt_id": pid, "attempt": attempt, "task": question["task"], "model": tried[-1],
+                  "started_monotonic": started_all,
                   "models_tried": tried, "template_id": question["template_id"],
                   "source_name": question["source_name"], "status": status, "exact_gold": exact,
                   "answer": answer, "latency_s": round(latency, 3), "gold": question["gold"]["value"],
@@ -420,6 +427,10 @@ async def _run(a: argparse.Namespace) -> int:
         "requests_per_min": round(len(new_records) / elapsed * 60, 1) if elapsed and new_records else 0.0,
         "accepted_per_min": round(sum(bool(r.get("exact_gold")) for r in new_records) / elapsed * 60, 1)
                              if elapsed and new_records else 0.0,
+        "cumulative_elapsed_s": round(time.monotonic() - previous_started, 1),
+        "cumulative_requests_per_min": round(len(all_rows) / max(1e-9, time.monotonic() - previous_started) * 60, 1),
+        "cumulative_accepted_per_min": round(sum(bool(r.get("exact_gold")) for r in all_rows) /
+                                             max(1e-9, time.monotonic() - previous_started) * 60, 1),
         "errors_this_run": dict(Counter(r["status"] for r in new_records if r["status"] != "ok")),
         "by_model": by_model, "latency_p50_s": round(statistics.median(latencies), 3) if latencies else None,
         "latency_p95_s": round(latencies[max(0, int(0.95 * len(latencies)) - 1)], 3) if latencies else None,
