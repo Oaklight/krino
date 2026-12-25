@@ -1,0 +1,194 @@
+{
+  "backward": {
+    "sglang_decode_read": {
+      "backward_ok": false,
+      "error": "output does not require grad and has no grad_fn",
+      "forward_ok": true,
+      "grad_fn": null,
+      "output_requires_grad": false
+    },
+    "torch_dense_gather": {
+      "backward_ok": true,
+      "forward_ok": true,
+      "grad_fn": "CopySlices",
+      "gradient_nonzero": {
+        "k_buffer": true,
+        "q": true,
+        "v_buffer": true
+      },
+      "output_requires_grad": true
+    },
+    "torch_selection": {
+      "backward_ok": false,
+      "error": "output does not require grad and has no grad_fn",
+      "forward_ok": true,
+      "grad_fn": null,
+      "output_requires_grad": false
+    },
+    "triton_selection": {
+      "backward_ok": false,
+      "error": "output does not require grad and has no grad_fn",
+      "forward_ok": true,
+      "grad_fn": null,
+      "output_requires_grad": false
+    }
+  },
+  "device": {
+    "architecture_match": false,
+    "capability": [
+      9,
+      0
+    ],
+    "name": "NVIDIA H100 NVL",
+    "target_capability": [
+      7,
+      0
+    ]
+  },
+  "limitations": [
+    "The archived LSA package targets SM70/V100; this probe runs on SM90 and is not an SM70 validation.",
+    "The SGLang package initializer was bypassed only to avoid unrelated missing dependencies; the exact decode_attention.py kernel module was executed.",
+    "Integer selection outputs and decode forward outputs have no autograd graph in the executed versions; no backward kernel compatibility is claimed.",
+    "Small-K timings are diagnostic on this GPU and are not directly comparable to the archived V100 measurements."
+  ],
+  "schema": "krino.lsa_compat_profile/v1",
+  "small_k": [
+    {
+      "batch": 4,
+      "bucket_count": 8,
+      "build_buckets": {
+        "max_ms": 1.9294079542160034,
+        "median_ms": 1.9082559943199158,
+        "min_ms": 1.8871040344238281,
+        "samples_ms": [
+          1.9294079542160034,
+          1.8871040344238281
+        ]
+      },
+      "context": 64,
+      "read_allclose_2e-2": true,
+      "read_max_abs_diff": 5.783885717391968e-05,
+      "selection_matches_reference": true,
+      "sglang_read": {
+        "max_ms": 0.27644801139831543,
+        "median_ms": 0.27641600370407104,
+        "min_ms": 0.27638399600982666,
+        "samples_ms": [
+          0.27644801139831543,
+          0.27638399600982666
+        ]
+      },
+      "sink_size": 2,
+      "top_k": 8,
+      "top_p": 4,
+      "torch_gather": {
+        "max_ms": 0.8492479920387268,
+        "median_ms": 0.842960000038147,
+        "min_ms": 0.8366720080375671,
+        "samples_ms": [
+          0.8366720080375671,
+          0.8492479920387268
+        ]
+      },
+      "torch_select": {
+        "max_ms": 0.6346880197525024,
+        "median_ms": 0.6331520080566406,
+        "min_ms": 0.6316159963607788,
+        "samples_ms": [
+          0.6346880197525024,
+          0.6316159963607788
+        ]
+      },
+      "triton_select": {
+        "max_ms": 0.0629120022058487,
+        "median_ms": 0.06091200187802315,
+        "min_ms": 0.0589120015501976,
+        "samples_ms": [
+          0.0629120022058487,
+          0.0589120015501976
+        ]
+      },
+      "window_size": 16
+    },
+    {
+      "batch": 4,
+      "bucket_count": 16,
+      "build_buckets": {
+        "max_ms": 3.2870399951934814,
+        "median_ms": 3.2837120294570923,
+        "min_ms": 3.280384063720703,
+        "samples_ms": [
+          3.2870399951934814,
+          3.280384063720703
+        ]
+      },
+      "context": 128,
+      "read_allclose_2e-2": true,
+      "read_max_abs_diff": 6.50361180305481e-05,
+      "selection_matches_reference": true,
+      "sglang_read": {
+        "max_ms": 0.2714880108833313,
+        "median_ms": 0.26849600672721863,
+        "min_ms": 0.26550400257110596,
+        "samples_ms": [
+          0.2714880108833313,
+          0.26550400257110596
+        ]
+      },
+      "sink_size": 2,
+      "top_k": 8,
+      "top_p": 4,
+      "torch_gather": {
+        "max_ms": 0.8102399706840515,
+        "median_ms": 0.805327981710434,
+        "min_ms": 0.8004159927368164,
+        "samples_ms": [
+          0.8102399706840515,
+          0.8004159927368164
+        ]
+      },
+      "torch_select": {
+        "max_ms": 0.6306560039520264,
+        "median_ms": 0.6303839981555939,
+        "min_ms": 0.6301119923591614,
+        "samples_ms": [
+          0.6306560039520264,
+          0.6301119923591614
+        ]
+      },
+      "triton_select": {
+        "max_ms": 0.0708480030298233,
+        "median_ms": 0.06611200235784054,
+        "min_ms": 0.06137600168585777,
+        "samples_ms": [
+          0.0708480030298233,
+          0.06137600168585777
+        ]
+      },
+      "window_size": 16
+    }
+  ],
+  "sources": {
+    "decode_attention_sha256": "7a3b66ce3daabbb027efd860411cd9abe4b399b1f2cfc3ed5c6c01731eb9fa0a",
+    "files": {
+      "lsa_sm70/__init__.py": "075dac97a52771b5ec4302152c94ee66b69524f5fc3380cd0f7c861849b70a3a",
+      "lsa_sm70/backend.py": "4f1557553c351ee914a08736880238a1c40631b5e834077e63f45bc80555aab9",
+      "lsa_sm70/backend_registry.py": "3e69b1e6deefabf23dd059f6a0ada4fdb30bd1b26b09834e9c56735c9847b21b",
+      "lsa_sm70/budget.py": "5af22a06ca01003bc52e528d726d0588f0e33042d9e00263c233072b280244b1",
+      "lsa_sm70/constants.py": "fc189e49b3ad4225ac5e1701ed25828c74db51889595217dcf76032c5f82b201",
+      "lsa_sm70/design.py": "2001f9fb5ee0bf0dc42f6c550090f7a52e832016e9a49931d86951a5a14516d6",
+      "lsa_sm70/index_space.py": "d957232a5bdba5070d6bc847bce1bae796b6a4641cd72d1135a2f8d3c4ab2957",
+      "lsa_sm70/kernels.py": "f19619a172bf1419695148e2614788ffd3f3d4ff628fb6de222a28c843534614",
+      "lsa_sm70/read.py": "a5d91d41dbe3911ead2351cd525845d17647e5f314e0cf7de148168797cfe6a5",
+      "lsa_sm70/reference.py": "02832375ee76feb79ed3859bbc7183ab3978e41cd171af40492cec00748c7a5a",
+      "lsa_sm70/selection.py": "0a63444a63b9cb0a8715f17260847a4a13f951814710e8d6513305eb403c41be",
+      "lsa_sm70/ward.py": "396b3de33c2945abd9fb0969df6838c1047adb4b274c91785904c9ded7e92440"
+    },
+    "lsa_head": "ea9264aaee22f8f62d60082fa09841f1a56ccfcf",
+    "lsa_root": "workspace/source/lsa-sm70-ea9264a",
+    "sglang_head": "acdd659c5727f1eab80c3d16b87821fb92094e9d",
+    "sglang_root": "workspace/source/sglang-acdd659/python"
+  },
+  "torch_version": "2.11.0+cu128",
+  "triton_version": "3.6.0"
+}
