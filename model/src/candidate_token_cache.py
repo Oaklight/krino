@@ -19,7 +19,7 @@ import tempfile
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Self
+from typing import Any
 
 from model.evaluation.candidate_encoding import (
     TEMPLATE_ID,
@@ -583,7 +583,7 @@ class MMapTokenCache:
     def __len__(self) -> int:
         return len(self._index)
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> "MMapTokenCache":  # noqa: PYI034, UP037 - Python 3.10 compatibility
         return self
 
     def __exit__(self, *args: object) -> None:
