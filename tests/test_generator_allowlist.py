@@ -35,7 +35,6 @@ def test_five_enabled_models_and_inkling_disabled_as_unavailable():
         require_allowed_generator("inkling")
     assert set(ALLOWED_GENERATORS) == {
         "inkling-2-small", "ergo", "muse-spark-open", "nemochonk-flash", "nemochonk-nano",
-        "beam-1.0",
     }
 
 

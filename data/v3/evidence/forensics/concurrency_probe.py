@@ -114,7 +114,9 @@ def summarize(level: dict[str, Any], records: list[dict[str, Any]], client: scal
     return out
 
 
-async def run_level(level: dict[str, Any], post: Callable[[bytes], dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+async def run_level(level: dict[str, Any], post: Callable[[bytes], dict[str, Any]], *,
+                    transport_limiter_owned: bool = False,
+                    offline_transport: bool = False) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Run one bounded level.  Returns (summary, per-call records without content)."""
     loop = asyncio.get_running_loop()
     executor = None
@@ -123,6 +125,8 @@ async def run_level(level: dict[str, Any], post: Callable[[bytes], dict[str, Any
         loop.set_default_executor(executor)
     client = scale.ScaleClient(
         post,
+        transport_limiter_owned=transport_limiter_owned,
+        offline_transport=offline_transport,
         workers=level["workers"],
         initial_per_model=level["initial_per_model"],
         max_per_model=level["max_per_model"],
@@ -219,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     summaries: list[dict[str, Any]] = []
     with (args.out / "requests.jsonl").open("w") as req_f, (args.out / "levels.jsonl").open("w") as lvl_f:
         for level in levels:
-            summary, records = asyncio.run(run_level(level, tc._post))
+            summary, records = asyncio.run(run_level(level, tc._post, transport_limiter_owned=True))
             summaries.append(summary)
             for r in records:
                 req_f.write(json.dumps(r) + "\n")

@@ -15,6 +15,7 @@ from data.generator_bakeoff import scale_cli as SC
 from data.generator_bakeoff import verify as V
 from data.v3 import gen_stage as G
 from data.labels import FRACTIONAL, LEVEL, label_kind
+from tests.gateway_fixtures import write_gateway
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -275,7 +276,7 @@ def test_family_runner_generation_repair_solve_and_resume(tmp_path):
     async def nosleep(_):
         await asyncio.sleep(0)
 
-    client = SC.ScaleClient(gateway, workers=1, sleep=nosleep)
+    client = SC.ScaleClient(gateway, workers=1, sleep=nosleep, offline_transport=True)
     result = asyncio.run(SC.run_shard([p], tmp_path, client, SC.Spec(P.build_generation_prompt, 3000), status_every_s=0.01, log=lambda *_: None))
     assert result["prompts_done"] == 1 and result["prompts_failed"] == 0
     assert result["gold_verified_items"] == 1
@@ -285,7 +286,7 @@ def test_family_runner_generation_repair_solve_and_resume(tmp_path):
     assert all(r["request_sha256"] for r in records)
     assert json.loads(records[1]["content"])["check"] == F.get_spec(p)["check"]
     before = len(gateway.calls)
-    client = SC.ScaleClient(gateway, workers=1, sleep=nosleep)
+    client = SC.ScaleClient(gateway, workers=1, sleep=nosleep, offline_transport=True)
     result = asyncio.run(SC.run_shard([p], tmp_path, client, SC.Spec(P.build_generation_prompt, 3000), status_every_s=0.01, log=lambda *_: None))
     assert len(gateway.calls) == before
     assert result["prompts_done"] == 1
@@ -315,7 +316,7 @@ def test_wrong_declared_answer_is_not_repaired_into_acceptance(tmp_path):
     async def nosleep(_):
         await asyncio.sleep(0)
 
-    client = SC.ScaleClient(Gateway(), workers=1, sleep=nosleep)
+    client = SC.ScaleClient(Gateway(), workers=1, sleep=nosleep, offline_transport=True)
     result = asyncio.run(SC.run_shard([p], tmp_path, client, SC.Spec(P.build_generation_prompt, 3000), status_every_s=0.01, log=lambda *_: None))
     assert result["prompts_done"] == 1 and result["gold_verified_items"] == 0
     records = [json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines()]
@@ -434,8 +435,8 @@ def test_family_noul_production_prompt_has_no_contradictory_want_label():
 
 
 def test_family_cli_plan_and_legacy_resume_fingerprint_compatibility(tmp_path):
-    gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-test"} for model in ("ergo", "inkling", "inkling-2-small", "muse-spark-open", "nemochonk-flash", "nemochonk-nano", "beam-1.0")]}))
+    gateway = tmp_path / "gateway_models.json"
+    write_gateway(gateway)
     out = tmp_path / "family-plan"
     result = SC.main([
         "plan", "--out", str(out), "--per-task", "choice=2,noul=2,score=2", "--shards", "1",
@@ -502,8 +503,8 @@ def test_family_planning_rejects_non_unicode_before_loading_sources(monkeypatch)
 
 
 def test_alcf_only_rejects_explicit_unresolved_domain_before_planning(tmp_path, monkeypatch):
-    gateway = tmp_path / "gateway.json"
-    gateway.write_text(json.dumps({"models": [{"id": model, "owned_by": "alcf-test"} for model in ("ergo", "inkling", "inkling-2-small", "muse-spark-open", "nemochonk-flash", "nemochonk-nano", "beam-1.0")]}))
+    gateway = tmp_path / "gateway_models.json"
+    write_gateway(gateway)
 
     def unexpected_load(*args, **kwargs):
         raise AssertionError("unresolved source pool loaded")

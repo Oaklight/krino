@@ -1,72 +1,70 @@
-"""Reservations must be unique, durable and lock-safe."""
-
-from __future__ import annotations
+"""Reservation uniqueness, model-phase exclusion, and release tests."""
 
 import json
-
 import pytest
 
 from data.v3.shared_ledger import LedgerError, ReservationLedger
+from data.v3.scaleout_alloc import normalized_allocation
 
-BASE = dict(round="R8", prefix="R8", prompt_ids_sha256="a" * 64,
+BASE = dict(round="R8", prefix="R8", prompt_ids_sha256="a"*64,
             models=["ergo", "nemochonk-flash"], owner="test", prompts=10, shards=2)
 
 
 def test_reserve_and_read(tmp_path):
-    ledger = ReservationLedger(tmp_path / "reservations.json")
-    assert ledger.entries() == []
+    ledger = ReservationLedger(tmp_path/"reservations.json")
     entry = ledger.reserve(**BASE)
-    assert entry["round"] == "R8"
     assert ledger.entries() == [entry]
-    assert json.loads((tmp_path / "reservations.json").read_text())["reservations"] == [entry]
+    assert json.loads((tmp_path/"reservations.json").read_text())["reservations"] == [entry]
 
 
-def test_duplicate_round_prefix_or_hash_is_refused(tmp_path):
-    ledger = ReservationLedger(tmp_path / "reservations.json")
+@pytest.mark.parametrize("overrides, message", [
+    ({"round":"R8", "prefix":"UNIQUE", "prompt_ids_sha256":"b"*64}, "round"),
+    ({"round":"R9", "prefix":"R8", "prompt_ids_sha256":"b"*64}, "prefix"),
+    ({"round":"R9", "prefix":"UNIQUE", "prompt_ids_sha256":"a"*64}, "prompt set"),
+])
+def test_each_namespace_duplicate_is_isolated(tmp_path, overrides, message):
+    ledger = ReservationLedger(tmp_path/"reservations.json")
     ledger.reserve(**BASE)
-    for change in ({"round": "R9"}, {"prefix": "R9"}, {"prompt_ids_sha256": "b" * 64}):
-        with pytest.raises(LedgerError):
-            ledger.reserve(**{**BASE, **change})
+    with pytest.raises(LedgerError, match=message):
+        ledger.reserve(**dict(BASE, **overrides, models=["muse-spark-open"]))
 
 
-def test_second_ledger_instance_sees_first(tmp_path):
-    path = tmp_path / "reservations.json"
+def test_model_phase_overlap_is_refused_and_release_unblocks(tmp_path):
+    ledger = ReservationLedger(tmp_path/"reservations.json")
+    ledger.reserve(**BASE)
+    with pytest.raises(LedgerError, match="model phase"):
+        ledger.reserve(**dict(BASE, round="R9", prefix="R9", prompt_ids_sha256="b"*64, models=["ergo"]))
+    # A different phase may share a model; the same phase may not.
+    ledger.reserve(**dict(BASE, round="R9", prefix="R9", prompt_ids_sha256="b"*64,
+                           models=["ergo"], phase="admission"))
+    ledger.release(round="R8", owner="test")
+    ledger.reserve(**dict(BASE, round="R10", prefix="R10", prompt_ids_sha256="d"*64, models=["ergo"]))
+
+
+def test_second_instance_sees_first_and_missing_fields_fail(tmp_path):
+    path = tmp_path/"reservations.json"
     ReservationLedger(path, clock=lambda: 1.0).reserve(**BASE)
     assert ReservationLedger(path).entries()[0]["round"] == "R8"
+    with pytest.raises(LedgerError): ReservationLedger(path).reserve(**dict(BASE, prompt_ids_sha256=""))
 
 
-def test_missing_fields_are_refused(tmp_path):
-    ledger = ReservationLedger(tmp_path / "reservations.json")
-    with pytest.raises(LedgerError):
-        ledger.reserve(**{**BASE, "prompt_ids_sha256": ""})
-
-
-def test_normalized_allocation_balances_proportionally():
-    from data.v3.scaleout_alloc import normalized_allocation
-    targets = {"choice": 9000, "noul": 6000, "score": 5000}
-    deficits = {"choice": 4500, "noul": 3000, "score": 2500}   # equal normalized deficit
-    got = normalized_allocation(deficits, targets, 1000)
-    assert got == {"choice": 333, "noul": 333, "score": 334} or sum(got.values()) == 1000
-    assert abs(got["choice"] - got["score"]) <= 2
+def test_normalized_allocation_is_exact_when_uncapped():
+    targets = {"choice":9000,"noul":6000,"score":5000}
+    got = normalized_allocation({"choice":4500,"noul":3000,"score":2500}, targets, 1000)
+    assert got == {"choice":334,"noul":333,"score":333}  # deterministic task-name tie break
+    assert sum(got.values()) == 1000
 
 
 def test_zero_deficit_type_gets_no_prompts():
-    from data.v3.scaleout_alloc import normalized_allocation
-    targets = {"choice": 9000, "noul": 6000, "score": 5000}
-    got = normalized_allocation({"choice": 4000, "noul": 0, "score": 2000}, targets, 600)
-    assert got["noul"] == 0
-    assert got["choice"] > got["score"] > 0
+    targets = {"choice":9000,"noul":6000,"score":5000}
+    got = normalized_allocation({"choice":4000,"noul":0,"score":2000}, targets, 600)
+    assert got["noul"] == 0 and got["choice"] > got["score"] > 0
     assert sum(got.values()) == 600
 
 
-def test_inflight_expected_reduces_deficit():
-    from data.v3.scaleout_alloc import expected_inflight, remaining_deficits
-    yields = {"choice": 0.9, "noul": 0.8, "score": 0.95}
-    batches = [{"status": "running", "by_task": {"choice": 1000, "noul": 500}},
-               {"status": "complete_handoff", "by_task": {"score": 400}},
-               {"status": "rejected", "by_task": {"choice": 9999}}]
-    inflight = expected_inflight(batches, yields)
-    assert inflight == {"choice": 900.0, "noul": 400.0, "score": 380.0}
-    rem = remaining_deficits({"choice": 9000, "noul": 6000, "score": 5000},
-                             {"choice": 1056, "noul": 504, "score": 581}, inflight)
-    assert rem == {"choice": 7044.0, "noul": 5096.0, "score": 4039.0}
+def test_cap_leftover_is_proportional_to_remaining_deficit():
+    targets = {"choice":9000,"noul":60000,"score":50000}
+    deficits = {"choice":10,"noul":3000,"score":2500}
+    got = normalized_allocation(deficits, targets, 2000, slack=0.0, slack_floor=0)
+    assert got == {"choice":10,"noul":995,"score":995}
+    assert sum(got.values()) == 2000

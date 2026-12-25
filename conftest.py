@@ -22,3 +22,13 @@ os.environ.setdefault(
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+
+import pytest
+
+@pytest.fixture(autouse=True)
+def _isolate_production_limiter_env(monkeypatch):
+    """Prevent one offline fake test from changing later real-client behavior."""
+    monkeypatch.delenv("KRINO_OFFLINE_FAKE_TRANSPORT", raising=False)
+    monkeypatch.delenv("KRINO_SHARED_RATE_FILE", raising=False)
+    monkeypatch.delenv("KRINO_RESERVATION_LEDGER", raising=False)

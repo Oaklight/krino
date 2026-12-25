@@ -1,15 +1,4 @@
-"""Cross-process request-rate limiter for ALCF gateway traffic (stdlib only).
-
-The Rosetta gateway egresses from one address, and ALCF documents 50 req/s per IP
-and 20 req/s per caller.  Every generator process that shares the gateway must
-draw from one bucket, so the bucket state lives in a small file protected by an
-exclusive ``flock``.  A process that cannot take a token waits and retries; the
-wait is bounded by the refill rate, never by a fixed long sleep.
-
-The file is a token bucket, ``{"tokens": float, "ts": float}``.  ``ts`` uses
-``time.time()`` because separate processes must share one clock.  An absent or
-corrupt file is treated as a full bucket, so a crash cannot wedge the fleet.
-"""
+"""Cross-process, fail-closed token bucket for shared gateway traffic."""
 
 from __future__ import annotations
 
@@ -27,10 +16,10 @@ class SharedLimitError(RuntimeError):
 
 
 class SharedRateLimiter:
-    """Token bucket shared by every process that opens the same state file."""
+    """A token bucket whose configuration is bound to its shared state file."""
 
     def __init__(self, path: str | Path, rate_per_s: float, burst: float | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time):
         if rate_per_s <= 0:
             raise SharedLimitError(f"rate_per_s must be positive, got {rate_per_s!r}")
         self.path = Path(path)
@@ -42,24 +31,36 @@ class SharedRateLimiter:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock_path = Path(str(self.path) + ".lock")
 
-    def _read(self) -> tuple[float, float]:
+    def _read(self) -> tuple[float, float, float | None, float | None]:
+        if not self.path.exists():
+            return self.burst, self._clock(), None, None
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
-            return float(raw["tokens"]), float(raw["ts"])
-        except (OSError, ValueError, KeyError, TypeError):
-            return self.burst, self._clock()
+            tokens, ts = float(raw["tokens"]), float(raw["ts"])
+            if tokens < 0 or ts < 0:
+                raise ValueError("negative bucket state")
+            rate = float(raw["rate"]) if "rate" in raw else None
+            burst = float(raw["burst"]) if "burst" in raw else None
+            return tokens, ts, rate, burst
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            raise SharedLimitError(f"corrupt or unreadable limiter state {self.path}: {exc}") from exc
 
     def _write(self, tokens: float, ts: float) -> None:
         tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps({"tokens": tokens, "ts": ts}) + "\n", encoding="utf-8")
+        tmp.write_text(json.dumps({"tokens": tokens, "ts": ts, "rate": self.rate, "burst": self.burst}) + "\n",
+                       encoding="utf-8")
         os.replace(tmp, self.path)
 
     def try_take(self) -> float:
-        """Take one token.  Return 0.0 on success, else the seconds to wait."""
+        """Take one token; return zero on success or the seconds until the next token."""
         fd = os.open(self._lock_path, os.O_CREAT | os.O_RDWR, 0o644)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
-            tokens, ts = self._read()
+            tokens, ts, stored_rate, stored_burst = self._read()
+            if stored_rate is not None and stored_rate != self.rate:
+                raise SharedLimitError(f"rate mismatch: state={stored_rate}, caller={self.rate}")
+            if stored_burst is not None and stored_burst != self.burst:
+                raise SharedLimitError(f"burst mismatch: state={stored_burst}, caller={self.burst}")
             now = self._clock()
             tokens = min(self.burst, tokens + max(0.0, now - ts) * self.rate)
             if tokens >= 1.0:

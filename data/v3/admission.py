@@ -14,12 +14,13 @@ import json
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
+from data.v3.gateway import GATEWAY_HOST
 from typing import Any
 
 from data.v3.generators import ACTIVE
 
 DECISION_DATE = "2026-12-23"
-DECISION_CANONICAL_SHA256 = "6c169db732f8049c085256c7874242c5cbdbb452ed8952f321eb8eae0c2beb98"
+DECISION_CANONICAL_SHA256 = "f369a9a8ee8c11b75b2cf8c5a3d743ffa31954c4bc682ecad3a116bc09b0929d"
 ALCF_GENERATORS = frozenset(ACTIVE)
 DISABLED_ALCF_GENERATORS = frozenset({"inkling"})
 UNICODE_NOTICE_SHA256 = "afa89b71eaafff9cc038bc4883ab298b4f20365094732916ec3562a0b1defbe3"
@@ -41,13 +42,38 @@ def read_jsonl(path: Path) -> Iterable[dict[str, Any]]:
                 yield json.loads(line)
 
 
-def validate_gateway_evidence(path: Path) -> dict[str, Any]:
-    """Bind owner approval to the exact existing ALCF hosting listing."""
+def validate_gateway_evidence(path: Path, decision: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Validate listing structure and bind it to the pinned owner decision."""
     listing = json.loads(path.read_text())
-    hosted = {m["id"] for m in listing["models"] if str(m.get("owned_by", "")).startswith("alcf-")}
+    required = {"schema", "gateway_host", "http_status", "observed_at", "models"}
+    missing = required - set(listing)
+    if missing:
+        raise ValueError(f"gateway evidence missing fields: {sorted(missing)}")
+    if listing["schema"] != "krino.v3.gateway_model_listing/v1":
+        raise ValueError(f"gateway evidence schema mismatch: {listing['schema']!r}")
+    if listing["gateway_host"] != GATEWAY_HOST:
+        raise ValueError("gateway evidence host mismatch")
+    if listing["http_status"] != 200:
+        raise ValueError(f"gateway evidence HTTP status is {listing['http_status']!r}")
+    if not isinstance(listing["models"], list) or not listing["models"]:
+        raise ValueError("gateway evidence models must be a non-empty list")
+    hosted = set()
+    for model in listing["models"]:
+        if not isinstance(model, dict) or not model.get("id") or not str(model.get("owned_by", "")).startswith("alcf-"):
+            raise ValueError(f"invalid gateway model entry: {model!r}")
+        hosted.add(model["id"])
     if not ALCF_GENERATORS <= hosted:
         raise ValueError(f"active ALCF generators missing from hosting evidence: {sorted(ALCF_GENERATORS - hosted)}")
-    return {"path": str(path), "sha256": sha256(path), "alcf_hosted_ids": sorted(hosted)}
+    decision = decision_record() if decision is None else decision
+    expected_path = decision["gateway_hosting_evidence"]
+    # Temporary copies are allowed only when their bytes are identical to the pinned evidence.
+    # The hash below is the security boundary; a basename alone is not identity.
+    digest = sha256(path)
+    if decision.get("gateway_evidence_sha256") != digest:
+        raise ValueError("gateway evidence sha256 is not pinned by the owner decision")
+    return {"path": str(path), "sha256": digest, "alcf_hosted_ids": sorted(hosted),
+            "schema": listing["schema"], "gateway_host": listing["gateway_host"],
+            "http_status": listing["http_status"], "observed_at": listing["observed_at"]}
 
 
 def canonical_decision_sha256(record: dict[str, Any]) -> str:
@@ -76,7 +102,8 @@ def decision_record() -> dict[str, Any]:
         },
         "evidence_limits": "No provider document is created or implied. Gateway owned_by values in the existing wave2 listing bind the approved generation endpoints to ALCF hosting.",
         "alcf_generators": sorted(ALCF_GENERATORS),
-        "gateway_hosting_evidence": "results/v3_production/holiday/gateway_models_2026-12-24.json",
+        "gateway_hosting_evidence": "results/v3_production/shared/gateway_models_2026-12-24.json",
+        "gateway_evidence_sha256": "c7e24e560e96652944eb0f536166df9b90177c4b371b598f69f2aac4e240b716",
         "disabled_alcf_generators": sorted(DISABLED_ALCF_GENERATORS),
         "source_verdicts": CLEARED_SOURCES,
         "unresolved_sources": {"pkg": "Arch repository metadata collection licence remains unresolved"},

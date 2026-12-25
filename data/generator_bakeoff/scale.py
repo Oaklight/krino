@@ -39,6 +39,7 @@ import fcntl
 import hashlib
 import json
 import os
+import os
 import random
 import shutil
 import statistics
@@ -263,7 +264,12 @@ class ScaleClient:
                  min_per_model: int = 2, timeout_s: float = 150.0, max_attempts: int = 4, cooldown_s: float = 20.0, trip_after: int = 8,
                  dead_after_trips: int = 5, metrics: Metrics | None = None, sleep: Callable[[float], Any] = asyncio.sleep,
                  clock: Callable[[], float] = time.monotonic,
-                 gate: Callable[[], Any] | None = None) -> None:
+                 gate: Callable[[], Any] | None = None,
+                 transport_limiter_owned: bool = False,
+                 offline_transport: bool = False) -> None:
+        if gate is None and not transport_limiter_owned and not offline_transport \
+                and os.environ.get("KRINO_OFFLINE_FAKE_TRANSPORT") != "1":
+            raise RuntimeError("ScaleClient requires a gate, transport_limiter_owned=True, or offline_transport=True")
         self._post = post
         self.workers = workers
         self.timeout_s = timeout_s
@@ -293,14 +299,15 @@ class ScaleClient:
         for attempt in range(1, self.max_attempts + 1):
             if self.fatal:
                 return CallResult(ok=False, error=self.fatal, attempts=attempt - 1, attempt_log=log)
-            if self._gate is not None:
-                await self._gate()
             if not await lim.acquire():
                 self.blocked.add(model)
                 return CallResult(ok=False, error="unavailable", attempts=attempt - 1, attempt_log=log)
             t0 = time.monotonic()
             status, backpressure, result = "network", True, None
             try:
+                # Hold the per-model slot first; consume shared capacity immediately before post.
+                if self._gate is not None:
+                    await self._gate()
                 resp = await asyncio.wait_for(loop.run_in_executor(None, self._post, body), timeout=self.timeout_s + 5)
                 choice = resp["choices"][0]
                 usage = resp.get("usage") or {}

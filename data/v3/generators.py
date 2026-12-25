@@ -15,7 +15,7 @@ import re
 
 APPROVED: tuple[str, ...] = (
     "inkling", "inkling-2-small", "ergo", "muse-spark-open",
-    "nemochonk-flash", "nemochonk-nano", "beam-1.0",
+    "nemochonk-flash", "nemochonk-nano",
 )
 
 #: model -> (status, reason). Status is availability, never quality.
