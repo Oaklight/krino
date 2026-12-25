@@ -1,6 +1,5 @@
 import hashlib
 import json
-from pathlib import Path
 
 import pytest
 
@@ -9,6 +8,7 @@ from data.v3.seed_scenario_admission import (
     recompute_gold,
     to_typed_question,
     verify_artifacts,
+    write_verification_report,
 )
 
 
@@ -153,3 +153,14 @@ def test_verify_artifacts_binds_complete_hashes(tmp_path):
     (batch / "prompts.jsonl").write_text(json.dumps({"prompt_id": "changed"}) + "\n")
     with pytest.raises(ValueError, match="hash mismatch|prompt count"):
         verify_artifacts(batch)
+
+
+def test_verification_report_embeds_body_self_hash(tmp_path):
+    path = tmp_path / "admission-verification.json"
+    result = write_verification_report(path, {"verification": "PASS", "registry_accepted": 120})
+    stored = json.loads(path.read_text())
+    assert stored == result
+    body = {key: value for key, value in stored.items() if key != "verification_sha256"}
+    body_bytes = (json.dumps(body, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    assert stored["verification_sha256"] == hashlib.sha256(body_bytes).hexdigest()
+    assert stored["verification_sha256"] != hashlib.sha256(path.read_bytes()).hexdigest()

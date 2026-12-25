@@ -13,6 +13,7 @@ import fcntl
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -498,20 +499,64 @@ def process_batch(args: argparse.Namespace, batch: str, plan: Path, previous_bat
     }
 
 
-def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes: list[str] | None = None) -> list[tuple[str, Path]]:
-    admitted = {
-        str(value.get("report"))
-        for value in (state.get("batches") or {}).values()
-        if isinstance(value, Mapping) and value.get("report")
+def _is_excluded_artifact(path: Path) -> bool:
+    directory = path if path.is_dir() else path.parent
+    name = directory.name.lower()
+    return "reservoir" in name or "superseded" in name
+
+
+def _seed_decision(root: Path, batch: str) -> tuple[str, Path] | None:
+    """Return the effective root-level decision, with reservoir taking priority."""
+    admitted_path = root / f"{batch}-admitted" / "admission-verification.json"
+    reservoir_path = root / f"{batch}-reservoir" / "admission-verification.json"
+    if reservoir_path.is_file():
+        report = read_json(reservoir_path)
+        if report.get("batch_id") != batch or report.get("verification") != "RESERVOIR" or report.get("registry_accepted") != 0:
+            raise ValueError(f"invalid reservoir decision: {reservoir_path}")
+        return "reservoir", reservoir_path
+    if admitted_path.is_file():
+        report = read_json(admitted_path)
+        if report.get("batch_id") != batch or report.get("verification") != "PASS":
+            raise ValueError(f"existing seed admission is not a PASS for {batch}: {admitted_path}")
+        return "admitted", admitted_path
+    return None
+
+
+def discover_known_seed_manifests(root: Path) -> list[Path]:
+    """Select active public-seed manifests; salvage and held evidence stay separate."""
+    known = {
+        path.resolve()
+        for pattern in ("wave3-*-registry-admitted/m3-split.json", "*-admitted/m3-split.json")
+        for path in root.glob(pattern)
+        if "V2-SALVAGE" not in str(path)
+        and not _is_excluded_artifact(path)
+        and (path.parent / "admission-verification.json").is_file()
     }
+    active = set()
+    for path in sorted(known):
+        report_path = path.parent / "admission-verification.json"
+        report = read_json(report_path)
+        batch = report.get("batch_id")
+        if not isinstance(batch, str) or report.get("verification") != "PASS":
+            raise ValueError(f"known manifest lacks a valid PASS report: {report_path}")
+        decision = _seed_decision(root, batch)
+        if decision is not None and decision[0] == "reservoir":
+            continue
+        if path.parent.name in {f"{batch}-admitted", f"{batch}-registry-admitted"}:
+            active.add(path)
+            continue
+        raise ValueError(f"known manifest batch/report mismatch: {path}:{report_path}")
+    return sorted(active)
+
+
+def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes: list[str] | None = None, *, output_root: Path | None = None) -> list[tuple[str, Path]]:
     found: list[tuple[str, Path]] = []
     for root in roots:
         if not root.is_dir():
             continue
         for complete in sorted(root.rglob("COMPLETE.json")):
             batch_dir = complete.parent
-            report = batch_dir.parent / f"{batch_dir.name}-admitted" / "admission-verification.json"
-            if str(report) in admitted or report.is_file():
+            if _is_excluded_artifact(batch_dir):
                 continue
             try:
                 marker = read_json(complete)
@@ -524,6 +569,10 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes:
             name = str(read_json(batch_dir / "build_report.json").get("namespace") or batch_dir.name) if (batch_dir / "build_report.json").is_file() else batch_dir.name
             if prefixes and not any(name.startswith(prefix) for prefix in prefixes):
                 continue
+            decision_root = output_root.resolve() if output_root is not None else batch_dir.parent
+            decision = _seed_decision(decision_root, name)
+            if decision is not None:
+                continue
             found.append((name, batch_dir))
     unique: dict[str, Path] = {}
     for name, path in found:
@@ -534,6 +583,8 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes:
 
 
 def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, known: list[Path]) -> dict[str, Any]:
+    if _is_excluded_artifact(batch_dir):
+        raise ValueError(f"excluded seed artifact cannot be admitted: {batch_dir}")
     if not args.seed_admission_script:
         raise ValueError("--seed-admission-script is required for seed batches")
     required = (
@@ -544,13 +595,14 @@ def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, kn
     )
     if any(path is None for path in required):
         raise ValueError("seed recipe/protected arguments are required")
+    decision = _seed_decision(args.root, batch)
+    if decision is not None:
+        status, report_path = decision
+        if status == "reservoir":
+            return {"batch": batch, "status": "reservoir_skipped", "report": str(report_path), "registry_accepted": 0}
+        return {"batch": batch, "status": "already_admitted", "report": str(report_path)}
     out = args.root / f"{batch}-admitted"
     report_path = out / "admission-verification.json"
-    if report_path.is_file():
-        report = read_json(report_path)
-        if report.get("verification") != "PASS" or report.get("batch_id") != batch:
-            raise ValueError(f"existing seed admission is not a PASS for {batch}: {report_path}")
-        return {"batch": batch, "status": "already_admitted", "report": str(report_path)}
     command = [
         sys.executable,
         str(args.seed_admission_script),
@@ -621,6 +673,12 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(f"invalid --previous {item!r}")
         previous_map[name] = previous
     state_path = args.state or args.root / "persistent-admission-worker-state.json"
+    reload_requested = {"value": False}
+
+    def request_reload(_signum, _frame):
+        reload_requested["value"] = True
+
+    signal.signal(signal.SIGHUP, request_reload)
     lock_path = args.root / "persistent-admission-worker.lock"
     args.root.mkdir(parents=True, exist_ok=True)
     with lock_path.open("w") as lock:
@@ -637,14 +695,20 @@ def main(argv: list[str] | None = None) -> int:
         }
         atomic_json(state_path, state)
         print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path)}), flush=True)
-        known_manifests = sorted(
-            {
-                path.resolve()
-                for pattern in ("wave3-*-registry-admitted/m3-split.json", "*-admitted/m3-split.json")
-                for path in args.root.glob(pattern)
-            }
-        )
+        known_manifests = discover_known_seed_manifests(args.root)
         while True:
+            reload_path = args.root / "persistent-admission-worker-reload.json"
+            if reload_requested["value"] or reload_path.is_file():
+                reload_requested["value"] = False
+                if reload_path.is_file():
+                    reload = read_json(reload_path)
+                    extra_roots = [Path(path).resolve() for path in reload.get("seed_roots") or []]
+                    args.seed_root = sorted({*args.seed_root, *extra_roots}, key=str)
+                    prefixes = reload.get("seed_namespace_prefix")
+                    if prefixes is not None:
+                        args.seed_namespace_prefix = prefixes
+                    reload_path.unlink()
+                    print(json.dumps({"status": "worker_reloaded", "seed_roots": [str(path) for path in args.seed_root], "prefixes": args.seed_namespace_prefix}), flush=True)
             for index, (batch, plan) in enumerate(batches):
                 previous = previous_map.get(batch) or (batches[index - 1][0] if index else None)
                 if previous is None:
@@ -664,7 +728,7 @@ def main(argv: list[str] | None = None) -> int:
                     candidate = Path(result["manifest"]).parent / "m3-split.json"
                     if candidate.is_file():
                         known_manifests = sorted(set(known_manifests) | {candidate.resolve()})
-            for batch, batch_dir in discover_seed_batches(args.seed_root, state, args.seed_namespace_prefix):
+            for batch, batch_dir in discover_seed_batches(args.seed_root, state, args.seed_namespace_prefix, output_root=args.root):
                 try:
                     result = process_seed_batch(args, batch, batch_dir, known_manifests)
                 except Exception as exc:
@@ -676,9 +740,10 @@ def main(argv: list[str] | None = None) -> int:
                 state["batches"][batch] = result
                 atomic_json(state_path, state)
                 print(json.dumps({"status": "batch_done", **result}), flush=True)
-                manifest = Path(result["report"]).parent / "m3-split.json"
-                if manifest.is_file():
-                    known_manifests = sorted(set(known_manifests) | {manifest.resolve()})
+                if result["status"] == "admitted":
+                    manifest = Path(result["report"]).parent / "m3-split.json"
+                    if manifest.is_file():
+                        known_manifests = sorted(set(known_manifests) | {manifest.resolve()})
             if args.once:
                 print(json.dumps({"status": "worker_once_complete", "pid": os.getpid()}), flush=True)
                 return 0

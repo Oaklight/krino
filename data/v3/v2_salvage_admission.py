@@ -27,6 +27,7 @@ from data.v3.seed_scenario_admission import (
     read_jsonl,
     run_registry,
     sha256_file,
+    write_verification_report,
 )
 
 SCHEMA = "krino.v3.v2_salvage_admission/v1"
@@ -62,14 +63,30 @@ def _stratum(row: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def select_stratified(
-    rows: Iterable[Mapping[str, Any]], slots: Mapping[str, int], seed: str
+    rows: Iterable[Mapping[str, Any]],
+    slots: Mapping[str, int],
+    seed: str,
+    known_hashes: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Deterministic largest-remainder selection across domain/label strata."""
+    known_hashes = known_hashes or set()
     by_task: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
-    for row in rows:
+    skipped_duplicates = 0
+    for original in rows:
+        row = dict(original)
+        typed_for_hash = _typed_row(row)
+        row_hashes = {
+            typed_for_hash.get("content_sha256"),
+            typed_for_hash.get("norm_sha256"),
+            row.get("content_sha256"),
+            row.get("norm_sha256"),
+        }
+        if any(candidate and candidate in known_hashes for candidate in row_hashes):
+            skipped_duplicates += 1
+            continue
         by_task[str(row.get("task_type") or (row.get("question") or {}).get("type"))].append(row)
     selected: list[dict[str, Any]] = []
-    report: dict[str, Any] = {"slots": dict(slots), "by_task": {}}
+    report: dict[str, Any] = {"slots": dict(slots), "skipped_known_duplicates": skipped_duplicates, "by_task": {}}
     for task in ("choice", "noul", "score"):
         limit = int(slots.get(task, 0))
         candidates = by_task.get(task, [])
@@ -270,7 +287,14 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
         slots[task] = int(value)
     if set(slots) != {"choice", "noul", "score"}:
         raise SystemExit("--slots must set choice, noul and score")
-    selected, selection_report = select_stratified(clean_rows, slots, args.selection_seed)
+    known_manifest_data = [R.load_json(path) for path in args.known_manifest]
+    known_hashes = {
+        row["content_sha256"]
+        for manifest in known_manifest_data
+        for row in manifest["rows"]
+        if row["state"] == "accepted"
+    }
+    selected, selection_report = select_stratified(clean_rows, slots, args.selection_seed, known_hashes)
     typed_rows = [_typed_row(row) for row in selected]
     for row, source in zip(typed_rows, selected):
         row["migration"] = _migration_record(
@@ -356,7 +380,6 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
     if errors:
         raise ValueError("; ".join(errors))
     normalized = [REG.normalise_row(row) for row in typed_rows]
-    known_manifest_data = [R.load_json(path) for path in args.known_manifest]
     known_hashes = [
         row["content_sha256"]
         for manifest in known_manifest_data
@@ -423,8 +446,7 @@ def admit_salvage(args: argparse.Namespace) -> dict[str, Any]:
         "final_manifest_file_sha256": sha256_file(out_dir / "m3-split.json"),
         "migration_screens": list(MIGRATION_SCREENS),
     }
-    result["verification_sha256"] = atomic_json(out_dir / "admission-verification.json", result)
-    return result
+    return write_verification_report(out_dir / "admission-verification.json", result)
 
 
 def main(argv: list[str] | None = None) -> int:

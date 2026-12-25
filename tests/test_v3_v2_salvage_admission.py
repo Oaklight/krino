@@ -1,12 +1,10 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from data.v3.v2_salvage_admission import _migration_record, _typed_row, select_stratified
 
 
 def _row(old_id, task="choice", label="A", domain="synthetic_pure:x"):
+    state = "state-" + old_id
     if task == "choice":
         question = {"type": "choice", "instructions": "q", "criteria": {"A": "a", "B": "b"}}
     elif task == "noul":
@@ -19,7 +17,7 @@ def _row(old_id, task="choice", label="A", domain="synthetic_pure:x"):
         "id": "v2is-" + old_id,
         "old_id": old_id,
         "task_type": task,
-        "state": "state",
+        "state": state,
         "question": question,
         "label": label,
         "source": "synthetic",
@@ -28,6 +26,15 @@ def _row(old_id, task="choice", label="A", domain="synthetic_pure:x"):
         "research_use_tier": "d_provider_terms_owner_decision",
         "internal_research_authorization": "owner-2026-12-24-internal-research-v2",
     }
+
+
+def test_stratified_selection_excludes_known_hashes():
+    rows = [_row(f"c{i}", "choice") for i in range(4)]
+    known = {_typed_row(row)["content_sha256"] for row in rows[:2]}
+    selected, report = select_stratified(rows, {"choice": 2, "noul": 0, "score": 0}, "seed", known)
+    assert len(selected) == 2
+    assert {row["old_id"] for row in selected}.isdisjoint({"c0", "c1"})
+    assert report["skipped_known_duplicates"] == 2
 
 
 def test_stratified_selection_is_deterministic_and_capped():

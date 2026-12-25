@@ -1,10 +1,15 @@
+import argparse
 import json
+
 import pytest
 
 from data.v3.persistent_admission_worker import (
     corpus_dir_name,
+    discover_known_seed_manifests,
+    discover_seed_batches,
     ensure_dedup_chain,
     merge_verification,
+    process_seed_batch,
     sha256_file,
     strict_complete,
     validate_admission_report,
@@ -95,3 +100,81 @@ def test_admission_report_requires_current_hash_bindings(tmp_path):
     (merged / "rows.jsonl").write_text("changed")
     with pytest.raises(ValueError, match="binding mismatch|artifact mismatch"):
         validate_admission_report(report, "hs1", merged, final)
+
+
+def _complete_seed(root, batch):
+    batch_dir = root / batch
+    batch_dir.mkdir(parents=True)
+    (batch_dir / "COMPLETE.json").write_text(json.dumps({"complete": True}))
+    (batch_dir / "prompts.jsonl").write_text("{}\n")
+    (batch_dir / "generations.jsonl").write_text("{}\n")
+    return batch_dir
+
+
+def _decision(root, batch, status, accepted):
+    directory = "admitted" if status == "PASS" else status.lower()
+    out = root / f"{batch}-{directory}"
+    out.mkdir()
+    (out / "admission-verification.json").write_text(json.dumps({
+        "batch_id": batch,
+        "verification": status,
+        "registry_accepted": accepted,
+    }))
+    return out
+
+
+def test_root_reservoir_decision_prevents_readmission(tmp_path):
+    output = tmp_path / "output"
+    output.mkdir()
+    source = tmp_path / "source"
+    batch_dir = _complete_seed(source, "C007")
+    admitted = _decision(output, "C007", "PASS", 90)
+    _decision(output, "C007", "RESERVOIR", 0)
+
+    assert discover_seed_batches([source], {}, output_root=output) == []
+    args = argparse.Namespace(
+        root=output,
+        seed_admission_script=tmp_path / "unused.py",
+        seed_recipe=tmp_path / "recipe",
+        seed_protected_dir=tmp_path / "refs",
+        seed_protected_manifest=tmp_path / "manifest",
+        seed_protected_hashes=tmp_path / "hashes",
+    )
+    result = process_seed_batch(args, "C007", batch_dir, [])
+    assert result["status"] == "reservoir_skipped"
+    assert result["registry_accepted"] == 0
+    assert json.loads((admitted / "admission-verification.json").read_text())["registry_accepted"] == 90
+
+
+def test_discovery_uses_output_root_not_source_parent(tmp_path):
+    output = tmp_path / "output"
+    output.mkdir()
+    source = tmp_path / "source"
+    _complete_seed(source, "C008")
+    _decision(output, "C008", "PASS", 120)
+    assert discover_seed_batches([source], {}, output_root=output) == []
+
+
+def test_known_manifests_exclude_reservoir_superseded_and_salvage(tmp_path):
+    for batch, status, accepted in (("C006", "PASS", 120), ("C007", "PASS", 90), ("C008", "PASS", 120)):
+        out = _decision(tmp_path, batch, status, accepted)
+        (out / "m3-split.json").write_text("{}\n")
+    _decision(tmp_path, "C007", "RESERVOIR", 0)
+    superseded = tmp_path / "C007-admitted.superseded-audit"
+    superseded.mkdir()
+    (superseded / "m3-split.json").write_text("{}\n")
+    (superseded / "admission-verification.json").write_text(json.dumps({"batch_id": "C007", "verification": "SUPERSEDED"}))
+    salvage = _decision(tmp_path, "V2-SALVAGE-S003", "PASS", 300)
+    (salvage / "m3-split.json").write_text("{}\n")
+
+    known = discover_known_seed_manifests(tmp_path)
+    assert [path.parent.name for path in known] == ["C006-admitted", "C008-admitted"]
+
+
+def test_invalid_reservoir_decision_fails_closed(tmp_path):
+    reservoir = _decision(tmp_path, "C007", "RESERVOIR", 90)
+    admitted = _decision(tmp_path, "C007", "PASS", 90)
+    (admitted / "m3-split.json").write_text("{}\n")
+    with pytest.raises(ValueError, match="invalid reservoir decision"):
+        discover_known_seed_manifests(tmp_path)
+    assert reservoir.is_dir()

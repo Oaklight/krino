@@ -81,6 +81,16 @@ def atomic_json(path: Path, value: Mapping[str, Any]) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def write_verification_report(path: Path, result: Mapping[str, Any]) -> dict[str, Any]:
+    """Write a report whose embedded self-hash covers the body without that field."""
+    body = dict(result)
+    body.pop("verification_sha256", None)
+    body_bytes = (json.dumps(body, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    report = {**body, "verification_sha256": hashlib.sha256(body_bytes).hexdigest()}
+    atomic_json(path, report)
+    return report
+
+
 def verify_artifacts(batch_dir: Path) -> dict[str, str]:
     complete_path = batch_dir / "COMPLETE.json"
     if not complete_path.is_file():
@@ -108,12 +118,23 @@ def verify_artifacts(batch_dir: Path) -> dict[str, str]:
         if not admission_manifest_path.is_file():
             continue
         admission_manifest = read_json(admission_manifest_path)
-        body = {key: value for key, value in admission_manifest.items() if key != "manifest_sha256"}
-        expected_self_hash = hashlib.sha256(
+        hash_fields = {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}
+        body = {key: value for key, value in admission_manifest.items() if key not in hash_fields}
+        expected_content_hash = hashlib.sha256(
             json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         ).hexdigest()
-        if admission_manifest.get("manifest_sha256") != expected_self_hash:
-            raise ValueError(f"admission manifest self-hash mismatch: {relative}")
+        if relative == "admission/manifest.json":
+            claimed_content_hash = admission_manifest.get("content_sha256") or admission_manifest.get("manifest_sha256")
+            if claimed_content_hash != expected_content_hash:
+                raise ValueError(f"admission manifest content hash mismatch: {relative}")
+            # file_sha256 is optional and, when present, must match current bytes.
+            claimed_file_hash = admission_manifest.get("file_sha256")
+            if claimed_file_hash is not None and claimed_file_hash != sha256_file(admission_manifest_path):
+                raise ValueError(f"admission manifest file hash mismatch: {relative}")
+        else:
+            # Legacy root manifest: manifest_sha256 is a content hash, not file bytes.
+            if admission_manifest.get("manifest_sha256") != expected_content_hash:
+                raise ValueError(f"admission manifest content hash mismatch: {relative}")
         for name, digest in (admission_manifest.get("artifacts_sha256") or {}).items():
             path = batch_dir / name
             if not path.is_file() or sha256_file(path) != digest:
@@ -270,8 +291,14 @@ def _score_gold(prompt: Mapping[str, Any], records: Mapping[str, dict[str, Any]]
     check = (prompt.get("gold") or {}).get("check")
     item = None
     for line in state.splitlines():
-        if line.startswith("Intent:") and " for " in line:
-            item = line.rsplit(" for ", 1)[1].rstrip(".")
+        if not line.startswith("Intent:"):
+            continue
+        # Current: "... satisfied for <label>."; legacy: "... satisfied by <label>."
+        for marker in (" satisfied for ", " satisfied by "):
+            if marker in line:
+                item = line.rsplit(marker, 1)[1].rstrip(".")
+                break
+        if item:
             break
     if item not in records:
         raise ValueError(f"score item is missing: {item!r}")
@@ -628,6 +655,9 @@ def admit_batch(args: argparse.Namespace) -> dict[str, Any]:
     protected_hashes = set(reference.protected_hashes())
     if not protected_hashes:
         raise ValueError("protected reference index is empty")
+    out_dir = args.out.resolve()
+    independent_hashes_path = out_dir.parent / f"{args.batch_id}-independent-protected-hashes.txt"
+    independent_hashes_path.write_text("".join(sorted(protected_hashes)) + "\n")
     leaked = []
     for row in typed_rows:
         hit = reference.check(row)
@@ -641,7 +671,37 @@ def admit_batch(args: argparse.Namespace) -> dict[str, Any]:
         rejected.extend(leaked)
         typed_rows = [row for row in typed_rows if row["id"] not in {item["id"] for item in leaked}]
 
-    out_dir = args.out.resolve()
+    if args.reservoir:
+        if out_dir.exists() and any(out_dir.iterdir()):
+            raise ValueError(f"reservoir output refuses overwrite: {out_dir}")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        result = {
+            "schema": SCHEMA,
+            "verification": "RESERVOIR",
+            "batch_id": args.batch_id,
+            "artifact_sha256": hashes,
+            "screen_report_sha256": screen_report_sha256,
+            "reference_evidence": reference_evidence,
+            "independent_protected_hashes_path": str(independent_hashes_path),
+            "independent_protected_hash_count": len(protected_hashes),
+            "independent_exact_gold": generation["exact"],
+            "independent_failed": generation["failed"],
+            "independent_by_task": generation["by_task"],
+            "candidate_rows": len(typed_rows),
+            "rejected": len(rejected),
+            "rejected_by_reason": dict(Counter(row["reason"].split(":", 1)[0] for row in rejected)),
+            "registry_accepted": 0,
+            "reservoir": True,
+            "reason": "checkpoint reached; held for owner decision rather than over-target admission",
+            "v2_leakage_gate": "FAIL (unchanged)",
+            "public_release": "not_cleared",
+        }
+        rows_path = out_dir / "rows.jsonl"
+        rows_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in typed_rows))
+        rejected_path = out_dir / "rejected.jsonl"
+        rejected_path.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rejected))
+        return write_verification_report(out_dir / "admission-verification.json", result)
+
     if out_dir.exists() and any(out_dir.iterdir()):
         raise ValueError(f"admission output refuses overwrite: {out_dir}")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -652,7 +712,11 @@ def admit_batch(args: argparse.Namespace) -> dict[str, Any]:
     rows_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in typed_rows))
     rejected_path = out_dir / "rejected.jsonl"
     rejected_path.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rejected))
-    known = [path.resolve() for path in args.known_manifest]
+    known = [
+        path.resolve()
+        for path in args.known_manifest
+        if "V2-SALVAGE" not in str(path) and "v2is-" not in str(path)
+    ]
     final = run_registry(
         repo=repo,
         recipe_path=recipe_path,
@@ -686,8 +750,7 @@ def admit_batch(args: argparse.Namespace) -> dict[str, Any]:
         "method": "Independent artifact hash verification, program-gold recomputation, protected/V2/benchmark screen, and registry build/screen/split/ci-gate",
     }
     result_path = out_dir / "admission-verification.json"
-    result["verification_sha256"] = atomic_json(result_path, result)
-    return result
+    return write_verification_report(result_path, result)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -701,6 +764,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--protected-hashes", type=Path, required=True)
     parser.add_argument("--known-manifest", action="append", default=[], type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--reservoir", action="store_true", help="verify and screen but do not registry-admit; record reservoir status")
     args = parser.parse_args(argv)
     result = admit_batch(args)
     print(json.dumps(result, indent=1, sort_keys=True))
