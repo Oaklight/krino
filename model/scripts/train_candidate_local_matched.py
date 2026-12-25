@@ -28,12 +28,13 @@ seeds:
     function.  No bitwise equivalence to the dense path is required or gated;
     a ``control`` command measures the difference.
 
-Qwen3 is the intended backbone, not Qwen3.5/3.8.  Standard full attention keeps
-one KV cache per layer, which is the shape the V100 inference kernels accept;
-the hybrid GDN layers in Qwen3.5/3.8 store recurrent state instead and are
-rejected by the shared-prefix path.  The V100 kernels are inference-only
-forward kernels (page table plus sequence lengths, no autograd); they are not
-used for training.
+The native shared-prefix representation is intended for Qwen3 full attention.
+A separate functional-GDN representation supports Qwen3.5 hybrid backbones by
+forking an out-of-place cache for every candidate group.  It currently supports
+per-item execution only; cross-item batched execution is refused rather than
+silently falling back to the stock in-place cache.  The V100 kernels are
+inference-only forward kernels (page table plus sequence lengths, no autograd);
+they are not used for training.
 
 The train command accepts only a train role and a model-selection role.  It
 never accepts an eval plan.  Checkpoint selection uses model-selection macro
@@ -82,9 +83,29 @@ from model.training.precision import FP32MasterAdamW, preflight_master_memory
 ARMS = ("frozen", "lora", "full")
 DENSE_REPRESENTATION = "candidate_local_independent_causal_v2"
 SHARED_PREFIX_REPRESENTATION = "candidate_local_shared_prefix_native_v1"
+FUNCTIONAL_GDN_REPRESENTATION = "candidate_local_shared_prefix_functional_gdn_v1"
 #: Backwards-compatible default and the name older checkpoints carry.
 REPRESENTATION = DENSE_REPRESENTATION
-REPRESENTATIONS = (DENSE_REPRESENTATION, SHARED_PREFIX_REPRESENTATION)
+REPRESENTATIONS = (
+    DENSE_REPRESENTATION,
+    SHARED_PREFIX_REPRESENTATION,
+    FUNCTIONAL_GDN_REPRESENTATION,
+)
+SHARED_PREFIX_REPRESENTATIONS = (
+    SHARED_PREFIX_REPRESENTATION,
+    FUNCTIONAL_GDN_REPRESENTATION,
+)
+FUNCTIONAL_GDN_LINEAR_LORA_TARGETS = (
+    "in_proj_qkv",
+    "in_proj_z",
+    "in_proj_a",
+    "in_proj_b",
+    "out_proj",
+)
+ATTENTION_LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj")
+FUNCTIONAL_GDN_LORA_TARGETS = (
+    FUNCTIONAL_GDN_LINEAR_LORA_TARGETS + ATTENTION_LORA_TARGETS
+)
 EXECUTIONS = ("item", "batched")
 CHECKPOINT_SCHEMA = "krino.candidate_local_checkpoint/v9"
 SCOPE = (
@@ -979,6 +1000,208 @@ def shared_prefix_states_from_cache(
     }
 
 
+def begin_functional_gdn_prefix(
+    backbone: Any,
+    head_tokens: Sequence[int],
+    *,
+    device: Any,
+    grad: bool,
+) -> tuple[Any, int]:
+    """Encode one head with the out-of-place hybrid cache used for training."""
+    from model.src.functional_hybrid_cache import functional_hybrid_cache
+
+    context = torch.enable_grad() if grad else torch.no_grad()
+    prefix_len = len(head_tokens)
+    if prefix_len < 1:
+        raise ValueError("functional-GDN prefix needs at least one token")
+    cache = functional_hybrid_cache(backbone.config)
+    with context:
+        output = backbone(
+            input_ids=torch.tensor(
+                [list(head_tokens)], dtype=torch.long, device=device
+            ),
+            attention_mask=torch.ones(
+                (1, prefix_len), dtype=torch.long, device=device
+            ),
+            position_ids=torch.arange(prefix_len, device=device).unsqueeze(0),
+            past_key_values=cache,
+            use_cache=True,
+        )
+    if output.past_key_values is not cache:
+        raise RuntimeError("functional-GDN backbone replaced the supplied cache")
+    return cache, prefix_len
+
+
+def functional_gdn_states_from_cache(
+    backbone: Any,
+    cache: Any,
+    suffixes: Sequence[Sequence[int]],
+    order: Sequence[int],
+    prefix_len: int,
+    *,
+    candidate_batch: int,
+    pad_id: int,
+    max_ctx: int,
+    device: Any,
+    grad: bool,
+) -> tuple[Any, dict[str, Any]]:
+    """Run display-order suffix groups over fresh forks of one prefix cache.
+
+    Unlike the native full-attention path, a fork is never cropped and reused:
+    its linear-attention state has already advanced through the suffix.  Every
+    group therefore starts from the untouched prefix, including later groups
+    and later orders.  Padding rows are not added; the final group may be
+    narrower, matching the dense control's actual batch shape.
+    """
+    from model.src.hybrid_cache import fork_prefix_cache
+
+    k = len(suffixes)
+    if sorted(int(x) for x in order) != list(range(k)):
+        raise ValueError("order is not a permutation of the candidates")
+    rows = min(max(1, int(candidate_batch)), k)
+    groups = [
+        [list(suffixes[int(natural)]) for natural in order[start : start + rows]]
+        for start in range(0, k, rows)
+    ]
+    if any(max(map(len, group)) == 1 for group in groups):
+        raise ValueError(
+            "functional-GDN matched training refuses one-token suffix groups: "
+            "transformers cached decode uses a separate in-place fused update; "
+            "that known kernel issue is not fixed by this representation"
+        )
+    max_width = max(len(suffixes[int(natural)]) for natural in order)
+    if prefix_len + max_width > max_ctx:
+        raise ValueError(
+            f"prefix {prefix_len} + suffix {max_width} exceeds limit {max_ctx}; refusing truncation"
+        )
+    pieces: list[Any] = []
+    forwards = 0
+    context = torch.enable_grad() if grad else torch.no_grad()
+    with context:
+        for group in groups:
+            count = len(group)
+            width = max(map(len, group))
+            input_ids = torch.full(
+                (count, width), pad_id, dtype=torch.long, device=device
+            )
+            mask = torch.zeros(
+                (count, prefix_len + width), dtype=torch.long, device=device
+            )
+            mask[:, :prefix_len] = 1
+            positions = torch.zeros(
+                (count, width), dtype=torch.long, device=device
+            )
+            last = torch.zeros(count, dtype=torch.long, device=device)
+            for row, tokens in enumerate(group):
+                n = len(tokens)
+                input_ids[row, :n] = torch.tensor(tokens, device=device)
+                mask[row, prefix_len : prefix_len + n] = 1
+                positions[row, :n] = torch.arange(
+                    prefix_len, prefix_len + n, device=device
+                )
+                last[row] = n - 1
+            output = backbone(
+                input_ids=input_ids,
+                attention_mask=mask,
+                position_ids=positions,
+                past_key_values=fork_prefix_cache(cache, count),
+                use_cache=False,
+            )
+            hidden = output.last_hidden_state
+            pieces.append(hidden[torch.arange(count, device=device), last])
+            forwards += 1
+        states = torch.cat(pieces, dim=0)
+    candidate_tokens = int(sum(len(suffixes[n]) for n in order))
+    prefix_pairs = prefix_len * (prefix_len + 1) // 2
+    suffix_pairs = int(
+        sum(
+            (prefix_len + len(suffixes[n]))
+            * (prefix_len + len(suffixes[n]) + 1)
+            // 2
+            - prefix_pairs
+            for n in order
+        )
+    )
+    return states, {
+        "representation": FUNCTIONAL_GDN_REPRESENTATION,
+        "execution": "item",
+        "prefix_tokens": int(prefix_len),
+        "candidate_tokens": candidate_tokens,
+        "prefix_forwards": 1,
+        "candidate_forwards": 0,
+        "suffix_forwards": int(forwards),
+        "processed_tokens": int(prefix_len) + candidate_tokens,
+        "tokens": int(prefix_len) + candidate_tokens,
+        "attention_pairs": int(prefix_pairs + suffix_pairs),
+        "candidates": k,
+        "max_sequence_tokens": int(prefix_len + max_width),
+        "cache": "functional_out_of_place_fresh_fork_per_group",
+    }
+
+
+def functional_gdn_order_states(
+    backbone: Any,
+    head_tokens: Sequence[int],
+    suffixes: Sequence[Sequence[int]],
+    orders: Sequence[Sequence[int]],
+    *,
+    candidate_batch: int,
+    pad_id: int,
+    max_ctx: int,
+    device: Any,
+    grad: bool,
+) -> tuple[list[Any], list[dict[str, Any]], dict[str, Any]]:
+    """Reuse one functional prefix graph across orders with fresh group forks."""
+    if not orders:
+        raise ValueError("functional-GDN scoring needs at least one order")
+    cache, prefix_len = begin_functional_gdn_prefix(
+        backbone, head_tokens, device=device, grad=grad
+    )
+    states: list[Any] = []
+    resources: list[dict[str, Any]] = []
+    for order in orders:
+        result, resource = functional_gdn_states_from_cache(
+            backbone,
+            cache,
+            suffixes,
+            order,
+            prefix_len,
+            candidate_batch=candidate_batch,
+            pad_id=pad_id,
+            max_ctx=max_ctx,
+            device=device,
+            grad=grad,
+        )
+        states.append(result)
+        resources.append(resource)
+    for index in range(1, len(resources)):
+        resources[index] = dict(resources[index])
+        resources[index]["prefix_tokens"] = 0
+        resources[index]["prefix_forwards"] = 0
+        resources[index]["processed_tokens"] = resources[index]["candidate_tokens"]
+        resources[index]["tokens"] = resources[index]["candidate_tokens"]
+    combined = {
+        "representation": FUNCTIONAL_GDN_REPRESENTATION,
+        "execution": "item",
+        "prefix_tokens": int(prefix_len),
+        "candidate_tokens": int(sum(r["candidate_tokens"] for r in resources)),
+        "prefix_forwards": 1,
+        "candidate_forwards": 0,
+        "suffix_forwards": int(sum(r["suffix_forwards"] for r in resources)),
+        "processed_tokens": int(prefix_len)
+        + sum(int(r["candidate_tokens"]) for r in resources),
+        "tokens": int(prefix_len)
+        + sum(int(r["candidate_tokens"]) for r in resources),
+        "attention_pairs": int(
+            sum(int(r["attention_pairs"]) for r in resources)
+            - (len(resources) - 1) * (prefix_len * (prefix_len + 1) // 2)
+        ),
+        "orders": len(resources),
+        "cache": "functional_out_of_place_fresh_fork_per_group",
+    }
+    return states, resources, combined
+
+
 def shared_prefix_order_states(
     backbone: Any,
     head_tokens: Sequence[int],
@@ -1476,6 +1699,14 @@ class CandidateLocalModel:
             raise ValueError(f"unknown representation {representation!r}")
         if execution not in EXECUTIONS:
             raise ValueError(f"unknown execution mode {execution!r}")
+        if (
+            representation == FUNCTIONAL_GDN_REPRESENTATION
+            and execution != "item"
+        ):
+            raise ValueError(
+                "functional-GDN shared prefix currently supports item execution "
+                "only; cross-item batched execution is not implemented"
+            )
         if candidate_batch < 1:
             raise ValueError("candidate_batch must be positive")
         if row_batch < 1:
@@ -1506,9 +1737,13 @@ class CandidateLocalModel:
         )
         if representation == SHARED_PREFIX_REPRESENTATION and hybrid:
             raise ValueError(
-                "shared-prefix training requires a full-attention backbone; "
-                "this config has linear-attention (GDN) layers. Qwen3 is the "
-                "intended backbone, not Qwen3.5/3.8."
+                "native shared-prefix training requires a full-attention backbone; "
+                "use the functional-GDN representation for this hybrid config"
+            )
+        if representation == FUNCTIONAL_GDN_REPRESENTATION and not hybrid:
+            raise ValueError(
+                "functional-GDN shared prefix requires linear-attention layers; "
+                "use the native shared-prefix representation for full attention"
             )
         self.is_hybrid = hybrid
         if self.tok.padding_side != "right":
@@ -1521,9 +1756,26 @@ class CandidateLocalModel:
         self.head_initial_sha256 = state_digest(self.head.state_dict())
         self.lora_cfg: dict[str, Any] | None = None
         if arm == "lora":
+            targets = ATTENTION_LORA_TARGETS
+            if representation == FUNCTIONAL_GDN_REPRESENTATION:
+                scoped_types = (
+                    layer_types
+                    if lora_layers is None
+                    else layer_types[max(0, len(layer_types) - lora_layers) :]
+                )
+                # The LoRA guard requires every named target in the scoped layers.
+                targets = tuple(
+                    target
+                    for target in FUNCTIONAL_GDN_LORA_TARGETS
+                    if (
+                        target in FUNCTIONAL_GDN_LINEAR_LORA_TARGETS
+                        and "linear_attention" in scoped_types
+                    )
+                    or (target in ATTENTION_LORA_TARGETS and "full_attention" in scoped_types)
+                )
             n_adapted = lora.inject_lora(
                 self.backbone,
-                targets=("q_proj", "k_proj", "v_proj", "o_proj"),
+                targets=targets,
                 rank=lora_rank,
                 alpha=lora_alpha,
                 last_n_layers=lora_layers,
@@ -1532,7 +1784,7 @@ class CandidateLocalModel:
                 "rank": lora_rank,
                 "alpha": lora_alpha,
                 "last_n_layers": lora_layers,
-                "targets": ["q_proj", "k_proj", "v_proj", "o_proj"],
+                "targets": list(targets),
                 "n_adapted": n_adapted,
             }
         elif arm == "full":
@@ -1588,7 +1840,7 @@ class CandidateLocalModel:
         )
         self.gradient_checkpointing_disabled_reason: str | None = None
         self.gradient_checkpointing = self.gradient_checkpointing_requested
-        if self.gradient_checkpointing and representation == SHARED_PREFIX_REPRESENTATION:
+        if self.gradient_checkpointing and representation in SHARED_PREFIX_REPRESENTATIONS:
             # HF gradient checkpointing replaces use_cache with False, which
             # would break the shared prefix.  The 0.6B pilot does not need it.
             self.gradient_checkpointing = False
@@ -1656,6 +1908,22 @@ class CandidateLocalModel:
                 device=self.device,
                 grad=grad,
             )
+        if self.representation == FUNCTIONAL_GDN_REPRESENTATION:
+            cache, prefix_len = begin_functional_gdn_prefix(
+                self.backbone, head_tokens, device=self.device, grad=grad
+            )
+            return functional_gdn_states_from_cache(
+                self.backbone,
+                cache,
+                suffixes,
+                order,
+                prefix_len,
+                candidate_batch=self.candidate_batch,
+                pad_id=pad_id,
+                max_ctx=self.max_ctx,
+                device=self.device,
+                grad=grad,
+            )
         cache, prefix_len = begin_shared_prefix(
             self.backbone, head_tokens, device=self.device, grad=grad
         )
@@ -1707,7 +1975,12 @@ class CandidateLocalModel:
                     scores.append(self._head_scores(states, order))
                     resources.append(resource)
                 return scores, resources
-            states_list, resources, _ = shared_prefix_order_states(
+            order_states = (
+                functional_gdn_order_states
+                if self.representation == FUNCTIONAL_GDN_REPRESENTATION
+                else shared_prefix_order_states
+            )
+            states_list, resources, _ = order_states(
                 self.backbone,
                 head_tokens,
                 suffixes,
@@ -1759,6 +2032,11 @@ class CandidateLocalModel:
                 max_ctx=self.max_ctx,
                 device=self.device,
                 grad=grad,
+            )
+        elif self.representation == FUNCTIONAL_GDN_REPRESENTATION:
+            raise RuntimeError(
+                "functional-GDN cross-item batched execution is not implemented; "
+                "use execution=item"
             )
         else:
             states_list, resources_list, _ = shared_prefix_batch_order_states(
@@ -2876,6 +3154,27 @@ class _DenseReader:
         ).last_hidden_state
 
 
+def _matched_dense_parity_states(
+    model: CandidateLocalModel,
+    item: dict[str, Any],
+    order: Sequence[int],
+) -> torch.Tensor:
+    """Dense independent-causal control, without changing the model representation."""
+    head_tokens, suffixes = encode_candidate_texts(model.tok, item)
+    states, _ = dense_independent_states(
+        model.backbone,
+        head_tokens,
+        suffixes,
+        order,
+        candidate_batch=model.candidate_batch,
+        pad_id=_pad_token_id(model.tok),
+        max_ctx=model.max_ctx,
+        device=model.device,
+        grad=False,
+    )
+    return states.float()
+
+
 def _parity_case(
     model: CandidateLocalModel,
     reader: _DenseReader,
@@ -2886,14 +3185,22 @@ def _parity_case(
     k = len(item["texts"])
     canonical = list(range(k))
     reverse = list(reversed(range(k)))
-    layout = ml.layout_marker_local(
-        item["state"], item["instr"], item["texts"], lh.stable_ids(k), canonical
-    )
-    reverse_layout = ml.layout_marker_local(
-        item["state"], item["instr"], item["texts"], lh.stable_ids(k), reverse
-    )
-    dense = ml.candidate_states(lp, reader, layout).float()
-    dense_reverse = ml.candidate_states(lp, reader, reverse_layout).float()
+    if getattr(model, "representation", REPRESENTATION) == FUNCTIONAL_GDN_REPRESENTATION:
+        # The marker-local all-candidate mask is not the matched GDN control:
+        # its recurrent-state reduction differs even when every row is isolated.
+        dense = _matched_dense_parity_states(model, item, canonical)
+        dense_reverse = _matched_dense_parity_states(model, item, reverse)
+        reference_name = "matched_dense_independent_causal_v2"
+    else:
+        layout = ml.layout_marker_local(
+            item["state"], item["instr"], item["texts"], lh.stable_ids(k), canonical
+        )
+        reverse_layout = ml.layout_marker_local(
+            item["state"], item["instr"], item["texts"], lh.stable_ids(k), reverse
+        )
+        dense = ml.candidate_states(lp, reader, layout).float()
+        dense_reverse = ml.candidate_states(lp, reader, reverse_layout).float()
+        reference_name = "marker_local_dense_reference"
     independent, resource = model.candidate_states(item, canonical, grad=False)
     reverse_states, _ = model.candidate_states(item, reverse, grad=False)
     independent = independent.float()
@@ -2917,6 +3224,9 @@ def _parity_case(
     independent_prediction = int(independent_logits.argmax())
     reverse_prediction = int(reverse_logits.argmax())
     dense_reverse_prediction = int(dense_reverse_logits.argmax())
+    representation_flips = int(dense_prediction != independent_prediction)
+    order_flips = int(independent_prediction != reverse_prediction)
+    reference_order_flips = int(dense_prediction != dense_reverse_prediction)
     state_diff = float((dense - independent).abs().max())
     order_state_diff = float((independent - natural_reverse).abs().max())
     reverse_reference_state_diff = float((dense - natural_dense_reverse).abs().max())
@@ -2927,10 +3237,13 @@ def _parity_case(
         and logit_diff <= tolerance
         and order_logit_diff <= tolerance
         and reverse_reference_logit_diff <= tolerance
-        and dense_prediction == independent_prediction == reverse_prediction == dense_reverse_prediction
+        and representation_flips == 0
+        and order_flips == 0
+        and reference_order_flips == 0
     )
     return {
         "id": item["id"],
+        "reference": reference_name,
         "q_type": item["q_type"],
         "k": k,
         "status": "PASS" if passed else "FAIL",
@@ -2945,6 +3258,9 @@ def _parity_case(
         "reverse_prediction": reverse_prediction,
         "dense_reverse_prediction": dense_reverse_prediction,
         "prediction_identity": dense_prediction == independent_prediction == reverse_prediction == dense_reverse_prediction,
+        "representation_flips": representation_flips,
+        "order_flips": order_flips,
+        "reference_order_flips": reference_order_flips,
         "resources": resource,
     }
 
@@ -2954,6 +3270,14 @@ def parity_command(args: argparse.Namespace) -> int:
         raise ValueError("parity requires at least one item per task; vacuous PASS is forbidden")
     if args.dtype != "float32":
         raise ValueError("launch parity must use float32; bf16 is diagnostic only")
+    representation = getattr(args, "representation", REPRESENTATION)
+    if representation not in REPRESENTATIONS:
+        raise ValueError(f"unknown parity representation {representation!r}")
+    if representation == FUNCTIONAL_GDN_REPRESENTATION and args.tolerance is None:
+        raise ValueError(
+            "functional-GDN parity requires an explicit --tolerance; "
+            "record the pre-registered state/score gate before launch"
+        )
     tolerance = args.tolerance if args.tolerance is not None else 1e-3
     if tolerance <= 0 or tolerance > 1e-3:
         raise ValueError("launch parity tolerance must be in (0, 0.001]")
@@ -2965,6 +3289,7 @@ def parity_command(args: argparse.Namespace) -> int:
     model = CandidateLocalModel(
         "frozen", args.model, args.device, args.dtype, args.seed,
         candidate_batch=args.candidate_batch, gradient_checkpointing=False,
+        representation=representation,
     )
     reader = _DenseReader(model)
     by_type: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -3005,8 +3330,11 @@ def parity_command(args: argparse.Namespace) -> int:
         "schema": "krino.candidate_local_parity/v3",
         "status": "PASS" if passed else "FAIL",
         "implementation_sha256": IMPLEMENTATION_SHA256,
-        "representation": REPRESENTATION,
-        "reference": "dense states plus the same ScalarHead logits and top-1 decisions",
+        "representation": representation,
+        "reference": (
+            "matched dense independent-causal states for functional GDN; "
+            "marker-local dense reference otherwise; same ScalarHead logits and top-1 decisions"
+        ),
         "model": model.checkpoint_config(),
         "plan": report,
         "dtype": args.dtype,
@@ -3021,6 +3349,9 @@ def parity_command(args: argparse.Namespace) -> int:
         "max_order_logit_abs_diff": max(row["order_logit_max_abs_diff"] for row in rows),
         "max_reverse_reference_logit_abs_diff": max(row["reverse_reference_logit_max_abs_diff"] for row in rows),
         "all_prediction_identities": all(row["prediction_identity"] for row in rows),
+        "representation_flips": sum(row["representation_flips"] for row in rows),
+        "order_flips": sum(row["order_flips"] for row in rows),
+        "reference_order_flips": sum(row["reference_order_flips"] for row in rows),
         "rows": rows,
         "note": "PASS requires every task, requested high-K shapes, fp32 state/logit tolerances, and identical top-1 predictions in canonical and reverse orders.",
     }
@@ -3130,6 +3461,11 @@ def control_command(args: argparse.Namespace) -> int:
         raise ValueError("control requires at least one item per task")
     if args.repeats < 1:
         raise ValueError("control repeats must be positive")
+    shared_representation = getattr(
+        args, "representation", SHARED_PREFIX_REPRESENTATION
+    )
+    if shared_representation not in SHARED_PREFIX_REPRESENTATIONS:
+        raise ValueError("control requires a shared-prefix representation")
     cases = _control_cases(args)
     out = args.outdir
     dense_model = CandidateLocalModel(
@@ -3154,7 +3490,7 @@ def control_command(args: argparse.Namespace) -> int:
         args.seed,
         candidate_batch=args.candidate_batch,
         gradient_checkpointing=False,
-        representation=SHARED_PREFIX_REPRESENTATION,
+        representation=shared_representation,
     )
     shared_measures = [_control_measure(shared_model, case, repeats=args.repeats) for case in cases]
     shared_config = shared_model.checkpoint_config()
@@ -3219,6 +3555,7 @@ def control_command(args: argparse.Namespace) -> int:
         "bitwise_equivalence_gate": False,
         "implementation_sha256": IMPLEMENTATION_SHA256,
         "dtype": args.dtype,
+        "representation": shared_representation,
         "model": shared_config,
         "cases": rows,
         "by_k": summary,
@@ -3500,6 +3837,9 @@ def build_parser() -> argparse.ArgumentParser:
     parity.add_argument("--per-type", type=int, default=1)
     parity.add_argument("--items", type=int, default=2)
     parity.add_argument("--tolerance", type=float, default=None)
+    parity.add_argument(
+        "--representation", choices=REPRESENTATIONS, default=REPRESENTATION
+    )
     parity.add_argument("--parity-ks", default="4,32,256")
     parity.add_argument("--outdir", type=Path, required=True)
     _add_model_args(parity)
@@ -3513,6 +3853,11 @@ def build_parser() -> argparse.ArgumentParser:
     control.add_argument("--items", type=int, default=1)
     control.add_argument("--control-ks", default="4,32,256")
     control.add_argument("--repeats", type=int, default=3)
+    control.add_argument(
+        "--representation",
+        choices=SHARED_PREFIX_REPRESENTATIONS,
+        default=SHARED_PREFIX_REPRESENTATION,
+    )
     control.add_argument("--outdir", type=Path, required=True)
     _add_model_args(control)
     control.set_defaults(func=control_command)
