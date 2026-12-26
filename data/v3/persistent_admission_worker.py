@@ -62,6 +62,64 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tuple[dict[str, Any], Path | None]:
+    """Preserve prior state and bind an exact-byte backup before worker restart."""
+    previous_bytes = state_path.read_bytes() if state_path.exists() else None
+    previous = json.loads(previous_bytes) if previous_bytes is not None else None
+    if previous is not None:
+        if (not isinstance(previous, dict) or previous.get("schema") != STATE_SCHEMA
+                or not isinstance(previous.get("batches"), dict)
+                or any(not isinstance(batch, str) or not isinstance(value, dict)
+                       or not isinstance(value.get("status"), str)
+                       for batch, value in previous["batches"].items())):
+            raise ValueError(f"existing worker state is invalid; refusing startup: {state_path}")
+    state = json.loads(json.dumps(previous)) if previous is not None else {"batches": {}}
+    historical_errors = state.setdefault("historical_errors", [])
+    state_history = state.setdefault("state_history", [])
+    if not isinstance(historical_errors, list) or not isinstance(state_history, list):
+        raise ValueError(f"existing worker history is invalid; refusing startup: {state_path}")
+    previous_binding = None
+    archived_error = None
+    if previous is not None:
+        if "previous_state" in state:
+            previous_binding = state.pop("previous_state")
+            if not isinstance(previous_binding, dict):
+                raise ValueError(f"existing worker previous_state is invalid; refusing startup: {state_path}")
+        if "last_error" in state:
+            archived_error = {
+                "error": state.pop("last_error"),
+                "pid": state.get("pid"), "started": state.get("started"), "archived_at": started,
+            }
+    backup_path = None
+    if previous_bytes is not None:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        fd, backup_name = tempfile.mkstemp(
+            dir=state_path.parent, prefix=state_path.name + ".pre-restart-", suffix=".json")
+        backup_path = Path(backup_name)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(previous_bytes)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if sha256_file(backup_path) != sha256_file(state_path):
+                raise OSError(f"worker state backup hash mismatch: {backup_path}")
+        except Exception:
+            backup_path.unlink(missing_ok=True)
+            raise
+        if previous_binding is not None:
+            state_history.append(previous_binding)
+        if archived_error is not None:
+            historical_errors.append(archived_error)
+        state["previous_state"] = {
+            "sha256": hashlib.sha256(previous_bytes).hexdigest(),
+            "backup_path": str(backup_path), "backup_sha256": sha256_file(backup_path),
+            "pid": previous.get("pid"), "started": previous.get("started"), "archived_at": started,
+        }
+    state.update({"schema": STATE_SCHEMA, "pid": pid, "started": started})
+    atomic_json(state_path, state)
+    return state, backup_path
+
+
 def strict_complete(marker: Mapping[str, Any]) -> bool:
     return marker.get("complete") is True
 
@@ -857,15 +915,13 @@ def main(argv: list[str] | None = None) -> int:
         except BlockingIOError:
             print(json.dumps({"status": "another worker holds the lock", "lock": str(lock_path)}))
             return 2
-        state = {
-            "schema": STATE_SCHEMA,
-            "pid": os.getpid(),
-            "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "batches": {},
-        }
-        atomic_json(state_path, state)
-        print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path)}), flush=True)
+        # Validate active decisions before creating a backup or changing state.
         known_manifests = discover_known_seed_manifests(args.root, args.reconciliation, args.reconciliation_sha256, args.checkpoint)
+        started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        state, backup_path = initialize_worker_state(state_path, pid=os.getpid(), started=started)
+        print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path),
+                          "previous_state_backup": str(backup_path) if backup_path else None,
+                          "previous_state_sha256": (state.get("previous_state") or {}).get("sha256")}), flush=True)
         while True:
             reload_path = args.root / "persistent-admission-worker-reload.json"
             if reload_requested["value"] or reload_path.is_file():
