@@ -2319,11 +2319,11 @@ def main() -> int:
                         # the collective has finished so the gather itself
                         # cannot affect the timestamps. The spread is the skew
                         # the reduce waits out; the transfer floor is fixed.
-                        gathered = [torch.zeros(1, device=device)
+                        gathered = [torch.zeros(1, device=device, dtype=torch.float64)
                                     for _ in range(args.world)]
                         dist.all_gather(
                             gathered,
-                            torch.tensor([arrival], device=device))
+                            torch.tensor([arrival], device=device, dtype=torch.float64))
                         profile["arrivals"] = [float(item.item())
                                                for item in gathered]
                         profile["arrival_spread"] = (max(profile["arrivals"])
@@ -2331,9 +2331,14 @@ def main() -> int:
                 if profile is not None:
                     synchronise(device)
                     started_phase = time.perf_counter()
-                grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
-                    grad_params, args.max_grad_norm
-                )
+                if args.fsdp2:
+                    grad_norm_tensor = fsdp2_runtime.clip_grad_norm_(
+                        grad_params, args.max_grad_norm
+                    )
+                else:
+                    grad_norm_tensor = torch.nn.utils.clip_grad_norm_(
+                        grad_params, args.max_grad_norm
+                    )
                 if profile is not None:
                     synchronise(device)
                     profile["clip"] += time.perf_counter() - started_phase

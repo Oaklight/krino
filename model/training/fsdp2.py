@@ -105,6 +105,72 @@ def mixed_precision_policy(
     )
 
 
+def _local_gradients(
+    parameters: Iterable[nn.Parameter], *, distributed: bool
+) -> list[tuple[torch.Tensor, bool]]:
+    from torch.distributed.tensor import DTensor, Replicate, Shard
+
+    local_gradients = []
+    for param in parameters:
+        grad = param.grad
+        if grad is None:
+            continue
+        if not isinstance(grad, DTensor):
+            if distributed:
+                raise RuntimeError(
+                    "FSDP2 gradient clipping requires DTensor gradients in distributed mode"
+                )
+            local_gradients.append((grad, False))
+            continue
+        placements = grad.placements
+        if len(placements) != 1 or not isinstance(placements[0], (Shard, Replicate)):
+            raise RuntimeError(
+                "FSDP2 gradient clipping requires one-dimensional Shard or Replicate placements"
+            )
+        local_gradients.append((grad.to_local(), isinstance(placements[0], Shard)))
+    return local_gradients
+
+
+def global_grad_norm(parameters: Iterable[nn.Parameter]) -> torch.Tensor:
+    """Return the global L2 norm using scalar reductions only."""
+    params = list(parameters)
+    distributed = torch.distributed.is_available() and torch.distributed.is_initialized()
+    local_gradients = _local_gradients(params, distributed=distributed)
+    device = params[0].device if params else torch.device("cpu")
+    squared_norm = torch.zeros((), dtype=torch.float64, device=device)
+    rank = torch.distributed.get_rank() if distributed else 0
+    with torch.no_grad():
+        for grad, sharded in local_gradients:
+            # Replicated gradients are counted once rather than once per rank.
+            if sharded or not distributed or rank == 0:
+                norm = torch.linalg.vector_norm(grad.detach(), dtype=torch.float64)
+                squared_norm += norm.square()
+        if distributed:
+            torch.distributed.all_reduce(squared_norm)
+        return squared_norm.sqrt().float()
+
+
+def clip_grad_norm_(
+    parameters: Iterable[nn.Parameter],
+    max_norm: float,
+    error_if_nonfinite: bool = False,
+) -> torch.Tensor:
+    """Clip local shards by one globally reduced L2 norm."""
+    params = list(parameters)
+    total_norm = global_grad_norm(params)
+    if error_if_nonfinite and not bool(torch.isfinite(total_norm)):
+        raise RuntimeError(
+            f"The total norm of order 2.0 for gradients from `parameters` is "
+            f"{total_norm}, so it cannot be clipped."
+        )
+    coefficient = torch.clamp(max_norm / (total_norm + 1e-6), max=1.0)
+    distributed = torch.distributed.is_available() and torch.distributed.is_initialized()
+    with torch.no_grad():
+        for grad, _ in _local_gradients(params, distributed=distributed):
+            grad.mul_(coefficient.to(device=grad.device, dtype=grad.dtype))
+    return total_norm
+
+
 def shard_model(
     model: nn.Module,
     *,
