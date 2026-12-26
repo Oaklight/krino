@@ -202,6 +202,7 @@ def cmd_build(a: argparse.Namespace) -> int:
             raise SystemExit(f"--{option.replace('_', '-')} is required; unprotected builds are refused")
     if not a.protected_file:
         raise SystemExit("at least one --protected-file is required")
+    initial_states = {prompt_digest(q) for q in questions}
     from .screen import screen_questions
     previous_questions = [q for name in a.exclude_prompts for q in _read_jsonl(Path(name))]
     screen_seed_ids = {c["seed_id"] for q in questions for c in q["provenance"].get("contributors", [q["provenance"]])}
@@ -211,8 +212,73 @@ def cmd_build(a: argparse.Namespace) -> int:
         protected_manifest=a.protected_manifest, protected_row_hashes=a.protected_row_hashes,
         protected_files=a.protected_file, previous_questions=previous_questions)
     expected = sum(per_task.values())
+    initial_screen = screen_report
     if len(questions) != expected:
-        failure = {"expected": expected, "kept": len(questions), "rejected": len(rejected),
+        # Preserve the legacy derive/screen path unless it has a strict
+        # shortfall. Refills use a different deterministic seed and are emitted
+        # only after the same protected/lineage/dedup screen and final caps.
+        deficit = {task: per_task[task] - sum(q["task"] == task for q in questions)
+                   for task in TASK_MIX}
+        hidden = {x.strip() for x in a.knowledge_sources.split(",") if x.strip()}
+        candidates = derive(seeds, per_task, seed=a.seed + 1_000_003, max_template_share=1.0,
+                            hide_table_sources=hidden, namespace=a.namespace)
+        candidates = [q for q in candidates if deficit.get(q["task"], 0) > 0
+                      and prompt_digest(q) not in excluded_prompts | initial_states
+                      and not contributor_excluded(q)]
+        for index, question in enumerate(candidates, start=expected):
+            question["prompt_id"] = f"{a.namespace}:{question['task']}:{index:05d}"
+        qbad = [(q.get("prompt_id"), validate_question(q)) for q in candidates]
+        qbad = [(pid, errs) for pid, errs in qbad if errs]
+        if qbad:
+            raise SystemExit(f"refill question validation failed for {len(qbad)}: {qbad[:3]}")
+        if candidates:
+            refill_seed_ids = {c["seed_id"] for q in candidates
+                               for c in q["provenance"].get("contributors", [q["provenance"]])}
+            refill_seeds = [seed for seed in seeds if seed["seed_id"] in refill_seed_ids]
+            refill_kept, refill_rejected, refill_report = screen_questions(
+                candidates, refill_seeds, recipe_path=a.recipe, protected_dir=a.protected_dir,
+                protected_manifest=a.protected_manifest, protected_row_hashes=a.protected_row_hashes,
+                protected_files=a.protected_file, previous_questions=previous_questions + questions)
+            rejected.extend(refill_rejected)
+            template_counts = Counter(q["template_id"] for q in questions)
+            cap_rejected = 0
+            selected_refill = 0
+            for question in refill_kept:
+                task = question["task"]
+                if deficit.get(task, 0) <= 0:
+                    continue
+                cap = max(1, int(a.max_template_share * per_task[task]))
+                if template_counts[question["template_id"]] >= cap:
+                    rejected.append({"prompt_id": question["prompt_id"], "reason": "template_cap_refill"})
+                    cap_rejected += 1
+                    continue
+                questions.append(question)
+                template_counts[question["template_id"]] += 1
+                deficit[task] -= 1
+                selected_refill += 1
+            refill_report["kept"] -= cap_rejected
+            refill_report["rejected"] += cap_rejected
+            reasons = Counter(refill_report.get("rejection_reasons", {}))
+            if cap_rejected:
+                reasons["template_cap_refill"] += cap_rejected
+            refill_report["rejection_reasons"] = dict(reasons)
+            refill_report["selected"] = selected_refill
+            refill_report["not_selected"] = refill_report["kept"] - selected_refill
+            screen_report = {
+                **initial_screen,
+                "input": initial_screen["input"] + refill_report["input"],
+                "kept": initial_screen["kept"] + refill_report["kept"],
+                "rejected": initial_screen["rejected"] + refill_report["rejected"],
+                "rejection_reasons": dict(Counter(initial_screen.get("rejection_reasons", {}))
+                                          + Counter(refill_report["rejection_reasons"])),
+                "selected": len(questions),
+                "not_selected": refill_report["not_selected"],
+                "refill": refill_report,
+            }
+    if len(questions) != expected or any(sum(q["task"] == task for q in questions) != per_task[task]
+                                        for task in TASK_MIX):
+        failure = {"round": a.round, "namespace": a.namespace, "seed": a.seed,
+                   "expected": expected, "kept": len(questions), "rejected": len(rejected),
                    "per_task": per_task, "summary": summarize(questions), "screen": screen_report,
                    "rejections": rejected}
         _atomic_json(Path(str(out) + ".failed.json"), failure)
