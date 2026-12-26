@@ -12,6 +12,7 @@ from data.v3.persistent_admission_worker import (
     ensure_dedup_chain,
     initialize_worker_state,
     merge_verification,
+    validate_startup_decisions,
     process_seed_batch,
     sha256_file,
     strict_complete,
@@ -90,6 +91,420 @@ def test_worker_main_rejects_active_zero_before_state_mutation(tmp_path, monkeyp
         ])
     assert state_path.read_bytes() == original
     assert list(root.glob("*.pre-restart-*.json")) == []
+
+
+def test_worker_restart_rejects_null_and_corrupt_backup_without_writes(tmp_path):
+    path = tmp_path / "worker-state.json"
+    path.write_bytes(b"null\n")
+    with pytest.raises(ValueError, match="refusing startup"):
+        initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    assert path.read_bytes() == b"null\n"
+    assert list(tmp_path.iterdir()) == [path]
+
+    path.unlink()
+    state, backup = initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    # Create a valid prior generation, then corrupt its referenced backup.
+    first, first_backup = initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    assert first_backup is not None
+    second, second_backup = initialize_worker_state(path, pid=4243, started="2026-12-26T12:01:00Z")
+    assert second_backup is not None
+    second_backup.write_bytes(b"corrupted")
+    before = path.read_bytes()
+    files_before = set(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="backup binding is invalid"):
+        initialize_worker_state(path, pid=4244, started="2026-12-26T12:02:00Z")
+    assert path.read_bytes() == before
+    assert set(tmp_path.iterdir()) == files_before
+
+
+def _startup_args(root, batches=()):
+    return argparse.Namespace(
+        root=root, repo=root / "repo", reconciliation=None, reconciliation_sha256=None,
+        checkpoint=None, seed_root=[], seed_namespace_prefix=[],
+        seed_admission_script=None, seed_recipe=None,
+        seed_protected_dir=None, seed_protected_manifest=None, seed_protected_hashes=None,
+    )
+
+
+def test_startup_prevalidation_rejects_generic_registry_zero(tmp_path):
+    root = tmp_path / "root"
+    report_dir = root / "wave3-hs1-registry-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "m3-split.json").write_text("{}\n")
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "wave3-hs1", "verification": "PASS",
+        "registry_accepted": 0, "independent_exact_gold": 0,
+    }))
+    with pytest.raises(ValueError, match="explicit zero"):
+        validate_startup_decisions(_startup_args(root), [("hs1", tmp_path / "missing-plan")])
+
+
+def test_startup_prevalidation_rejects_seed_zero_without_manifest(tmp_path):
+    root = tmp_path / "root"
+    source = tmp_path / "source/C015"
+    source.mkdir(parents=True)
+    (source / "COMPLETE.json").write_text(json.dumps({"complete": True}))
+    (source / "prompts.jsonl").write_text("{}\n")
+    (source / "generations.jsonl").write_text("{}\n")
+    report_dir = root / "C015-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C015", "verification": "PASS",
+        "registry_accepted": 0, "independent_exact_gold": 0,
+    }))
+    args = _startup_args(root)
+    args.seed_root = [tmp_path / "source"]
+    with pytest.raises(ValueError, match="explicit zero"):
+        validate_startup_decisions(args, [])
+
+
+def test_startup_rejects_unconfigured_generic_zero_without_writes(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    report_dir = root / "wave3-old-registry-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "m3-split.json").write_text("{}\n")
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "wave3-old", "verification": "PASS",
+        "registry_accepted": 0, "independent_exact_gold": 0,
+    }))
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: [])
+    with pytest.raises(ValueError, match="explicit zero"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path), "--batch", "new=plan",
+            "--previous", "new=previous", "--verify-script", "verify.py",
+            "--admission-script", "admission.py", "--state", str(state_path), "--once",
+        ])
+    assert state_path.read_bytes() == original
+    assert list(root.glob("*.pre-restart-*.json")) == []
+    assert not (root / "logs").exists()
+
+
+def test_startup_rejects_corrupt_seed_binding_before_full_verification(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+    from data.v3 import seed_scenario_admission as seed
+
+    root = tmp_path / "root"
+    source = tmp_path / "source/C015"
+    source.mkdir(parents=True)
+    for name in ("COMPLETE.json", "prompts.jsonl", "generations.jsonl"):
+        (source / name).write_text("{}\n" if name != "COMPLETE.json" else json.dumps({"complete": True}))
+    report_dir = root / "C015-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C015", "verification": "PASS",
+        "registry_accepted": 1, "independent_exact_gold": 1,
+    }))
+    for name in ("admission.py", "recipe.json", "protected.json", "hashes.txt"):
+        (tmp_path / name).write_text("fixture")
+    (tmp_path / "refs").mkdir()
+    args = _startup_args(root)
+    args.seed_root = [tmp_path / "source"]
+    args.seed_admission_script = tmp_path / "admission.py"
+    args.seed_recipe = tmp_path / "recipe.json"
+    args.seed_protected_dir = tmp_path / "refs"
+    args.seed_protected_manifest = tmp_path / "protected.json"
+    args.seed_protected_hashes = tmp_path / "hashes.txt"
+
+    def incomplete_verification(*verify_args, **kwargs):
+        raise FileNotFoundError("seeds.jsonl")
+
+    monkeypatch.setattr(worker, "verify_existing_admission", incomplete_verification)
+    with pytest.raises(FileNotFoundError, match="seeds.jsonl"):
+        worker.validate_startup_decisions(args, [])
+    assert list(root.glob("*.pre-restart-*.json")) == []
+    assert not (root / "logs").exists()
+
+    # The real verifier must also reject this incomplete artifact set, proving
+    # the test double exercised the same required prevalidation path.
+    monkeypatch.undo()
+    with pytest.raises((FileNotFoundError, ValueError)):
+        seed.verify_existing_admission(
+            report_dir / "admission-verification.json", source, report_dir, "C015",
+            tmp_path / "recipe.json")
+
+
+def test_startup_rejects_unconfigured_generic_zero_in_discovery(tmp_path):
+    root = tmp_path / "root"
+    report_dir = root / "wave3-old-registry-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "m3-split.json").write_text("{}\n")
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "wave3-old", "verification": "PASS",
+        "registry_accepted": 0, "independent_exact_gold": 0,
+    }))
+    with pytest.raises(ValueError, match="explicit zero"):
+        validate_startup_decisions(_startup_args(root), [("new", tmp_path / "plan")])
+
+
+@pytest.mark.parametrize("accepted", [0, 1])
+def test_startup_rejects_orphaned_seed_report_without_writes(tmp_path, monkeypatch, accepted):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    report_dir = root / "C016-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C016", "verification": "PASS",
+        "registry_accepted": accepted, "independent_exact_gold": accepted,
+    }))
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: [])
+    monkeypatch.setattr(worker, "process_batch",
+                        lambda *args: {"batch": "new", "status": "already_admitted"})
+    for name in ("admission.py", "recipe.json", "protected.json", "hashes.txt"):
+        (tmp_path / name).write_text("fixture")
+    (tmp_path / "refs").mkdir()
+    with pytest.raises(ValueError, match="explicit zero|canonical source directories"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path), "--batch", "new=plan",
+            "--previous", "new=previous", "--verify-script", "verify.py",
+            "--admission-script", "admission.py", "--seed-admission-script", str(tmp_path / "admission.py"),
+            "--seed-recipe", str(tmp_path / "recipe.json"),
+            "--seed-protected-dir", str(tmp_path / "refs"),
+            "--seed-protected-manifest", str(tmp_path / "protected.json"),
+            "--seed-protected-hashes", str(tmp_path / "hashes.txt"),
+            "--state", str(state_path), "--once",
+        ])
+    assert state_path.read_bytes() == original
+    assert list(root.glob("*.pre-restart-*.json")) == []
+    assert not (root / "logs").exists()
+
+
+@pytest.mark.parametrize("accepted", [0, 1])
+def test_reservoir_cannot_hide_mismatched_seed_report_identity(tmp_path, monkeypatch, accepted):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    admitted = root / "C016-admitted"
+    reservoir = root / "C017-reservoir"
+    admitted.mkdir(parents=True)
+    reservoir.mkdir()
+    (admitted / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C017", "verification": "PASS",
+        "registry_accepted": accepted, "independent_exact_gold": accepted,
+    }))
+    (reservoir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C017", "verification": "RESERVOIR", "registry_accepted": 0,
+    }))
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: [])
+    with pytest.raises(ValueError, match="directory identity mismatch"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path), "--batch", "new=plan",
+            "--previous", "new=previous", "--verify-script", "verify.py",
+            "--admission-script", "admission.py", "--state", str(state_path), "--once",
+        ])
+    assert state_path.read_bytes() == original
+    assert list(root.glob("*.pre-restart-*.json")) == []
+    assert not (root / "logs").exists()
+
+
+def test_mismatched_reservoir_directory_identity_fails_closed(tmp_path):
+    root = tmp_path / "root"
+    reservoir = root / "C016-reservoir"
+    reservoir.mkdir(parents=True)
+    (reservoir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C017", "verification": "RESERVOIR", "registry_accepted": 0,
+    }))
+    with pytest.raises(ValueError, match="directory identity mismatch"):
+        validate_startup_decisions(_startup_args(root), [])
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_duplicate_batch_names_reject_before_any_validation_or_state_write(tmp_path, monkeypatch, reverse):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    root.mkdir()
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    for name, commit in (("plan1", "commit-one"), ("plan2", "commit-two")):
+        plan = tmp_path / name
+        plan.mkdir()
+        (plan / "plan.json").write_text(json.dumps({"source_commit": commit}))
+    pairs = [("current", tmp_path / "plan1"), ("current", tmp_path / "plan2")]
+    if reverse:
+        pairs.reverse()
+    arguments = ["--root", str(root), "--repo", str(tmp_path)]
+    for name, plan in pairs:
+        arguments += ["--batch", f"{name}={plan}"]
+    arguments += [
+        "--previous", "current=previous", "--verify-script", "verify.py",
+        "--admission-script", "admission.py", "--state", str(state_path), "--once",
+    ]
+    monkeypatch.setattr(worker, "validate_startup_decisions",
+                        lambda *args: (_ for _ in ()).throw(
+                            AssertionError("duplicates must be rejected before decision validation")))
+    monkeypatch.setattr(worker, "initialize_worker_state",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("duplicates must be rejected before state initialization")))
+    with pytest.raises(SystemExit, match="duplicate --batch names are forbidden"):
+        worker.main(arguments)
+    assert state_path.read_bytes() == original
+    assert list(root.glob("*.pre-restart-*.json")) == []
+    assert not (root / "logs").exists()
+
+
+def test_duplicate_or_unconfigured_previous_rejects_before_state_write(tmp_path):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    root.mkdir()
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    base = ["--root", str(root), "--repo", str(tmp_path), "--batch", "current=plan",
+            "--verify-script", "verify.py", "--admission-script", "admission.py",
+            "--state", str(state_path), "--once"]
+    for previous in (["--previous", "current=p1", "--previous", "current=p2"],
+                     ["--previous", "other=p1"]):
+        with pytest.raises(SystemExit, match="duplicate --previous|not a configured"):
+            worker.main(base + previous)
+        assert state_path.read_bytes() == original
+        assert list(root.glob("*.pre-restart-*.json")) == []
+
+
+def test_missing_or_invalid_predecessor_rejects_before_validation_or_state_write(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    state_path = tmp_path / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    base = ["--root", str(root), "--repo", str(tmp_path),
+            "--verify-script", "verify.py", "--admission-script", "admission.py",
+            "--state", str(state_path), "--once"]
+    cases = [
+        (["--batch", "current=plan"], "no predecessor configured"),
+        (["--batch", "current=plan", "--previous", "current=current"], "own predecessor"),
+        (["--batch", "first=plan1", "--batch", "second=plan2"], "no predecessor configured for first"),
+    ]
+    monkeypatch.setattr(worker, "validate_startup_decisions",
+                        lambda *args: (_ for _ in ()).throw(
+                            AssertionError("invalid graph must reject before decision validation")))
+    monkeypatch.setattr(worker, "initialize_worker_state",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("invalid graph must reject before state initialization")))
+    for arguments, message in cases:
+        with pytest.raises(SystemExit, match=message):
+            worker.main(base + arguments)
+        assert state_path.read_bytes() == original
+        assert not root.exists()
+        assert list(tmp_path.glob("*.pre-restart-*.json")) == []
+
+
+@pytest.mark.parametrize("arguments", [
+    ["--batch", "a=pa", "--batch", "b=pb", "--previous", "a=b", "--previous", "b=a"],
+    ["--batch", "a=pa", "--batch", "b=pb", "--batch", "c=pc",
+     "--previous", "a=external", "--previous", "b=c", "--previous", "c=b"],
+])
+def test_predecessor_cycles_reject_before_validation_or_filesystem_writes(tmp_path, monkeypatch, arguments):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    state_path = tmp_path / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "validate_startup_decisions",
+                        lambda *args: (_ for _ in ()).throw(
+                            AssertionError("cycle must reject before decision validation")))
+    monkeypatch.setattr(worker, "initialize_worker_state",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("cycle must reject before state initialization")))
+    with pytest.raises(SystemExit, match="predecessor cycle is forbidden"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path), *arguments,
+            "--verify-script", "verify.py", "--admission-script", "admission.py",
+            "--state", str(state_path), "--once",
+        ])
+    assert state_path.read_bytes() == original
+    assert not root.exists()
+    assert not list(tmp_path.glob("*.pre-restart-*.json"))
+
+
+def test_acyclic_forward_predecessor_rejects_before_validation_or_writes(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    state_path = tmp_path / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "validate_startup_decisions",
+                        lambda *args: (_ for _ in ()).throw(
+                            AssertionError("forward reference must reject before validation")))
+    monkeypatch.setattr(worker, "initialize_worker_state",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("forward reference must reject before state initialization")))
+    with pytest.raises(SystemExit, match="must appear before"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path),
+            "--batch", "a=pa", "--batch", "b=pb", "--batch", "c=pc",
+            "--previous", "a=b", "--previous", "b=external", "--previous", "c=a",
+            "--verify-script", "verify.py", "--admission-script", "admission.py",
+            "--state", str(state_path), "--once",
+        ])
+    assert state_path.read_bytes() == original
+    assert not root.exists()
+    assert not list(tmp_path.glob("*.pre-restart-*.json"))
+
+
+def test_valid_external_and_implicit_predecessors_pass_graph_validation(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    state_path = tmp_path / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: ["unexpected active stage"])
+    base = ["--root", str(root), "--repo", str(tmp_path),
+            "--verify-script", "verify.py", "--admission-script", "admission.py",
+            "--state", str(state_path), "--once"]
+    configurations = [
+        ["--batch", "current=plan", "--previous", "current=external"],
+        ["--batch", "first=plan1", "--batch", "second=plan2", "--previous", "first=external"],
+    ]
+    for arguments in configurations:
+        with pytest.raises(RuntimeError, match="unexpected active stage"):
+            worker.main(base + arguments)
+        assert state_path.read_bytes() == original
+        assert not list(tmp_path.glob("*.pre-restart-*.json"))
+
+
+def test_orphaned_reservoir_retains_precedence_over_pass_zero(tmp_path):
+    root = tmp_path / "root"
+    admitted = root / "C007-admitted"
+    reservoir = root / "C007-reservoir"
+    admitted.mkdir(parents=True)
+    reservoir.mkdir()
+    (admitted / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C007", "verification": "PASS",
+        "registry_accepted": 0, "independent_exact_gold": 0,
+    }))
+    (reservoir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C007", "verification": "RESERVOIR", "registry_accepted": 0,
+    }))
+    assert validate_startup_decisions(_startup_args(root), []) == []
+
+
+def test_orphaned_invalid_reservoir_fails_closed(tmp_path):
+    root = tmp_path / "root"
+    reservoir = root / "C007-reservoir"
+    reservoir.mkdir(parents=True)
+    (reservoir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C007", "verification": "RESERVOIR", "registry_accepted": 1,
+    }))
+    with pytest.raises(ValueError, match="invalid reservoir decision"):
+        validate_startup_decisions(_startup_args(root), [])
 
 
 def test_worker_fresh_state_has_no_backup(tmp_path):

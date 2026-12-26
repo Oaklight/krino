@@ -13,6 +13,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -24,6 +25,7 @@ from typing import Any, Mapping
 
 from data.v3.seed_scenario_admission import (
     _decision_counts, _positive_count, _reject_explicit_zero, _stage_process_kind,
+    verify_existing_admission,
 )
 
 
@@ -62,11 +64,30 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def _verify_worker_state_binding(binding: Any, state_path: Path) -> None:
+    error = f"existing worker state backup binding is invalid; refusing startup: {state_path}"
+    if not isinstance(binding, dict):
+        raise ValueError(error)
+    digest = binding.get("sha256")
+    backup_digest = binding.get("backup_sha256")
+    backup_value = binding.get("backup_path")
+    if (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or digest != backup_digest or not isinstance(backup_value, str) or not backup_value):
+        raise ValueError(error)
+    backup = Path(backup_value)
+    if (backup.is_symlink() or not backup.is_file()
+            or backup.parent.resolve() != state_path.parent.resolve()
+            or not backup.name.startswith(state_path.name + ".pre-restart-")):
+        raise ValueError(error)
+    if sha256_file(backup) != digest:
+        raise ValueError(error)
+
+
 def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tuple[dict[str, Any], Path | None]:
     """Preserve prior state and bind an exact-byte backup before worker restart."""
     previous_bytes = state_path.read_bytes() if state_path.exists() else None
     previous = json.loads(previous_bytes) if previous_bytes is not None else None
-    if previous is not None:
+    if previous_bytes is not None:
         if (not isinstance(previous, dict) or previous.get("schema") != STATE_SCHEMA
                 or not isinstance(previous.get("batches"), dict)
                 or any(not isinstance(batch, str) or not isinstance(value, dict)
@@ -81,10 +102,12 @@ def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tupl
     previous_binding = None
     archived_error = None
     if previous is not None:
+        # Validate the complete existing chain before creating any new file.
+        for binding in state_history:
+            _verify_worker_state_binding(binding, state_path)
         if "previous_state" in state:
-            previous_binding = state.pop("previous_state")
-            if not isinstance(previous_binding, dict):
-                raise ValueError(f"existing worker previous_state is invalid; refusing startup: {state_path}")
+            previous_binding = state["previous_state"]
+            _verify_worker_state_binding(previous_binding, state_path)
         if "last_error" in state:
             archived_error = {
                 "error": state.pop("last_error"),
@@ -107,6 +130,7 @@ def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tupl
             backup_path.unlink(missing_ok=True)
             raise
         if previous_binding is not None:
+            state.pop("previous_state")
             state_history.append(previous_binding)
         if archived_error is not None:
             historical_errors.append(archived_error)
@@ -722,11 +746,19 @@ def discover_known_seed_manifests(root: Path, reconciliation_path: Path | None =
         batch = report.get("batch_id")
         if not isinstance(batch, str) or report.get("verification") != "PASS":
             raise ValueError(f"known manifest lacks a valid PASS report: {report_path}")
+        if batch.startswith("wave3-"):
+            # Generic reports use final-verification/source-manifest semantics,
+            # not the seed-only root/{batch}-admitted lookup.
+            _reject_explicit_zero(report, report_path)
+            if path.parent.name not in {f"{batch}-admitted", f"{batch}-registry-admitted"}:
+                raise ValueError(f"generic manifest batch/report mismatch: {path}:{report_path}")
+            active.add(path)
+            continue
         decision = _seed_decision(root, batch, reconciliation_path=reconciliation_path,
                                   reconciliation_sha256=reconciliation_sha256, checkpoint_path=checkpoint_path)
         if decision is not None and decision[0] == "reservoir":
             continue
-        if path.parent.name in {f"{batch}-admitted", f"{batch}-registry-admitted"}:
+        if path.parent.name == f"{batch}-admitted":
             active.add(path)
             continue
         raise ValueError(f"known manifest batch/report mismatch: {path}:{report_path}")
@@ -864,6 +896,150 @@ def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, kn
     }
 
 
+def _require_seed_configuration(args: argparse.Namespace) -> None:
+    required_files = (
+        args.seed_admission_script, args.seed_recipe,
+        args.seed_protected_manifest, args.seed_protected_hashes,
+    )
+    if any(path is None or not Path(path).is_file() for path in required_files):
+        raise ValueError("active seed decisions require existing admission/recipe/protected files")
+    if args.seed_protected_dir is None or not Path(args.seed_protected_dir).is_dir():
+        raise ValueError("active seed decisions require an existing protected directory")
+
+
+def _generic_startup_reports(root: Path) -> list[tuple[str, Path]]:
+    reports = []
+    for path in sorted(root.glob("wave3-*-admitted/admission-verification.json")):
+        if _is_excluded_artifact(path) or "V2-SALVAGE" in str(path):
+            continue
+        report = read_json(path)
+        _reject_explicit_zero(report, path)
+        batch_id = report.get("batch_id")
+        if (not isinstance(batch_id, str) or not batch_id.startswith("wave3-")
+                or report.get("verification") != "PASS"
+                or path.parent.name not in {f"{batch_id}-admitted", f"{batch_id}-registry-admitted"}):
+            raise ValueError(f"active generic admission identity is invalid: {path}")
+        reports.append((batch_id[len("wave3-"):], path))
+    return reports
+
+
+def _seed_source_for_report(args: argparse.Namespace, batch: str,
+                            discovered: dict[str, Path]) -> Path:
+    candidates = []
+    if batch in discovered:
+        candidates.append(discovered[batch])
+    public = args.root.parent / "public_seeds"
+    candidates.extend(public / lane / batch for lane in ("continuous", "controller", ""))
+    candidates.extend(Path(root) / batch for root in args.seed_root)
+    existing = {path.resolve() for path in candidates if path.is_dir()}
+    if len(existing) != 1:
+        raise ValueError(f"active seed report {batch} has {len(existing)} canonical source directories")
+    return next(iter(existing))
+
+
+def _root_seed_reports(args: argparse.Namespace) -> tuple[dict[str, Path], set[str]]:
+    """Enumerate root decisions even when source COMPLETE/manifest is absent."""
+    reservoirs: set[str] = set()
+    for path in sorted(args.root.glob("*-reservoir/admission-verification.json")):
+        if "V2-SALVAGE" in str(path) or "superseded" in str(path).lower():
+            continue
+        report = read_json(path)
+        batch = report.get("batch_id")
+        if not isinstance(batch, str) or not batch or batch.startswith("wave3-"):
+            raise ValueError(f"active reservoir identity is invalid: {path}")
+        if path.parent.name != f"{batch}-reservoir":
+            raise ValueError(f"reservoir directory identity mismatch: {path} claims {batch}")
+        decision = _seed_decision(
+            args.root, batch, None, args.reconciliation,
+            args.reconciliation_sha256, args.checkpoint)
+        if decision is None or decision[0] != "reservoir" or decision[1].resolve() != path.resolve():
+            raise ValueError(f"active reservoir decision mismatch: {path}")
+        reservoirs.add(batch)
+    reports: dict[str, Path] = {}
+    for path in sorted(args.root.glob("*-admitted/admission-verification.json")):
+        if _is_excluded_artifact(path) or "V2-SALVAGE" in str(path):
+            continue
+        report = read_json(path)
+        batch = report.get("batch_id")
+        if not isinstance(batch, str) or not batch:
+            raise ValueError(f"active seed report identity is invalid: {path}")
+        if batch.startswith("wave3-"):
+            if path.parent.name not in {f"{batch}-admitted", f"{batch}-registry-admitted"}:
+                raise ValueError(f"generic report directory identity mismatch: {path}")
+            continue  # generic reports are fully validated separately below
+        if path.parent.name != f"{batch}-admitted":
+            raise ValueError(f"seed report directory identity mismatch: {path} claims {batch}")
+        decision = _seed_decision(
+            args.root, batch, None, args.reconciliation,
+            args.reconciliation_sha256, args.checkpoint)
+        if batch in reservoirs:
+            if decision is None or decision[0] != "reservoir":
+                raise ValueError(f"reservoir precedence mismatch for {batch}: {path}")
+            continue
+        if decision is None or decision[0] != "admitted" or decision[1].resolve() != path.resolve():
+            raise ValueError(f"active seed report decision mismatch: {path}")
+        reports[batch] = path
+    return reports, reservoirs
+
+
+def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str, Path]]) -> list[Path]:
+    """Fully verify every existing active decision without writing artifacts/state."""
+    known = discover_known_seed_manifests(
+        args.root, args.reconciliation, args.reconciliation_sha256, args.checkpoint)
+    seed_batches = discover_seed_batches(
+        args.seed_root, {}, args.seed_namespace_prefix, output_root=args.root,
+        reconciliation_path=args.reconciliation,
+        reconciliation_sha256=args.reconciliation_sha256, checkpoint_path=args.checkpoint)
+    discovered = dict(seed_batches)
+
+    configured = dict(batches)
+    for batch, report_path in _generic_startup_reports(args.root):
+        manifest_path = report_path.parent / "m3-split.json"
+        if not manifest_path.is_file():
+            raise ValueError(f"active generic admission lacks registry manifest: {manifest_path}")
+        registry = read_json(manifest_path)
+        errors = __import__("data.v3.registry", fromlist=["verify_manifest"]).verify_manifest(registry)
+        if errors:
+            raise ValueError(f"active generic registry manifest is invalid: {manifest_path}:{errors}")
+        plan = configured.get(batch, args.root / f"wave3-{batch}-plan")
+        merged = args.root / f"wave3-{batch}-merged"
+        final = args.root / f"wave3-{batch}-final-verification.json"
+        commit = source_commit(args.root, batch, plan)
+        validate_admission_report(
+            report_path, batch, merged, final, expected_commit=commit,
+            require_modern_bindings=True, root=args.root,
+            reconciliation_path=args.reconciliation,
+            reconciliation_sha256=args.reconciliation_sha256)
+
+    active_seed_reports: dict[str, Path] = {}
+    for manifest in known:
+        report_path = manifest.parent / "admission-verification.json"
+        report = read_json(report_path)
+        batch = report.get("batch_id")
+        if isinstance(batch, str) and not batch.startswith("wave3-"):
+            active_seed_reports[batch] = report_path
+    for batch, batch_dir in seed_batches:
+        decision = _seed_decision(
+            args.root, batch, batch_dir, args.reconciliation,
+            args.reconciliation_sha256, args.checkpoint)
+        if decision is not None and decision[0] == "admitted":
+            active_seed_reports[batch] = decision[1]
+    root_reports, reservoirs = _root_seed_reports(args)
+    active_seed_reports.update(root_reports)
+    for batch in reservoirs:
+        active_seed_reports.pop(batch, None)
+    if seed_batches or active_seed_reports:
+        _require_seed_configuration(args)
+    for batch, report_path in sorted(active_seed_reports.items()):
+        batch_dir = _seed_source_for_report(args, batch, discovered)
+        verify_existing_admission(
+            report_path, batch_dir, report_path.parent, batch, args.seed_recipe,
+            reconciliation_path=args.reconciliation,
+            reconciliation_sha256=args.reconciliation_sha256,
+            checkpoint_path=args.checkpoint)
+    return known
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
@@ -894,12 +1070,46 @@ def main(argv: list[str] | None = None) -> int:
         if not separator or not name or not plan:
             raise SystemExit(f"invalid --batch {item!r}")
         batches.append((name, Path(plan).resolve()))
+    batch_names = [name for name, _ in batches]
+    if len(batch_names) != len(set(batch_names)):
+        duplicates = sorted({name for name in batch_names if batch_names.count(name) > 1})
+        raise SystemExit(f"duplicate --batch names are forbidden: {duplicates}")
     previous_map = {}
     for item in args.previous:
         name, separator, previous = item.partition("=")
         if not separator or not name or not previous:
             raise SystemExit(f"invalid --previous {item!r}")
+        if name in previous_map:
+            raise SystemExit(f"duplicate --previous name is forbidden: {name}")
+        if name not in batch_names:
+            raise SystemExit(f"--previous name is not a configured --batch: {name}")
         previous_map[name] = previous
+    predecessors: dict[str, str] = {}
+    for index, (name, _) in enumerate(batches):
+        previous = previous_map.get(name) or (batches[index - 1][0] if index else None)
+        if previous is None:
+            raise SystemExit(f"no predecessor configured for {name}; pass --previous {name}=NAME")
+        if previous == name:
+            raise SystemExit(f"batch {name} cannot be its own predecessor")
+        predecessors[name] = previous
+    # Explicit external predecessors are leaves. Every edge between configured
+    # batches must form an acyclic graph before any processing or state write.
+    for name in predecessors:
+        path = []
+        seen = set()
+        current = name
+        while current in predecessors:
+            if current in seen:
+                cycle = path[path.index(current):] + [current]
+                raise SystemExit(f"predecessor cycle is forbidden: {' -> '.join(cycle)}")
+            seen.add(current)
+            path.append(current)
+            current = predecessors[current]
+    positions = {name: index for index, (name, _) in enumerate(batches)}
+    for name, previous in predecessors.items():
+        if previous in positions and positions[previous] >= positions[name]:
+            raise SystemExit(
+                f"configured predecessor {previous} must appear before {name} in --batch order")
     state_path = args.state or args.root / "persistent-admission-worker-state.json"
     reload_requested = {"value": False}
 
@@ -916,9 +1126,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"status": "another worker holds the lock", "lock": str(lock_path)}))
             return 2
         # Validate active decisions before creating a backup or changing state.
-        known_manifests = discover_known_seed_manifests(args.root, args.reconciliation, args.reconciliation_sha256, args.checkpoint)
-        started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        state, backup_path = initialize_worker_state(state_path, pid=os.getpid(), started=started)
+        with stage_lock(args.root):
+            active = active_stage_processes()
+            if active:
+                raise RuntimeError(f"another admission/finalization stage is active: {active[:3]}")
+            known_manifests = validate_startup_decisions(args, batches)
+            started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            state, backup_path = initialize_worker_state(state_path, pid=os.getpid(), started=started)
         print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path),
                           "previous_state_backup": str(backup_path) if backup_path else None,
                           "previous_state_sha256": (state.get("previous_state") or {}).get("sha256")}), flush=True)
@@ -929,10 +1143,18 @@ def main(argv: list[str] | None = None) -> int:
                 if reload_path.is_file():
                     reload = read_json(reload_path)
                     extra_roots = [Path(path).resolve() for path in reload.get("seed_roots") or []]
-                    args.seed_root = sorted({*args.seed_root, *extra_roots}, key=str)
+                    reload_args = argparse.Namespace(**vars(args))
+                    reload_args.seed_root = sorted({*args.seed_root, *extra_roots}, key=str)
                     prefixes = reload.get("seed_namespace_prefix")
                     if prefixes is not None:
-                        args.seed_namespace_prefix = prefixes
+                        reload_args.seed_namespace_prefix = prefixes
+                    with stage_lock(args.root):
+                        active = active_stage_processes()
+                        if active:
+                            raise RuntimeError(f"another admission/finalization stage is active: {active[:3]}")
+                        known_manifests = validate_startup_decisions(reload_args, batches)
+                    args.seed_root = reload_args.seed_root
+                    args.seed_namespace_prefix = reload_args.seed_namespace_prefix
                     reload_path.unlink()
                     print(json.dumps({"status": "worker_reloaded", "seed_roots": [str(path) for path in args.seed_root], "prefixes": args.seed_namespace_prefix}), flush=True)
             for index, (batch, plan) in enumerate(batches):
