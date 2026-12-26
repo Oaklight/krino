@@ -53,7 +53,7 @@ def _inputs(device=None):
     return torch.randint(0, 8, (2, 4), device=device)
 
 
-def _dp_reference(init_path: str, device=None):
+def _dp_reference(init_path: str, device=None, max_norm=1.0):
     init = torch.load(init_path, weights_only=True)
     if device is not None:
         model = _TinyLM().to(device=device, dtype=torch.bfloat16)
@@ -68,7 +68,7 @@ def _dp_reference(init_path: str, device=None):
     loss.backward()
     for param, master in zip(model.parameters(), masters):
         master.grad = param.grad.detach().float().clone()
-    grad_norm = torch.nn.utils.clip_grad_norm_(masters, 1.0)
+    grad_norm = torch.nn.utils.clip_grad_norm_(masters, max_norm)
     optimizer.step()
     with torch.no_grad():
         for param, master in zip(model.parameters(), masters):
@@ -81,7 +81,7 @@ def _dp_reference(init_path: str, device=None):
     }
 
 
-def _fsdp2_worker(rank, world_size, init_file, init_path, output_dir):
+def _fsdp2_worker(rank, world_size, init_file, init_path, output_dir, max_norm=1.0):
     torch.distributed.init_process_group(
         "gloo",
         init_method=f"file://{init_file}",
@@ -102,9 +102,9 @@ def _fsdp2_worker(rank, world_size, init_file, init_path, output_dir):
         input_ids = _inputs()
         loss = model(input_ids=input_ids).float().pow(2).mean()
         loss.backward()
-        grad_norm = torch.nn.utils.clip_grad_norm_(
-            [p for p in model.parameters() if p.requires_grad], 1.0
-        )
+        params = [p for p in model.parameters() if p.requires_grad]
+        grad_norm = fsdp2.clip_grad_norm_(params, max_norm)
+        post_clip_grad_norm = fsdp2.global_grad_norm(params)
         optimizer.step()
         state_dtypes = sorted({
             str(value.dtype)
@@ -133,6 +133,7 @@ def _fsdp2_worker(rank, world_size, init_file, init_path, output_dir):
             {
                 "loss": float(loss.detach()),
                 "grad_norm": float(grad_norm.detach()),
+                "post_clip_grad_norm": float(post_clip_grad_norm.detach()),
                 "state": full,
                 "sharding": sharding,
                 "fresh_sharding": fresh_sharding,
@@ -213,6 +214,9 @@ def test_two_rank_fsdp2_step_matches_dp_fp32_master_and_roundtrips(tmp_path):
         assert result["grad_norm"] == pytest.approx(
             reference["grad_norm"], abs=1e-5
         )
+        assert result["post_clip_grad_norm"] == pytest.approx(
+            reference["grad_norm"], abs=1e-5
+        )
         assert result["sharding"]["sharded_blocks"] == 2
         assert result["sharding"]["dtensor_parameter_count"] > 0
         assert (
@@ -234,7 +238,36 @@ def test_two_rank_fsdp2_step_matches_dp_fp32_master_and_roundtrips(tmp_path):
                 ), (rank, key)
 
 
-def _cuda_worker(rank, world_size, init_file, init_path, output_dir):
+def test_two_rank_fsdp2_global_clip_matches_dp(tmp_path):
+    max_norm = 0.5
+    init_path = tmp_path / "init.pt"
+    torch.save(_initial_state(), init_path)
+    reference = _dp_reference(str(init_path), max_norm=max_norm)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    mp.spawn(
+        _fsdp2_worker,
+        args=(2, str(tmp_path / "gloo_init"), str(init_path), str(output_dir), max_norm),
+        nprocs=2,
+        join=True,
+    )
+    for rank in range(2):
+        result = torch.load(output_dir / f"rank{rank}.pt", weights_only=False)
+        assert result["loss"] == pytest.approx(reference["loss"], abs=1e-5)
+        assert result["grad_norm"] == pytest.approx(reference["grad_norm"], abs=1e-5)
+        assert result["post_clip_grad_norm"] == pytest.approx(max_norm, abs=1e-5)
+        assert result["roundtrip"] is True
+        if rank == 0:
+            for key, expected in reference["state"].items():
+                assert torch.allclose(
+                    result["state"][key].float(),
+                    expected.float(),
+                    atol=2e-3,
+                    rtol=2e-3,
+                ), (rank, key)
+
+
+def _cuda_worker(rank, world_size, init_file, init_path, output_dir, max_norm=1.0):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
     torch.cuda.set_device(rank)
     torch.distributed.init_process_group(
@@ -260,7 +293,8 @@ def _cuda_worker(rank, world_size, init_file, init_path, output_dir):
         started = time.perf_counter()
         loss = model(input_ids=input_ids).float().pow(2).mean()
         loss.backward()
-        grad_norm = torch.nn.utils.clip_grad_norm_(params, 1.0)
+        grad_norm = fsdp2.clip_grad_norm_(params, max_norm)
+        post_clip_grad_norm = fsdp2.global_grad_norm(params)
         optimizer.step()
         torch.cuda.synchronize(device)
         step_seconds = time.perf_counter() - started
@@ -283,6 +317,7 @@ def _cuda_worker(rank, world_size, init_file, init_path, output_dir):
             "world_size": world_size,
             "loss": float(loss.detach()),
             "grad_norm": float(grad_norm.detach()),
+            "post_clip_grad_norm": float(post_clip_grad_norm.detach()),
             "converted": converted,
             "preflight": preflight,
             "sharding": sharding,
