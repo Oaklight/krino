@@ -766,6 +766,52 @@ def test_stop_waits_for_existing_child_without_recovering_it(tmp_path, monkeypat
     assert state["batches"][0]["pid"] == 3823151
 
 
+def test_live_pid_on_built_batch_is_an_error_even_with_stop(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0})
+    state = {"next_seq": 18, "batches": [{
+        "round": "C017", "namespace": "C017", "dir": str(tmp_path / "C017"),
+        "status": "built", "pid": 3823151,
+    }]}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer.stop_path.write_text("")
+    producer._recover_batches = lambda value: (_ for _ in ()).throw(
+        AssertionError("inconsistent live built PID must not be recovered"))
+    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda pid: True)
+    assert producer.run() == 2
+    assert state["batches"][0]["status"] == "built"
+
+
+def test_stop_during_build_is_caught_without_generation_launch(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0, "require_admission_before_next": False})
+    state = {"next_seq": 18, "batches": []}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer.admission_index = lambda: ({}, {})
+    producer.refresh_admissions = lambda value, index: False
+
+    def stop_during_build(value, admitted):
+        batch = {"round": "C018", "namespace": "C018", "dir": str(tmp_path / "C018"),
+                 "status": "built", "pid": None}
+        value["batches"].append(batch)
+        value["next_seq"] = 19
+        producer.stop_path.write_text("")
+        producer.launch_generate(batch, value)
+        return True
+
+    producer.build_next = stop_during_build
+    monkeypatch.setattr("data.v3.seeds.producer.subprocess.Popen",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("STOP during build must not launch generation")))
+    assert producer.run() == 2
+    assert state["batches"][0]["status"] == "built"
+    assert state["batches"][0]["pid"] is None
+
+
 def test_run_continues_after_persisted_source_exhaustion(tmp_path, monkeypatch):
     producer = _failed_build_producer(tmp_path)
     producer.cfg.update({"poll_seconds": 0, "require_admission_before_next": False, "max_batches": 0})
