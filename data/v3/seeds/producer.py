@@ -548,6 +548,8 @@ class Producer:
         return args
 
     def launch_generate(self, batch: dict[str, Any], state: dict[str, Any]) -> None:
+        if self.stop_path.exists():
+            raise AdmissionError(f"operator STOP file present; refusing generation launch for {batch['round']}")
         command = [sys.executable, "-m", "data.v3.seeds.run", "generate", "--dir", batch["dir"],
                    "--models", ",".join(self.models), "--rate", str(self.cfg.get("rate", 8)),
                    "--max-attempts", str(self.cfg.get("max_attempts", 3)),
@@ -846,18 +848,28 @@ class Producer:
         self.launch_generate(batch, state)
         return True
 
+    def _active_batches(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+        return [batch for batch in state["batches"]
+                if batch.get("pid") and pid_alive(batch["pid"])
+                and batch.get("status") in {"built", "generating", "held", "reservoir"}]
+
     def run(self) -> int:
         state = self.load()
         self.log(f"producer_start pid={os.getpid()} next_seq={state['next_seq']} batches={len(state['batches'])}")
         while True:
             state = self.load()
+            # Never recover a dead entry into a new launch after operator STOP.
+            # An already-live child is left alone and allowed to finish first.
+            if self._active_batches(state):
+                time.sleep(self.cfg.get("poll_seconds", 10))
+                continue
+            if self.stop_path.exists():
+                self.log("stop: operator STOP file present")
+                break
             try:
                 self._recover_batches(state)
                 state = self.load()
-                active = [batch for batch in state["batches"]
-                          if batch.get("pid") and pid_alive(batch["pid"])
-                          and batch.get("status") in {"built", "generating", "held", "reservoir"}]
-                if active:
+                if self._active_batches(state):
                     time.sleep(self.cfg.get("poll_seconds", 10))
                     continue
                 if self.stop_path.exists():
