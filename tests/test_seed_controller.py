@@ -719,6 +719,53 @@ def test_existing_build_directory_is_preserved_and_blocked(tmp_path, monkeypatch
     assert len(state["batches"]) == 1 and sentinel.read_text() == "do not delete"
 
 
+def test_stop_prevents_recovery_from_relaunching_dead_generation(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0})
+    directory = tmp_path / "C017"
+    directory.mkdir()
+    state = {"next_seq": 18, "batches": [{
+        "round": "C017", "namespace": "C017", "dir": str(directory),
+        "status": "generating", "pid": 3823151, "generate_rounds": 3,
+    }]}
+    original = json.loads(json.dumps(state))
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer.stop_path.write_text("")
+
+    def unexpected_recovery(value):
+        raise AssertionError("STOP must be checked before dead-generation recovery")
+
+    producer._recover_batches = unexpected_recovery
+    producer.launch_generate = lambda *args: (_ for _ in ()).throw(
+        AssertionError("STOP must not launch generation"))
+    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda pid: False)
+    assert producer.run() == 0
+    assert state == original
+    assert list(directory.iterdir()) == []
+
+
+def test_stop_waits_for_existing_child_without_recovering_it(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0})
+    state = {"next_seq": 18, "batches": [{
+        "round": "C017", "namespace": "C017", "dir": str(tmp_path / "C017"),
+        "status": "generating", "pid": 3823151, "generate_rounds": 3,
+    }]}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer.stop_path.write_text("")
+    producer._recover_batches = lambda value: (_ for _ in ()).throw(
+        AssertionError("live child must not be recovered"))
+    alive = iter([True, False])
+    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda pid: next(alive))
+    monkeypatch.setattr("data.v3.seeds.producer.time.sleep", lambda seconds: None)
+    assert producer.run() == 0
+    assert state["batches"][0]["pid"] == 3823151
+
+
 def test_run_continues_after_persisted_source_exhaustion(tmp_path, monkeypatch):
     producer = _failed_build_producer(tmp_path)
     producer.cfg.update({"poll_seconds": 0, "require_admission_before_next": False, "max_batches": 0})
