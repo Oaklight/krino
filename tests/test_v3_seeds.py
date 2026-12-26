@@ -204,16 +204,22 @@ def test_namespace_and_cross_batch_exclusions(tmp_path):
     assert load_exclusions([str(seed_file)], [str(prompt_file)])[2] == digest
 
 
-def test_latest_attempts_prefers_exact_then_latest():
-    from data.v3.seeds.run import _latest_attempts
-    rows = [{"prompt_id": "p", "attempt": 1, "exact_gold": False},
-            {"prompt_id": "p", "attempt": 2, "exact_gold": True},
-            {"prompt_id": "p", "attempt": 3, "exact_gold": False},
-            {"prompt_id": "q", "attempt": 1, "exact_gold": False},
-            {"prompt_id": "q", "attempt": 2, "exact_gold": False}]
-    latest = _latest_attempts(rows)
-    assert latest["p"]["attempt"] == 2 and latest["p"]["exact_gold"] is True
-    assert latest["q"]["attempt"] == 2
+def test_latest_attempts_recomputes_exact_then_latest():
+    from data.v3.seeds.run import _latest_attempts, prompt_digest
+
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="PS001")[0]
+
+    def row(attempt, answer, status="ok", exact_gold=False):
+        return {"prompt_id": prompt["prompt_id"], "attempt": attempt, "status": status,
+                "answer": answer, "exact_gold": exact_gold, "prompt_sha256": prompt_digest(prompt)}
+
+    rows = [row(1, "wrong"), row(2, prompt["gold"]["value"]),
+            row(3, None, status="network", exact_gold=True)]
+    latest = _latest_attempts(rows, [prompt])
+    assert latest[prompt["prompt_id"]]["attempt"] == 2
+    fallback = _latest_attempts([row(1, "wrong"), row(2, "still wrong", exact_gold=True)], [prompt])
+    assert fallback[prompt["prompt_id"]]["attempt"] == 2
 
 
 def test_prompt_hash_depends_on_namespace():

@@ -46,11 +46,65 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def pid_alive(pid: int) -> bool:
+def _process_identity(pid: int) -> dict[str, Any] | None:
+    """Return Linux start ticks and command hash, or None for a dead process."""
+    if not Path("/proc").is_dir():
+        raise AdmissionError("process identity unavailable: /proc is not mounted")
     try:
-        return Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
-    except (OSError, IndexError, ValueError):
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        closing = stat.rfind(")")
+        fields = stat[closing + 2:].split() if closing >= 0 else []
+        if len(fields) <= 19:
+            raise ValueError("short proc stat")
+        if fields[0] == "Z":
+            return None
+        start_ticks = int(fields[19])
+        command = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise AdmissionError(f"cannot verify process identity for PID {pid}: {exc}") from exc
+    if not command:
+        raise AdmissionError(f"cannot verify process identity for PID {pid}: empty cmdline")
+    return {"start_ticks": start_ticks,
+            "command_sha256": hashlib.sha256(command).hexdigest()}
+
+
+def pid_alive(pid: int, *, start_ticks: int | None = None,
+              command_sha256: str | None = None) -> bool:
+    """Check a recorded child identity; fail closed on live-PID uncertainty."""
+    try:
+        identity = _process_identity(pid)
+    except AdmissionError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise AdmissionError(f"process identity uncertainty for PID {pid}: {exc}") from exc
+    if identity is None:
         return False
+    if start_ticks is None and command_sha256 is None:
+        raise AdmissionError(f"live PID {pid} has no verified child identity")
+    if start_ticks is None or command_sha256 is None:
+        raise AdmissionError(f"incomplete child identity for PID {pid}")
+    if identity["start_ticks"] != start_ticks:
+        return False
+    if identity["command_sha256"] != command_sha256:
+        raise AdmissionError(f"process command identity changed for PID {pid}")
+    return True
+
+
+def _batch_pid_alive(batch: dict[str, Any]) -> bool:
+    pid = batch.get("pid")
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        raise AdmissionError(f"invalid worker PID for {batch.get('round')}: {pid!r}")
+    start_ticks = batch.get("pid_start_ticks")
+    command_sha256 = batch.get("pid_command_sha256")
+    if start_ticks is not None and (isinstance(start_ticks, bool) or not isinstance(start_ticks, int)
+                                    or start_ticks < 0):
+        raise AdmissionError(f"invalid process start identity for {batch.get('round')}")
+    if command_sha256 is not None and (not isinstance(command_sha256, str)
+                                       or not re.fullmatch(r"[0-9a-f]{64}", command_sha256)):
+        raise AdmissionError(f"invalid process command identity for {batch.get('round')}")
+    return pid_alive(pid, start_ticks=start_ticks, command_sha256=command_sha256)
 
 
 def _batch_key(value: Any) -> str:
@@ -249,6 +303,24 @@ class Producer:
                     or _batch_key(local_manifest.get("namespace")) != _batch_key(batch_id)
                     or local_manifest.get("prompt_ids_sha256") != prompt_hash):
                 raise AdmissionError(f"{report_path}: local admission manifest identity mismatch")
+            if (local_manifest.get("prompt_total") != len(prompt_ids)
+                    or local_manifest.get("independently_verified_total") != len(exact_ids)):
+                raise AdmissionError(f"{report_path}: local admission manifest generation counts mismatch")
+            prompt_by_id = {str(row["prompt_id"]): row for row in prompts}
+            expected_by_type = dict(Counter(prompt_by_id[prompt_id]["task"] for prompt_id in exact_ids))
+            expected_by_source = dict(Counter(prompt_by_id[prompt_id]["source_name"] for prompt_id in exact_ids))
+            expected_by_model = dict(Counter(verification["latest"][prompt_id].get("model")
+                                             for prompt_id in exact_ids))
+            if (local_manifest.get("expected_admissible_by_type") != expected_by_type
+                    or local_manifest.get("expected_admissible_by_source") != expected_by_source
+                    or local_manifest.get("verified_by_model") != expected_by_model):
+                raise AdmissionError(f"{report_path}: local admission manifest breakdown mismatch")
+            failure_rows = local_manifest.get("failures")
+            if not isinstance(failure_rows, list):
+                raise AdmissionError(f"{report_path}: local admission manifest failures must be a list")
+            failure_ids = {str(row.get("prompt_id") or "") for row in failure_rows if isinstance(row, dict)}
+            if len(failure_ids) != len(failure_rows) or failure_ids != failed_ids:
+                raise AdmissionError(f"{report_path}: local admission manifest failures mismatch")
             local_artifacts = local_manifest.get("artifacts_sha256")
             if not isinstance(local_artifacts, dict):
                 raise AdmissionError(f"{report_path}: local admission manifest lacks artifact hashes")
@@ -389,7 +461,7 @@ class Producer:
                     raise AdmissionError(f"{path}: seed schema is attached to a V2 salvage batch")
                 lane, kind = "public_seed", "seed"
             elif not schema and key.startswith("wave3-"):
-                lane, kind = "public_seed", "legacy"
+                lane, kind = "wave3_legacy", "legacy"
             elif superseded:
                 continue
             else:
@@ -564,6 +636,19 @@ class Producer:
                                    stderr=subprocess.STDOUT, start_new_session=True)
         batch.update(status="generating", pid=process.pid, generate_rounds=batch.get("generate_rounds", 0) + 1,
                      last_launched=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        try:
+            identity = _process_identity(process.pid)
+        except Exception as exc:
+            batch["pid_identity_error"] = f"{type(exc).__name__}: {exc}"
+            self.save(state)
+            raise
+        if identity is None:
+            batch["pid_identity_error"] = "worker exited before process identity could be captured"
+            self.save(state)
+            raise AdmissionError(f"cannot capture live child identity for {batch['round']} PID {process.pid}")
+        batch["pid_start_ticks"] = identity["start_ticks"]
+        batch["pid_command_sha256"] = identity["command_sha256"]
+        batch.pop("pid_identity_error", None)
         self.save(state)
         self.log(f"launched {batch['round']} generation pid={process.pid} round={batch['generate_rounds']}")
 
@@ -607,7 +692,18 @@ class Producer:
             batch["failed_prompts"] = len(failed)
             batch["exact_gold"] = 0
             batch["pid"] = None
+            release_error = None
+            try:
+                self._release_reservation(batch)
+            except Exception as exc:
+                release_error = exc
+                batch["reservation_release_error"] = f"{type(exc).__name__}: {exc}"
             self.save(state)
+            if release_error is not None:
+                self.log(f"reservation release failed for zero-exact batch {batch['round']}: {release_error}")
+                raise AdmissionError(
+                    f"zero exact generations for {batch['round']}; reservation release failed: {release_error}"
+                ) from release_error
             self.log(f"batch {batch['round']} FAILED zero exact after generation; admission and next batch are blocked")
             raise AdmissionError(f"zero exact generations for {batch['round']}; refusing COMPLETE/admission")
         marker_path = directory / "COMPLETE.json"
@@ -673,14 +769,18 @@ class Producer:
             status = batch.get("status")
             pid = batch.get("pid")
             if status == "built":
-                if pid and pid_alive(pid):
+                if pid and _batch_pid_alive(batch):
                     raise AdmissionError(f"built batch {batch['round']} already has a live worker")
                 if (Path(batch["dir"]) / "COMPLETE.json").exists():
                     self.complete(batch, state)
                 else:
                     self.launch_generate(batch, state)
                 continue
-            if status != "generating" or pid_alive(pid or 0):
+            if status != "generating":
+                continue
+            if batch.get("pid") is None:
+                raise AdmissionError(f"generating batch {batch['round']} has no worker PID")
+            if _batch_pid_alive(batch):
                 continue
             directory = Path(batch["dir"])
             report_path = directory / "generation_report.json"
@@ -741,7 +841,16 @@ class Producer:
         self.log(f"{status}: build {round_id}: {reason}; event={event_path}")
         return False
 
+    def _zero_exact_blocker(self, state: dict[str, Any]) -> dict[str, Any] | None:
+        return next((batch for batch in state["batches"]
+                     if batch.get("terminal") is True
+                     and batch.get("failure_category") == "zero_exact_generation"), None)
+
     def build_next(self, state: dict[str, Any], admitted: dict[str, int]) -> bool:
+        blocker = self._zero_exact_blocker(state)
+        if blocker is not None:
+            self.log(f"stop: terminal zero-exact generation failure blocks build: {blocker.get('round')}")
+            return False
         from data.v3.scaleout_alloc import normalized_allocation, remaining_deficits
         expected = self.inflight(state)
         deficits = remaining_deficits(self.targets, admitted, expected)
@@ -851,13 +960,13 @@ class Producer:
     def _validate_live_built(self, state: dict[str, Any]) -> None:
         for batch in state["batches"]:
             if (batch.get("status") == "built" and batch.get("pid")
-                    and pid_alive(batch["pid"])):
+                    and _batch_pid_alive(batch)):
                 raise AdmissionError(f"built batch {batch['round']} already has a live worker")
 
     def _active_batches(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         return [batch for batch in state["batches"]
-                if batch.get("pid") and pid_alive(batch["pid"])
-                and batch.get("status") in {"generating", "held", "reservoir"}]
+                if batch.get("status") in {"generating", "held", "reservoir"}
+                and batch.get("pid") and _batch_pid_alive(batch)]
 
     def run(self) -> int:
         state = self.load()
@@ -870,20 +979,24 @@ class Producer:
                 self._validate_live_built(state)
                 # Never recover a dead entry into a new launch after operator STOP.
                 # An already-live generation child is left alone to finish first.
+                if self.stop_path.exists():
+                    self.log("stop: operator STOP file present; any live child is left untouched")
+                    break
                 if self._active_batches(state):
                     time.sleep(self.cfg.get("poll_seconds", 10))
                     continue
-                if self.stop_path.exists():
-                    self.log("stop: operator STOP file present")
-                    break
                 self._recover_batches(state)
                 state = self.load()
                 self._validate_live_built(state)
+                if self.stop_path.exists():
+                    self.log("stop: operator STOP file present; any live child is left untouched")
+                    break
                 if self._active_batches(state):
                     time.sleep(self.cfg.get("poll_seconds", 10))
                     continue
-                if self.stop_path.exists():
-                    self.log("stop: operator STOP file present")
+                blocker = self._zero_exact_blocker(state)
+                if blocker is not None:
+                    self.log(f"stop: terminal zero-exact generation failure blocks next batch: {blocker.get('round')}")
                     break
                 maximum = self.cfg.get("max_batches", 0)
                 if maximum and state["next_seq"] - 1 >= maximum:

@@ -28,6 +28,7 @@ from typing import Any
 from . import adapters as A
 from .derive import derive, summarize
 from .schema import validate_question, validate_seed
+from .verify import check_gold, select_generations
 
 TASK_MIX = {"choice": 0.45, "noul": 0.30, "score": 0.25}
 RETRYABLE = {"http_408", "http_425", "http_429", "http_500", "http_502", "http_503", "http_504", "http_521", "network", "timeout"}
@@ -328,36 +329,10 @@ def _parse_answer(content: str) -> Any:
     return obj["answer"]
 
 
-def check_gold(question: dict[str, Any], answer: Any) -> bool:
-    import math
-    gold = question["gold"]
-    if gold["kind"] != "program_gold":
-        return False
-    value, check = gold["value"], gold.get("check")
-    if check == "exact_bool_match":
-        return type(answer) is bool and answer is value
-    if check == "exact_float_match":
-        return (type(answer) in (int, float) and math.isfinite(float(answer))
-                and round(float(answer), 4) == round(float(value), 4))
-    if check == "exact_count_match":
-        return type(answer) is int and answer == value
-    if check == "exact_percent_match":
-        return (type(answer) in (int, float) and math.isfinite(float(answer))
-                and round(float(answer), 2) == round(float(value), 2))
-    if check == "exact_label_match":
-        return type(answer) is str and answer == value
-    return False
-
-
-def _latest_attempts(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    latest: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        pid = row["prompt_id"]
-        if pid not in latest or (row.get("exact_gold") and not latest[pid].get("exact_gold")) \
-                or (bool(row.get("exact_gold")) == bool(latest[pid].get("exact_gold"))
-                    and int(row.get("attempt", 0)) >= int(latest[pid].get("attempt", 0))):
-            latest[pid] = row
-    return latest
+def _latest_attempts(rows: list[dict[str, Any]],
+                     questions: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Compatibility wrapper around the independent shared attempt selector."""
+    return select_generations(questions, rows)["latest"]
 
 
 async def _run(a: argparse.Namespace) -> int:
@@ -369,8 +344,9 @@ async def _run(a: argparse.Namespace) -> int:
     by_id = {q["prompt_id"]: q for q in questions}
     ledger_path = directory / "generations.jsonl"
     previous = _read_jsonl(ledger_path) if ledger_path.exists() else []
-    latest = _latest_attempts(previous)
-    exact_ids = {pid for pid, row in latest.items() if row.get("exact_gold")}
+    selection = select_generations(questions, previous)
+    latest = selection["latest"]
+    exact_ids = set(selection["exact_ids"])
     attempts = Counter(row["prompt_id"] for row in previous)
     pending = [q for q in questions if q["prompt_id"] not in exact_ids
                and attempts[q["prompt_id"]] < a.max_attempts]
@@ -472,10 +448,12 @@ async def _run(a: argparse.Namespace) -> int:
     await asyncio.gather(*(one(i, q) for i, q in enumerate(pending)))
     elapsed = time.monotonic() - started_all
     all_rows = previous + new_records
-    latest = _latest_attempts(all_rows)
+    selection = select_generations(questions, all_rows)
+    latest = selection["latest"]
     attempted = [row for row in latest.values() if row["prompt_id"] in by_id]
-    exact_rows = [row for row in attempted if row.get("exact_gold")]
-    final_exact = {pid for pid, row in latest.items() if row.get("exact_gold")}
+    final_exact = set(selection["exact_ids"])
+    exact_attempts = set(selection["exact_attempts"])
+    exact_rows = [row for row in attempted if row["prompt_id"] in final_exact]
     total_attempts = Counter(row["prompt_id"] for row in all_rows)
     ok_rows = [row for row in all_rows if row["status"] == "ok"]
     latencies = sorted(row["latency_s"] for row in ok_rows)
@@ -485,7 +463,7 @@ async def _run(a: argparse.Namespace) -> int:
         model_lat = sorted(row["latency_s"] for row in rows if row["status"] == "ok")
         by_model[model] = {
             "attempts": len(rows), "ok": sum(row["status"] == "ok" for row in rows),
-            "exact_attempts": sum(bool(row.get("exact_gold")) for row in rows),
+            "exact_attempts": sum((row["prompt_id"], row["attempt"]) in exact_attempts for row in rows),
             "errors": dict(Counter(row["status"] for row in rows if row["status"] != "ok")),
             "latency_p50_s": round(statistics.median(model_lat), 3) if model_lat else None,
         }
@@ -496,7 +474,7 @@ async def _run(a: argparse.Namespace) -> int:
                                  and total_attempts[q["prompt_id"]] < a.max_attempts),
         "attempts_this_run": len(new_records), "elapsed_s": round(elapsed, 1),
         "requests_per_min": round(len(new_records) / elapsed * 60, 1) if elapsed and new_records else 0.0,
-        "accepted_per_min": round(sum(bool(r.get("exact_gold")) for r in new_records) / elapsed * 60, 1)
+        "accepted_per_min": round(sum((r["prompt_id"], r["attempt"]) in exact_attempts for r in new_records) / elapsed * 60, 1)
                              if elapsed and new_records else 0.0,
         "cumulative_elapsed_s": round(time.monotonic() - previous_started, 1),
         "cumulative_requests_per_min": round(len(all_rows) / max(1e-9, time.monotonic() - previous_started) * 60, 1),
@@ -506,10 +484,10 @@ async def _run(a: argparse.Namespace) -> int:
         "by_model": by_model, "latency_p50_s": round(statistics.median(latencies), 3) if latencies else None,
         "latency_p95_s": round(latencies[max(0, int(0.95 * len(latencies)) - 1)], 3) if latencies else None,
         "by_task": {task: {"n": sum(row["task"] == task for row in attempted),
-                           "exact": sum(bool(row.get("exact_gold")) for row in attempted if row["task"] == task)}
+                           "exact": sum(row["prompt_id"] in final_exact for row in attempted if row["task"] == task)}
                     for task in sorted({row["task"] for row in attempted})},
         "by_source": {source: {"n": sum(row["source_name"] == source for row in attempted),
-                               "exact": sum(bool(row.get("exact_gold")) for row in attempted
+                               "exact": sum(row["prompt_id"] in final_exact for row in attempted
                                             if row["source_name"] == source)}
                       for source in sorted({row["source_name"] for row in attempted})},
     }

@@ -127,6 +127,10 @@ def _write_seed_case(admission_root: Path, artifact_root: Path, batch_id: str,
             "prompt_ids_sha256": prompt_hash,
             "prompt_total": len(prompt_ids),
             "independently_verified_total": len(prompt_ids),
+            "expected_admissible_by_type": dict(Counter(row["task_type"] for row in manifest["rows"])),
+            "expected_admissible_by_source": dict(Counter(row["source_name"] for row in prompts)),
+            "verified_by_model": {"ergo": len(prompt_ids)},
+            "failures": [],
             "artifacts_sha256": {name: _sha(directory / name) for name in core_names},
         }
         digest = sha256_json(local_manifest)
@@ -304,9 +308,12 @@ def test_admission_index_recomputes_manifest_counts_and_separates_lanes(tmp_path
     _write_held(root, "C007")
     producer = _producer(root, artifacts)
     index, total = producer.admission_index()
-    assert total == {"choice": 5, "noul": 3, "score": 2}
+    assert total == {"choice": 2, "noul": 1, "score": 1}
     assert index["c008"] == {"choice": 2, "noul": 1, "score": 1}
     assert "c007" not in index and "v2-salvage-s008" not in index
+    assert "wave3-hs1" not in index
+    _, legacy_total = _producer(root, None, "wave3_legacy").admission_index()
+    assert legacy_total == {"choice": 3, "noul": 2, "score": 1}
     salvage = _producer(root, None, "v2_salvage")
     _, salvage_total = salvage.admission_index()
     assert salvage_total == {"choice": 100, "noul": 100, "score": 100}
@@ -528,14 +535,14 @@ def test_complete_stores_actual_manifest_file_hash(tmp_path):
 
 
 def _rehash_generation_evidence(case, rows) -> None:
+    from data.v3.seeds.admission import build_admission_manifest
+
     directory = case["directory"]
     generation_path = directory / "generations.jsonl"
     _write_jsonl(generation_path, rows)
-    digest = _sha(generation_path)
     manifest_path = directory / "admission" / "manifest.json"
     if manifest_path.exists():
-        local = json.loads(manifest_path.read_text())
-        local["artifacts_sha256"]["generations.jsonl"] = digest
+        local = build_admission_manifest(directory)
         body = {key: value for key, value in local.items()
                 if key not in {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}}
         digest_body = sha256_json(body)
@@ -544,7 +551,7 @@ def _rehash_generation_evidence(case, rows) -> None:
         _write_json(manifest_path, local)
     report_path = case["report_dir"] / "admission-verification.json"
     report = json.loads(report_path.read_text())
-    report["artifact_sha256"]["generations.jsonl"] = digest
+    report["artifact_sha256"]["generations.jsonl"] = _sha(generation_path)
     if manifest_path.exists():
         report["artifact_sha256"]["admission/manifest.json"] = _sha(manifest_path)
     _write_json(report_path, report)
@@ -569,7 +576,7 @@ def test_empty_and_contradictory_generation_ledgers_fail_even_when_rehashed(tmp_
         _producer(root2, artifacts2).admission_index()
 
 
-def test_generation_verifier_uses_latest_attempt_and_recomputed_gold(tmp_path):
+def test_generation_verifier_prefers_recomputed_exact_attempt(tmp_path):
     from data.v3.seeds.verify import recompute_gold, verify_generations
 
     case = _write_seed_case(tmp_path / "admissions", tmp_path / "batches", "C014", {"choice": 1})
@@ -581,7 +588,8 @@ def test_generation_verifier_uses_latest_attempt_and_recomputed_gold(tmp_path):
     }
     wrong = dict(correct, attempt=2, answer="wrong", exact_gold=True)
     result = verify_generations([prompt], [correct, wrong])
-    assert result["failed_ids"] == {prompt["prompt_id"]} and not result["exact_ids"]
+    assert result["exact_ids"] == {prompt["prompt_id"]} and not result["failed_ids"]
+    assert result["latest"][prompt["prompt_id"]]["attempt"] == 1
     result = verify_generations([prompt], [dict(correct, answer="wrong"), dict(correct, attempt=2)])
     assert result["exact_ids"] == {prompt["prompt_id"]} and not result["failed_ids"]
     forged_prompt = dict(prompt, gold=dict(prompt["gold"], value="forged"))
@@ -746,25 +754,55 @@ def test_stop_prevents_recovery_from_relaunching_dead_generation(tmp_path, monke
     assert list(directory.iterdir()) == []
 
 
-def test_stop_waits_for_existing_child_without_recovering_it(tmp_path, monkeypatch):
+def test_stop_leaves_existing_child_untouched_without_sleeping(tmp_path, monkeypatch):
     producer = _failed_build_producer(tmp_path)
     producer.cfg.update({"poll_seconds": 0})
     state = {"next_seq": 18, "batches": [{
         "round": "C017", "namespace": "C017", "dir": str(tmp_path / "C017"),
         "status": "generating", "pid": 3823151, "generate_rounds": 3,
+        "pid_start_ticks": 100, "pid_command_sha256": "a" * 64,
     }]}
     producer.load = lambda: state
     producer.save = lambda value: None
     producer.log = lambda message: None
     producer.stop_path.write_text("")
     producer._recover_batches = lambda value: (_ for _ in ()).throw(
-        AssertionError("live child must not be recovered"))
-    alive = iter([True, False])
-    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda pid: next(alive))
-    monkeypatch.setattr("data.v3.seeds.producer.time.sleep", lambda seconds: None)
+        AssertionError("STOP must not recover a child"))
+    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda *args, **kwargs: True)
+    monkeypatch.setattr("data.v3.seeds.producer.time.sleep", lambda seconds: (_ for _ in ()).throw(
+        AssertionError("STOP must precede PID waiting")))
     assert producer.run() == 0
     assert state["batches"][0]["pid"] == 3823151
 
+
+def test_verified_live_child_is_awaited_without_stop(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 7})
+    state = {"next_seq": 18, "batches": [{
+        "round": "C017", "namespace": "C017", "dir": str(tmp_path / "C017"),
+        "status": "generating", "pid": 3823151, "generate_rounds": 3,
+        "pid_start_ticks": 100, "pid_command_sha256": "a" * 64,
+    }]}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer._recover_batches = lambda value: (_ for _ in ()).throw(
+        AssertionError("live child must not be recovered"))
+    calls = []
+
+    def alive(pid, **kwargs):
+        calls.append((pid, kwargs))
+        return True
+
+    def stop_after_sleep(seconds):
+        assert seconds == 7
+        producer.stop_path.write_text("")
+
+    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", alive)
+    monkeypatch.setattr("data.v3.seeds.producer.time.sleep", stop_after_sleep)
+    assert producer.run() == 0
+    assert calls == [(3823151, {"start_ticks": 100, "command_sha256": "a" * 64})]
+    assert state["batches"][0]["pid"] == 3823151
 
 def test_live_pid_on_built_batch_is_an_error_even_with_stop(tmp_path, monkeypatch):
     producer = _failed_build_producer(tmp_path)
@@ -779,7 +817,7 @@ def test_live_pid_on_built_batch_is_an_error_even_with_stop(tmp_path, monkeypatc
     producer.stop_path.write_text("")
     producer._recover_batches = lambda value: (_ for _ in ()).throw(
         AssertionError("inconsistent live built PID must not be recovered"))
-    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda pid: True)
+    monkeypatch.setattr("data.v3.seeds.producer.pid_alive", lambda *args, **kwargs: True)
     assert producer.run() == 2
     assert state["batches"][0]["status"] == "built"
 
@@ -873,8 +911,9 @@ def _zero_accepted_network_case(root: Path, artifacts: Path, batch_id: str):
         {"id": prompt_id, "reason": "generation_or_gold_mismatch"} for prompt_id in prompt_ids
     ])
     local_path = directory / "admission" / "manifest.json"
-    local = json.loads(local_path.read_text())
-    local["independently_verified_total"] = 0
+    from data.v3.seeds.admission import build_admission_manifest
+    local = build_admission_manifest(directory)
+    assert local["independently_verified_total"] == 0
     for name in local["artifacts_sha256"]:
         local["artifacts_sha256"][name] = _sha(directory / name)
     body = {key: value for key, value in local.items()
@@ -917,7 +956,7 @@ def test_zero_accepted_all_network_pass_is_not_releasable(tmp_path, batch_id):
     assert state["batches"][0]["admitted"] is False
 
 
-def test_all_network_completion_marks_terminal_without_complete_or_release(tmp_path):
+def test_all_network_completion_honors_release_opt_out_without_complete(tmp_path):
     from data.v3.seeds.derive import derive
 
     directory = tmp_path / "C017"
@@ -945,3 +984,436 @@ def test_all_network_completion_marks_terminal_without_complete_or_release(tmp_p
     assert batch["failure_category"] == "zero_exact_generation" and batch["pid"] is None
     assert not (directory / "COMPLETE.json").exists()
     assert not (directory / "admission" / "manifest.json").exists()
+
+
+
+def test_schema_less_wave3_legacy_lane_is_separate_from_public_seed(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    _write_seed_case(root, artifacts, "C008", {"choice": 2})
+    _write_legacy_case(root, "wave3-hs1", {"choice": 3})
+    _write_legacy_case(root, "wave3-zero", {})
+
+    index, total = _producer(root, artifacts).admission_index()
+    assert set(index) == {"c008"}
+    assert total == {"choice": 2}
+
+    legacy_index, legacy_total = _producer(root, None, "wave3_legacy").admission_index()
+    assert legacy_index == {"wave3-hs1": {"choice": 3}, "wave3-zero": {}}
+    assert legacy_total == {"choice": 3}
+
+
+def test_zero_legacy_wave3_cannot_admit_public_seed_state(tmp_path):
+    root = tmp_path / "admissions"
+    _write_legacy_case(root, "wave3-zero", {})
+    producer = _producer(root, None)
+    index, _ = producer.admission_index()
+    state = {"batches": [{
+        "round": "wave3-zero", "namespace": "wave3-zero",
+        "dir": str(tmp_path / "wave3-zero"), "status": "complete",
+        "admitted": False, "prompt_ids_sha256": "0" * 64, "by_task": {},
+    }]}
+    assert producer.refresh_admissions(state, index) is False
+    assert state["batches"][0]["admitted"] is False
+
+
+def test_zero_exact_completion_releases_active_reservation_once(tmp_path, monkeypatch):
+    from data.v3.seeds.derive import derive
+    from data.v3.shared_ledger import ReservationLedger
+
+    directory = tmp_path / "C017"
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C017")[0]
+    _write_jsonl(directory / "prompts.jsonl", [prompt])
+    _write_jsonl(directory / "generations.jsonl", [{
+        "prompt_id": prompt["prompt_id"], "attempt": 3, "status": "network",
+        "answer": None, "exact_gold": False,
+        "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    }])
+    ledger_path = tmp_path / "reservations.json"
+    ledger = ReservationLedger(ledger_path)
+    ledger.reserve(round="C017", prefix="C017", prompt_ids_sha256="a" * 64,
+                   models=["ergo"], owner="test", prompts=1, shards=1)
+    original_release = ReservationLedger.release
+    releases = []
+
+    def counted_release(self, **kwargs):
+        releases.append(kwargs)
+        return original_release(self, **kwargs)
+
+    monkeypatch.setattr(ReservationLedger, "release", counted_release)
+    producer = Producer.__new__(Producer)
+    producer.cfg = {"release_reservation_on_complete": True, "owner": "test"}
+    producer.ledger = ledger_path
+    producer.models = ["ergo"]
+    producer.state_path = tmp_path / "producer-state.json"
+    producer.log_path = tmp_path / "producer.log"
+    batch = {
+        "round": "C017", "namespace": "C017", "dir": str(directory), "status": "generating",
+        "by_task": {"choice": 1}, "prompt_ids_sha256": _prompt_hash([prompt["prompt_id"]]),
+        "pid": 12345,
+    }
+    with pytest.raises(AdmissionError, match="zero exact generations"):
+        producer.complete(batch, {"batches": [batch]})
+    assert len(releases) == 1
+    assert [entry["status"] for entry in ledger.entries()] == ["released"]
+    assert batch["reservation_released"] is True
+    assert batch["status"] == "failed" and batch["terminal"] is True
+    assert batch["failure_category"] == "zero_exact_generation" and batch["pid"] is None
+    assert producer.load()["batches"][0]["status"] == "failed"
+    assert not (directory / "COMPLETE.json").exists()
+    assert not (directory / "admission" / "manifest.json").exists()
+
+
+def test_zero_exact_release_failure_preserves_terminal_state(tmp_path):
+    from data.v3.seeds.derive import derive
+
+    directory = tmp_path / "C017"
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C017")[0]
+    _write_jsonl(directory / "prompts.jsonl", [prompt])
+    _write_jsonl(directory / "generations.jsonl", [{
+        "prompt_id": prompt["prompt_id"], "attempt": 3, "status": "network",
+        "answer": None, "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    }])
+    producer = Producer.__new__(Producer)
+    producer.cfg = {"release_reservation_on_complete": True}
+    producer.models = ["ergo"]
+    producer.state_path = tmp_path / "producer-state.json"
+    producer.log_path = tmp_path / "producer.log"
+    batch = {"round": "C017", "namespace": "C017", "dir": str(directory),
+             "status": "generating", "by_task": {"choice": 1}, "pid": 12345}
+
+    def fail_release(value):
+        raise OSError("ledger unavailable")
+
+    producer._release_reservation = fail_release
+    with pytest.raises(AdmissionError, match="reservation release failed"):
+        producer.complete(batch, {"batches": [batch]})
+    assert batch["status"] == "failed" and batch["terminal"] is True
+    assert batch["failure_category"] == "zero_exact_generation"
+    assert "ledger unavailable" in batch["reservation_release_error"]
+    saved = producer.load()["batches"][0]
+    assert saved["status"] == "failed" and saved["terminal"] is True
+    assert "ledger unavailable" in saved["reservation_release_error"]
+    assert not (directory / "COMPLETE.json").exists()
+
+
+def test_restart_zero_exact_failure_blocks_before_admission_and_build(tmp_path):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0, "require_admission_before_next": True})
+    state = {"next_seq": 15, "batches": [{
+        "round": "C014", "namespace": "C014", "dir": str(tmp_path / "C014"),
+        "status": "failed", "terminal": True, "failure_category": "zero_exact_generation",
+        "admitted": False, "by_task": {"choice": 1},
+    }]}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer.admission_index = lambda: (_ for _ in ()).throw(
+        AssertionError("terminal generation failure must block before admission refresh"))
+    producer.build_next = lambda *args: (_ for _ in ()).throw(
+        AssertionError("terminal generation failure must block before build"))
+    assert producer.run() == 0
+    assert state["next_seq"] == 15
+
+
+def _manifest_generation_case(tmp_path: Path, prompts, rows, batch_id="C020"):
+    from data.v3.seeds.admission import build_admission_manifest
+
+    directory = tmp_path / batch_id
+    _write_jsonl(directory / "prompts.jsonl", prompts)
+    _write_jsonl(directory / "generations.jsonl", rows)
+    prompt_hash = _prompt_hash([prompt["prompt_id"] for prompt in prompts])
+    _write_json(directory / "build_report.json", {
+        "round": batch_id, "namespace": batch_id, "prompt_ids_sha256": prompt_hash,
+        "exclusions_sha256": "0" * 64, "reservation": None, "models": ["ergo"],
+    })
+    return directory, build_admission_manifest(directory)
+
+
+def _generation(prompt, attempt, status, answer, exact_gold):
+    return {"prompt_id": prompt["prompt_id"], "attempt": attempt, "status": status,
+            "answer": answer, "exact_gold": exact_gold, "model": "ergo",
+            "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest()}
+
+
+def test_exact_attempt_selection_is_shared_and_ignores_ledger_flags(tmp_path):
+    from data.v3.seeds.derive import derive
+    from data.v3.seeds.run import _latest_attempts
+    from data.v3.seeds.verify import latest_generations, verify_generations
+
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C020")[0]
+    rows = [_generation(prompt, 1, "ok", prompt["gold"]["value"], False),
+            _generation(prompt, 2, "network", None, True)]
+    expected = verify_generations([prompt], rows)
+    assert expected["exact_ids"] == {prompt["prompt_id"]}
+    assert expected["latest"][prompt["prompt_id"]]["attempt"] == 1
+    assert latest_generations(rows, [prompt])[prompt["prompt_id"]]["attempt"] == 1
+    assert _latest_attempts(rows, [prompt])[prompt["prompt_id"]]["attempt"] == 1
+    _, manifest = _manifest_generation_case(tmp_path, [prompt], rows)
+    assert manifest["independently_verified_total"] == 1
+    assert manifest["failures"] == []
+
+    conflicting = [rows[0], dict(rows[0], answer="conflicting")]
+    for operation in (
+        lambda: verify_generations([prompt], conflicting),
+        lambda: latest_generations(conflicting, [prompt]),
+        lambda: _latest_attempts(conflicting, [prompt]),
+    ):
+        with pytest.raises(ValueError, match="conflicting duplicate"):
+            operation()
+    with pytest.raises(ValueError, match="conflicting duplicate"):
+        _manifest_generation_case(tmp_path / "conflicting", [prompt], conflicting)
+
+
+def test_score_verification_uses_live_rounding_and_type_semantics(tmp_path):
+    from data.v3.seeds.derive import derive
+    from data.v3.seeds.run import check_gold
+    from data.v3.seeds.verify import verify_generations
+
+    prompts = derive(_seeds(), {"choice": 0, "noul": 0, "score": 12},
+                     seed=9, max_template_share=1.0, namespace="C021")
+    prompt = next(row for row in prompts if row["gold"]["value"] == 0.3333)
+    rounded = _generation(prompt, 1, "ok", 0.33334, False)
+    assert check_gold(prompt, 0.33334) is True
+    assert verify_generations([prompt], [rounded])["exact_ids"] == {prompt["prompt_id"]}
+    _, manifest = _manifest_generation_case(tmp_path / "rounded", [prompt], [rounded], "C021")
+    assert manifest["independently_verified_total"] == 1
+
+    integral = next(row for row in prompts if row["gold"]["value"] == 1.0)
+    assert check_gold(integral, 1) is True
+    assert verify_generations([integral], [_generation(integral, 1, "ok", 1, False)])["exact_ids"]
+    for invalid in (True, float("nan"), float("inf"), float("-inf")):
+        assert check_gold(integral, invalid) is False
+        assert verify_generations(
+            [integral], [_generation(integral, 1, "ok", invalid, True)]
+        )["failed_ids"] == {integral["prompt_id"]}
+
+    count_prompt = dict(prompt, gold={"kind": "program_gold", "check": "exact_count_match", "value": 1})
+    float_count = _generation(count_prompt, 1, "ok", 1.0, True)
+    assert check_gold(count_prompt, 1.0) is False
+    assert verify_generations([count_prompt], [float_count])["failed_ids"] == {prompt["prompt_id"]}
+    _, count_manifest = _manifest_generation_case(
+        tmp_path / "count", [count_prompt], [float_count], "C022")
+    assert count_manifest["independently_verified_total"] == 0
+
+
+def _delimiter_seeds():
+    from data.v3.seeds import adapters as A
+
+    seeds = _seeds()
+    for seed in seeds:
+        seed["attrs"] = {key: f"{value} and {value}; {value}"
+                         for key, value in seed["attrs"].items()}
+        seed["record_sha256"] = A.sha256_json(
+            {key: value for key, value in seed.items() if key != "record_sha256"})
+    return seeds
+
+
+def test_condition_delimiters_recompute_across_derive_verify_and_admission(tmp_path):
+    import copy
+    from data.v3.seeds.derive import derive
+    from data.v3.seeds.schema import validate_question, validate_seed
+    from data.v3.seeds.verify import recompute_gold, verify_generations
+
+    seeds = _delimiter_seeds()
+    assert all(validate_seed(seed) == [] for seed in seeds)
+    prompts = derive(seeds, {"choice": 2, "noul": 2, "score": 2},
+                     seed=7, max_template_share=1.0, namespace="C023")
+    assert len(prompts) == 6
+    assert all(validate_question(prompt) == [] for prompt in prompts)
+    for prompt in prompts:
+        assert recompute_gold(prompt) == prompt["gold"]["value"]
+        legacy = copy.deepcopy(prompt)
+        legacy.pop("constraint_attrs", None)
+        assert recompute_gold(legacy) == legacy["gold"]["value"]
+        reordered = copy.deepcopy(prompt)
+        reordered["constraint_attrs"] = dict(reversed(list(reordered["constraint_attrs"].items())))
+        assert recompute_gold(reordered) == reordered["gold"]["value"]
+    rows = [_generation(prompt, 1, "ok", prompt["gold"]["value"], False) for prompt in prompts]
+    assert verify_generations(prompts, rows)["exact_ids"] == {
+        prompt["prompt_id"] for prompt in prompts
+    }
+    _, manifest = _manifest_generation_case(tmp_path, prompts, rows, "C023")
+    assert manifest["independently_verified_total"] == len(prompts)
+
+    malformed = copy.deepcopy(prompts[0])
+    key = next(iter(malformed["constraint_attrs"]))
+    malformed["constraint_attrs"][key] = "forged value"
+    with pytest.raises(ValueError, match="constraint_attrs"):
+        recompute_gold(malformed)
+
+
+def test_stop_precedes_pid_wait_and_process_identity_rejects_reuse(tmp_path, monkeypatch):
+    from data.v3.seeds import producer as producer_module
+
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0})
+    state = {"next_seq": 18, "batches": [{
+        "round": "C017", "namespace": "C017", "dir": str(tmp_path / "C017"),
+        "status": "generating", "pid": 3823151, "generate_rounds": 3,
+        "pid_start_ticks": 100, "pid_command_sha256": "a" * 64,
+    }]}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer.stop_path.write_text("")
+    real_pid_alive = producer_module.pid_alive
+    monkeypatch.setattr(producer_module, "pid_alive", lambda *args, **kwargs: True)
+    monkeypatch.setattr(producer_module.time, "sleep", lambda seconds: (_ for _ in ()).throw(
+        AssertionError("STOP must be handled before sleeping for a PID")))
+    assert producer.run() == 0
+    assert state["batches"][0]["pid"] == 3823151
+
+    monkeypatch.setattr(producer_module, "pid_alive", real_pid_alive)
+    identity = {"start_ticks": 100, "command_sha256": "a" * 64}
+    monkeypatch.setattr(producer_module, "_process_identity", lambda pid: identity)
+    assert producer_module.pid_alive(3823151, start_ticks=100, command_sha256="a" * 64) is True
+    assert producer_module.pid_alive(3823151, start_ticks=99, command_sha256="a" * 64) is False
+    with pytest.raises(AdmissionError, match="command"):
+        producer_module.pid_alive(3823151, start_ticks=100, command_sha256="b" * 64)
+    with pytest.raises(AdmissionError, match="identity"):
+        producer_module.pid_alive(3823151)
+
+    def uncertain(pid):
+        raise OSError("proc unavailable")
+
+    monkeypatch.setattr(producer_module, "_process_identity", uncertain)
+    with pytest.raises(AdmissionError, match="identity"):
+        producer_module.pid_alive(3823151, start_ticks=100, command_sha256="a" * 64)
+
+
+
+def test_launch_generate_records_verified_child_identity(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    producer = _failed_build_producer(tmp_path)
+    producer.rate_file = tmp_path / "rate.json"
+    state = {"next_seq": 19, "batches": []}
+    batch = {"round": "C018", "namespace": "C018", "dir": str(tmp_path / "C018"),
+             "status": "built", "generate_rounds": 0}
+    state["batches"].append(batch)
+    monkeypatch.setattr("data.v3.seeds.producer.subprocess.Popen",
+                        lambda *args, **kwargs: SimpleNamespace(pid=4242))
+    monkeypatch.setattr("data.v3.seeds.producer._process_identity", lambda pid: {
+        "start_ticks": 12345, "command_sha256": "b" * 64,
+    })
+    producer.launch_generate(batch, state)
+    assert batch["status"] == "generating" and batch["pid"] == 4242
+    assert batch["pid_start_ticks"] == 12345
+    assert batch["pid_command_sha256"] == "b" * 64
+    saved = producer.load()["batches"][0]
+    assert saved["pid_start_ticks"] == 12345
+    assert saved["pid_command_sha256"] == "b" * 64
+
+
+def test_run_report_verify_and_manifest_share_exact_attempt_without_requests(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from data.v3.seeds.admission import build_admission_manifest
+    from data.v3.seeds.derive import derive
+    from data.v3.seeds.run import _run
+    from data.v3.seeds.verify import verify_generations
+
+    directory = tmp_path / "C024"
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C024")[0]
+    rows = [_generation(prompt, 1, "ok", prompt["gold"]["value"], False),
+            _generation(prompt, 2, "network", None, True)]
+    for row in rows:
+        row.update(task=prompt["task"], source_name=prompt["source_name"],
+                   template_id=prompt["template_id"], latency_s=0.1,
+                   started_monotonic=1.0)
+    _write_jsonl(directory / "prompts.jsonl", [prompt])
+    _write_jsonl(directory / "generations.jsonl", rows)
+    _write_json(directory / "build_report.json", {
+        "round": "C024", "namespace": "C024",
+        "prompt_ids_sha256": _prompt_hash([prompt["prompt_id"]]),
+        "exclusions_sha256": "0" * 64, "reservation": None, "models": ["ergo"],
+    })
+    args = SimpleNamespace(
+        dir=str(directory), models="ergo", n=0, rate=1, timeout=1.0,
+        max_tokens=16, max_attempts=3, retries=0, only_failures=False,
+        reasoning_effort=None, shared_rate_file=None, shared_rate_per_s=18.0,
+        shared_rate_burst=None, provider_state=None, circuit_threshold=5,
+        circuit_cooldown_s=60,
+    )
+    monkeypatch.setenv("LLM_API_KEY", "offline-test")
+    monkeypatch.setattr("data.generator_allowlist.require_allowed_generator", lambda model: None)
+
+    class NoRequests:
+        def post(self, *args, **kwargs):
+            raise AssertionError("exact attempt must not be requested again")
+
+    monkeypatch.setattr("data.v3.gateway.TunnelTransport", NoRequests)
+    assert asyncio.run(_run(args)) == 0
+    assert len((directory / "generations.jsonl").read_text().splitlines()) == 2
+    report = json.loads((directory / "generation_report.json").read_text())
+    assert report["exact_gold"] == 1 and report["pending_after_run"] == 0
+    assert report["attempts_this_run"] == 0
+    assert report["by_model"]["ergo"]["exact_attempts"] == 1
+    assert report["cumulative_accepted_per_min"] == 0.0
+    assert verify_generations([prompt], rows)["exact_ids"] == {prompt["prompt_id"]}
+    assert build_admission_manifest(directory)["independently_verified_total"] == 1
+
+
+def test_typed_conflicting_duplicate_and_local_manifest_count_mismatch(tmp_path):
+    from data.v3.seeds.derive import derive
+    from data.v3.seeds.verify import verify_generations
+
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C025")[0]
+    first = _generation(prompt, 1, "ok", prompt["gold"]["value"], False)
+    first["metadata"] = {"value": 1}
+    second = dict(first, metadata={"value": True})
+    assert first == second
+    with pytest.raises(ValueError, match="conflicting duplicate"):
+        verify_generations([prompt], [first, second])
+
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C025", {"choice": 1})
+    local_path = case["directory"] / "admission" / "manifest.json"
+    local = json.loads(local_path.read_text())
+    local["independently_verified_total"] = 2
+    _write_json(local_path, local)
+    report_path = case["report_dir"] / "admission-verification.json"
+    report = json.loads(report_path.read_text())
+    report["artifact_sha256"]["admission/manifest.json"] = _sha(local_path)
+    _write_json(report_path, report)
+    with pytest.raises(AdmissionError, match="generation counts mismatch"):
+        _producer(root, artifacts).admission_index()
+
+
+def test_direct_build_next_honors_persistent_zero_exact_blocker(tmp_path):
+    producer = _failed_build_producer(tmp_path)
+    state = {"next_seq": 15, "batches": [{
+        "round": "C014", "status": "failed", "terminal": True,
+        "failure_category": "zero_exact_generation",
+    }]}
+    assert producer.build_next(state, {"choice": 0}) is False
+    assert state["next_seq"] == 15 and len(state["batches"]) == 1
+
+
+
+def test_missing_or_malformed_worker_pid_fails_closed(tmp_path):
+    from data.v3.seeds.producer import _batch_pid_alive
+
+    for batch in (
+        {"round": "C026", "pid": None},
+        {"round": "C026", "pid": True},
+        {"round": "C026", "pid": 123, "pid_start_ticks": True},
+        {"round": "C026", "pid": 123, "pid_command_sha256": "not-a-hash"},
+    ):
+        with pytest.raises(AdmissionError):
+            _batch_pid_alive(batch)
+
+    producer = _failed_build_producer(tmp_path)
+    state = {"next_seq": 27, "batches": [{
+        "round": "C026", "namespace": "C026", "dir": str(tmp_path / "C026"),
+        "status": "generating", "pid": None,
+    }]}
+    with pytest.raises(AdmissionError, match="no worker PID"):
+        producer._recover_batches(state)
