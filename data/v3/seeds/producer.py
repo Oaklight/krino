@@ -8,13 +8,28 @@ import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
-import shutil
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+
+from data.v3.recipe import TASK_TYPES, sha256_json
+from data.v3.registry import verify_manifest
+
+SEED_ADMISSION_SCHEMA = "krino.v3.seed_scenario_admission/v1"
+V2_SALVAGE_SCHEMA = "krino.v3.v2_salvage_admission/v1"
+CORE_ARTIFACTS = {
+    "prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json",
+    "generation_report.json", "rejections.jsonl", "COMPLETE.json",
+}
+MANIFEST_HASH_FIELDS = {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}
+
+
+class AdmissionError(ValueError):
+    """Admission evidence is missing, conflicting, or not bound to current artifacts."""
 
 
 def atomic_json(path: Path, obj: Any) -> None:
@@ -36,6 +51,81 @@ def pid_alive(pid: int) -> bool:
         return Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
     except (OSError, IndexError, ValueError):
         return False
+
+
+def _batch_key(value: Any) -> str:
+    return str(value or "").strip().lower()
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise AdmissionError(f"cannot read JSON evidence {path}: {exc}") from exc
+
+
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    try:
+        return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    except (OSError, ValueError) as exc:
+        raise AdmissionError(f"cannot read JSONL evidence {path}: {exc}") from exc
+
+
+def _is_superseded(path: Path, data: dict[str, Any]) -> bool:
+    return (data.get("superseded") is True
+            or str(data.get("verification", "")).upper() == "SUPERSEDED"
+            or any(".superseded" in part.lower() or part.lower().startswith("superseded-")
+                   for part in path.parts))
+
+
+def _is_held(path: Path, data: dict[str, Any]) -> bool:
+    status = str(data.get("status") or data.get("verification") or "").upper()
+    return (data.get("reservoir") is True or data.get("held") is True
+            or status in {"RESERVOIR", "HELD"}
+            or any(part.lower() in {"reservoir", "held"} for part in path.parts))
+
+
+def _count_map(value: Any, path: Path, field: str, allowed: set[str]) -> dict[str, int]:
+    if not isinstance(value, dict):
+        raise AdmissionError(f"{path}: {field} must be an object")
+    result: dict[str, int] = {}
+    for key, count in value.items():
+        if key not in allowed or isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise AdmissionError(f"{path}: invalid {field} entry {key!r}: {count!r}")
+        if count:
+            result[key] = count
+    return result
+
+
+def _manifest_counts(manifest: dict[str, Any], path: Path) -> tuple[Counter, Counter, Counter, list[dict[str, Any]]]:
+    if manifest.get("kind") != "v3_batch_manifest" or manifest.get("schema_version") != 1:
+        raise AdmissionError(f"{path}: unsupported registry manifest schema")
+    try:
+        errors = verify_manifest(manifest)
+    except Exception as exc:
+        raise AdmissionError(f"{path}: invalid registry manifest: {exc}") from exc
+    if errors:
+        raise AdmissionError(f"{path}: registry manifest verification failed: {'; '.join(errors)}")
+    rows = manifest["rows"]
+    accepted = [row for row in rows if row.get("state") == "accepted"]
+    for row in accepted:
+        if row.get("split") not in {"train", "eval", "protected_eval"}:
+            raise AdmissionError(f"{path}: accepted row {row.get('row_id')} has no valid split")
+        if not row.get("cluster_id"):
+            raise AdmissionError(f"{path}: accepted row {row.get('row_id')} has no cluster_id")
+    eligible = [row for row in accepted if row.get("split") != "protected_eval"]
+    if accepted:
+        screening = manifest.get("screening")
+        protected_count = screening.get("protected_hash_count") if isinstance(screening, dict) else None
+        if (not isinstance(screening, dict) or screening.get("exact_dedup") is not True
+                or bool(screening.get("unprotected"))
+                or isinstance(protected_count, bool) or not isinstance(protected_count, int)
+                or protected_count <= 0):
+            raise AdmissionError(f"{path}: accepted rows lack protected exact-dedup screening")
+    all_tasks = Counter(row["task_type"] for row in accepted)
+    all_splits = Counter(row["split"] for row in accepted)
+    eligible_tasks = Counter(row["task_type"] for row in eligible)
+    return all_tasks, all_splits, eligible_tasks, accepted
 
 
 class Producer:
@@ -66,49 +156,364 @@ class Producer:
     def save(self, state: dict[str, Any]) -> None:
         atomic_json(self.state_path, state)
 
+    def _artifact_roots(self, admission_root: Path) -> list[Path]:
+        configured = self.cfg.get("artifact_roots")
+        if configured is not None:
+            return [Path(value) for value in configured]
+        # The production layout keeps public_seeds beside wave3_alcf. Explicit
+        # roots remain available for tests and other deployments.
+        candidate = admission_root.parent / "public_seeds"
+        return [candidate] if candidate.is_dir() else []
+
+    def _find_artifact_dir(self, batch_id: str, roots: list[Path]) -> Path:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", batch_id):
+            raise AdmissionError(f"unsafe batch_id {batch_id!r}")
+        matches: dict[str, Path] = {}
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for candidate in root.glob(f"**/{batch_id}"):
+                if candidate.is_dir():
+                    resolved = candidate.resolve()
+                    matches[str(resolved)] = resolved
+        if not matches:
+            raise AdmissionError(f"no local artifact directory for {batch_id}; configured roots: {roots}")
+        if len(matches) != 1:
+            raise AdmissionError(f"multiple local artifact directories for {batch_id}: {sorted(matches)}")
+        return next(iter(matches.values()))
+
+    def _validate_local_artifacts(self, batch_id: str, report_path: Path,
+                                  data: dict[str, Any], accepted: list[dict[str, Any]],
+                                  registry_rejected_ids: set[str], roots: list[Path]) -> dict[str, Any]:
+        directory = self._find_artifact_dir(batch_id, roots)
+        artifacts = data.get("artifact_sha256")
+        if not isinstance(artifacts, dict) or not CORE_ARTIFACTS <= set(artifacts):
+            raise AdmissionError(f"{report_path}: artifact_sha256 lacks required core artifacts")
+        for name, claimed in artifacts.items():
+            relative = Path(str(name))
+            if relative.is_absolute() or ".." in relative.parts or not re.fullmatch(r"[0-9a-f]{64}", str(claimed)):
+                raise AdmissionError(f"{report_path}: invalid artifact binding {name!r}")
+            path = directory / relative
+            if not path.is_file() or sha256_file(path) != claimed:
+                actual = sha256_file(path) if path.is_file() else "missing"
+                raise AdmissionError(f"{report_path}: artifact hash mismatch for {batch_id}/{name}: {claimed} != {actual}")
+        prompts = _read_jsonl(directory / "prompts.jsonl")
+        prompt_ids = [str(row.get("prompt_id") or "") for row in prompts]
+        if not prompt_ids or any(not value for value in prompt_ids) or len(prompt_ids) != len(set(prompt_ids)):
+            raise AdmissionError(f"{report_path}: prompt IDs are missing or duplicated for {batch_id}")
+        prompt_hash = hashlib.sha256("\n".join(sorted(prompt_ids)).encode()).hexdigest()
+        build = _read_json(directory / "build_report.json")
+        complete = _read_json(directory / "COMPLETE.json")
+        if (_batch_key(build.get("round")) != _batch_key(batch_id)
+                or _batch_key(build.get("namespace")) != _batch_key(batch_id)
+                or build.get("prompt_ids_sha256") != prompt_hash):
+            raise AdmissionError(f"{report_path}: build report is not bound to {batch_id} prompts")
+        from data.v3.seeds.verify import verify_generations
+        try:
+            verification = verify_generations(prompts, _read_jsonl(directory / "generations.jsonl"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AdmissionError(f"{report_path}: independent generation verification failed: {exc}") from exc
+        exact_ids = set(verification["exact_ids"])
+        failed_ids = set(verification["failed_ids"])
+        accepted_ids = {str(row["row_id"]) for row in accepted}
+        if not accepted_ids <= exact_ids:
+            raise AdmissionError(f"{report_path}: registry accepted IDs are not independently exact")
+        registry_rejected = exact_ids - accepted_ids
+        if registry_rejected != registry_rejected_ids:
+            raise AdmissionError(f"{report_path}: registry rejection IDs differ from independent exact accounting")
+        complete_failed_rows = complete.get("failed_prompt_ids")
+        if (not isinstance(complete_failed_rows, list)
+                or any(not isinstance(value, str) for value in complete_failed_rows)):
+            raise AdmissionError(f"{report_path}: COMPLETE failed_prompt_ids must be a string list")
+        complete_failed = set(complete_failed_rows)
+        independent_failed = data.get("independent_failed")
+        independent_exact = data.get("independent_exact_gold")
+        if (not isinstance(independent_failed, list)
+                or any(not isinstance(value, str) for value in independent_failed)
+                or isinstance(independent_exact, bool) or not isinstance(independent_exact, int)):
+            raise AdmissionError(f"{report_path}: independent generation evidence is missing or invalid")
+        if (complete.get("complete") is not True or complete.get("prompt_total") != len(prompt_ids)
+                or complete.get("exact_gold") != len(exact_ids)
+                or complete.get("failed_prompts") != len(failed_ids)
+                or len(complete_failed_rows) != len(complete_failed)
+                or complete_failed != failed_ids
+                or independent_exact != len(exact_ids)
+                or set(independent_failed) != failed_ids
+                or len(independent_failed) != len(failed_ids)):
+            raise AdmissionError(f"{report_path}: COMPLETE/report generation evidence differs from recomputation")
+        for name in ("admission/manifest.json", "admission_manifest.json"):
+            if name not in artifacts:
+                continue
+            local_manifest = _read_json(directory / name)
+            if (_batch_key(local_manifest.get("batch_id")) != _batch_key(batch_id)
+                    or _batch_key(local_manifest.get("namespace")) != _batch_key(batch_id)
+                    or local_manifest.get("prompt_ids_sha256") != prompt_hash):
+                raise AdmissionError(f"{report_path}: local admission manifest identity mismatch")
+            local_artifacts = local_manifest.get("artifacts_sha256")
+            if not isinstance(local_artifacts, dict):
+                raise AdmissionError(f"{report_path}: local admission manifest lacks artifact hashes")
+            for artifact_name, claimed in local_artifacts.items():
+                relative = Path(str(artifact_name))
+                path = directory / relative
+                if (relative.is_absolute() or ".." in relative.parts or not path.is_file()
+                        or sha256_file(path) != claimed):
+                    raise AdmissionError(f"{report_path}: local manifest artifact mismatch: {artifact_name}")
+            current_body = {key: value for key, value in local_manifest.items() if key not in MANIFEST_HASH_FIELDS}
+            current_digest = sha256_json(current_body)
+            legacy_body = {key: value for key, value in local_manifest.items()
+                           if key not in {"manifest_sha256", "content_sha256", "file_sha256"}}
+            legacy_digest = sha256_json(legacy_body)
+            full_body = {key: value for key, value in local_manifest.items() if key != "manifest_sha256"}
+            full_digests = {
+                sha256_json(full_body),
+                hashlib.sha256((json.dumps(full_body, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()).hexdigest(),
+            }
+            claimed_content = local_manifest.get("content_sha256")
+            claimed_manifest = local_manifest.get("manifest_sha256")
+            current_pair = claimed_content == current_digest and claimed_manifest == current_digest
+            legacy_pair = claimed_content in (None, legacy_digest) and (
+                claimed_manifest == legacy_digest or claimed_manifest in full_digests
+            )
+            if name == "admission/manifest.json":
+                valid_hash = bool(claimed_manifest) and (current_pair or legacy_pair)
+            else:
+                valid_hash = (claimed_manifest in {current_digest, legacy_digest, *full_digests}
+                              and claimed_content in (None, current_digest, legacy_digest))
+            if not valid_hash:
+                raise AdmissionError(f"{report_path}: local admission manifest content hash mismatch")
+            claimed_complete = local_manifest.get("complete_sha256")
+            if claimed_complete is not None and claimed_complete != sha256_file(directory / "COMPLETE.json"):
+                raise AdmissionError(f"{report_path}: local admission manifest COMPLETE hash mismatch")
+            claimed_file = local_manifest.get("file_sha256")
+            if claimed_file is not None and claimed_file != sha256_file(directory / name):
+                raise AdmissionError(f"{report_path}: local admission manifest file hash mismatch")
+        return {"artifact_dir": str(directory), "prompt_ids_sha256": prompt_hash,
+                "failed_ids": sorted(failed_ids)}
+
+    def _load_admission_record(self, path: Path, data: dict[str, Any], kind: str,
+                               roots: list[Path]) -> dict[str, Any]:
+        batch_id = str(data.get("batch_id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", batch_id):
+            raise AdmissionError(f"{path}: invalid batch_id {batch_id!r}")
+        claimed_self_hash = data.get("verification_sha256")
+        if claimed_self_hash is not None:
+            report_body = {key: value for key, value in data.items() if key != "verification_sha256"}
+            expected_self_hash = hashlib.sha256((json.dumps(
+                report_body, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()).hexdigest()
+            if claimed_self_hash != expected_self_hash:
+                raise AdmissionError(f"{path}: admission report self-hash mismatch")
+        manifest_path = path.parent / "m3-split.json"
+        manifest = _read_json(manifest_path)
+        if _batch_key(manifest.get("batch_id")) != _batch_key(batch_id):
+            raise AdmissionError(f"{path}: report and registry manifest batch IDs differ")
+        all_tasks, all_splits, eligible_tasks, accepted = _manifest_counts(manifest, manifest_path)
+        registry_rejected_ids = {str(row["row_id"]) for row in manifest["rows"]
+                                 if row.get("state") in {"rejected", "quarantined"} and row.get("reason")}
+        report_tasks = _count_map(data.get("accepted_by_type"), path, "accepted_by_type", set(TASK_TYPES))
+        report_splits = _count_map(data.get("accepted_by_split"), path, "accepted_by_split",
+                                   {"train", "eval", "protected_eval"})
+        accepted_total = data.get("registry_accepted")
+        if (report_tasks != dict(all_tasks) or report_splits != dict(all_splits)
+                or isinstance(accepted_total, bool) or not isinstance(accepted_total, int)
+                or accepted_total != len(accepted)):
+            raise AdmissionError(f"{path}: reported counts do not match registry manifest rows")
+        if kind == "seed" and (accepted_total <= 0 or not accepted):
+            raise AdmissionError(f"{path}: zero-accepted seed admission is not releasable")
+        final_hash = data.get("final_manifest_sha256")
+        body = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+        if (final_hash != manifest.get("manifest_sha256") or final_hash != sha256_json(body)
+                or data.get("final_manifest_file_sha256") != sha256_file(manifest_path)):
+            raise AdmissionError(f"{path}: final registry manifest hash binding failed")
+        local = (self._validate_local_artifacts(batch_id, path, data, accepted, registry_rejected_ids, roots)
+                 if kind == "seed" else {"artifact_dir": None, "prompt_ids_sha256": None, "failed_ids": []})
+        expected_rejections = registry_rejected_ids | set(local["failed_ids"])
+        if kind == "seed" and expected_rejections:
+            rejected_path = path.parent / "rejected.jsonl"
+            report_rejections = _read_jsonl(rejected_path) if rejected_path.is_file() else []
+            rejection_reasons = {str(row.get("id") or row.get("prompt_id") or row.get("row_id") or ""):
+                                 str(row.get("reason") or "") for row in report_rejections}
+            if not expected_rejections <= set(rejection_reasons):
+                raise AdmissionError(f"{path}: report-stage rejection evidence is incomplete")
+            if any(not rejection_reasons[value] for value in expected_rejections):
+                raise AdmissionError(f"{path}: report-stage rejection reason is missing")
+        return {
+            "batch_id": batch_id,
+            "kind": kind,
+            "counts": dict(eligible_tasks),
+            "manifest_sha256": final_hash,
+            "registry_accepted": accepted_total,
+            "report_path": str(path),
+            "report_sha256": sha256_file(path),
+            "row_ids": [str(row["row_id"]) for row in accepted],
+            "content_hashes": [str(row["content_sha256"]) for row in accepted],
+            **local,
+        }
+
     def admission_index(self) -> tuple[dict[str, dict[str, int]], dict[str, int]]:
         index: dict[str, dict[str, int]] = {}
         total: Counter = Counter()
+        self._admission_records: dict[str, dict[str, Any]] = {}
+        self._held_batch_ids: set[str] = set()
         root = Path(self.cfg["admission_root"])
-        for name in glob.glob(str(root / "**/admission-verification.json"), recursive=True):
-            try:
-                data = json.loads(Path(name).read_text())
-            except Exception:
+        if not root.is_dir():
+            raise AdmissionError(f"admission root does not exist: {root}")
+        roots = self._artifact_roots(root)
+        selected_lane = self.cfg.get("admission_lane", "public_seed")
+        candidates: list[tuple[Path, dict[str, Any], str, str, bool, bool]] = []
+        for name in sorted(glob.glob(str(root / "**/admission-verification.json"), recursive=True)):
+            path = Path(name)
+            data = _read_json(path)
+            if not isinstance(data, dict):
+                raise AdmissionError(f"{path}: admission report must be an object")
+            if str(data.get("verification", "")).upper() == "VERIFICATION_ONLY":
+                # Independent recomputation evidence is not an admission
+                # decision and must not affect totals, holds, or gating.
                 continue
-            counts = {k: int(v) for k, v in (data.get("accepted_by_type") or {}).items()}
-            for key, value in counts.items():
-                total[key] += value
-            keys = [data.get("batch_id"), data.get("manifest"), data.get("accepted_manifest_sha256")]
-            for key in keys:
-                if key:
-                    index[str(key).lower()] = counts
+            batch_id = str(data.get("batch_id") or "")
+            key = _batch_key(batch_id)
+            superseded = _is_superseded(path, data)
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", batch_id):
+                if superseded:
+                    continue
+                raise AdmissionError(f"{path}: invalid batch_id {batch_id!r}")
+            schema = data.get("schema")
+            held = _is_held(path, data)
+            if held and not schema and not key.startswith(("wave3-", "v2-salvage-")):
+                # Older reservoir notifications did not carry a schema. They
+                # are held evidence, never admission evidence.
+                lane, kind = "public_seed", "held"
+            elif schema == V2_SALVAGE_SCHEMA:
+                lane, kind = "v2_salvage", "v2"
+            elif schema == SEED_ADMISSION_SCHEMA:
+                if key.startswith("v2-salvage-"):
+                    raise AdmissionError(f"{path}: seed schema is attached to a V2 salvage batch")
+                lane, kind = "public_seed", "seed"
+            elif not schema and key.startswith("wave3-"):
+                lane, kind = "public_seed", "legacy"
+            elif superseded:
+                continue
+            else:
+                raise AdmissionError(f"{path}: unsupported admission schema {schema!r}")
+            if lane == selected_lane:
+                candidates.append((path, data, lane, kind, superseded, held))
+        held_ids = {_batch_key(data.get("batch_id")) for path, data, lane, kind, superseded, held in candidates
+                    if held and not superseded}
+        groups: dict[str, list[tuple[Path, dict[str, Any], str]]] = defaultdict(list)
+        for path, data, lane, kind, superseded, held in candidates:
+            key = _batch_key(data.get("batch_id"))
+            if superseded or held:
+                continue
+            if str(data.get("verification", "")).upper() != "PASS":
+                raise AdmissionError(f"{path}: active admission verification is not PASS")
+            groups[key].append((path, data, kind))
+        conflict = held_ids & set(groups)
+        if conflict:
+            raise AdmissionError(f"active PASS and held/reservoir records conflict for {sorted(conflict)}")
+        loaded: list[dict[str, Any]] = []
+        for key, items in sorted(groups.items()):
+            if key in held_ids:
+                continue
+            records = [self._load_admission_record(path, data, kind, roots) for path, data, kind in items]
+            first = records[0]
+            for other in records[1:]:
+                if (other["manifest_sha256"] != first["manifest_sha256"]
+                        or other["kind"] != first["kind"]
+                        or other["counts"] != first["counts"]
+                        or other["artifact_dir"] != first["artifact_dir"]
+                        or other["prompt_ids_sha256"] != first["prompt_ids_sha256"]):
+                    raise AdmissionError(f"conflicting active admission records for {key}")
+            loaded.append(first)
+        seen_manifests: dict[str, str] = {}
+        seen_rows: dict[tuple[str, str], str] = {}
+        for record in loaded:
+            key = _batch_key(record["batch_id"])
+            manifest_hash = record["manifest_sha256"]
+            if manifest_hash in seen_manifests:
+                raise AdmissionError(f"registry manifest {manifest_hash} is claimed by multiple batches")
+            seen_manifests[manifest_hash] = key
+            for field in ("row_ids", "content_hashes"):
+                for value in record[field]:
+                    identity = (field, value)
+                    if identity in seen_rows:
+                        raise AdmissionError(f"duplicate accepted {field} across {seen_rows[identity]} and {key}")
+                    seen_rows[identity] = key
+            index[key] = dict(record["counts"])
+            self._admission_records[key] = record
+            total.update(record["counts"])
+        self._held_batch_ids = held_ids
         return index, dict(total)
 
     def refresh_admissions(self, state: dict[str, Any], index: dict[str, dict[str, int]]) -> bool:
         changed = False
+        records = getattr(self, "_admission_records", {})
+        held_ids = getattr(self, "_held_batch_ids", set())
         for batch in state["batches"]:
-            keys = {batch["round"].lower(), batch["namespace"].lower(), str(batch["dir"]).lower(),
-                    Path(batch["dir"]).name.lower()}
-            manifest_path = Path(batch["dir"]) / "admission" / "manifest.json"
-            if manifest_path.exists():
-                try:
-                    manifest = json.loads(manifest_path.read_text())
-                    for key in (manifest.get("batch_id"), manifest.get("namespace"),
-                                manifest.get("prompt_ids_sha256"), manifest.get("manifest_sha256"),
-                                manifest.get("content_sha256"), manifest.get("file_sha256")):
-                        if key:
-                            keys.add(str(key).lower())
-                except (OSError, ValueError):
-                    pass
-            if not batch.get("admitted") and any(key in index for key in keys):
-                batch["admitted"] = True
-                batch["admitted_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            if batch.get("inflight_excluded"):
+                # Historical pilot batches were explicitly removed from this
+                # controller's accounting and need no new admission record.
+                continue
+            before = dict(batch)
+            directory = Path(batch["dir"])
+            round_key = _batch_key(batch.get("round"))
+            namespace_key = _batch_key(batch.get("namespace"))
+            if not round_key or round_key != namespace_key:
+                raise AdmissionError(f"batch round/namespace mismatch: {batch.get('round')} / {batch.get('namespace')}")
+            manifest_path = directory / "admission" / "manifest.json"
+            manifest_data = _read_json(manifest_path) if manifest_path.is_file() else {}
+            manifest_held = (_is_held(manifest_path, manifest_data)
+                             and not _is_superseded(manifest_path, manifest_data)) if manifest_path.is_file() else False
+            sibling_held = False
+            for name in {directory.name, str(batch.get("namespace")), str(batch.get("round"))}:
+                sibling = directory.parent / f"{name}-reservoir" / "admission-verification.json"
+                if sibling.is_file():
+                    sibling_data = _read_json(sibling)
+                    if _is_held(sibling, sibling_data) and not _is_superseded(sibling, sibling_data):
+                        sibling_held = True
+            held = (batch.get("held") is True or batch.get("reservoir") is True
+                    or str(batch.get("status", "")).lower() in {"held", "reservoir"}
+                    or round_key in held_ids or manifest_held or sibling_held)
+            if held:
+                batch["held"] = True
+                batch["reservoir"] = True
+                batch["admitted"] = False
+                batch.pop("admitted_at", None)
+                if batch != before:
+                    changed = True
+                continue
+            record = records.get(round_key)
+            if record is not None and record.get("kind") == "seed" and record.get("registry_accepted", 0) <= 0:
+                raise AdmissionError(f"zero-accepted seed admission is not releasable for {round_key}")
+            if record is None:
+                if batch.get("admitted"):
+                    raise AdmissionError(f"previously admitted batch {round_key} has no current valid admission record")
+                continue
+            if batch.get("status") != "complete":
+                raise AdmissionError(f"admission record exists for non-complete batch {round_key}")
+            if record["kind"] == "seed":
+                if Path(record["artifact_dir"]).resolve() != directory.resolve():
+                    raise AdmissionError(f"admission artifact directory mismatch for {round_key}")
+                if not batch.get("prompt_ids_sha256") or record["prompt_ids_sha256"] != batch["prompt_ids_sha256"]:
+                    raise AdmissionError(f"admission prompt-set hash mismatch for {round_key}")
+                stored_manifest_hash = batch.get("admission_manifest_sha256")
+                if stored_manifest_hash and stored_manifest_hash != sha256_file(manifest_path):
+                    raise AdmissionError(f"local admission manifest changed after completion for {round_key}")
+            if (batch.get("admitted") and batch.get("registry_manifest_sha256")
+                    and batch["registry_manifest_sha256"] != record["manifest_sha256"]):
+                raise AdmissionError(f"registry manifest changed after admission for {round_key}")
+            batch["admitted"] = True
+            batch.setdefault("admitted_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            batch["registry_manifest_sha256"] = record["manifest_sha256"]
+            batch["admission_verification_sha256"] = record["report_sha256"]
+            batch["admission_report_path"] = record["report_path"]
+            if batch != before:
                 changed = True
         return changed
 
     def inflight(self, state: dict[str, Any]) -> dict[str, float]:
         expected: Counter = Counter()
         for batch in state["batches"]:
+            if batch.get("held") or batch.get("inflight_excluded"):
+                continue
             if batch["status"] == "generating" or (batch["status"] == "complete" and not batch.get("admitted")):
                 for task, count in batch.get("by_task", {}).items():
                     expected[task] += count * self.yields.get(task, 0.75)
@@ -160,48 +565,179 @@ class Producer:
         self.save(state)
         self.log(f"launched {batch['round']} generation pid={process.pid} round={batch['generate_rounds']}")
 
+    def _release_reservation(self, batch: dict[str, Any]) -> None:
+        if not self.cfg.get("release_reservation_on_complete", True):
+            return
+        from data.v3.shared_ledger import ReservationLedger
+        owner = self.cfg.get("owner", "krino-public-seed-producer")
+        ledger = ReservationLedger(self.ledger)
+        matches = [entry for entry in ledger.entries()
+                   if entry.get("round") == batch["round"] and entry.get("owner") == owner]
+        active = [entry for entry in matches if entry.get("status") == "active"]
+        if len(active) > 1:
+            raise AdmissionError(f"multiple active reservations for {batch['round']}: {len(active)}")
+        if active:
+            ledger.release(round=batch["round"], owner=owner)
+            batch["reservation_released"] = True
+            return
+        if any(entry.get("status") == "released" for entry in matches):
+            batch["reservation_released"] = True
+            return
+        raise AdmissionError(f"no active or released reservation for {batch['round']}")
+
     def complete(self, batch: dict[str, Any], state: dict[str, Any]) -> None:
-        from data.v3.seeds.run import _latest_attempts
+        from data.v3.seeds.verify import verify_generations
         directory = Path(batch["dir"])
         prompts = read_jsonl(directory / "prompts.jsonl")
         attempts = read_jsonl(directory / "generations.jsonl")
-        latest = _latest_attempts(attempts)
-        exact = {pid for pid, row in latest.items() if row.get("exact_gold")}
-        failed = [q["prompt_id"] for q in prompts if q["prompt_id"] not in exact]
-        report_path = directory / "generation_report.json"
-        report = json.loads(report_path.read_text()) if report_path.exists() else {}
-        marker = {"round": batch["round"], "namespace": batch["namespace"], "complete": True,
-                  "prompt_total": len(prompts), "exact_gold": len(exact), "failed_prompts": len(failed),
-                  "failed_prompt_ids": failed, "by_task": batch.get("by_task", {}), "models": self.models,
-                  "prompt_ids_sha256": batch.get("prompt_ids_sha256"),
-                  "files": {name: sha256_file(directory / name) for name in
-                            ("prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json", "generation_report.json")
-                            if (directory / name).exists()},
-                  "generation_report": report, "split": "unassigned",
-                  "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-        atomic_json(directory / "COMPLETE.json", marker)
-        from data.v3.seeds.admission import write_admission_manifest
-        admission = write_admission_manifest(directory)
-        batch["admission_manifest_sha256"] = admission.get("file_sha256")
+        if prompts and not attempts:
+            raise AdmissionError(f"no generation attempts for {batch['round']}")
+        try:
+            verification = verify_generations(prompts, attempts)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AdmissionError(f"generation verification failed for {batch['round']}: {exc}") from exc
+        exact = set(verification["exact_ids"])
+        failed = [q["prompt_id"] for q in prompts if q["prompt_id"] in verification["failed_ids"]]
+        if prompts and not exact:
+            batch["status"] = "failed"
+            batch["terminal"] = True
+            batch["failure_category"] = "zero_exact_generation"
+            batch["failed_prompts"] = len(failed)
+            batch["exact_gold"] = 0
+            batch["pid"] = None
+            self.save(state)
+            self.log(f"batch {batch['round']} FAILED zero exact after generation; admission and next batch are blocked")
+            raise AdmissionError(f"zero exact generations for {batch['round']}; refusing COMPLETE/admission")
+        marker_path = directory / "COMPLETE.json"
+        manifest_path = directory / "admission" / "manifest.json"
+        if marker_path.exists():
+            marker = _read_json(marker_path)
+            if manifest_path.exists():
+                admission = _read_json(manifest_path)
+            else:
+                from data.v3.seeds.admission import write_admission_manifest
+                admission = write_admission_manifest(directory)
+        else:
+            if manifest_path.exists():
+                raise AdmissionError(f"admission manifest exists without COMPLETE for {batch['round']}")
+            report_path = directory / "generation_report.json"
+            report = _read_json(report_path) if report_path.exists() else {}
+            marker = {"round": batch["round"], "namespace": batch["namespace"], "complete": True,
+                      "prompt_total": len(prompts), "exact_gold": len(exact), "failed_prompts": len(failed),
+                      "failed_prompt_ids": failed, "by_task": batch.get("by_task", {}), "models": self.models,
+                      "prompt_ids_sha256": batch.get("prompt_ids_sha256"),
+                      "files": {name: sha256_file(directory / name) for name in
+                                ("prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json", "generation_report.json")
+                                if (directory / name).exists()},
+                      "generation_report": report, "split": "unassigned",
+                      "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+            atomic_json(marker_path, marker)
+            from data.v3.seeds.admission import write_admission_manifest
+            admission = write_admission_manifest(directory)
+        if (marker.get("complete") is not True
+                or _batch_key(marker.get("round")) != _batch_key(batch["round"])
+                or _batch_key(marker.get("namespace")) != _batch_key(batch["namespace"])
+                or marker.get("prompt_ids_sha256") != batch.get("prompt_ids_sha256")
+                or marker.get("prompt_total") != len(prompts)
+                or marker.get("exact_gold") != len(exact)
+                or marker.get("failed_prompts") != len(failed)
+                or set(marker.get("failed_prompt_ids") or []) != set(failed)):
+            raise AdmissionError(f"existing COMPLETE does not match current generation for {batch['round']}")
+        if (_batch_key(admission.get("batch_id")) != _batch_key(batch["round"])
+                or _batch_key(admission.get("namespace")) != _batch_key(batch["namespace"])
+                or admission.get("prompt_ids_sha256") != batch.get("prompt_ids_sha256")):
+            raise AdmissionError(f"existing admission manifest identity mismatch for {batch['round']}")
+        batch["admission_manifest_sha256"] = sha256_file(manifest_path)
+        batch["admission_manifest_content_sha256"] = admission.get("content_sha256") or admission.get("manifest_sha256")
         if self.cfg.get("seed_index_root"):
             from data.v3.seeds.index import SeedIndex
             used_seeds = read_jsonl(directory / "seeds.jsonl")
             usage = SeedIndex(self.cfg["seed_index_root"]).mark_used(batch["round"], used_seeds)
             batch["seed_usage_sha256"] = usage["usage_sha256"]
-        if self.cfg.get("release_reservation_on_complete", True):
-            from data.v3.shared_ledger import ReservationLedger
-            owner = self.cfg.get("owner", "krino-public-seed-producer")
-            try:
-                ReservationLedger(self.ledger).release(round=batch["round"], owner=owner)
-                batch["reservation_released"] = True
-            except Exception as exc:
-                # Admission still owns the batch artifacts; a release failure is visible, not silent.
-                batch["reservation_release_error"] = f"{type(exc).__name__}: {exc}"
-                self.log(f"reservation release failed for {batch['round']}: {exc}")
+        try:
+            self._release_reservation(batch)
+        except Exception as exc:
+            batch["reservation_release_error"] = f"{type(exc).__name__}: {exc}"
+            self.save(state)
+            self.log(f"reservation release failed for {batch['round']}: {exc}")
+            raise AdmissionError(f"reservation release failed for {batch['round']}: {exc}") from exc
         batch.update(status="complete", completed_at=marker["created"], exact_gold=len(exact),
                      failed_prompts=len(failed), pid=None)
         self.save(state)
         self.log(f"batch {batch['round']} COMPLETE exact={len(exact)}/{len(prompts)} failed={len(failed)}")
+
+    def _recover_batches(self, state: dict[str, Any]) -> None:
+        for batch in state["batches"]:
+            status = batch.get("status")
+            pid = batch.get("pid")
+            if status == "built":
+                if pid and pid_alive(pid):
+                    raise AdmissionError(f"built batch {batch['round']} already has a live worker")
+                if (Path(batch["dir"]) / "COMPLETE.json").exists():
+                    self.complete(batch, state)
+                else:
+                    self.launch_generate(batch, state)
+                continue
+            if status != "generating" or pid_alive(pid or 0):
+                continue
+            directory = Path(batch["dir"])
+            report_path = directory / "generation_report.json"
+            if (directory / "COMPLETE.json").exists():
+                self.complete(batch, state)
+                continue
+            if not report_path.exists():
+                if batch.get("generate_rounds", 0) >= self.cfg.get("max_generate_rounds", 4):
+                    raise AdmissionError(f"generation report missing after bounded retries for {batch['round']}")
+                self.log(f"resume {batch['round']} missing_report previous_pid={pid}")
+                self.launch_generate(batch, state)
+                continue
+            report = _read_json(report_path)
+            pending = report.get("pending_after_run")
+            if isinstance(pending, bool) or not isinstance(pending, int) or pending < 0:
+                raise AdmissionError(f"invalid pending_after_run for {batch['round']}: {pending!r}")
+            if pending and batch.get("generate_rounds", 0) < self.cfg.get("max_generate_rounds", 4):
+                self.log(f"resume {batch['round']} pending={pending} previous_pid={pid}")
+                self.launch_generate(batch, state)
+            elif pending:
+                raise AdmissionError(f"generation still pending after bounded retries for {batch['round']}: {pending}")
+            else:
+                self.complete(batch, state)
+
+    def _release_failed_build(self, round_id: str) -> None:
+        from data.v3.shared_ledger import ReservationLedger
+        owner = self.cfg.get("owner", "krino-public-seed-producer")
+        ledger = ReservationLedger(self.ledger)
+        active = [entry for entry in ledger.entries()
+                  if entry.get("round") == round_id and entry.get("owner") == owner
+                  and entry.get("status") == "active"]
+        if len(active) > 1:
+            raise AdmissionError(f"multiple active reservations for failed build {round_id}")
+        if active:
+            ledger.release(round=round_id, owner=owner)
+            self.log(f"released reservation for failed build {round_id}")
+
+    def _block_build(self, state: dict[str, Any], sequence: int, round_id: str,
+                     directory: Path, reason: str, *, advance: bool,
+                     status: str = "blocked") -> bool:
+        if any(_batch_key(batch.get("round")) == _batch_key(round_id)
+               and batch.get("status") in {"blocked", "failed"} for batch in state["batches"]):
+            return False
+        marker = Path(str(directory) + ".failed.json")
+        created = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        event_path = self.root / f"{round_id}.{status}-{created.replace(':', '')}-{os.getpid()}.json"
+        event = {"round": round_id, "namespace": round_id, "status": status, "reason": reason,
+                 "directory": str(directory), "failure_marker": str(marker) if marker.exists() else None,
+                 "failure_marker_sha256": sha256_file(marker) if marker.is_file() else None,
+                 "created": created}
+        atomic_json(event_path, event)
+        state["batches"].append({"round": round_id, "namespace": round_id, "dir": str(directory),
+                                 "status": status, "terminal": True, "admitted": False,
+                                 "by_task": {}, "reason": reason, "event_path": str(event_path)})
+        if advance:
+            state["next_seq"] = sequence + 1
+        self.save(state)
+        self.log(f"{status}: build {round_id}: {reason}; event={event_path}")
+        return False
 
     def build_next(self, state: dict[str, Any], admitted: dict[str, int]) -> bool:
         from data.v3.scaleout_alloc import normalized_allocation, remaining_deficits
@@ -226,7 +762,21 @@ class Producer:
             return False
         sequence = state["next_seq"]
         round_id = f"{self.cfg.get('namespace_prefix', 'PS')}{sequence:03d}"
+        if any(_batch_key(batch.get("round")) == _batch_key(round_id)
+               and batch.get("status") in {"blocked", "failed"} for batch in state["batches"]):
+            self.log(f"stop: {round_id} has a persisted terminal/blocked build event")
+            return False
         directory = self.root / round_id
+        failure_marker = Path(str(directory) + ".failed.json")
+        if directory.exists():
+            return self._block_build(state, sequence, round_id, directory,
+                                     "existing directory requires manual recovery; refusing deletion or overwrite",
+                                     advance=False)
+        if failure_marker.exists():
+            archived = self.root / (f"{round_id}.failed.pre-restart-"
+                                    f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}.json")
+            os.replace(failure_marker, archived)
+            self.log(f"archived previous failed marker for {round_id}: {archived}")
         seed_paths, prompt_paths = self.exclusion_paths(state)
         command = [sys.executable, "-m", "data.v3.seeds.run", "build", "--out", str(directory),
                    "--namespace", round_id, "--round", round_id, "--reserve-ledger", str(self.ledger),
@@ -251,16 +801,41 @@ class Producer:
             if process.returncode == 0:
                 break
             failure_marker = Path(str(directory) + ".failed.json")
-            if not failure_marker.exists() or build_attempt + 1 >= max_build_attempts:
-                self.log(f"stop: build {round_id} failed rc={process.returncode}; see {round_id}-build.log")
-                return False
-            self.log(f"retry {round_id} build attempt={build_attempt + 2} after strict shortfall")
+            failure = _read_json(failure_marker) if failure_marker.is_file() else None
+            expected_seed = int(command[command.index("--seed") + 1])
+            if (not isinstance(failure, dict) or failure.get("round") != round_id
+                    or failure.get("namespace") != round_id or failure.get("seed") != expected_seed):
+                self._release_failed_build(round_id)
+                return self._block_build(state, sequence, round_id, directory,
+                                         "build failed without a bound strict-shortfall marker", advance=False)
+            self._release_failed_build(round_id)
+            if build_attempt + 1 >= max_build_attempts:
+                return self._block_build(state, sequence, round_id, directory,
+                                         f"strict build shortfall after {max_build_attempts} attempts; see {round_id}-build.log",
+                                         advance=True, status="failed")
+            attempt = build_attempt + 1
+            archived_directory = self.root / f"{round_id}.attempt-{attempt}-failed"
+            archived_marker = self.root / f"{round_id}.attempt-{attempt}.failed.json"
+            if archived_directory.exists() or archived_marker.exists():
+                return self._block_build(state, sequence, round_id, directory,
+                                         "failed-attempt archive already exists; refusing overwrite", advance=False)
             if directory.exists():
-                shutil.rmtree(directory)
-            failure_marker.unlink()
+                os.replace(directory, archived_directory)
+            os.replace(failure_marker, archived_marker)
+            self.log(f"retry {round_id} build attempt={build_attempt + 2} after strict shortfall; "
+                     f"archived attempt={attempt}")
         else:
             return False
-        report = json.loads((directory / "build_report.json").read_text())
+        if failure_marker.exists():
+            return self._block_build(state, sequence, round_id, directory,
+                                     "successful build has an unexpected stale failure marker", advance=False)
+        report = _read_json(directory / "build_report.json")
+        expected_tasks = {task: count for task, count in counts.items() if count}
+        if (_batch_key(report.get("round")) != _batch_key(round_id)
+                or _batch_key(report.get("namespace")) != _batch_key(round_id)
+                or report.get("prompts") != size or report.get("summary", {}).get("by_task") != expected_tasks):
+            return self._block_build(state, sequence, round_id, directory,
+                                     "successful build report is not bound to the requested batch", advance=False)
         batch = {"round": round_id, "namespace": round_id, "dir": str(directory), "status": "built",
                  "by_task": report["summary"]["by_task"], "prompt_ids_sha256": report["prompt_ids_sha256"],
                  "exclusions_sha256": report["exclusions_sha256"], "prompts": report["prompts"],
@@ -276,41 +851,47 @@ class Producer:
         self.log(f"producer_start pid={os.getpid()} next_seq={state['next_seq']} batches={len(state['batches'])}")
         while True:
             state = self.load()
-            index, admitted = self.admission_index()
-            if self.refresh_admissions(state, index):
-                self.save(state)
-            for batch in state["batches"]:
-                if batch["status"] != "generating" or pid_alive(batch.get("pid", 0)):
-                    continue
-                report_path = Path(batch["dir"]) / "generation_report.json"
-                report = json.loads(report_path.read_text()) if report_path.exists() else {}
-                pending = report.get("pending_after_run", 0)
-                if pending and batch.get("generate_rounds", 0) < self.cfg.get("max_generate_rounds", 4):
-                    self.log(f"resume {batch['round']} pending={pending} previous_pid={batch.get('pid')}")
-                    self.launch_generate(batch, state)
-                else:
-                    self.complete(batch, state)
-            state = self.load()
-            active = [batch for batch in state["batches"] if batch["status"] == "generating"]
-            if active:
-                time.sleep(self.cfg.get("poll_seconds", 10))
-                continue
-            if self.cfg.get("require_admission_before_next", True):
-                latest_complete = next((batch for batch in reversed(state["batches"])
-                                        if batch["status"] == "complete"), None)
-                if latest_complete and not latest_complete.get("admitted"):
+            try:
+                self._recover_batches(state)
+                state = self.load()
+                active = [batch for batch in state["batches"]
+                          if batch.get("pid") and pid_alive(batch["pid"])
+                          and batch.get("status") in {"built", "generating", "held", "reservoir"}]
+                if active:
                     time.sleep(self.cfg.get("poll_seconds", 10))
                     continue
-            if self.stop_path.exists():
-                self.log("stop: operator STOP file present")
-                break
-            _, admitted = self.admission_index()
-            maximum = self.cfg.get("max_batches", 0)
-            if maximum and state["next_seq"] - 1 >= maximum:
-                self.log(f"stop: max_batches={maximum} reached")
-                break
-            if not self.build_next(state, admitted):
-                break
+                if self.stop_path.exists():
+                    self.log("stop: operator STOP file present")
+                    break
+                maximum = self.cfg.get("max_batches", 0)
+                if maximum and state["next_seq"] - 1 >= maximum:
+                    self.log(f"stop: max_batches={maximum} reached")
+                    break
+                index, admitted = self.admission_index()
+                if self.refresh_admissions(state, index):
+                    self.save(state)
+                    state = self.load()
+                if self.cfg.get("require_admission_before_next", True):
+                    pending = [batch for batch in state["batches"]
+                               if batch["status"] == "complete" and not batch.get("held")
+                               and not batch.get("inflight_excluded") and not batch.get("admitted")]
+                    built = [batch for batch in state["batches"] if batch["status"] == "built"]
+                    if pending or built:
+                        time.sleep(self.cfg.get("poll_seconds", 10))
+                        continue
+                _, admitted = self.admission_index()
+            except AdmissionError as exc:
+                self.log(f"stop: admission validation failed: {exc}")
+                return 2
+            previous_sequence = state["next_seq"]
+            built = self.build_next(state, admitted)
+            if not built:
+                continued_after_exhaustion = (state["next_seq"] > previous_sequence
+                                              and state["batches"]
+                                              and state["batches"][-1].get("status") == "failed"
+                                              and str(state["batches"][-1].get("reason", "")).startswith("strict build shortfall"))
+                if not continued_after_exhaustion:
+                    break
             time.sleep(self.cfg.get("poll_seconds", 10))
         self.log(f"producer_exit pid={os.getpid()}")
         return 0

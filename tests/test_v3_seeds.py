@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -328,3 +329,134 @@ def test_build_integrates_screening_and_used_seed_output(tmp_path):
     assert {seed["seed_id"] for seed in used} == {
         contributor["seed_id"] for question in prompts for contributor in question["provenance"]["contributors"]}
     assert all(question["split"] == "unassigned" for question in prompts)
+
+
+
+def _refill_build_args(tmp_path: Path, seeds, protected_questions, out: Path,
+                       task_counts="choice=4,noul=0,score=0"):
+    recipe, protected_dir, manifest, hashes = _screen_inputs(tmp_path, protected_questions)
+    # Keep only the first question's exact protected row hash. An empty
+    # reference file avoids turning this into a broad near-duplicate fixture.
+    protected = protected_dir / "protected.jsonl"
+    protected.write_text("")
+    manifest.write_text(json.dumps({"protected.jsonl": hashlib.sha256(protected.read_bytes()).hexdigest()}))
+    seed_path = tmp_path / "refill-seeds.jsonl"
+    seed_path.write_text("".join(json.dumps(seed) + "\n" for seed in seeds))
+    denylist = tmp_path / "refill-denylist.json"
+    denylist.write_text("[]")
+    return ["build", "--out", str(out), "--namespace", "PS001", "--seeds", str(seed_path),
+            "--task-counts", task_counts, "--seed", "23",
+            "--max-template-share", "0.5", "--recipe", str(recipe),
+            "--protected-dir", str(protected_dir), "--protected-manifest", str(manifest),
+            "--protected-row-hashes", str(hashes), "--protected-file", "protected.jsonl",
+            "--denylist", str(denylist)]
+
+
+def test_build_refills_strict_screen_shortfall_within_template_cap(tmp_path):
+    from data.v3.seeds.run import main
+
+    seeds = _seeds() + _pypi_seeds()
+    initial = derive(sorted(seeds, key=lambda seed: seed["seed_id"]),
+                     {"choice": 4, "noul": 0, "score": 0}, seed=23,
+                     max_template_share=0.5, namespace="PS001")
+    assert len(initial) == 4
+    out = tmp_path / "refill-batch"
+    rc = main(_refill_build_args(tmp_path, seeds, initial, out))
+    assert rc == 0
+    prompts = [json.loads(line) for line in (out / "prompts.jsonl").read_text().splitlines()]
+    rejections = [json.loads(line) for line in (out / "rejections.jsonl").read_text().splitlines()]
+    report = json.loads((out / "build_report.json").read_text())
+    assert len(prompts) == 4
+    assert {q["task"] for q in prompts} == {"choice"}
+    assert len({q["prompt_id"] for q in prompts}) == 4
+    assert not ({q["prompt_id"] for q in prompts} & {q["prompt_id"] for q in rejections})
+    assert rejections and report["screen"]["refill"]["input"] > 0
+    assert report["screen"]["selected"] == 4
+    assert max(Counter(q["template_id"] for q in prompts).values()) <= 2
+    used = [json.loads(line) for line in (out / "seeds.jsonl").read_text().splitlines()]
+    assert {seed["seed_id"] for seed in used} == {
+        contributor["seed_id"] for question in prompts
+        for contributor in question["provenance"]["contributors"]}
+
+
+
+def test_build_refills_noul_shortfall_and_preserves_mixed_task_quotas(tmp_path):
+    from data.v3.seeds.run import main
+
+    seeds = _seeds() + _pypi_seeds()
+    counts = {"choice": 2, "noul": 2, "score": 1}
+    initial = derive(sorted(seeds, key=lambda seed: seed["seed_id"]), counts, seed=23,
+                     max_template_share=0.5, namespace="PS001")
+    target = next(q for q in initial if q["task"] == "noul")
+    out = tmp_path / "mixed-refill-batch"
+    rc = main(_refill_build_args(tmp_path, seeds, [target] + initial, out,
+                                 task_counts="choice=2,noul=2,score=1"))
+    assert rc == 0
+    prompts = [json.loads(line) for line in (out / "prompts.jsonl").read_text().splitlines()]
+    report = json.loads((out / "build_report.json").read_text())
+    assert Counter(q["task"] for q in prompts) == Counter(counts)
+    assert report["screen"]["selected"] == 5
+    assert report["screen"]["refill"]["selected"] == 1
+    assert max(Counter(q["template_id"] for q in prompts).values()) == 1
+    assert len({q["prompt_id"] for q in prompts}) == 5
+
+
+def test_build_refill_still_fails_closed_when_all_candidates_are_rejected(tmp_path, monkeypatch):
+    from data.v3.seeds import screen
+    from data.v3.seeds.run import main
+
+    seeds = _seeds() + _pypi_seeds()
+    initial = derive(sorted(seeds, key=lambda seed: seed["seed_id"]),
+                     {"choice": 4, "noul": 0, "score": 0}, seed=23,
+                     max_template_share=0.5, namespace="PS001")
+    calls = []
+
+    def reject_all(questions, seeds, **kwargs):
+        calls.append(len(questions))
+        rejected = [{"prompt_id": q["prompt_id"], "reason": "protected_row_hash"} for q in questions]
+        report = {"input": len(questions), "kept": 0, "rejected": len(rejected),
+                  "rejection_reasons": {"protected_row_hash": len(rejected)}}
+        return [], rejected, report
+
+    monkeypatch.setattr(screen, "screen_questions", reject_all)
+    out = tmp_path / "rejected-batch"
+    with pytest.raises(SystemExit, match="strict shortfall"):
+        main(_refill_build_args(tmp_path, seeds, initial, out))
+    assert len(calls) >= 2
+    assert not out.exists()
+    failure = json.loads(Path(str(out) + ".failed.json").read_text())
+    assert failure["expected"] == 4 and failure["kept"] == 0
+
+
+def test_build_without_shortfall_uses_legacy_derive_only_once(tmp_path, monkeypatch):
+    from data.v3.seeds import run
+
+    seeds = _seeds()
+    initial = derive(seeds, {"choice": 1, "noul": 1, "score": 0}, max_template_share=1.0)
+    recipe, protected_dir, manifest, hashes = _screen_inputs(tmp_path, initial)
+    protected = protected_dir / "protected.jsonl"
+    protected.write_text(json.dumps({"id": "independent", "state": "completely unrelated evaluation material",
+                                     "question": {"type": "noul", "instructions": "decide", "criteria": {}},
+                                     "label": True}) + "\n")
+    manifest.write_text(json.dumps({"protected.jsonl": hashlib.sha256(protected.read_bytes()).hexdigest()}))
+    hashes.write_text("f" * 64 + "\n")
+    seed_path = tmp_path / "single-seeds.jsonl"
+    seed_path.write_text("".join(json.dumps(seed) + "\n" for seed in seeds))
+    denylist = tmp_path / "single-denylist.json"
+    denylist.write_text("[]")
+    real_derive = run.derive
+    calls = []
+
+    def counted_derive(*args, **kwargs):
+        calls.append(1)
+        return real_derive(*args, **kwargs)
+
+    monkeypatch.setattr(run, "derive", counted_derive)
+    out = tmp_path / "legacy-batch"
+    rc = run.main(["build", "--out", str(out), "--namespace", "PS001", "--seeds", str(seed_path),
+                   "--task-counts", "choice=1,noul=1,score=0", "--max-template-share", "1.0",
+                   "--recipe", str(recipe), "--protected-dir", str(protected_dir),
+                   "--protected-manifest", str(manifest), "--protected-row-hashes", str(hashes),
+                   "--protected-file", "protected.jsonl", "--denylist", str(denylist)])
+    assert rc == 0 and calls == [1]
+    assert "refill" not in json.loads((out / "build_report.json").read_text())["screen"]
