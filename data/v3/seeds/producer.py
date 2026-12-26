@@ -848,27 +848,37 @@ class Producer:
         self.launch_generate(batch, state)
         return True
 
+    def _validate_live_built(self, state: dict[str, Any]) -> None:
+        for batch in state["batches"]:
+            if (batch.get("status") == "built" and batch.get("pid")
+                    and pid_alive(batch["pid"])):
+                raise AdmissionError(f"built batch {batch['round']} already has a live worker")
+
     def _active_batches(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         return [batch for batch in state["batches"]
                 if batch.get("pid") and pid_alive(batch["pid"])
-                and batch.get("status") in {"built", "generating", "held", "reservoir"}]
+                and batch.get("status") in {"generating", "held", "reservoir"}]
 
     def run(self) -> int:
         state = self.load()
         self.log(f"producer_start pid={os.getpid()} next_seq={state['next_seq']} batches={len(state['batches'])}")
         while True:
             state = self.load()
-            # Never recover a dead entry into a new launch after operator STOP.
-            # An already-live child is left alone and allowed to finish first.
-            if self._active_batches(state):
-                time.sleep(self.cfg.get("poll_seconds", 10))
-                continue
-            if self.stop_path.exists():
-                self.log("stop: operator STOP file present")
-                break
             try:
+                # A live PID attached to a merely built batch is inconsistent,
+                # not a healthy child to wait for, even when STOP is present.
+                self._validate_live_built(state)
+                # Never recover a dead entry into a new launch after operator STOP.
+                # An already-live generation child is left alone to finish first.
+                if self._active_batches(state):
+                    time.sleep(self.cfg.get("poll_seconds", 10))
+                    continue
+                if self.stop_path.exists():
+                    self.log("stop: operator STOP file present")
+                    break
                 self._recover_batches(state)
                 state = self.load()
+                self._validate_live_built(state)
                 if self._active_batches(state):
                     time.sleep(self.cfg.get("poll_seconds", 10))
                     continue
@@ -892,18 +902,18 @@ class Producer:
                         time.sleep(self.cfg.get("poll_seconds", 10))
                         continue
                 _, admitted = self.admission_index()
+                previous_sequence = state["next_seq"]
+                built = self.build_next(state, admitted)
+                if not built:
+                    continued_after_exhaustion = (state["next_seq"] > previous_sequence
+                                                  and state["batches"]
+                                                  and state["batches"][-1].get("status") == "failed"
+                                                  and str(state["batches"][-1].get("reason", "")).startswith("strict build shortfall"))
+                    if not continued_after_exhaustion:
+                        break
             except AdmissionError as exc:
-                self.log(f"stop: admission validation failed: {exc}")
+                self.log(f"stop: controller validation failed: {exc}")
                 return 2
-            previous_sequence = state["next_seq"]
-            built = self.build_next(state, admitted)
-            if not built:
-                continued_after_exhaustion = (state["next_seq"] > previous_sequence
-                                              and state["batches"]
-                                              and state["batches"][-1].get("status") == "failed"
-                                              and str(state["batches"][-1].get("reason", "")).startswith("strict build shortfall"))
-                if not continued_after_exhaustion:
-                    break
             time.sleep(self.cfg.get("poll_seconds", 10))
         self.log(f"producer_exit pid={os.getpid()}")
         return 0
