@@ -66,7 +66,8 @@ def main() -> None:
     assert RECIPE.is_file() and CHECKPOINT.is_file()
     original_snapshot_hash = sha(CHECKPOINT)
     original_stop = (PUBLIC / "continuous/STOP").read_bytes()
-    with tempfile.TemporaryDirectory(prefix="krino-restoration-real-") as temporary:
+    # Keep temporary copies on local disk; NFS cleanup can race newly created files.
+    with tempfile.TemporaryDirectory(prefix="krino-restoration-real-", dir="/tmp") as temporary:
         temp = Path(temporary)
         for batch, expected in (("C014", 120), ("SCALE001", 995)):
             path = report_path(batch)
@@ -122,6 +123,62 @@ def main() -> None:
         )
         assert verified["registry_accepted"] == 120
         record("valid_reconciliation_existing_decision", "positive legacy counts verified with canonical checkpoint")
+
+        # Full missing-count reconstruction through the real admission path.
+        # Work only on a temporary production-shaped copy and a NEW checkpoint
+        # bound to that copy; production report/checkpoint bytes stay untouched.
+        production = temp / "v3"
+        copied_wave = production / "wave3_alcf"
+        copied_public = production / "public_seeds"
+        copied_batch = copied_public / "continuous" / batch
+        copied_batch.mkdir(parents=True)
+        for artifact in (batch_dir(batch) / name for name in (
+            "prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json",
+            "screen_report.json", "generation_report.json", "rejections.jsonl", "COMPLETE.json",
+        )):
+            if artifact.is_file():
+                target = copied_batch / artifact.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(artifact.read_bytes())
+        local_manifest = batch_dir(batch) / "admission" / "manifest.json"
+        if local_manifest.is_file():
+            target = copied_batch / "admission" / "manifest.json"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(local_manifest.read_bytes())
+        copied_admitted = copied_wave / f"{batch}-admitted"
+        copied_admitted.mkdir(parents=True)
+        for name in ("m3-split.json",):
+            (copied_admitted / name).write_bytes((original_path.parent / name).read_bytes())
+        copied_report = dict(original_report)
+        copied_report.pop("registry_accepted", None)
+        copied_report.pop("independent_exact_gold", None)
+        copied_path = copied_admitted / "admission-verification.json"
+        copied_path.write_text(json.dumps(copied_report, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+        copied_hash = sha(copied_path)
+        checkpoint_data = json.loads(CHECKPOINT.read_text())
+        for entry in checkpoint_data["public_batches"]:
+            if entry.get("batch") == batch:
+                entry["report_file_sha256"] = copied_hash
+                entry["directory"] = copied_admitted.name
+        copied_checkpoint = copied_wave / "shared" / CHECKPOINT.name
+        copied_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        copied_checkpoint.write_text(json.dumps(checkpoint_data, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+        copied_recipe = copied_wave / "main-1305e70d/repo/data/v3/recipe.v3.3.json"
+        copied_recipe.parent.mkdir(parents=True, exist_ok=True)
+        copied_recipe.write_bytes(RECIPE.read_bytes())
+        reconstructed = seed.verify_existing_admission(
+            copied_path, copied_batch, copied_admitted, batch, copied_recipe,
+            reconciliation_path=copied_checkpoint,
+            reconciliation_sha256=copied_hash,
+            checkpoint_path=copied_checkpoint,
+        )
+        assert reconstructed["batch_id"] == batch
+        assert "registry_accepted" not in reconstructed
+        assert "independent_exact_gold" not in reconstructed
+        record(
+            "missing_counts_reconstructed_end_to_end",
+            f"batch={batch} copied_report_sha256={copied_hash} original_counts_preserved",
+        )
 
         expect_rejected(
             "hash_mismatched_sidecar",

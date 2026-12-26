@@ -192,8 +192,131 @@ CORE_REPORT_ARTIFACTS = (
 _STAGE_SCRIPT_NAMES = frozenset({
     "pipeline_verify.py", "wave3-registry-admission-generic.py", "seed_scenario_admission.py",
 })
-_STAGE_MODULE_PREFIXES = ("data.v3.gen_stage", "data.generator_bakeoff.scale_cli")
+_STAGE_MODULE_COMMANDS = {
+    "data.v3.gen_stage": frozenset({"finalize"}),
+    "data.generator_bakeoff.scale_cli": frozenset({"merge"}),
+    "data.v3.seeds.run": frozenset({"build", "generate"}),
+}
+_STAGE_MODULE_GLOBAL_VALUE_OPTIONS = {
+    "data.v3.gen_stage": frozenset({
+        "--dir", "--reference-dir", "--dedup-corpus", "--shard", "--topup", "--task",
+        "--n", "--start", "--cap", "--quotas", "--admission-manifest",
+        "--reference-manifest", "--dedup-manifest", "--gateway-evidence", "--generation-evidence",
+    }),
+    "data.generator_bakeoff.scale_cli": frozenset(),
+    "data.v3.seeds.run": frozenset(),
+}
+_STAGE_MODULE_COMMAND_OPTIONS = {
+    "data.v3.gen_stage": {
+        "finalize": (_STAGE_MODULE_GLOBAL_VALUE_OPTIONS["data.v3.gen_stage"],
+                     frozenset({"--require-distinct-solver"}), frozenset()),
+        "build": (_STAGE_MODULE_GLOBAL_VALUE_OPTIONS["data.v3.gen_stage"], frozenset(), frozenset()),
+        "generate": (_STAGE_MODULE_GLOBAL_VALUE_OPTIONS["data.v3.gen_stage"], frozenset(), frozenset()),
+    },
+    "data.generator_bakeoff.scale_cli": {
+        "merge": (frozenset({"--out", "--admission-manifest", "--gateway-evidence"}),
+                  frozenset(), frozenset({"--dirs"})),
+        "plan": (frozenset({
+            "--out", "--per-task", "--shards", "--seed", "--prefix", "--generator", "--solver",
+            "--generation-effort", "--exclude-prompts", "--pool-size", "--family", "--domains",
+            "--zone-year", "--gateway-evidence", "--reserve-ledger", "--reservation-owner",
+            "--reservation-phase",
+        }), frozenset({"--alcf-only"}), frozenset()),
+        "run": (frozenset({
+            "--prompts", "--dir", "--workers", "--initial-per-model", "--max-per-model", "--timeout",
+            "--shared-rate-file", "--shared-rate-per-s", "--shared-rate-burst", "--executor-workers",
+            "--admission-manifest", "--gateway-evidence", "--shard", "--shards",
+        }), frozenset({"--no-shared-limiter", "--require-alcf-plan", "--backfill-legacy-fingerprints"}),
+         frozenset()),
+    },
+    "data.v3.seeds.run": {
+        "build": (frozenset({
+            "--out", "--namespace", "--round", "--reserve-ledger", "--owner", "--models",
+            "--exclude-seeds", "--exclude-prompts", "--seeds", "--wikidata", "--wikidata-file",
+            "--pypi", "--pypi-file", "--github-openapi", "--github-license", "--k8s-openapi",
+            "--k8s-license", "--openapi-limit", "--denylist", "--prompts", "--task-counts",
+            "--seed", "--max-template-share", "--retrieved-at", "--knowledge-sources", "--recipe",
+            "--protected-dir", "--protected-manifest", "--protected-row-hashes", "--protected-file",
+        }), frozenset(), frozenset()),
+        "generate": (frozenset({
+            "--dir", "--models", "--n", "--rate", "--timeout", "--max-tokens", "--max-attempts",
+            "--retries", "--reasoning-effort", "--shared-rate-file", "--shared-rate-per-s",
+            "--shared-rate-burst", "--provider-state", "--circuit-threshold", "--circuit-cooldown",
+        }), frozenset({"--only-failures"}), frozenset()),
+    },
+}
+
 _IGNORED_STAGE_EXECUTABLES = frozenset({"ps", "pytest", "py.test", "sh", "bash", "zsh", "dash", "env", "timeout"})
+
+
+def _stage_module_command(module: str, arguments: list[str]) -> str | None:
+    """Parse stage positionals using each module's actual argparse layout."""
+    commands = _STAGE_MODULE_COMMANDS.get(module)
+    if commands is None or not arguments:
+        return None
+    option_commands = _STAGE_MODULE_COMMAND_OPTIONS[module]
+    # gen_stage has one flat parser, so its options may precede the positional.
+    # scale_cli and seeds.run use subparsers; their options are valid only after
+    # the actual subcommand, not as global options before it.
+    flat_parser = module == "data.v3.gen_stage"
+    command = None if flat_parser else arguments[0]
+    if not flat_parser and command not in commands:
+        return None
+    positionals = []
+    index = 0 if flat_parser else 1
+    while index < len(arguments):
+        argument = arguments[index]
+        if argument == "--":
+            positionals.extend(arguments[index + 1:])
+            break
+        if argument.startswith("-"):
+            option, separator, _ = argument.partition("=")
+            applicable = option_commands.values() if command is None else [option_commands.get(command, ())]
+            matched = False
+            for value_options, flag_options, multi_options in applicable:
+                if option in flag_options:
+                    if separator:
+                        return None
+                    matched = True
+                    index += 1
+                    break
+                if option in value_options:
+                    if separator:
+                        matched = True
+                        index += 1
+                        break
+                    if index + 1 >= len(arguments) or arguments[index + 1].startswith("-"):
+                        return None
+                    matched = True
+                    index += 2
+                    break
+                if option in multi_options:
+                    if separator:
+                        return None
+                    index += 1
+                    start = index
+                    while index < len(arguments) and not arguments[index].startswith("-"):
+                        index += 1
+                    if index == start:
+                        return None
+                    matched = True
+                    break
+            if not matched:
+                return None
+            continue
+        positionals.append(argument)
+        index += 1
+        if flat_parser and command is None:
+            command = argument
+            if command not in option_commands:
+                return None
+    if flat_parser:
+        if len(positionals) != 1:
+            return None
+        command = positionals[0]
+    elif positionals:
+        return None
+    return command if command in commands else None
 
 
 def _stage_process_kind(arguments: list[str]) -> str | None:
@@ -201,7 +324,8 @@ def _stage_process_kind(arguments: list[str]) -> str | None:
     if not arguments:
         return None
     executable = Path(arguments[0]).name
-    if executable in _IGNORED_STAGE_EXECUTABLES or not executable.startswith("python"):
+    if (executable in _IGNORED_STAGE_EXECUTABLES
+            or not re.fullmatch(r"python(?:\d+(?:\.\d+)*)?", executable)):
         return None
     index = 1
     while index < len(arguments) and arguments[index].startswith("-"):
@@ -225,11 +349,7 @@ def _stage_process_kind(arguments: list[str]) -> str | None:
         return None
     if arguments[index - 1] == "-m":
         module, *module_arguments = arguments[index:]
-        if module.startswith(_STAGE_MODULE_PREFIXES):
-            if module == "data.v3.gen_stage" and (not module_arguments or module_arguments[0] != "finalize"):
-                return None
-            if module == "data.generator_bakeoff.scale_cli" and (not module_arguments or module_arguments[0] != "merge"):
-                return None
+        if _stage_module_command(module, module_arguments) is not None:
             return "stage"
     return None
 
@@ -318,8 +438,9 @@ def verify_existing_admission(report_path: Path, batch_dir: Path, admitted_dir: 
     report = read_json(report_path)
     if report.get("verification") != "PASS" or report.get("batch_id") != batch_id:
         raise ValueError(f"existing seed admission is not a PASS for {batch_id}: {report_path}")
-    _decision_counts(report, report_path, batch_dir, admitted_dir, reconciliation_path,
-                     reconciliation_sha256, checkpoint_path)
+    registry_accepted, independent_exact_gold, _ = _decision_counts(
+        report, report_path, batch_dir, admitted_dir, reconciliation_path,
+        reconciliation_sha256, checkpoint_path)
     current_hashes = verify_artifacts(batch_dir)
     if "screen_report_sha256" in report:
         screen_report, current_screen_hash = load_screen_report(batch_dir)
@@ -336,6 +457,21 @@ def verify_existing_admission(report_path: Path, batch_dir: Path, admitted_dir: 
     for name, digest in recorded_hashes.items():
         if current_hashes.get(name) != digest:
             raise ValueError(f"seed admission artifact binding mismatch: {report_path}:{name}")
+    prompts = read_jsonl(batch_dir / "prompts.jsonl")
+    generation = verify_generations(batch_dir, prompts)
+    if independent_exact_gold != generation["exact"]:
+        raise ValueError(
+            f"seed admission independent exact gold mismatch: {report_path}:"
+            f"{independent_exact_gold} != {generation['exact']}")
+    if "independent_failed" in report and report["independent_failed"] != generation["failed"]:
+        raise ValueError(f"seed admission independent failures mismatch: {report_path}")
+    if "independent_by_task" in report and report["independent_by_task"] != generation["by_task"]:
+        raise ValueError(f"seed admission independent task counts mismatch: {report_path}")
+    complete = read_json(batch_dir / "COMPLETE.json")
+    if complete.get("exact_gold") is not None and complete["exact_gold"] != generation["exact"]:
+        raise ValueError(f"seed admission COMPLETE exact gold mismatch: {report_path}")
+    if set(complete.get("failed_prompt_ids") or []) != set(generation["failed"]):
+        raise ValueError(f"seed admission COMPLETE failures mismatch: {report_path}")
     manifest_path = admitted_dir / "m3-split.json"
     final = read_json(manifest_path)
     errors = REG.verify_manifest(final)
@@ -346,7 +482,7 @@ def verify_existing_admission(report_path: Path, batch_dir: Path, admitted_dir: 
     if report.get("final_manifest_file_sha256") != sha256_file(manifest_path):
         raise ValueError(f"seed admission manifest file hash mismatch: {report_path}")
     accepted = [row for row in final["rows"] if row["state"] == "accepted"]
-    if report.get("registry_accepted") != len(accepted):
+    if registry_accepted != len(accepted):
         raise ValueError(f"seed admission accepted count mismatch: {report_path}")
     by_type = dict(Counter(row["task_type"] for row in accepted))
     by_split = dict(Counter(row.get("split") for row in accepted))

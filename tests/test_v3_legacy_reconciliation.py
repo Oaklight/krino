@@ -140,11 +140,12 @@ def test_explicit_zero_rejected_before_missing_fields_or_sidecar(tmp_path):
     assert any("expected sidecar SHA256" not in reason for reason in result["reasons"])
 
 
-def test_missing_counts_rejected_without_valid_sidecar(tmp_path):
+def test_missing_counts_reconstructed_from_verified_evidence(tmp_path):
     report_path, batch, admitted, checkpoint, report = _fixture(tmp_path, include_counts=False)
     result = reconcile_legacy_report(report_path, batch, admitted, checkpoint_path=checkpoint)
-    assert result["status"] == "rejected"
-    assert any("positive int" in reason for reason in result["reasons"])
+    assert result["status"] == "verified", result["reasons"]
+    assert result["evidence"]["reconstructed_fields"]["independent_exact_gold"] == 1
+    assert result["evidence"]["reconstructed_fields"]["registry_accepted"] == 1
 
 
 def test_bool_counts_are_not_positive_ints(tmp_path):
@@ -185,6 +186,63 @@ def test_present_conflicting_counts_cannot_be_overridden(tmp_path):
     result = reconcile_legacy_report(report_path, batch, admitted, checkpoint_path=checkpoint)
     assert result["status"] == "rejected"
     assert any("differs from independent recomputation" in reason for reason in result["reasons"])
+
+
+def test_present_conflicting_registry_count_cannot_be_overridden(tmp_path):
+    report_path, batch, admitted, checkpoint, report = _fixture(tmp_path)
+    report["registry_accepted"] = 99
+    report_path.write_text(json.dumps(report))
+    checkpoint_data = json.loads(checkpoint.read_text())
+    checkpoint_data["public_batches"][0]["report_file_sha256"] = sha256_file(report_path)
+    checkpoint.write_text(json.dumps(checkpoint_data))
+    result = reconcile_legacy_report(report_path, batch, admitted, checkpoint_path=checkpoint)
+    assert result["status"] == "rejected"
+    assert any("registry_accepted" in reason for reason in result["reasons"])
+
+
+def test_decision_counts_rejects_reused_report_hash_across_batches(tmp_path):
+    from data.v3.seed_scenario_admission import _decision_counts
+
+    first_path, first_batch, first_admitted, checkpoint, _ = _fixture(tmp_path, batch_id="C013")
+    first_checkpoint = json.loads(checkpoint.read_text())
+    second_path, second_batch, second_admitted, _, _ = _fixture(tmp_path, batch_id="C014")
+    second_checkpoint = json.loads(checkpoint.read_text())
+    first_checkpoint["public_batches"].append(second_checkpoint["public_batches"][0])
+    _write_json(checkpoint, first_checkpoint)
+    source_root = tmp_path / "public_seeds" / "continuous"
+    for batch_id, source in (("C013", first_batch), ("C014", second_batch)):
+        destination = source_root / batch_id
+        destination.mkdir(parents=True)
+        for name in ("prompts.jsonl", "generations.jsonl", "COMPLETE.json"):
+            (destination / name).write_bytes((source / name).read_bytes())
+    first_source = source_root / "C013"
+    second_source = source_root / "C014"
+    first_report = json.loads(first_path.read_text())
+    second_report = json.loads(second_path.read_text())
+    reused_hash = sha256_file(first_path)
+    assert reused_hash != sha256_file(second_path)
+    assert _decision_counts(
+        first_report, first_path, first_source, first_admitted,
+        checkpoint, reused_hash, checkpoint,
+    )[:2] == (1, 1)
+    try:
+        _decision_counts(
+            second_report, second_path, second_source, second_admitted,
+            checkpoint, reused_hash, checkpoint,
+        )
+    except ValueError as exc:
+        assert "expected sidecar SHA256" in str(exc)
+    else:
+        raise AssertionError("one report hash was accepted for a distinct report")
+
+
+def test_absent_counts_do_not_reconstruct_actual_zero_as_verified(tmp_path):
+    report_path, batch, admitted, checkpoint, _ = _fixture(
+        tmp_path, exact=0, accepted=0, include_counts=False,
+    )
+    result = reconcile_legacy_report(report_path, batch, admitted, checkpoint_path=checkpoint)
+    assert result["status"] == "rejected"
+    assert any("reconstructed" in reason for reason in result["reasons"])
 
 
 def test_unknown_cross_batch_evidence_quarantined(tmp_path):

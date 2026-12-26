@@ -1,9 +1,12 @@
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
+from data.v3 import registry as REG
+from data.v3 import persistent_admission_worker as worker
 from data.v3.persistent_admission_worker import (
     active_stage_processes,
     corpus_dir_name,
@@ -17,6 +20,7 @@ from data.v3.persistent_admission_worker import (
     sha256_file,
     strict_complete,
     validate_admission_report,
+    _stage_process_kind,
 )
 
 
@@ -564,6 +568,42 @@ def test_active_stage_processes_includes_seed_admission(monkeypatch):
     assert active_stage_processes() == [seed, finalize]
 
 
+def test_stage_classifier_parses_module_commands_and_option_values():
+    stage_commands = [
+        ["python3", "-m", "data.v3.gen_stage", "finalize", "--dir", "relative"],
+        ["/usr/bin/python3", "-m", "data.v3.gen_stage", "--dir", "/absolute/path", "finalize"],
+        ["python3", "-m", "data.v3.gen_stage", "--dir=/tmp/finalize", "finalize"],
+        ["python3", "-m", "data.generator_bakeoff.scale_cli", "merge", "--dirs", "a", "--out", "merge"],
+        ["python3", "-m", "data.v3.seeds.run", "build", "--out", "relative", "--namespace", "generate"],
+        ["python3", "-m", "data.v3.seeds.run", "generate", "--dir", "/absolute", "--models", "build"],
+    ]
+    for arguments in stage_commands:
+        assert _stage_process_kind(arguments) == "stage", arguments
+
+    ignored = [
+        ["python3", "-m", "data.v3.gen_stage", "--dir", "finalize"],
+        ["python3", "-m", "data.v3.gen_stage", "--topup", "finalize"],
+        ["python3", "-m", "data.v3.gen_stage", "build", "--dir", "finalize"],
+        ["python3", "-m", "data.v3.gen_stage", "unknown", "--dir", "finalize"],
+        ["python3", "-m", "data.v3.gen_stage", "finalize", "unexpected"],
+        ["python3", "-m", "data.generator_bakeoff.scale_cli", "--out", "merge", "merge"],
+        ["python3", "-m", "data.v3.gen_stage_extra", "finalize"],
+        ["python3", "-m", "data.v3.seeds.run", "--dir", "build"],
+        ["python3", "-m", "data.v3.seeds.run", "status", "--dir", "build"],
+        ["python3", "-m", "pytest", "data.v3.gen_stage", "finalize"],
+        ["bash", "-c", "python3 -m data.v3.gen_stage --dir X finalize"],
+        ["pythonic", "-m", "data.v3.gen_stage", "finalize"],
+    ]
+    for arguments in ignored:
+        assert _stage_process_kind(arguments) is None, arguments
+
+
+def test_stage_classifier_accepts_relative_and_absolute_stage_scripts():
+    assert _stage_process_kind(["python3", "scripts/seed_scenario_admission.py", "--verify-existing"]) == "stage"
+    assert _stage_process_kind(["/usr/bin/python3", "/absolute/pipeline_verify.py"]) == "stage"
+    assert _stage_process_kind(["python3", "/tmp/not_seed_scenario_admission.py"]) is None
+
+
 def test_strict_completion_rejects_truthy_and_missing_markers():
     assert strict_complete({"complete": True}) is True
     assert strict_complete({"complete": "true"}) is False
@@ -572,30 +612,60 @@ def test_strict_completion_rejects_truthy_and_missing_markers():
 
 
 def test_admission_report_requires_current_hash_bindings(tmp_path):
-    merged = tmp_path / "merged"
-    merged.mkdir()
-    for name in ("rows.jsonl", "manifest.json", "prompts.jsonl", "calls.jsonl"):
-        (merged / name).write_text(name)
-    final = tmp_path / "final.json"
-    artifacts = {
-        "prompts.jsonl": sha256_file(merged / "prompts.jsonl"),
-        "calls.jsonl": sha256_file(merged / "calls.jsonl"),
-        "generation_admission_evidence.json": "missing",
-        "rows.jsonl": sha256_file(merged / "rows.jsonl"),
-        "rejected.jsonl": "missing",
-        "manifest.json": sha256_file(merged / "manifest.json"),
+    _, report, merged, final, _ = _generic_admission_fixture(tmp_path)
+    validate_admission_report(report, "hs1", merged, final)
+    (merged / "rows.jsonl").write_text("changed")
+    with pytest.raises(ValueError, match="binding mismatch|artifact mismatch|rows hash"):
+        validate_admission_report(report, "hs1", merged, final)
+
+
+def _generic_admission_fixture(tmp_path, *, registry_state="accepted", report_exact=1):
+    root = tmp_path / "root"
+    merged = root / "wave3-hs1-merged"
+    admitted = root / "wave3-hs1-registry-admitted"
+    merged.mkdir(parents=True)
+    admitted.mkdir()
+    for name in ("prompts.jsonl", "calls.jsonl", "generation_admission_evidence.json", "rejected.jsonl"):
+        (merged / name).write_text(name + "\n")
+    (merged / "rows.jsonl").write_text(json.dumps({"id": "row-1"}) + "\n")
+    source_manifest = {
+        "selected": 1,
+        "rows_sha256": sha256_file(merged / "rows.jsonl"),
     }
-    (merged / "generation_admission_evidence.json").write_text("evidence")
-    (merged / "rejected.jsonl").write_text("rejected")
-    artifacts["generation_admission_evidence.json"] = sha256_file(merged / "generation_admission_evidence.json")
-    artifacts["rejected.jsonl"] = sha256_file(merged / "rejected.jsonl")
-    final.write_text(json.dumps({"verification": "PASS", "artifact_sha256": artifacts}))
-    report = tmp_path / "admission.json"
-    report.write_text(json.dumps({
+    (merged / "manifest.json").write_text(json.dumps(source_manifest))
+    registry_row = {
+        "row_id": "row-1", "source_id": "seed:fixture", "task_type": "choice",
+        "content_sha256": hashlib.sha256(b"row-1").hexdigest(), "cluster_id": "cluster-1",
+        "state": registry_state, "tags": [],
+    }
+    if registry_state == "accepted":
+        registry_row["split"] = "train"
+    registry = REG.seal({
+        "schema_version": 1, "kind": "v3_batch_manifest", "batch_id": "wave3-hs1",
+        "recipe_sha256": "0" * 64, "catalog_sha256": "0" * 64,
+        "parent_sha256": None, "changes": [],
+        "screening": {"exact_dedup": True, "protected_hash_count": 1, "unprotected": False},
+        "rows": [registry_row],
+    })
+    registry_path = admitted / "m3-split.json"
+    registry_path.write_text(json.dumps(registry, indent=1, sort_keys=True) + "\n")
+    artifact_names = (
+        "prompts.jsonl", "calls.jsonl", "generation_admission_evidence.json",
+        "rows.jsonl", "rejected.jsonl", "manifest.json",
+    )
+    final = root / "wave3-hs1-final-verification.json"
+    final.write_text(json.dumps({
         "verification": "PASS",
-        "batch_id": "wave3-hs1",
-        "registry_accepted": 1,
-        "independent_exact_gold": 1,
+        "artifact_sha256": {name: sha256_file(merged / name) for name in artifact_names},
+    }))
+    accepted = registry_state == "accepted"
+    report = {
+        "verification": "PASS", "batch_id": "wave3-hs1",
+        "registry_accepted": 1, "independent_exact_gold": report_exact,
+        "accepted_by_type": {"choice": 1} if accepted else {},
+        "accepted_by_split": {"train": 1} if accepted else {},
+        "final_manifest_sha256": registry["manifest_sha256"],
+        "final_manifest_file_sha256": sha256_file(registry_path),
         "inputs": {
             "source_rows_sha256": sha256_file(merged / "rows.jsonl"),
             "source_manifest_sha256": sha256_file(merged / "manifest.json"),
@@ -603,11 +673,73 @@ def test_admission_report_requires_current_hash_bindings(tmp_path):
             "source_ledger_sha256": sha256_file(merged / "calls.jsonl"),
             "final_verification_sha256": sha256_file(final),
         },
-    }))
-    validate_admission_report(report, "hs1", merged, final)
-    (merged / "rows.jsonl").write_text("changed")
-    with pytest.raises(ValueError, match="binding mismatch|artifact mismatch"):
-        validate_admission_report(report, "hs1", merged, final)
+    }
+    report_path = admitted / "admission-verification.json"
+    report_path.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    return root, report_path, merged, final, registry_path
+
+
+def _generic_checkpoint(root, report_path, registry_path):
+    report = json.loads(report_path.read_text())
+    registry = json.loads(registry_path.read_text())
+    accepted = [row for row in registry["rows"] if row["state"] == "accepted"]
+    checkpoint = root / "checkpoint.json"
+    checkpoint.write_text(json.dumps({"generic_batches": [{
+        "batch": "wave3-hs1", "directory": report_path.parent.name,
+        "report_file_sha256": sha256_file(report_path),
+        "accepted": len(accepted),
+        "by_task": report["accepted_by_type"], "by_split": report["accepted_by_split"],
+        "manifest_file_sha256": sha256_file(registry_path),
+        "manifest_sha256": registry["manifest_sha256"],
+    }]}))
+    return checkpoint
+
+
+def test_generic_admission_rejects_actual_zero_despite_positive_report(tmp_path):
+    _, report_path, merged, final, _ = _generic_admission_fixture(tmp_path, registry_state="candidate")
+    with pytest.raises(ValueError, match="zero accepted|registry_accepted"):
+        validate_admission_report(report_path, "hs1", merged, final)
+
+
+def test_generic_reconciliation_rejects_conflicting_present_exact_gold(tmp_path):
+    root, report_path, merged, final, registry_path = _generic_admission_fixture(tmp_path, report_exact=99)
+    checkpoint = _generic_checkpoint(root, report_path, registry_path)
+    with pytest.raises(ValueError, match="independent_exact_gold"):
+        worker._generic_reconciliation(
+            report_path, "hs1", merged, final, checkpoint, sha256_file(report_path),
+        )
+
+
+def test_worker_adds_new_generic_registry_not_source_manifest_to_known(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    root.mkdir()
+    source_manifest = root / "wave3-hs1-merged" / "manifest.json"
+    source_manifest.parent.mkdir()
+    source_manifest.write_text("{}\n")
+    registry = root / "wave3-hs1-registry-admitted" / "m3-split.json"
+    registry.parent.mkdir()
+    registry.write_text("{}\n")
+    captured = []
+
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: [])
+    monkeypatch.setattr(worker, "validate_startup_decisions", lambda *args: [])
+    monkeypatch.setattr(worker, "process_batch", lambda *args: {
+        "batch": "hs1", "status": "admitted", "manifest": str(source_manifest),
+        "admission": str(registry.parent / "admission-verification.json"),
+    })
+    monkeypatch.setattr(worker, "discover_seed_batches", lambda *args, **kwargs: [("C001", tmp_path / "source")])
+
+    def capture_seed(args, batch, batch_dir, known):
+        captured.extend(known)
+        return {"batch": batch, "status": "reservoir_skipped", "report": str(root / "C001-reservoir/report.json")}
+
+    monkeypatch.setattr(worker, "process_seed_batch", capture_seed)
+    assert worker.main([
+        "--root", str(root), "--repo", str(tmp_path), "--batch", "hs1=plan",
+        "--previous", "hs1=external", "--verify-script", "verify.py",
+        "--admission-script", "admission.py", "--once",
+    ]) == 0
+    assert captured == [registry.resolve()]
 
 
 def _complete_seed(root, batch):
@@ -768,3 +900,69 @@ def test_active_stage_processes_ignores_pytest_export_and_shell_text(monkeypatch
         "106 python3 /tmp/seed_scenario_admission.py --verify-existing",
         "107 python3 -m data.v3.gen_stage finalize",
     ]
+
+
+
+def test_generic_healthy_report_does_not_inherit_other_report_reconciliation(tmp_path):
+    root, report_path, merged, final, registry_path = _generic_admission_fixture(tmp_path)
+    checkpoint = _generic_checkpoint(root, report_path, registry_path)
+    other = tmp_path / "other-report.json"
+    other.write_text('{"batch_id":"wave3-other"}\n')
+
+    # A sidecar for a different report is not applied to this healthy report.
+    validated = validate_admission_report(
+        report_path, "hs1", merged, final,
+        reconciliation_path=checkpoint,
+        reconciliation_sha256=sha256_file(other),
+    )
+    assert validated["registry_accepted"] == 1
+    assert validated["independent_exact_gold"] == 1
+
+
+def test_generic_incomplete_report_rejects_nonmatching_reconciliation(tmp_path):
+    root, report_path, merged, final, registry_path = _generic_admission_fixture(tmp_path)
+    report = json.loads(report_path.read_text())
+    report.pop("independent_exact_gold")
+    report_path.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    checkpoint = _generic_checkpoint(root, report_path, registry_path)
+    other = tmp_path / "other-report.json"
+    other.write_text('{"batch_id":"wave3-other"}\n')
+
+    with pytest.raises(ValueError, match="reconciliation hash does not match report"):
+        validate_admission_report(
+            report_path, "hs1", merged, final,
+            reconciliation_path=checkpoint,
+            reconciliation_sha256=sha256_file(other),
+        )
+
+
+def test_startup_rejects_unmatched_reconciliation_hash_before_state_writes(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    report_dir = root / "C014-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "admission-verification.json").write_text(json.dumps({
+        "batch_id": "C014", "verification": "PASS",
+        "registry_accepted": 120, "independent_exact_gold": 120,
+    }))
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    sidecar = tmp_path / "checkpoint.json"
+    sidecar.write_text("{}")
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: [])
+    monkeypatch.setattr(
+        worker, "initialize_worker_state",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("state initialization must not be reached")),
+    )
+
+    with pytest.raises(ValueError, match="does not match any active report"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path), "--batch", "new=plan",
+            "--previous", "new=external", "--verify-script", "verify.py",
+            "--admission-script", "admission.py", "--state", str(state_path), "--once",
+            "--reconciliation", str(sidecar), "--reconciliation-sha256", "0" * 64,
+        ])
+    assert state_path.read_bytes() == original
+    assert list(root.glob("*.pre-restart-*.json")) == []
+    assert not (root / "logs").exists()

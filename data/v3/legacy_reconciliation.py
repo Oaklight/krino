@@ -157,7 +157,7 @@ def _verify_manifest(
     evidence["accepted_rows"] = len(accepted)
     evidence["accepted_by_task"] = dict(sorted(Counter(row.get("task_type") for row in accepted).items()))
     evidence["accepted_by_split"] = dict(sorted(Counter(row.get("split") for row in accepted).items()))
-    if report.get("registry_accepted") != len(accepted):
+    if "registry_accepted" in report and report["registry_accepted"] != len(accepted):
         reasons.append("report registry_accepted differs from manifest accepted rows")
     if report.get("accepted_by_type") != evidence["accepted_by_task"]:
         reasons.append("report accepted_by_type differs from manifest")
@@ -375,8 +375,15 @@ def reconcile_legacy_report(
         value = report.get(field)
         if _explicit_zero(value):
             reasons.append(f"explicit zero count: {field}")
+        elif field not in report:
+            # Independently verified generation/manifest evidence reconstructs
+            # absent legacy fields; present values remain strictly bound below.
+            reconstructed = (generation.get(field) if field == "independent_exact_gold"
+                             else manifest_evidence.get("accepted_rows"))
+            if not _positive_int(reconstructed):
+                reasons.append(f"reconstructed {field} is not a positive int")
         elif not _positive_int(value):
-            reasons.append(f"{field} is missing or is not a positive int (bool is forbidden)")
+            reasons.append(f"{field} is not a positive int (bool is forbidden)")
         elif field == "independent_exact_gold" and generation and value != generation.get(field):
             reasons.append(f"report {field} differs from independent recomputation")
         elif field == "registry_accepted" and manifest_evidence and value != manifest_evidence.get("accepted_rows"):

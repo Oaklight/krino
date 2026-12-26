@@ -160,11 +160,17 @@ def _artifact_batch(tmp_path):
     batch = tmp_path / "batch"
     batch.mkdir(parents=True)
     for name in (
-        "seeds.jsonl", "generations.jsonl", "build_report.json",
-        "screen_report.json", "generation_report.json", "rejections.jsonl",
+        "seeds.jsonl", "build_report.json", "screen_report.json",
+        "generation_report.json", "rejections.jsonl",
     ):
         (batch / name).write_text("{}\n")
-    (batch / "prompts.jsonl").write_text(json.dumps({"prompt_id": "p"}) + "\n")
+    prompt = _prompt()
+    generation = {
+        "prompt_id": prompt["prompt_id"], "attempt": 1, "status": "ok",
+        "answer": "GET /a", "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    }
+    (batch / "prompts.jsonl").write_text(json.dumps(prompt) + "\n")
+    (batch / "generations.jsonl").write_text(json.dumps(generation) + "\n")
     files = {
         name: hashlib.sha256((batch / name).read_bytes()).hexdigest()
         for name in (
@@ -172,7 +178,10 @@ def _artifact_batch(tmp_path):
             "screen_report.json", "generation_report.json", "rejections.jsonl",
         )
     }
-    complete = {"complete": True, "prompt_total": 1, "failed_prompt_ids": [], "files": files}
+    complete = {
+        "complete": True, "prompt_total": 1, "exact_gold": 1,
+        "failed_prompts": 0, "failed_prompt_ids": [], "files": files,
+    }
     (batch / "COMPLETE.json").write_text(json.dumps(complete, indent=1, sort_keys=True) + "\n")
     return batch
 
@@ -243,14 +252,14 @@ def test_verify_artifacts_rejects_stale_complete_binding(tmp_path):
         verify_artifacts(batch)
 
 
-def test_existing_admission_rejects_stale_complete_report(tmp_path, monkeypatch):
+def _existing_admission(tmp_path, monkeypatch):
     batch = _artifact_batch(tmp_path)
     admitted = tmp_path / "C001-admitted"
     admitted.mkdir()
     manifest_path = admitted / "m3-split.json"
     manifest = {
         "manifest_sha256": "registry-manifest",
-        "rows": [{"row_id": "p", "state": "accepted", "task_type": "choice", "split": "train"}],
+        "rows": [{"row_id": "S:choice:00000", "state": "accepted", "task_type": "choice", "split": "train"}],
     }
     manifest_path.write_text(json.dumps(manifest))
     monkeypatch.setattr("data.v3.seed_scenario_admission.REG.verify_manifest", lambda value: [])
@@ -267,13 +276,52 @@ def test_existing_admission_rejects_stale_complete_report(tmp_path, monkeypatch)
         "accepted_by_split": {"train": 1},
     }
     report_path = admitted / "admission-verification.json"
-    report_path.write_text(json.dumps(report))
+    report = write_verification_report(report_path, report)
+    return report_path, batch, admitted, report
+
+
+def _reseal_source_and_report(batch, report_path, report, changed_artifact):
+    complete_path = batch / "COMPLETE.json"
+    complete = json.loads(complete_path.read_text())
+    complete["files"][changed_artifact] = hashlib.sha256((batch / changed_artifact).read_bytes()).hexdigest()
+    complete_path.write_text(json.dumps(complete, indent=1, sort_keys=True) + "\n")
+    report["artifact_sha256"] = verify_artifacts(batch)
+    return write_verification_report(report_path, report)
+
+
+def test_existing_admission_rejects_stale_complete_report(tmp_path, monkeypatch):
+    report_path, batch, admitted, report = _existing_admission(tmp_path, monkeypatch)
     assert verify_existing_admission(report_path, batch, admitted, "C001") == report
     complete_path = batch / "COMPLETE.json"
     complete = json.loads(complete_path.read_text())
     complete["artifact_contract_updated"] = "later"
     complete_path.write_text(json.dumps(complete, indent=1, sort_keys=True) + "\n")
     with pytest.raises(ValueError, match="artifact binding mismatch: .*COMPLETE.json"):
+        verify_existing_admission(report_path, batch, admitted, "C001")
+
+
+def test_existing_admission_recomputes_resealed_generation_and_gold(tmp_path, monkeypatch):
+    report_path, batch, admitted, report = _existing_admission(tmp_path, monkeypatch)
+    generation_path = batch / "generations.jsonl"
+    generation = json.loads(generation_path.read_text())
+    generation["answer"] = "POST /b"
+    generation_path.write_text(json.dumps(generation) + "\n")
+
+    # Reseal every hash binding, including COMPLETE and the report self-hash,
+    # so only independent semantic recomputation can detect the mutation.
+    _reseal_source_and_report(batch, report_path, report, "generations.jsonl")
+    with pytest.raises(ValueError, match="independent exact gold|generation recomputation"):
+        verify_existing_admission(report_path, batch, admitted, "C001")
+
+
+def test_existing_admission_recomputes_resealed_prompt_gold(tmp_path, monkeypatch):
+    report_path, batch, admitted, report = _existing_admission(tmp_path, monkeypatch)
+    prompts_path = batch / "prompts.jsonl"
+    prompt = json.loads(prompts_path.read_text())
+    prompt["gold"]["value"] = "POST /b"
+    prompts_path.write_text(json.dumps(prompt) + "\n")
+    _reseal_source_and_report(batch, report_path, report, "prompts.jsonl")
+    with pytest.raises(ValueError, match="gold value mismatch"):
         verify_existing_admission(report_path, batch, admitted, "C001")
 
 
