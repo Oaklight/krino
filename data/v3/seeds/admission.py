@@ -9,7 +9,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .run import _latest_attempts, _read_jsonl, check_gold
+from .run import _read_jsonl
+from .verify import select_generations
 
 SCHEMA = "krino.v3.seed_scenario_admission/v1"
 ARTIFACTS = ("prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json",
@@ -24,7 +25,9 @@ def build_admission_manifest(batch_dir: str | Path) -> dict[str, Any]:
     directory = Path(batch_dir)
     prompts = _read_jsonl(directory/"prompts.jsonl")
     attempts = _read_jsonl(directory/"generations.jsonl")
-    latest = _latest_attempts(attempts)
+    selection = select_generations(prompts, attempts)
+    latest = selection["latest"]
+    exact_ids = set(selection["exact_ids"])
     by_id = {q["prompt_id"]: q for q in prompts}
     independently_verified = []
     failures = []
@@ -33,8 +36,7 @@ def build_admission_manifest(batch_dir: str | Path) -> dict[str, Any]:
         if row is None:
             failures.append({"prompt_id":prompt_id, "reason":"missing_generation"})
             continue
-        exact = check_gold(question, row.get("answer"))
-        if exact:
+        if prompt_id in exact_ids:
             independently_verified.append(prompt_id)
         else:
             failures.append({"prompt_id":prompt_id, "reason":row.get("status", "gold_mismatch"),
@@ -59,7 +61,7 @@ def build_admission_manifest(batch_dir: str | Path) -> dict[str, Any]:
         "verified_by_model":dict(by_model), "failures":failures,
         "artifacts_sha256":artifacts, "complete_sha256":sha256_file(complete_path) if complete else None,
         "complete_reported":complete,
-        "verification_method":"recompute check_gold(prompt, latest.attempt.answer); do not trust reported yield",
+        "verification_method":"recompute program gold and shared check_gold semantics; prefer exact attempt; ignore ledger exact_gold flags",
         "v2_rows_imported":False,
     }
     manifest["content_sha256"] = hashlib.sha256(json.dumps(

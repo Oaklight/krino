@@ -28,6 +28,7 @@ from typing import Any
 from . import adapters as A
 from .derive import derive, summarize
 from .schema import validate_question, validate_seed
+from .verify import check_gold, select_generations
 
 TASK_MIX = {"choice": 0.45, "noul": 0.30, "score": 0.25}
 RETRYABLE = {"http_408", "http_425", "http_429", "http_500", "http_502", "http_503", "http_504", "http_521", "network", "timeout"}
@@ -202,6 +203,7 @@ def cmd_build(a: argparse.Namespace) -> int:
             raise SystemExit(f"--{option.replace('_', '-')} is required; unprotected builds are refused")
     if not a.protected_file:
         raise SystemExit("at least one --protected-file is required")
+    initial_states = {prompt_digest(q) for q in questions}
     from .screen import screen_questions
     previous_questions = [q for name in a.exclude_prompts for q in _read_jsonl(Path(name))]
     screen_seed_ids = {c["seed_id"] for q in questions for c in q["provenance"].get("contributors", [q["provenance"]])}
@@ -211,8 +213,73 @@ def cmd_build(a: argparse.Namespace) -> int:
         protected_manifest=a.protected_manifest, protected_row_hashes=a.protected_row_hashes,
         protected_files=a.protected_file, previous_questions=previous_questions)
     expected = sum(per_task.values())
+    initial_screen = screen_report
     if len(questions) != expected:
-        failure = {"expected": expected, "kept": len(questions), "rejected": len(rejected),
+        # Preserve the legacy derive/screen path unless it has a strict
+        # shortfall. Refills use a different deterministic seed and are emitted
+        # only after the same protected/lineage/dedup screen and final caps.
+        deficit = {task: per_task[task] - sum(q["task"] == task for q in questions)
+                   for task in TASK_MIX}
+        hidden = {x.strip() for x in a.knowledge_sources.split(",") if x.strip()}
+        candidates = derive(seeds, per_task, seed=a.seed + 1_000_003, max_template_share=1.0,
+                            hide_table_sources=hidden, namespace=a.namespace)
+        candidates = [q for q in candidates if deficit.get(q["task"], 0) > 0
+                      and prompt_digest(q) not in excluded_prompts | initial_states
+                      and not contributor_excluded(q)]
+        for index, question in enumerate(candidates, start=expected):
+            question["prompt_id"] = f"{a.namespace}:{question['task']}:{index:05d}"
+        qbad = [(q.get("prompt_id"), validate_question(q)) for q in candidates]
+        qbad = [(pid, errs) for pid, errs in qbad if errs]
+        if qbad:
+            raise SystemExit(f"refill question validation failed for {len(qbad)}: {qbad[:3]}")
+        if candidates:
+            refill_seed_ids = {c["seed_id"] for q in candidates
+                               for c in q["provenance"].get("contributors", [q["provenance"]])}
+            refill_seeds = [seed for seed in seeds if seed["seed_id"] in refill_seed_ids]
+            refill_kept, refill_rejected, refill_report = screen_questions(
+                candidates, refill_seeds, recipe_path=a.recipe, protected_dir=a.protected_dir,
+                protected_manifest=a.protected_manifest, protected_row_hashes=a.protected_row_hashes,
+                protected_files=a.protected_file, previous_questions=previous_questions + questions)
+            rejected.extend(refill_rejected)
+            template_counts = Counter(q["template_id"] for q in questions)
+            cap_rejected = 0
+            selected_refill = 0
+            for question in refill_kept:
+                task = question["task"]
+                if deficit.get(task, 0) <= 0:
+                    continue
+                cap = max(1, int(a.max_template_share * per_task[task]))
+                if template_counts[question["template_id"]] >= cap:
+                    rejected.append({"prompt_id": question["prompt_id"], "reason": "template_cap_refill"})
+                    cap_rejected += 1
+                    continue
+                questions.append(question)
+                template_counts[question["template_id"]] += 1
+                deficit[task] -= 1
+                selected_refill += 1
+            refill_report["kept"] -= cap_rejected
+            refill_report["rejected"] += cap_rejected
+            reasons = Counter(refill_report.get("rejection_reasons", {}))
+            if cap_rejected:
+                reasons["template_cap_refill"] += cap_rejected
+            refill_report["rejection_reasons"] = dict(reasons)
+            refill_report["selected"] = selected_refill
+            refill_report["not_selected"] = refill_report["kept"] - selected_refill
+            screen_report = {
+                **initial_screen,
+                "input": initial_screen["input"] + refill_report["input"],
+                "kept": initial_screen["kept"] + refill_report["kept"],
+                "rejected": initial_screen["rejected"] + refill_report["rejected"],
+                "rejection_reasons": dict(Counter(initial_screen.get("rejection_reasons", {}))
+                                          + Counter(refill_report["rejection_reasons"])),
+                "selected": len(questions),
+                "not_selected": refill_report["not_selected"],
+                "refill": refill_report,
+            }
+    if len(questions) != expected or any(sum(q["task"] == task for q in questions) != per_task[task]
+                                        for task in TASK_MIX):
+        failure = {"round": a.round, "namespace": a.namespace, "seed": a.seed,
+                   "expected": expected, "kept": len(questions), "rejected": len(rejected),
                    "per_task": per_task, "summary": summarize(questions), "screen": screen_report,
                    "rejections": rejected}
         _atomic_json(Path(str(out) + ".failed.json"), failure)
@@ -262,36 +329,10 @@ def _parse_answer(content: str) -> Any:
     return obj["answer"]
 
 
-def check_gold(question: dict[str, Any], answer: Any) -> bool:
-    import math
-    gold = question["gold"]
-    if gold["kind"] != "program_gold":
-        return False
-    value, check = gold["value"], gold.get("check")
-    if check == "exact_bool_match":
-        return type(answer) is bool and answer is value
-    if check == "exact_float_match":
-        return (type(answer) in (int, float) and math.isfinite(float(answer))
-                and round(float(answer), 4) == round(float(value), 4))
-    if check == "exact_count_match":
-        return type(answer) is int and answer == value
-    if check == "exact_percent_match":
-        return (type(answer) in (int, float) and math.isfinite(float(answer))
-                and round(float(answer), 2) == round(float(value), 2))
-    if check == "exact_label_match":
-        return type(answer) is str and answer == value
-    return False
-
-
-def _latest_attempts(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    latest: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        pid = row["prompt_id"]
-        if pid not in latest or (row.get("exact_gold") and not latest[pid].get("exact_gold")) \
-                or (bool(row.get("exact_gold")) == bool(latest[pid].get("exact_gold"))
-                    and int(row.get("attempt", 0)) >= int(latest[pid].get("attempt", 0))):
-            latest[pid] = row
-    return latest
+def _latest_attempts(rows: list[dict[str, Any]],
+                     questions: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Compatibility wrapper around the independent shared attempt selector."""
+    return select_generations(questions, rows)["latest"]
 
 
 async def _run(a: argparse.Namespace) -> int:
@@ -303,8 +344,9 @@ async def _run(a: argparse.Namespace) -> int:
     by_id = {q["prompt_id"]: q for q in questions}
     ledger_path = directory / "generations.jsonl"
     previous = _read_jsonl(ledger_path) if ledger_path.exists() else []
-    latest = _latest_attempts(previous)
-    exact_ids = {pid for pid, row in latest.items() if row.get("exact_gold")}
+    selection = select_generations(questions, previous)
+    latest = selection["latest"]
+    exact_ids = set(selection["exact_ids"])
     attempts = Counter(row["prompt_id"] for row in previous)
     pending = [q for q in questions if q["prompt_id"] not in exact_ids
                and attempts[q["prompt_id"]] < a.max_attempts]
@@ -406,10 +448,12 @@ async def _run(a: argparse.Namespace) -> int:
     await asyncio.gather(*(one(i, q) for i, q in enumerate(pending)))
     elapsed = time.monotonic() - started_all
     all_rows = previous + new_records
-    latest = _latest_attempts(all_rows)
+    selection = select_generations(questions, all_rows)
+    latest = selection["latest"]
     attempted = [row for row in latest.values() if row["prompt_id"] in by_id]
-    exact_rows = [row for row in attempted if row.get("exact_gold")]
-    final_exact = {pid for pid, row in latest.items() if row.get("exact_gold")}
+    final_exact = set(selection["exact_ids"])
+    exact_attempts = set(selection["exact_attempts"])
+    exact_rows = [row for row in attempted if row["prompt_id"] in final_exact]
     total_attempts = Counter(row["prompt_id"] for row in all_rows)
     ok_rows = [row for row in all_rows if row["status"] == "ok"]
     latencies = sorted(row["latency_s"] for row in ok_rows)
@@ -419,7 +463,7 @@ async def _run(a: argparse.Namespace) -> int:
         model_lat = sorted(row["latency_s"] for row in rows if row["status"] == "ok")
         by_model[model] = {
             "attempts": len(rows), "ok": sum(row["status"] == "ok" for row in rows),
-            "exact_attempts": sum(bool(row.get("exact_gold")) for row in rows),
+            "exact_attempts": sum((row["prompt_id"], row["attempt"]) in exact_attempts for row in rows),
             "errors": dict(Counter(row["status"] for row in rows if row["status"] != "ok")),
             "latency_p50_s": round(statistics.median(model_lat), 3) if model_lat else None,
         }
@@ -430,20 +474,21 @@ async def _run(a: argparse.Namespace) -> int:
                                  and total_attempts[q["prompt_id"]] < a.max_attempts),
         "attempts_this_run": len(new_records), "elapsed_s": round(elapsed, 1),
         "requests_per_min": round(len(new_records) / elapsed * 60, 1) if elapsed and new_records else 0.0,
-        "accepted_per_min": round(sum(bool(r.get("exact_gold")) for r in new_records) / elapsed * 60, 1)
+        "accepted_per_min": round(sum((r["prompt_id"], r["attempt"]) in exact_attempts for r in new_records) / elapsed * 60, 1)
                              if elapsed and new_records else 0.0,
         "cumulative_elapsed_s": round(time.monotonic() - previous_started, 1),
         "cumulative_requests_per_min": round(len(all_rows) / max(1e-9, time.monotonic() - previous_started) * 60, 1),
-        "cumulative_accepted_per_min": round(sum(bool(r.get("exact_gold")) for r in all_rows) /
-                                             max(1e-9, time.monotonic() - previous_started) * 60, 1),
+        "cumulative_accepted_per_min": round(sum(
+            (r["prompt_id"], r["attempt"]) in exact_attempts for r in all_rows
+        ) / max(1e-9, time.monotonic() - previous_started) * 60, 1),
         "errors_this_run": dict(Counter(r["status"] for r in new_records if r["status"] != "ok")),
         "by_model": by_model, "latency_p50_s": round(statistics.median(latencies), 3) if latencies else None,
         "latency_p95_s": round(latencies[max(0, int(0.95 * len(latencies)) - 1)], 3) if latencies else None,
         "by_task": {task: {"n": sum(row["task"] == task for row in attempted),
-                           "exact": sum(bool(row.get("exact_gold")) for row in attempted if row["task"] == task)}
+                           "exact": sum(row["prompt_id"] in final_exact for row in attempted if row["task"] == task)}
                     for task in sorted({row["task"] for row in attempted})},
         "by_source": {source: {"n": sum(row["source_name"] == source for row in attempted),
-                               "exact": sum(bool(row.get("exact_gold")) for row in attempted
+                               "exact": sum(row["prompt_id"] in final_exact for row in attempted
                                             if row["source_name"] == source)}
                       for source in sorted({row["source_name"] for row in attempted})},
     }

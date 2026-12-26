@@ -167,6 +167,7 @@ def _derive_group(seeds: list[dict[str, Any]], per_task: dict[str, int], *, seed
                 question = {**_base(item, options), "task": task, "template_id": template_id, "state": state,
                             "records": [{"label": row["label"], "attrs": row["attrs"]} for row in options],
                             "gold": {"kind": "program_gold", "value": item["label"], "check": "exact_label_match"},
+                            "constraint_attrs": {a1: v1, a2: v2},
                             "option_count": option_count, "negative_kind": "hard_negative",
                             "table_hidden": item["seed"]["source_name"] in hide_table_sources}
                 produced += int(add(question))
@@ -190,6 +191,7 @@ def _derive_group(seeds: list[dict[str, Any]], per_task: dict[str, int], *, seed
                 question = {**_base(item, window), "task": task, "template_id": template_id, "state": state,
                             "records": [{"label": row["label"], "attrs": row["attrs"]} for row in window],
                             "gold": {"kind": "program_gold", "value": truth, "check": "exact_bool_match"},
+                            "constraint_attrs": {a1: c1, a2: c2},
                             "option_count": 2, "table_hidden": item["seed"]["source_name"] in hide_table_sources}
                 produced += int(add(question))
             else:
@@ -219,6 +221,7 @@ def _derive_group(seeds: list[dict[str, Any]], per_task: dict[str, int], *, seed
                             "template_id": f"{item['seed']['source_name']}/score/{'+'.join(used)}/v1",
                             "state": state, "records": [{"label": row["label"], "attrs": row["attrs"]} for row in window],
                             "gold": {"kind": "program_gold", "value": gold, "check": "exact_float_match"},
+                            "constraint_attrs": dict(conditions),
                             "option_count": k + 1, "levels": [round(i / k, 4) for i in range(k + 1)],
                             "table_hidden": item["seed"]["source_name"] in hide_table_sources}
                 produced += int(add(question))
