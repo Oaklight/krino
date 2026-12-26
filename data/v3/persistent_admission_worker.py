@@ -218,6 +218,9 @@ def _generic_reconciliation(report_path: Path, batch: str, merged: Path, final_v
 
     report = read_json(report_path)
     _reject_explicit_zero(report, report_path)
+    for field in ("registry_accepted", "independent_exact_gold"):
+        if field in report and not _positive_count(report[field]):
+            raise ValueError(f"{field} must be an explicit positive integer at {report_path}")
     batch_id = f"wave3-{batch}"
     if report.get("batch_id") != batch_id:
         raise ValueError(f"generic report identity mismatch: {report_path}")
@@ -559,9 +562,6 @@ def ensure_finalized(root: Path, repo: Path, batch: str, merged: Path, merge_rep
     if not previous_admission.is_file() or not previous_final.is_file():
         raise ValueError(f"predecessor is not admitted: {previous_batch}")
     previous_commit = source_commit(root, previous_batch, root / f"wave3-{previous_batch}-plan")
-    reconciliation_path, reconciliation_sha256, _ = _scoped_reconciliation_args(
-        previous_admission, reconciliation_path, reconciliation_sha256, None,
-    )
     validate_admission_report(previous_admission, previous_batch, previous_merged, previous_final, expected_commit=previous_commit, require_modern_bindings=True, root=root, reconciliation_path=reconciliation_path, reconciliation_sha256=reconciliation_sha256)
     if manifest.is_file():
         finalized = read_json(manifest)
@@ -662,9 +662,6 @@ def ensure_admitted(root: Path, repo: Path, batch: str, merged: Path, final_veri
     report = out / "admission-verification.json"
     final_verification = root / f"wave3-{batch}-final-verification.json"
     if report.is_file():
-        reconciliation_path, reconciliation_sha256, _ = _scoped_reconciliation_args(
-            report, reconciliation_path, reconciliation_sha256, None,
-        )
         validate_admission_report(report, batch, merged, final_verification, expected_commit=commit, require_modern_bindings=True, root=root, reconciliation_path=reconciliation_path, reconciliation_sha256=reconciliation_sha256)
         return report
     if out.exists() and any(out.iterdir()):
@@ -707,13 +704,7 @@ def process_batch(args: argparse.Namespace, batch: str, plan: Path, previous_bat
     final_verification_path = root / f"wave3-{batch}-final-verification.json"
     if admission_report.is_file():
         commit = source_commit(root, batch, plan)
-        reconciliation, reconciliation_sha256, _ = _scoped_reconciliation_args(
-            admission_report,
-            getattr(args, "reconciliation", None),
-            getattr(args, "reconciliation_sha256", None),
-            getattr(args, "checkpoint", None),
-        )
-        validate_admission_report(admission_report, batch, merged, final_verification_path, expected_commit=commit, require_modern_bindings=True, root=root, reconciliation_path=reconciliation, reconciliation_sha256=reconciliation_sha256)
+        validate_admission_report(admission_report, batch, merged, final_verification_path, expected_commit=commit, require_modern_bindings=True, root=root, reconciliation_path=getattr(args, "reconciliation", None), reconciliation_sha256=getattr(args, "reconciliation_sha256", None))
         return {"batch": batch, "status": "already_admitted", "report": str(admission_report)}
     merge_report = ensure_merged(root, repo, batch, plan, merged, policy, gateway)
     manifest = ensure_finalized(root, repo, batch, merged, merge_report, previous_batch, policy, gateway, refs, protected_hashes,
@@ -786,7 +777,8 @@ def _validate_reconciliation_target(args: argparse.Namespace) -> None:
 
 def _seed_decision(root: Path, batch: str, batch_dir: Path | None = None,
                    reconciliation_path: Path | None = None, reconciliation_sha256: str | None = None,
-                   checkpoint_path: Path | None = None) -> tuple[str, Path] | None:
+                   checkpoint_path: Path | None = None, *,
+                   defer_missing_counts: bool = False) -> tuple[str, Path] | None:
     """Return the effective root-level decision, with reservoir taking priority."""
     admitted_path = root / f"{batch}-admitted" / "admission-verification.json"
     reservoir_path = root / f"{batch}-reservoir" / "admission-verification.json"
@@ -799,16 +791,21 @@ def _seed_decision(root: Path, batch: str, batch_dir: Path | None = None,
         report = read_json(admitted_path)
         if report.get("batch_id") != batch or report.get("verification") != "PASS":
             raise ValueError(f"existing seed admission is not a PASS for {batch}: {admitted_path}")
+        _reject_explicit_zero(report, admitted_path)
+        reconciliation_path, reconciliation_sha256, checkpoint_path = _scoped_reconciliation_args(
+            admitted_path, reconciliation_path, reconciliation_sha256, checkpoint_path,
+        )
         if batch_dir is not None:
-            reconciliation_path, reconciliation_sha256, checkpoint_path = _scoped_reconciliation_args(
-                admitted_path, reconciliation_path, reconciliation_sha256, checkpoint_path,
-            )
             _decision_counts(report, admitted_path, batch_dir, admitted_path.parent,
                              reconciliation_path, reconciliation_sha256, checkpoint_path)
         else:
-            _reject_explicit_zero(report, admitted_path)
+            # Only full startup may defer absent legacy counts to its final
+            # verifier.  Standalone discovery remains strict; present invalid
+            # values and explicit zero are never deferred.
             for field in ("registry_accepted", "independent_exact_gold"):
-                if field not in report or not _positive_count(report[field]):
+                if field in report and not _positive_count(report[field]):
+                    raise ValueError(f"{field} requires positive proof or reconciliation at {admitted_path}")
+                if field not in report and (not defer_missing_counts or reconciliation_path is None):
                     raise ValueError(f"{field} requires positive proof or reconciliation at {admitted_path}")
         return "admitted", admitted_path
     return None
@@ -818,6 +815,16 @@ def discover_known_seed_manifests(root: Path, reconciliation_path: Path | None =
                                   reconciliation_sha256: str | None = None,
                                   checkpoint_path: Path | None = None) -> list[Path]:
     """Select active public-seed manifests; salvage and held evidence stay separate."""
+    return _discover_known_seed_manifests(
+        root, reconciliation_path, reconciliation_sha256, checkpoint_path,
+    )
+
+
+def _discover_known_seed_manifests(root: Path, reconciliation_path: Path | None = None,
+                                   reconciliation_sha256: str | None = None,
+                                   checkpoint_path: Path | None = None, *,
+                                   defer_missing_counts: bool = False) -> list[Path]:
+    """Implementation with an explicit, private startup-only deferral mode."""
     known = {
         path.resolve()
         for pattern in ("wave3-*-registry-admitted/m3-split.json", "*-admitted/m3-split.json")
@@ -837,15 +844,16 @@ def discover_known_seed_manifests(root: Path, reconciliation_path: Path | None =
             # Generic reports use final-verification/source-manifest semantics,
             # not the seed-only root/{batch}-admitted lookup.
             _reject_explicit_zero(report, report_path)
+            _scoped_reconciliation_args(
+                report_path, reconciliation_path, reconciliation_sha256, checkpoint_path,
+            )
             if path.parent.name not in {f"{batch}-admitted", f"{batch}-registry-admitted"}:
                 raise ValueError(f"generic manifest batch/report mismatch: {path}:{report_path}")
             active.add(path)
             continue
-        reconciliation_path, reconciliation_sha256, checkpoint_path = _scoped_reconciliation_args(
-            report_path, reconciliation_path, reconciliation_sha256, checkpoint_path,
-        )
         decision = _seed_decision(root, batch, reconciliation_path=reconciliation_path,
-                                  reconciliation_sha256=reconciliation_sha256, checkpoint_path=checkpoint_path)
+                                  reconciliation_sha256=reconciliation_sha256, checkpoint_path=checkpoint_path,
+                                  defer_missing_counts=defer_missing_counts)
         if decision is not None and decision[0] == "reservoir":
             continue
         if path.parent.name == f"{batch}-admitted":
@@ -879,10 +887,6 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes:
             if prefixes and not any(name.startswith(prefix) for prefix in prefixes):
                 continue
             decision_root = output_root.resolve() if output_root is not None else batch_dir.parent
-            report_path = decision_root / f"{name}-admitted" / "admission-verification.json"
-            reconciliation_path, reconciliation_sha256, checkpoint_path = _scoped_reconciliation_args(
-                report_path, reconciliation_path, reconciliation_sha256, checkpoint_path,
-            )
             decision = _seed_decision(decision_root, name, batch_dir,
                                       reconciliation_path, reconciliation_sha256, checkpoint_path)
             if decision is not None and decision[0] == "reservoir":
@@ -1040,7 +1044,8 @@ def _seed_source_for_report(args: argparse.Namespace, batch: str,
     return next(iter(existing))
 
 
-def _root_seed_reports(args: argparse.Namespace) -> tuple[dict[str, Path], set[str]]:
+def _root_seed_reports(args: argparse.Namespace, *,
+                       defer_missing_counts: bool = False) -> tuple[dict[str, Path], set[str]]:
     """Enumerate root decisions even when source COMPLETE/manifest is absent."""
     reservoirs: set[str] = set()
     for path in sorted(args.root.glob("*-reservoir/admission-verification.json")):
@@ -1052,12 +1057,10 @@ def _root_seed_reports(args: argparse.Namespace) -> tuple[dict[str, Path], set[s
             raise ValueError(f"active reservoir identity is invalid: {path}")
         if path.parent.name != f"{batch}-reservoir":
             raise ValueError(f"reservoir directory identity mismatch: {path} claims {batch}")
-        reconciliation, reconciliation_sha256, checkpoint = _scoped_reconciliation_args(
-            path, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
-        )
         decision = _seed_decision(
-            args.root, batch, None, reconciliation,
-            reconciliation_sha256, checkpoint)
+            args.root, batch, None, args.reconciliation,
+            args.reconciliation_sha256, args.checkpoint,
+            defer_missing_counts=defer_missing_counts)
         if decision is None or decision[0] != "reservoir" or decision[1].resolve() != path.resolve():
             raise ValueError(f"active reservoir decision mismatch: {path}")
         reservoirs.add(batch)
@@ -1075,12 +1078,10 @@ def _root_seed_reports(args: argparse.Namespace) -> tuple[dict[str, Path], set[s
             continue  # generic reports are fully validated separately below
         if path.parent.name != f"{batch}-admitted":
             raise ValueError(f"seed report directory identity mismatch: {path} claims {batch}")
-        reconciliation, reconciliation_sha256, checkpoint = _scoped_reconciliation_args(
-            path, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
-        )
         decision = _seed_decision(
-            args.root, batch, None, reconciliation,
-            reconciliation_sha256, checkpoint)
+            args.root, batch, None, args.reconciliation,
+            args.reconciliation_sha256, args.checkpoint,
+            defer_missing_counts=defer_missing_counts)
         if batch in reservoirs:
             if decision is None or decision[0] != "reservoir":
                 raise ValueError(f"reservoir precedence mismatch for {batch}: {path}")
@@ -1094,8 +1095,9 @@ def _root_seed_reports(args: argparse.Namespace) -> tuple[dict[str, Path], set[s
 def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str, Path]]) -> list[Path]:
     """Fully verify every existing active decision without writing artifacts/state."""
     _validate_reconciliation_target(args)
-    known = discover_known_seed_manifests(
-        args.root, args.reconciliation, args.reconciliation_sha256, args.checkpoint)
+    known = _discover_known_seed_manifests(
+        args.root, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
+        defer_missing_counts=True)
     seed_batches = discover_seed_batches(
         args.seed_root, {}, args.seed_namespace_prefix, output_root=args.root,
         reconciliation_path=args.reconciliation,
@@ -1115,14 +1117,11 @@ def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str
         merged = args.root / f"wave3-{batch}-merged"
         final = args.root / f"wave3-{batch}-final-verification.json"
         commit = source_commit(args.root, batch, plan)
-        reconciliation, reconciliation_sha256, _ = _scoped_reconciliation_args(
-            report_path, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
-        )
         validate_admission_report(
             report_path, batch, merged, final, expected_commit=commit,
             require_modern_bindings=True, root=args.root,
-            reconciliation_path=reconciliation,
-            reconciliation_sha256=reconciliation_sha256)
+            reconciliation_path=args.reconciliation,
+            reconciliation_sha256=args.reconciliation_sha256)
 
     active_seed_reports: dict[str, Path] = {}
     for manifest in known:
@@ -1132,16 +1131,12 @@ def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str
         if isinstance(batch, str) and not batch.startswith("wave3-"):
             active_seed_reports[batch] = report_path
     for batch, batch_dir in seed_batches:
-        report_path = args.root / f"{batch}-admitted" / "admission-verification.json"
-        reconciliation, reconciliation_sha256, checkpoint = _scoped_reconciliation_args(
-            report_path, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
-        )
         decision = _seed_decision(
-            args.root, batch, batch_dir, reconciliation,
-            reconciliation_sha256, checkpoint)
+            args.root, batch, batch_dir, args.reconciliation,
+            args.reconciliation_sha256, args.checkpoint)
         if decision is not None and decision[0] == "admitted":
             active_seed_reports[batch] = decision[1]
-    root_reports, reservoirs = _root_seed_reports(args)
+    root_reports, reservoirs = _root_seed_reports(args, defer_missing_counts=True)
     active_seed_reports.update(root_reports)
     for batch in reservoirs:
         active_seed_reports.pop(batch, None)
@@ -1304,13 +1299,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             def seed_decision_precedes(item):
                 batch, batch_dir = item
-                report_path = args.root / f"{batch}-admitted" / "admission-verification.json"
-                reconciliation, reconciliation_sha256, checkpoint = _scoped_reconciliation_args(
-                    report_path, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
-                )
                 return (_seed_decision(
-                    args.root, batch, batch_dir, reconciliation,
-                    reconciliation_sha256, checkpoint) is None, str(batch_dir), batch)
+                    args.root, batch, batch_dir, args.reconciliation,
+                    args.reconciliation_sha256, args.checkpoint) is None, str(batch_dir), batch)
             seed_batches.sort(key=seed_decision_precedes)
             for batch, batch_dir in seed_batches:
                 try:

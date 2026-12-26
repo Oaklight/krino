@@ -7,6 +7,7 @@ an admission writer. It expects the deployed layout under ~/ml_lab/krino/v3.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -178,6 +179,30 @@ def main() -> None:
         record(
             "missing_counts_reconstructed_end_to_end",
             f"batch={batch} copied_report_sha256={copied_hash} original_counts_preserved",
+        )
+
+        # Exercise the worker's complete read-only startup path on the same
+        # production-shaped copy.  Discovery must not reject absent counts
+        # before the hash-bound verifier gets a chance to reconstruct them.
+        startup_args = argparse.Namespace(
+            root=copied_wave,
+            repo=REPO,
+            reconciliation=copied_checkpoint,
+            reconciliation_sha256=copied_hash,
+            checkpoint=copied_checkpoint,
+            seed_root=[copied_public],
+            seed_namespace_prefix=[],
+            seed_admission_script=REPO / "data/v3/seed_scenario_admission.py",
+            seed_recipe=copied_recipe,
+            seed_protected_dir=WAVE / "protected_refs",
+            seed_protected_manifest=WAVE / "protected_hashes.json",
+            seed_protected_hashes=WAVE / "protected_hashes.json",
+        )
+        known = worker.validate_startup_decisions(startup_args, [])
+        assert known == [(copied_admitted / "m3-split.json").resolve()]
+        record(
+            "missing_counts_startup_reconstructed_end_to_end",
+            f"batch={batch} known_manifests={len(known)} copied_report_sha256={copied_hash}",
         )
 
         expect_rejected(

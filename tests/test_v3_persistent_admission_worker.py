@@ -82,8 +82,8 @@ def test_worker_main_rejects_active_zero_before_state_mutation(tmp_path, monkeyp
     state_path = root / "worker-state.json"
     original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
     state_path.write_bytes(original)
-    monkeypatch.setattr(worker, "discover_known_seed_manifests",
-                        lambda *args: (_ for _ in ()).throw(ValueError("explicit zero")))
+    monkeypatch.setattr(worker, "_discover_known_seed_manifests",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("explicit zero")))
     monkeypatch.setattr(worker, "initialize_worker_state",
                         lambda *args, **kwargs: (_ for _ in ()).throw(
                             AssertionError("state must not change before decision validation")))
@@ -934,6 +934,101 @@ def test_generic_incomplete_report_rejects_nonmatching_reconciliation(tmp_path):
             reconciliation_path=checkpoint,
             reconciliation_sha256=sha256_file(other),
         )
+
+
+def test_generic_reconciliation_rejects_boolean_present_counts(tmp_path):
+    root, report_path, merged, final, registry_path = _generic_admission_fixture(tmp_path)
+    report = json.loads(report_path.read_text())
+    report["registry_accepted"] = True
+    report["independent_exact_gold"] = True
+    report_path.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    checkpoint = _generic_checkpoint(root, report_path, registry_path)
+
+    with pytest.raises(ValueError, match="explicit positive integer"):
+        validate_admission_report(
+            report_path, "hs1", merged, final,
+            reconciliation_path=checkpoint,
+            reconciliation_sha256=sha256_file(report_path),
+        )
+
+
+def test_generic_discovery_rejects_nonmatching_hash_for_incomplete_report(tmp_path):
+    root, report_path, _, _, registry_path = _generic_admission_fixture(tmp_path)
+    report = json.loads(report_path.read_text())
+    report.pop("independent_exact_gold")
+    report_path.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    sidecar = tmp_path / "checkpoint.json"
+    sidecar.write_text("{}\n")
+    other = tmp_path / "other-report.json"
+    other.write_text("{}\n")
+
+    with pytest.raises(ValueError, match="reconciliation hash does not match report"):
+        discover_known_seed_manifests(
+            root, sidecar, sha256_file(other), sidecar,
+        )
+
+
+def test_seed_discovery_defers_absent_counts_only_for_full_startup(tmp_path):
+    root = tmp_path / "root"
+    report_dir = root / "C014-admitted"
+    report_dir.mkdir(parents=True)
+    (report_dir / "m3-split.json").write_text("{}\n")
+    report_path = report_dir / "admission-verification.json"
+    report_path.write_text(json.dumps({
+        "batch_id": "C014", "verification": "PASS",
+    }))
+    sidecar = tmp_path / "checkpoint.json"
+    sidecar.write_text("{}\n")
+    report_hash = sha256_file(report_path)
+
+    with pytest.raises(ValueError, match="registry_accepted requires positive proof"):
+        discover_known_seed_manifests(root, sidecar, report_hash, sidecar)
+    assert worker._discover_known_seed_manifests(
+        root, sidecar, report_hash, sidecar, defer_missing_counts=True,
+    ) == [(report_dir / "m3-split.json").resolve()]
+
+
+def test_seed_discovery_scopes_hash_independently_for_each_report(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    first = _decision(root, "C001", "PASS", 1)
+    second = _decision(root, "C002", "PASS", 1)
+    for directory in (first, second):
+        (directory / "m3-split.json").write_text("{}\n")
+    sidecar = tmp_path / "checkpoint.json"
+    sidecar.write_text("{}\n")
+    other = tmp_path / "other-report.json"
+    other.write_text("{}\n")
+
+    # Neither healthy report may inherit the other report's hash.  In
+    # particular, the first iteration must not overwrite the CLI arguments
+    # used for the second iteration.
+    assert discover_known_seed_manifests(
+        root, sidecar, sha256_file(other), sidecar,
+    ) == [(first / "m3-split.json").resolve(), (second / "m3-split.json").resolve()]
+
+
+def test_reservoir_precedes_unrelated_reconciliation_hash(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    admitted = _decision(root, "C001", "PASS", 1)
+    (admitted / "m3-split.json").write_text("{}\n")
+    _decision(root, "C001", "RESERVOIR", 0)
+    sidecar = tmp_path / "checkpoint.json"
+    sidecar.write_text("{}\n")
+    other = tmp_path / "other-report.json"
+    other.write_text("{}\n")
+    args = _startup_args(root)
+    args.reconciliation = sidecar
+    args.reconciliation_sha256 = sha256_file(other)
+    args.checkpoint = sidecar
+
+    reports, reservoirs = worker._root_seed_reports(args)
+    assert reports == {}
+    assert reservoirs == {"C001"}
+    assert discover_known_seed_manifests(
+        root, sidecar, args.reconciliation_sha256, sidecar,
+    ) == []
 
 
 def test_startup_rejects_unmatched_reconciliation_hash_before_state_writes(tmp_path, monkeypatch):
