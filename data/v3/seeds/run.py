@@ -478,8 +478,9 @@ async def _run(a: argparse.Namespace) -> int:
                              if elapsed and new_records else 0.0,
         "cumulative_elapsed_s": round(time.monotonic() - previous_started, 1),
         "cumulative_requests_per_min": round(len(all_rows) / max(1e-9, time.monotonic() - previous_started) * 60, 1),
-        "cumulative_accepted_per_min": round(sum(bool(r.get("exact_gold")) for r in all_rows) /
-                                             max(1e-9, time.monotonic() - previous_started) * 60, 1),
+        "cumulative_accepted_per_min": round(sum(
+            (r["prompt_id"], r["attempt"]) in exact_attempts for r in all_rows
+        ) / max(1e-9, time.monotonic() - previous_started) * 60, 1),
         "errors_this_run": dict(Counter(r["status"] for r in new_records if r["status"] != "ok")),
         "by_model": by_model, "latency_p50_s": round(statistics.median(latencies), 3) if latencies else None,
         "latency_p95_s": round(latencies[max(0, int(0.95 * len(latencies)) - 1)], 3) if latencies else None,

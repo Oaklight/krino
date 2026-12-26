@@ -1342,6 +1342,9 @@ def test_run_report_verify_and_manifest_share_exact_attempt_without_requests(tmp
     )
     monkeypatch.setenv("LLM_API_KEY", "offline-test")
     monkeypatch.setattr("data.generator_allowlist.require_allowed_generator", lambda model: None)
+    # Pin the clock: cumulative rates include the historical exact attempt and
+    # must not depend on the CI runner's uptime or monotonic-clock origin.
+    monkeypatch.setattr("data.v3.seeds.run.time.monotonic", lambda: 101.0)
 
     class NoRequests:
         def post(self, *args, **kwargs):
@@ -1354,7 +1357,12 @@ def test_run_report_verify_and_manifest_share_exact_attempt_without_requests(tmp
     assert report["exact_gold"] == 1 and report["pending_after_run"] == 0
     assert report["attempts_this_run"] == 0
     assert report["by_model"]["ergo"]["exact_attempts"] == 1
-    assert report["cumulative_accepted_per_min"] == 0.0
+    assert report["accepted_per_min"] == 0.0
+    assert report["cumulative_elapsed_s"] == 100.0
+    assert report["cumulative_requests_per_min"] == 1.2
+    # One independently exact historical attempt / 100 seconds, despite the
+    # misleading ledger exact_gold flags on the two input rows.
+    assert report["cumulative_accepted_per_min"] == 0.6
     assert verify_generations([prompt], rows)["exact_ids"] == {prompt["prompt_id"]}
     assert build_admission_manifest(directory)["independently_verified_total"] == 1
 
