@@ -1,5 +1,6 @@
 import argparse
 import json
+from pathlib import Path
 
 import pytest
 
@@ -9,12 +10,93 @@ from data.v3.persistent_admission_worker import (
     discover_known_seed_manifests,
     discover_seed_batches,
     ensure_dedup_chain,
+    initialize_worker_state,
     merge_verification,
     process_seed_batch,
     sha256_file,
     strict_complete,
     validate_admission_report,
 )
+
+
+def test_worker_restart_preserves_batches_and_binds_exact_backup(tmp_path):
+    path = tmp_path / "worker-state.json"
+    previous = {
+        "schema": "krino.v3.persistent_admission_worker/v1",
+        "pid": 3042399, "started": "2026-12-25T06:48:59Z",
+        "last_error": "historical pytest false positive",
+        "batches": {
+            "C014": {"batch": "C014", "status": "already_admitted", "registry_accepted": 120},
+            "C015": {"batch": "C015", "status": "quarantined", "error": "zero exact"},
+        },
+    }
+    original = (json.dumps(previous, indent=1, sort_keys=True) + "\n").encode()
+    path.write_bytes(original)
+    state, backup = initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    assert backup is not None and backup.read_bytes() == original
+    assert state["batches"] == previous["batches"]
+    assert state["pid"] == 4242 and state["started"] == "2026-12-26T12:00:00Z"
+    assert "last_error" not in state
+    assert state["historical_errors"][0]["error"] == "historical pytest false positive"
+    binding = state["previous_state"]
+    assert binding["sha256"] == sha256_file(backup) == binding["backup_sha256"]
+    assert binding["pid"] == 3042399 and Path(binding["backup_path"]) == backup
+    assert json.loads(path.read_text()) == state
+
+    first_restart_bytes = path.read_bytes()
+    second, second_backup = initialize_worker_state(path, pid=4243, started="2026-12-26T12:01:00Z")
+    assert second_backup is not None and second_backup.read_bytes() == first_restart_bytes
+    assert second["batches"] == previous["batches"]
+    assert second["state_history"] == [binding]
+    assert second["previous_state"]["sha256"] == sha256_file(second_backup)
+
+
+def test_worker_restart_rejects_invalid_state_without_writes(tmp_path):
+    path = tmp_path / "worker-state.json"
+    original = b'{"schema":"wrong","batches":{}}\n'
+    path.write_bytes(original)
+    with pytest.raises(ValueError, match="refusing startup"):
+        initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+    path.write_text(json.dumps({"schema": "krino.v3.persistent_admission_worker/v1",
+                                "batches": {}, "historical_errors": {}}))
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match="refusing startup"):
+        initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_worker_main_rejects_active_zero_before_state_mutation(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+
+    root = tmp_path / "root"
+    root.mkdir()
+    state_path = root / "worker-state.json"
+    original = b'{"schema":"krino.v3.persistent_admission_worker/v1","batches":{}}\n'
+    state_path.write_bytes(original)
+    monkeypatch.setattr(worker, "discover_known_seed_manifests",
+                        lambda *args: (_ for _ in ()).throw(ValueError("explicit zero")))
+    monkeypatch.setattr(worker, "initialize_worker_state",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("state must not change before decision validation")))
+    with pytest.raises(ValueError, match="explicit zero"):
+        worker.main([
+            "--root", str(root), "--repo", str(tmp_path), "--batch", "hs1=plan",
+            "--previous", "hs1=previous", "--verify-script", "verify.py",
+            "--admission-script", "admission.py", "--state", str(state_path), "--once",
+        ])
+    assert state_path.read_bytes() == original
+    assert list(root.glob("*.pre-restart-*.json")) == []
+
+
+def test_worker_fresh_state_has_no_backup(tmp_path):
+    path = tmp_path / "worker-state.json"
+    state, backup = initialize_worker_state(path, pid=4242, started="2026-12-26T12:00:00Z")
+    assert backup is None and state["batches"] == {} and state["pid"] == 4242
+    assert json.loads(path.read_text()) == state
 
 
 def test_dedup_chain_is_idempotent_and_verifies_hashes(tmp_path):
