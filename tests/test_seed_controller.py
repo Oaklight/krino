@@ -1,11 +1,222 @@
-"""Offline tests for deterministic seed indexing and provider circuit breaking."""
+"""Offline tests for deterministic seed indexing, routing, and admission accounting."""
 
+import hashlib
 import json
+import shutil
+from collections import Counter
+from pathlib import Path
+
 import pytest
 
-from data.v3.seeds.index import SeedIndex, identity
+from data.v3.recipe import sha256_json
+from data.v3.registry import seal
+from data.v3.seeds.index import SeedIndex
+from data.v3.seeds.producer import (
+    AdmissionError,
+    Producer,
+    SEED_ADMISSION_SCHEMA,
+    V2_SALVAGE_SCHEMA,
+)
 from data.v3.seeds.router import ProviderRouter
-from tests.test_v3_seeds import _seeds
+from tests.test_v3_seeds import _pypi_seeds, _seeds
+
+
+def _write_json(path: Path, value) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+    return path
+
+
+def _write_jsonl(path: Path, rows) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows))
+    return path
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _manifest(batch_id: str, counts: dict[str, int]):
+    rows = []
+    for task, count in counts.items():
+        for index in range(count):
+            row_id = f"{batch_id}:{task}:{index:05d}"
+            rows.append({
+                "row_id": row_id,
+                "source_id": "seed:fixture",
+                "task_type": task,
+                "content_sha256": hashlib.sha256(row_id.encode()).hexdigest(),
+                "cluster_id": "c:" + hashlib.sha256(row_id.encode()).hexdigest()[:16],
+                "state": "accepted",
+                "split": "train",
+                "tags": [],
+            })
+    return seal({
+        "schema_version": 1,
+        "kind": "v3_batch_manifest",
+        "batch_id": batch_id,
+        "recipe_sha256": "0" * 64,
+        "catalog_sha256": "0" * 64,
+        "parent_sha256": None,
+        "changes": [],
+        "screening": {"exact_dedup": True, "protected_hash_count": 1, "unprotected": False},
+        "rows": rows,
+    })
+
+
+def _prompt_hash(prompt_ids) -> str:
+    return hashlib.sha256("\n".join(sorted(prompt_ids)).encode()).hexdigest()
+
+
+def _write_seed_case(admission_root: Path, artifact_root: Path, batch_id: str,
+                     counts: dict[str, int], nested: bool = True):
+    from data.v3.seeds.derive import derive
+
+    manifest = _manifest(batch_id, counts)
+    report_dir = admission_root / f"{batch_id}-admitted"
+    manifest_path = _write_json(report_dir / "m3-split.json", manifest)
+    directory = artifact_root / batch_id
+    prompt_ids = [row["row_id"] for row in manifest["rows"]]
+    prompt_hash = _prompt_hash(prompt_ids)
+    seeds = sorted(_seeds() + _pypi_seeds(), key=lambda seed: seed["seed_id"])
+    prompts = []
+    for task in ("choice", "noul", "score"):
+        count = counts.get(task, 0)
+        if count:
+            requested = {name: count if name == task else 0 for name in ("choice", "noul", "score")}
+            prompts.extend(derive(seeds, requested, seed=7, max_template_share=1.0, namespace=batch_id))
+    assert [prompt["prompt_id"] for prompt in prompts] == prompt_ids
+    _write_jsonl(directory / "prompts.jsonl", prompts)
+    _write_jsonl(directory / "seeds.jsonl", seeds)
+    _write_jsonl(directory / "generations.jsonl", [{
+        "prompt_id": prompt["prompt_id"], "attempt": 1, "status": "ok",
+        "answer": prompt["gold"]["value"], "exact_gold": True, "model": "ergo",
+        "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    } for prompt in prompts])
+    _write_jsonl(directory / "rejections.jsonl", [])
+    _write_jsonl(report_dir / "rejected.jsonl", [])
+    _write_json(directory / "build_report.json", {
+        "round": batch_id,
+        "namespace": batch_id,
+        "prompt_ids_sha256": prompt_hash,
+        "exclusions_sha256": "0" * 64,
+        "reservation": None,
+        "models": ["ergo"],
+    })
+    _write_json(directory / "generation_report.json", {
+        "prompt_total": len(prompt_ids), "exact_gold": len(prompt_ids), "pending_after_run": 0,
+    })
+    _write_json(directory / "COMPLETE.json", {
+        "complete": True,
+        "prompt_total": len(prompt_ids),
+        "exact_gold": len(prompt_ids),
+        "failed_prompts": 0,
+        "failed_prompt_ids": [],
+    })
+    _write_json(directory / "screen_report.json", {"protected_row_hash_count": 1})
+    core_names = (
+        "prompts.jsonl", "seeds.jsonl", "generations.jsonl", "build_report.json",
+        "generation_report.json", "rejections.jsonl", "COMPLETE.json", "screen_report.json",
+    )
+    if nested:
+        local_manifest = {
+            "schema": SEED_ADMISSION_SCHEMA,
+            "batch_id": batch_id,
+            "namespace": batch_id,
+            "prompt_ids_sha256": prompt_hash,
+            "prompt_total": len(prompt_ids),
+            "independently_verified_total": len(prompt_ids),
+            "artifacts_sha256": {name: _sha(directory / name) for name in core_names},
+        }
+        digest = sha256_json(local_manifest)
+        local_manifest["manifest_sha256"] = digest
+        local_manifest["content_sha256"] = digest
+        _write_json(directory / "admission" / "manifest.json", local_manifest)
+    artifact_names = list(core_names) + (["admission/manifest.json"] if nested else [])
+    report = {
+        "schema": SEED_ADMISSION_SCHEMA,
+        "batch_id": batch_id,
+        "verification": "PASS",
+        "registry_accepted": len(prompt_ids),
+        "accepted_by_type": dict(Counter(row["task_type"] for row in manifest["rows"])),
+        "accepted_by_split": {"train": len(prompt_ids)},
+        "final_manifest_sha256": manifest["manifest_sha256"],
+        "final_manifest_file_sha256": _sha(manifest_path),
+        "artifact_sha256": {name: _sha(directory / name) for name in artifact_names},
+        "independent_exact_gold": len(prompt_ids),
+        "independent_failed": [],
+    }
+    _write_json(report_dir / "admission-verification.json", report)
+    return {"directory": directory, "report_dir": report_dir, "manifest": manifest,
+            "prompt_hash": prompt_hash, "prompts": prompts}
+
+
+def _write_legacy_case(admission_root: Path, batch_id: str, counts: dict[str, int]):
+    manifest = _manifest(batch_id, counts)
+    report_dir = admission_root / f"{batch_id}-registry-admitted"
+    manifest_path = _write_json(report_dir / "m3-split.json", manifest)
+    _write_json(report_dir / "admission-verification.json", {
+        "batch_id": batch_id,
+        "verification": "PASS",
+        "registry_accepted": len(manifest["rows"]),
+        "accepted_by_type": dict(Counter(row["task_type"] for row in manifest["rows"])),
+        "accepted_by_split": {"train": len(manifest["rows"])},
+        "final_manifest_sha256": manifest["manifest_sha256"],
+        "final_manifest_file_sha256": _sha(manifest_path),
+    })
+
+
+def _write_v2_case(admission_root: Path, batch_id: str, counts: dict[str, int]):
+    manifest = _manifest(batch_id, counts)
+    report_dir = admission_root / f"{batch_id}-admitted"
+    manifest_path = _write_json(report_dir / "m3-split.json", manifest)
+    _write_json(report_dir / "admission-verification.json", {
+        "schema": V2_SALVAGE_SCHEMA,
+        "batch_id": batch_id,
+        "verification": "PASS",
+        "registry_accepted": len(manifest["rows"]),
+        "accepted_by_type": dict(Counter(row["task_type"] for row in manifest["rows"])),
+        "accepted_by_split": {"train": len(manifest["rows"])},
+        "final_manifest_sha256": manifest["manifest_sha256"],
+        "final_manifest_file_sha256": _sha(manifest_path),
+        "source_id": None,
+    })
+
+
+def _write_held(admission_root: Path, batch_id: str):
+    _write_json(admission_root / f"{batch_id}-reservoir" / "admission-verification.json", {
+        "schema": SEED_ADMISSION_SCHEMA,
+        "batch_id": batch_id,
+        "verification": "RESERVOIR",
+        "reservoir": True,
+        "registry_accepted": 0,
+        "accepted_by_type": {},
+        "accepted_by_split": {},
+    })
+
+
+def _producer(admission_root: Path, artifact_root: Path | None, lane: str = "public_seed") -> Producer:
+    producer = Producer.__new__(Producer)
+    producer.cfg = {
+        "admission_root": str(admission_root),
+        "artifact_roots": [] if artifact_root is None else [str(artifact_root)],
+        "admission_lane": lane,
+    }
+    producer.yields = {"choice": 1.0, "noul": 1.0, "score": 1.0}
+    return producer
+
+
+def _state_for(case, batch_id: str, prompt_hash: str | None = None):
+    return {"batches": [{
+        "round": batch_id,
+        "namespace": batch_id,
+        "dir": str(case["directory"]),
+        "status": "complete",
+        "admitted": False,
+        "prompt_ids_sha256": case["prompt_hash"] if prompt_hash is None else prompt_hash,
+        "by_task": dict(Counter(row["task_type"] for row in case["manifest"]["rows"])),
+    }]}
 
 
 def test_seed_index_fresh_and_idempotent_usage(tmp_path):
@@ -18,7 +229,6 @@ def test_seed_index_fresh_and_idempotent_usage(tmp_path):
     state = index.mark_used("D001", first)
     assert state["added"] == 3
     assert len(index.fresh(catalog)) == len(seeds) - 3
-    # Replaying the same batch does not duplicate usage entries or fail spuriously.
     replay = index.mark_used("D001", first)
     assert replay["added"] == 0
     with pytest.raises(ValueError, match="already used"):
@@ -83,3 +293,562 @@ def test_router_state_survives_restart(tmp_path):
     first.record("ergo", "network")
     second = ProviderRouter(path, ["ergo", "nemo"+"chonk-nano"], failure_threshold=1, cooldown_s=60, clock=Clock())
     assert second.choose(0) == "nemo"+"chonk-nano"
+
+
+def test_admission_index_recomputes_manifest_counts_and_separates_lanes(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    _write_seed_case(root, artifacts, "C008", {"choice": 2, "noul": 1, "score": 1})
+    _write_legacy_case(root, "wave3-hs1", {"choice": 3, "noul": 2, "score": 1})
+    _write_v2_case(root, "V2-SALVAGE-S008", {"choice": 100, "noul": 100, "score": 100})
+    _write_held(root, "C007")
+    producer = _producer(root, artifacts)
+    index, total = producer.admission_index()
+    assert total == {"choice": 5, "noul": 3, "score": 2}
+    assert index["c008"] == {"choice": 2, "noul": 1, "score": 1}
+    assert "c007" not in index and "v2-salvage-s008" not in index
+    salvage = _producer(root, None, "v2_salvage")
+    _, salvage_total = salvage.admission_index()
+    assert salvage_total == {"choice": 100, "noul": 100, "score": 100}
+
+
+def test_active_fail_is_not_counted(tmp_path):
+    root = tmp_path / "admissions"
+    case = _write_seed_case(root, tmp_path / "batches", "C008", {"choice": 2})
+    report_path = case["report_dir"] / "admission-verification.json"
+    report = json.loads(report_path.read_text())
+    report["verification"] = "FAIL"
+    report["accepted_by_type"] = {"choice": 9000}
+    _write_json(report_path, report)
+    with pytest.raises(AdmissionError, match="not PASS"):
+        _producer(root, tmp_path / "batches").admission_index()
+
+
+def test_duplicate_current_and_superseded_records_count_once(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C007", {"choice": 2})
+    shutil.copytree(case["report_dir"], root / "C007-copy")
+    shutil.copytree(case["report_dir"], root / "C007-admitted.superseded-old")
+    producer = _producer(root, artifacts)
+    index, total = producer.admission_index()
+    assert total == {"choice": 2}
+    assert index["c007"] == {"choice": 2}
+    conflicting = root / "C007-copy" / "admission-verification.json"
+    report = json.loads(conflicting.read_text())
+    report["final_manifest_sha256"] = "0" * 64
+    _write_json(conflicting, report)
+    with pytest.raises(AdmissionError):
+        producer.admission_index()
+
+
+def test_sibling_reservoir_is_held_and_persisted(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C007", {"choice": 2, "noul": 1})
+    shutil.rmtree(case["report_dir"])
+    _write_held(root, "C007")
+    producer = _producer(root, artifacts)
+    producer.state_path = tmp_path / "producer-state.json"
+    state = _state_for(case, "C007")
+    index, total = producer.admission_index()
+    assert total == {}
+    assert producer.refresh_admissions(state, index) is True
+    batch = state["batches"][0]
+    assert batch["held"] is True and batch["reservoir"] is True
+    assert batch["admitted"] is False
+    assert producer.inflight(state) == {}
+    producer.save(state)
+    assert producer.load()["batches"][0]["held"] is True
+    assert producer.refresh_admissions(state, index) is False
+
+
+def test_explicit_historical_exclusion_needs_no_new_report(tmp_path):
+    producer = _producer(tmp_path / "admissions", None)
+    producer._admission_records = {}
+    producer._held_batch_ids = set()
+    state = {"batches": [{
+        "round": "PS001", "namespace": "PS001", "dir": str(tmp_path / "PS001"),
+        "status": "complete", "admitted": True, "inflight_excluded": True,
+        "by_task": {"choice": 12},
+    }]}
+    assert producer.refresh_admissions(state, {}) is False
+    assert producer.inflight(state) == {}
+
+
+def test_manifest_held_flag_is_honored(tmp_path):
+    directory = tmp_path / "C009"
+    _write_json(directory / "admission" / "manifest.json", {
+        "batch_id": "C009", "namespace": "C009", "held": True,
+    })
+    producer = _producer(tmp_path / "admissions", tmp_path / "batches")
+    producer._admission_records = {}
+    producer._held_batch_ids = set()
+    state = {"batches": [{
+        "round": "C009", "namespace": "C009", "dir": str(directory),
+        "status": "complete", "admitted": False, "by_task": {"choice": 2},
+    }]}
+    assert producer.refresh_admissions(state, {}) is True
+    assert state["batches"][0]["held"] is True
+    assert producer.inflight(state) == {}
+
+
+def test_artifact_hash_mismatch_fails_closed(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C010", {"choice": 2})
+    complete = case["directory"] / "COMPLETE.json"
+    value = json.loads(complete.read_text())
+    value["exact_gold"] = 999
+    _write_json(complete, value)
+    with pytest.raises(AdmissionError, match="artifact hash mismatch"):
+        _producer(root, artifacts).admission_index()
+
+
+def test_prompt_set_substitution_is_rejected(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C011", {"choice": 2})
+    producer = _producer(root, artifacts)
+    index, _ = producer.admission_index()
+    state = _state_for(case, "C011", "0" * 64)
+    with pytest.raises(AdmissionError, match="prompt-set hash mismatch"):
+        producer.refresh_admissions(state, index)
+
+
+def test_legacy_seed_report_without_nested_manifest_is_supported(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C001", {"choice": 2, "noul": 1}, nested=False)
+    producer = _producer(root, artifacts)
+    index, total = producer.admission_index()
+    assert total == {"choice": 2, "noul": 1}
+    state = _state_for(case, "C001")
+    assert producer.refresh_admissions(state, index) is True
+    assert state["batches"][0]["admitted"] is True
+    assert state["batches"][0]["registry_manifest_sha256"] == case["manifest"]["manifest_sha256"]
+
+
+def test_verification_only_evidence_does_not_admit_or_hold(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    _write_seed_case(root, artifacts, "C008", {"choice": 2})
+    _write_json(root / "C008-current-binding-verification-only" / "admission-verification.json", {
+        "batch_id": "C008",
+        "verification": "VERIFICATION_ONLY",
+        "reservoir": True,
+        "held": True,
+        "registry_accepted": 0,
+    })
+    producer = _producer(root, artifacts)
+    index, total = producer.admission_index()
+    assert total == {"choice": 2}
+    assert index["c008"] == {"choice": 2}
+    assert producer._held_batch_ids == set()
+
+
+def test_legacy_manifest_hash_pair_and_complete_binding(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "SCALE001", {"choice": 2})
+    manifest_path = case["directory"] / "admission" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["complete_sha256"] = _sha(case["directory"] / "COMPLETE.json")
+    legacy_body = {key: value for key, value in manifest.items()
+                   if key not in {"manifest_sha256", "content_sha256", "file_sha256"}}
+    manifest["content_sha256"] = sha256_json(legacy_body)
+    full_body = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    manifest["manifest_sha256"] = hashlib.sha256((json.dumps(
+        full_body, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()).hexdigest()
+    _write_json(manifest_path, manifest)
+    report_path = case["report_dir"] / "admission-verification.json"
+    report = json.loads(report_path.read_text())
+    report["artifact_sha256"]["admission/manifest.json"] = _sha(manifest_path)
+    _write_json(report_path, report)
+    producer = _producer(root, artifacts)
+    _, total = producer.admission_index()
+    assert total == {"choice": 2}
+    manifest["complete_sha256"] = "0" * 64
+    legacy_body = {key: value for key, value in manifest.items()
+                   if key not in {"manifest_sha256", "content_sha256", "file_sha256"}}
+    manifest["content_sha256"] = sha256_json(legacy_body)
+    full_body = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    manifest["manifest_sha256"] = hashlib.sha256((json.dumps(
+        full_body, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode()).hexdigest()
+    _write_json(manifest_path, manifest)
+    report["artifact_sha256"]["admission/manifest.json"] = _sha(manifest_path)
+    _write_json(report_path, report)
+    with pytest.raises(AdmissionError, match="COMPLETE hash mismatch"):
+        producer.admission_index()
+
+
+def test_missing_admission_root_fails_closed(tmp_path):
+    producer = _producer(tmp_path / "missing", None)
+    with pytest.raises(AdmissionError, match="admission root does not exist"):
+        producer.admission_index()
+
+
+def test_complete_stores_actual_manifest_file_hash(tmp_path):
+    directory = tmp_path / "C999"
+    from data.v3.seeds.derive import derive
+
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C999")[0]
+    prompt_id = prompt["prompt_id"]
+    _write_jsonl(directory / "prompts.jsonl", [prompt])
+    _write_jsonl(directory / "generations.jsonl", [{
+        "prompt_id": prompt_id, "attempt": 1, "exact_gold": True,
+        "answer": prompt["gold"]["value"], "model": "ergo", "status": "ok",
+        "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    }])
+    _write_jsonl(directory / "seeds.jsonl", [])
+    _write_jsonl(directory / "rejections.jsonl", [])
+    prompt_hash = _prompt_hash([prompt_id])
+    _write_json(directory / "build_report.json", {
+        "round": "C999", "namespace": "C999", "prompt_ids_sha256": prompt_hash,
+        "exclusions_sha256": "0" * 64, "reservation": None, "models": ["ergo"],
+    })
+    _write_json(directory / "generation_report.json", {})
+    _write_json(directory / "screen_report.json", {})
+    producer = Producer.__new__(Producer)
+    producer.cfg = {"release_reservation_on_complete": False}
+    producer.models = ["ergo"]
+    producer.state_path = tmp_path / "producer-state.json"
+    producer.log_path = tmp_path / "producer.log"
+    batch = {
+        "round": "C999", "namespace": "C999", "dir": str(directory),
+        "status": "generating", "by_task": {"choice": 1}, "prompt_ids_sha256": prompt_hash,
+    }
+    producer.complete(batch, {"batches": [batch]})
+    manifest_path = directory / "admission" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    assert batch["admission_manifest_sha256"] == _sha(manifest_path)
+    assert batch["admission_manifest_content_sha256"] == manifest["content_sha256"]
+    assert batch["admission_manifest_sha256"] is not None
+
+
+def _rehash_generation_evidence(case, rows) -> None:
+    directory = case["directory"]
+    generation_path = directory / "generations.jsonl"
+    _write_jsonl(generation_path, rows)
+    digest = _sha(generation_path)
+    manifest_path = directory / "admission" / "manifest.json"
+    if manifest_path.exists():
+        local = json.loads(manifest_path.read_text())
+        local["artifacts_sha256"]["generations.jsonl"] = digest
+        body = {key: value for key, value in local.items()
+                if key not in {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}}
+        digest_body = sha256_json(body)
+        local["manifest_sha256"] = digest_body
+        local["content_sha256"] = digest_body
+        _write_json(manifest_path, local)
+    report_path = case["report_dir"] / "admission-verification.json"
+    report = json.loads(report_path.read_text())
+    report["artifact_sha256"]["generations.jsonl"] = digest
+    if manifest_path.exists():
+        report["artifact_sha256"]["admission/manifest.json"] = _sha(manifest_path)
+    _write_json(report_path, report)
+
+
+def test_empty_and_contradictory_generation_ledgers_fail_even_when_rehashed(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C012", {"choice": 2})
+    _rehash_generation_evidence(case, [])
+    with pytest.raises(AdmissionError, match="independent generation verification failed"):
+        _producer(root, artifacts).admission_index()
+
+    root2 = tmp_path / "admissions2"
+    artifacts2 = tmp_path / "batches2"
+    case = _write_seed_case(root2, artifacts2, "C013", {"choice": 2})
+    rows = [json.loads(line) for line in (case["directory"] / "generations.jsonl").read_text().splitlines()]
+    rows[0]["answer"] = "deliberately wrong"
+    rows[0]["exact_gold"] = True
+    _rehash_generation_evidence(case, rows)
+    with pytest.raises(AdmissionError, match="not independently exact"):
+        _producer(root2, artifacts2).admission_index()
+
+
+def test_generation_verifier_uses_latest_attempt_and_recomputed_gold(tmp_path):
+    from data.v3.seeds.verify import recompute_gold, verify_generations
+
+    case = _write_seed_case(tmp_path / "admissions", tmp_path / "batches", "C014", {"choice": 1})
+    prompt = case["prompts"][0]
+    correct = {
+        "prompt_id": prompt["prompt_id"], "attempt": 1, "status": "ok",
+        "answer": prompt["gold"]["value"], "exact_gold": False,
+        "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    }
+    wrong = dict(correct, attempt=2, answer="wrong", exact_gold=True)
+    result = verify_generations([prompt], [correct, wrong])
+    assert result["failed_ids"] == {prompt["prompt_id"]} and not result["exact_ids"]
+    result = verify_generations([prompt], [dict(correct, answer="wrong"), dict(correct, attempt=2)])
+    assert result["exact_ids"] == {prompt["prompt_id"]} and not result["failed_ids"]
+    forged_prompt = dict(prompt, gold=dict(prompt["gold"], value="forged"))
+    with pytest.raises(ValueError, match="gold value mismatch"):
+        recompute_gold(forged_prompt)
+
+
+def test_partial_admission_uses_report_stage_rejection_evidence(tmp_path):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _write_seed_case(root, artifacts, "C015", {"choice": 2})
+    manifest = json.loads(json.dumps(case["manifest"]))
+    rejected = manifest["rows"][0]
+    rejected["state"] = "rejected"
+    rejected["reason"] = "protected_test"
+    rejected.pop("split", None)
+    manifest = seal(manifest)
+    manifest_path = case["report_dir"] / "m3-split.json"
+    _write_json(manifest_path, manifest)
+    report_path = case["report_dir"] / "admission-verification.json"
+    report = json.loads(report_path.read_text())
+    report.update({
+        "registry_accepted": 1,
+        "accepted_by_type": {"choice": 1},
+        "accepted_by_split": {"train": 1},
+        "final_manifest_sha256": manifest["manifest_sha256"],
+        "final_manifest_file_sha256": _sha(manifest_path),
+    })
+    _write_json(report_path, report)
+    rejected_id = rejected["row_id"]
+    _write_jsonl(case["report_dir"] / "rejected.jsonl", [{"id": rejected_id, "reason": "protected_test"}])
+    # Build-time rejections deliberately stay empty; report-stage evidence is authoritative.
+    assert (case["directory"] / "rejections.jsonl").read_text() == ""
+    _, total = _producer(root, artifacts).admission_index()
+    assert total == {"choice": 1}
+    _write_jsonl(case["report_dir"] / "rejected.jsonl", [])
+    with pytest.raises(AdmissionError, match="report-stage rejection evidence"):
+        _producer(root, artifacts).admission_index()
+
+
+def test_release_reservation_handles_new_active_after_historical_release(tmp_path):
+    from data.v3.shared_ledger import ReservationLedger
+
+    path = tmp_path / "reservations.json"
+    ledger = ReservationLedger(path)
+    reservation = dict(round="C999", prefix="C999", prompt_ids_sha256="a" * 64,
+                       models=["ergo"], owner="test", prompts=1, shards=1)
+    ledger.reserve(**reservation)
+    ledger.release(round="C999", owner="test")
+    ledger.reserve(**reservation)
+    assert [entry["status"] for entry in ledger.entries()] == ["released", "active"]
+    producer = Producer.__new__(Producer)
+    producer.cfg = {"release_reservation_on_complete": True, "owner": "test"}
+    producer.ledger = path
+    batch = {"round": "C999"}
+    producer._release_reservation(batch)
+    assert batch["reservation_released"] is True
+    assert [entry["status"] for entry in ledger.entries()] == ["released", "released"]
+    producer._release_reservation(batch)
+
+
+def _failed_build_producer(tmp_path: Path, max_attempts: int = 2) -> Producer:
+    producer = Producer.__new__(Producer)
+    producer.root = tmp_path
+    producer.repo = tmp_path
+    producer.cfg = {
+        "min_batch": 1, "prompts_per_batch": 2, "enabled_tasks": ["choice"],
+        "max_build_attempts": max_attempts, "namespace_prefix": "C", "seed": 100,
+        "max_template_share": 0.3, "owner": "test", "sources": {},
+    }
+    producer.targets = {"choice": 10, "noul": 10, "score": 10}
+    producer.yields = {"choice": 1.0, "noul": 1.0, "score": 1.0}
+    producer.models = ["ergo"]
+    producer.env = {}
+    producer.ledger = tmp_path / "reservations.json"
+    producer.state_path = tmp_path / "producer-state.json"
+    producer.log_path = tmp_path / "producer.log"
+    producer.stop_path = tmp_path / "STOP"
+    return producer
+
+
+def test_failed_build_archives_attempts_and_advances_after_terminal(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    producer = _failed_build_producer(tmp_path)
+    calls = []
+
+    def strict_shortfall(command, **kwargs):
+        round_id = command[command.index("--namespace") + 1]
+        seed = int(command[command.index("--seed") + 1])
+        calls.append((round_id, seed))
+        directory = Path(command[command.index("--out") + 1])
+        directory.mkdir()
+        (directory / "sentinel.txt").write_text(f"seed={seed}")
+        _write_json(Path(str(directory) + ".failed.json"), {
+            "round": round_id, "namespace": round_id, "seed": seed,
+            "expected": 2, "kept": 1, "rejections": [],
+        })
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr("data.v3.seeds.producer.subprocess.run", strict_shortfall)
+    state = {"next_seq": 15, "batches": []}
+    admitted = {"choice": 0, "noul": 0, "score": 0}
+    assert producer.build_next(state, admitted) is False
+    assert state["next_seq"] == 16
+    assert (tmp_path / "C015.attempt-1-failed" / "sentinel.txt").read_text() == "seed=115"
+    assert (tmp_path / "C015.attempt-1.failed.json").is_file()
+    assert (tmp_path / "C015" / "sentinel.txt").read_text() == "seed=116"
+    assert (tmp_path / "C015.failed.json").is_file()
+    assert producer.build_next(state, admitted) is False
+    assert state["next_seq"] == 17
+    assert calls == [("C015", 115), ("C015", 116), ("C016", 116), ("C016", 117)]
+    assert [batch["status"] for batch in state["batches"]] == ["failed", "failed"]
+    assert all(batch["terminal"] for batch in state["batches"])
+    assert len(list(tmp_path.glob("C01[56].failed-*.json"))) == 2
+
+
+def test_existing_build_directory_is_preserved_and_blocked(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    directory = tmp_path / "C015"
+    directory.mkdir()
+    sentinel = directory / "sentinel.txt"
+    sentinel.write_text("do not delete")
+
+    def unexpected_run(*args, **kwargs):
+        raise AssertionError("build must not run over an existing directory")
+
+    monkeypatch.setattr("data.v3.seeds.producer.subprocess.run", unexpected_run)
+    state = {"next_seq": 15, "batches": []}
+    admitted = {"choice": 0, "noul": 0, "score": 0}
+    assert producer.build_next(state, admitted) is False
+    assert sentinel.read_text() == "do not delete"
+    assert state["next_seq"] == 15 and state["batches"][0]["status"] == "blocked"
+    assert producer.build_next(state, admitted) is False
+    assert len(state["batches"]) == 1 and sentinel.read_text() == "do not delete"
+
+
+def test_run_continues_after_persisted_source_exhaustion(tmp_path, monkeypatch):
+    producer = _failed_build_producer(tmp_path)
+    producer.cfg.update({"poll_seconds": 0, "require_admission_before_next": False, "max_batches": 0})
+    state = {"next_seq": 15, "batches": []}
+    producer.load = lambda: state
+    producer.save = lambda value: None
+    producer.log = lambda message: None
+    producer._recover_batches = lambda value: None
+    producer.admission_index = lambda: ({}, {"choice": 0, "noul": 0, "score": 0})
+    producer.refresh_admissions = lambda value, index: False
+    calls = []
+
+    class StopLoop(Exception):
+        pass
+
+    def build_next(value, admitted):
+        calls.append(value["next_seq"])
+        if len(calls) == 1:
+            value["next_seq"] += 1
+            value["batches"].append({"round": "C015", "status": "failed", "terminal": True,
+                                      "reason": "strict build shortfall after 2 attempts"})
+            return False
+        raise StopLoop
+
+    producer.build_next = build_next
+    monkeypatch.setattr("data.v3.seeds.producer.time.sleep", lambda seconds: None)
+    with pytest.raises(StopLoop):
+        producer.run()
+    assert calls == [15, 16]
+
+
+def _zero_accepted_network_case(root: Path, artifacts: Path, batch_id: str):
+    case = _write_seed_case(root, artifacts, batch_id, {"choice": 2})
+    directory = case["directory"]
+    prompt_ids = [prompt["prompt_id"] for prompt in case["prompts"]]
+    rows = []
+    for prompt in case["prompts"]:
+        for attempt in range(1, 4):
+            rows.append({
+                "prompt_id": prompt["prompt_id"], "attempt": attempt, "status": "network",
+                "answer": None, "exact_gold": False,
+                "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+            })
+    _write_jsonl(directory / "generations.jsonl", rows)
+    generation_report_path = directory / "generation_report.json"
+    _write_json(generation_report_path, {
+        "prompt_total": len(prompt_ids), "exact_gold": 0, "pending_after_run": 0,
+        "attempts_this_run": len(prompt_ids), "errors_this_run": {"network": len(prompt_ids)},
+    })
+    complete_path = directory / "COMPLETE.json"
+    complete = json.loads(complete_path.read_text())
+    complete.update(exact_gold=0, failed_prompts=len(prompt_ids), failed_prompt_ids=prompt_ids)
+    complete["files"] = {path.name: _sha(path) for path in directory.iterdir() if path.is_file()}
+    _write_json(complete_path, complete)
+    manifest = seal({**case["manifest"], "rows": []})
+    manifest_path = case["report_dir"] / "m3-split.json"
+    _write_json(manifest_path, manifest)
+    _write_jsonl(case["report_dir"] / "rejected.jsonl", [
+        {"id": prompt_id, "reason": "generation_or_gold_mismatch"} for prompt_id in prompt_ids
+    ])
+    local_path = directory / "admission" / "manifest.json"
+    local = json.loads(local_path.read_text())
+    local["independently_verified_total"] = 0
+    for name in local["artifacts_sha256"]:
+        local["artifacts_sha256"][name] = _sha(directory / name)
+    body = {key: value for key, value in local.items()
+            if key not in {"manifest_sha256", "content_sha256", "file_sha256", "complete_sha256"}}
+    digest = sha256_json(body)
+    local["manifest_sha256"] = digest
+    local["content_sha256"] = digest
+    _write_json(local_path, local)
+    report_path = case["report_dir"] / "admission-verification.json"
+    report = json.loads(report_path.read_text())
+    report.update({
+        "registry_accepted": 0, "accepted_by_type": {}, "accepted_by_split": {},
+        "independent_exact_gold": 0, "independent_failed": prompt_ids,
+        "final_manifest_sha256": manifest["manifest_sha256"],
+        "final_manifest_file_sha256": _sha(manifest_path),
+    })
+    for name in report["artifact_sha256"]:
+        report["artifact_sha256"][name] = _sha(directory / name)
+    _write_json(report_path, report)
+    return case
+
+
+@pytest.mark.parametrize("batch_id", ["C015", "C016"])
+def test_zero_accepted_all_network_pass_is_not_releasable(tmp_path, batch_id):
+    root = tmp_path / "admissions"
+    artifacts = tmp_path / "batches"
+    case = _zero_accepted_network_case(root, artifacts, batch_id)
+    producer = _producer(root, artifacts)
+    with pytest.raises(AdmissionError, match="zero-accepted seed admission is not releasable"):
+        producer.admission_index()
+    state = _state_for(case, batch_id)
+    producer._admission_records = {batch_id.lower(): {
+        "kind": "seed", "registry_accepted": 0, "manifest_sha256": "0" * 64,
+        "report_sha256": "0" * 64, "report_path": "fixture", "artifact_dir": str(case["directory"]),
+        "prompt_ids_sha256": case["prompt_hash"],
+    }}
+    producer._held_batch_ids = set()
+    with pytest.raises(AdmissionError, match="zero-accepted seed admission is not releasable"):
+        producer.refresh_admissions(state, {})
+    assert state["batches"][0]["admitted"] is False
+
+
+def test_all_network_completion_marks_terminal_without_complete_or_release(tmp_path):
+    from data.v3.seeds.derive import derive
+
+    directory = tmp_path / "C017"
+    prompt = derive(_seeds(), {"choice": 1, "noul": 0, "score": 0},
+                    max_template_share=1.0, namespace="C017")[0]
+    _write_jsonl(directory / "prompts.jsonl", [prompt])
+    _write_jsonl(directory / "generations.jsonl", [{
+        "prompt_id": prompt["prompt_id"], "attempt": 3, "status": "network",
+        "answer": None, "exact_gold": False,
+        "prompt_sha256": hashlib.sha256(prompt["state"].encode()).hexdigest(),
+    }])
+    producer = Producer.__new__(Producer)
+    producer.cfg = {"release_reservation_on_complete": False}
+    producer.models = ["ergo"]
+    producer.state_path = tmp_path / "producer-state.json"
+    producer.log_path = tmp_path / "producer.log"
+    batch = {
+        "round": "C017", "namespace": "C017", "dir": str(directory), "status": "generating",
+        "by_task": {"choice": 1}, "prompt_ids_sha256": _prompt_hash([prompt["prompt_id"]]),
+        "pid": 12345,
+    }
+    with pytest.raises(AdmissionError, match="zero exact generations"):
+        producer.complete(batch, {"batches": [batch]})
+    assert batch["status"] == "failed" and batch["terminal"] is True
+    assert batch["failure_category"] == "zero_exact_generation" and batch["pid"] is None
+    assert not (directory / "COMPLETE.json").exists()
+    assert not (directory / "admission" / "manifest.json").exists()
