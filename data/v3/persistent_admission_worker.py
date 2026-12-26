@@ -83,8 +83,8 @@ def _verify_worker_state_binding(binding: Any, state_path: Path) -> None:
         raise ValueError(error)
 
 
-def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tuple[dict[str, Any], Path | None]:
-    """Preserve prior state and bind an exact-byte backup before worker restart."""
+def prepare_worker_state(state_path: Path, *, pid: int, started: str) -> tuple[dict[str, Any], bytes | None]:
+    """Build a lossless restart update without creating backups or writing state."""
     previous_bytes = state_path.read_bytes() if state_path.exists() else None
     previous = json.loads(previous_bytes) if previous_bytes is not None else None
     if previous_bytes is not None:
@@ -113,6 +113,29 @@ def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tupl
                 "error": state.pop("last_error"),
                 "pid": state.get("pid"), "started": state.get("started"), "archived_at": started,
             }
+    if previous_bytes is not None:
+        if previous_binding is not None:
+            state.pop("previous_state")
+            state_history.append(previous_binding)
+        if archived_error is not None:
+            historical_errors.append(archived_error)
+        state["previous_state"] = {
+            "sha256": hashlib.sha256(previous_bytes).hexdigest(),
+            "backup_path": None, "backup_sha256": hashlib.sha256(previous_bytes).hexdigest(),
+            "pid": previous.get("pid"), "started": previous.get("started"), "archived_at": started,
+        }
+    state.update({"schema": STATE_SCHEMA, "pid": pid, "started": started})
+    return state, previous_bytes
+
+
+def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tuple[dict[str, Any], Path | None]:
+    """Legacy unguarded initializer for callers without a quarantine registry."""
+    state, previous_bytes = prepare_worker_state(state_path, pid=pid, started=started)
+    backup_path = _commit_prepared_worker_state(state_path, state, previous_bytes)
+    return state, backup_path
+
+
+def _commit_prepared_worker_state(state_path: Path, state: dict[str, Any], previous_bytes: bytes | None) -> Path | None:
     backup_path = None
     if previous_bytes is not None:
         state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -124,24 +147,15 @@ def initialize_worker_state(state_path: Path, *, pid: int, started: str) -> tupl
                 handle.write(previous_bytes)
                 handle.flush()
                 os.fsync(handle.fileno())
-            if sha256_file(backup_path) != sha256_file(state_path):
+            if sha256_file(backup_path) != hashlib.sha256(previous_bytes).hexdigest():
                 raise OSError(f"worker state backup hash mismatch: {backup_path}")
         except Exception:
             backup_path.unlink(missing_ok=True)
             raise
-        if previous_binding is not None:
-            state.pop("previous_state")
-            state_history.append(previous_binding)
-        if archived_error is not None:
-            historical_errors.append(archived_error)
-        state["previous_state"] = {
-            "sha256": hashlib.sha256(previous_bytes).hexdigest(),
-            "backup_path": str(backup_path), "backup_sha256": sha256_file(backup_path),
-            "pid": previous.get("pid"), "started": previous.get("started"), "archived_at": started,
-        }
-    state.update({"schema": STATE_SCHEMA, "pid": pid, "started": started})
+        state["previous_state"]["backup_path"] = str(backup_path)
+        state["previous_state"]["backup_sha256"] = sha256_file(backup_path)
     atomic_json(state_path, state)
-    return state, backup_path
+    return backup_path
 
 
 def strict_complete(marker: Mapping[str, Any]) -> bool:
@@ -777,7 +791,8 @@ def _validate_reconciliation_target(args: argparse.Namespace) -> None:
 
 def _seed_decision(root: Path, batch: str, batch_dir: Path | None = None,
                    reconciliation_path: Path | None = None, reconciliation_sha256: str | None = None,
-                   checkpoint_path: Path | None = None, *,
+                   checkpoint_path: Path | None = None,
+                   quarantine_view: Mapping[str, Any] | None = None, *,
                    defer_missing_counts: bool = False) -> tuple[str, Path] | None:
     """Return the effective root-level decision, with reservoir taking priority."""
     admitted_path = root / f"{batch}-admitted" / "admission-verification.json"
@@ -787,6 +802,21 @@ def _seed_decision(root: Path, batch: str, batch_dir: Path | None = None,
         if report.get("batch_id") != batch or report.get("verification") != "RESERVOIR" or report.get("registry_accepted") != 0:
             raise ValueError(f"invalid reservoir decision: {reservoir_path}")
         return "reservoir", reservoir_path
+    if quarantine_view is not None and batch in quarantine_view["batch_ids"]:
+        expected_report = quarantine_view["report_paths"].get(batch)
+        expected_dir = Path(quarantine_view["batch_dirs"][batch]).resolve()
+        if batch_dir is not None and batch_dir.resolve() != expected_dir:
+            raise ValueError(f"covered quarantine source directory mismatch: {batch}")
+        if expected_report is None:
+            return "quarantined", expected_dir
+        from data.v3.quarantine_runtime import _same_file
+        if not _same_file(admitted_path, Path(expected_report)):
+            raise ValueError(f"covered quarantine report path mismatch: {batch}")
+        report = read_json(admitted_path)
+        if (report.get("batch_id") != batch or report.get("verification") != "PASS"
+                or report.get("registry_accepted") != 0 or report.get("independent_exact_gold") != 0):
+            raise ValueError(f"covered quarantine report is not original PASS/0: {batch}")
+        return "quarantined", admitted_path
     if admitted_path.is_file():
         report = read_json(admitted_path)
         if report.get("batch_id") != batch or report.get("verification") != "PASS":
@@ -813,16 +843,19 @@ def _seed_decision(root: Path, batch: str, batch_dir: Path | None = None,
 
 def discover_known_seed_manifests(root: Path, reconciliation_path: Path | None = None,
                                   reconciliation_sha256: str | None = None,
-                                  checkpoint_path: Path | None = None) -> list[Path]:
+                                  checkpoint_path: Path | None = None,
+                                  quarantine_view: Mapping[str, Any] | None = None) -> list[Path]:
     """Select active public-seed manifests; salvage and held evidence stay separate."""
     return _discover_known_seed_manifests(
         root, reconciliation_path, reconciliation_sha256, checkpoint_path,
+        quarantine_view,
     )
 
 
 def _discover_known_seed_manifests(root: Path, reconciliation_path: Path | None = None,
                                    reconciliation_sha256: str | None = None,
-                                   checkpoint_path: Path | None = None, *,
+                                   checkpoint_path: Path | None = None,
+                                   quarantine_view: Mapping[str, Any] | None = None, *,
                                    defer_missing_counts: bool = False) -> list[Path]:
     """Implementation with an explicit, private startup-only deferral mode."""
     known = {
@@ -840,6 +873,15 @@ def _discover_known_seed_manifests(root: Path, reconciliation_path: Path | None 
         batch = report.get("batch_id")
         if not isinstance(batch, str) or report.get("verification") != "PASS":
             raise ValueError(f"known manifest lacks a valid PASS report: {report_path}")
+        if quarantine_view is not None and batch in quarantine_view["batch_ids"]:
+            expected = quarantine_view["report_paths"].get(batch)
+            from data.v3.quarantine_runtime import _same_file
+            if expected is None or not _same_file(report_path, Path(expected)):
+                raise ValueError(f"covered known-manifest report path mismatch: {batch}")
+            if (report.get("registry_accepted") != 0 or report.get("independent_exact_gold") != 0
+                    or path.parent.name != f"{batch}-admitted"):
+                raise ValueError(f"covered known-manifest report is not original PASS/0: {batch}")
+            continue
         if batch.startswith("wave3-"):
             # Generic reports use final-verification/source-manifest semantics,
             # not the seed-only root/{batch}-admitted lookup.
@@ -853,6 +895,7 @@ def _discover_known_seed_manifests(root: Path, reconciliation_path: Path | None 
             continue
         decision = _seed_decision(root, batch, reconciliation_path=reconciliation_path,
                                   reconciliation_sha256=reconciliation_sha256, checkpoint_path=checkpoint_path,
+                                  quarantine_view=quarantine_view,
                                   defer_missing_counts=defer_missing_counts)
         if decision is not None and decision[0] == "reservoir":
             continue
@@ -866,14 +909,17 @@ def _discover_known_seed_manifests(root: Path, reconciliation_path: Path | None 
 def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes: list[str] | None = None, *,
                           output_root: Path | None = None, reconciliation_path: Path | None = None,
                           reconciliation_sha256: str | None = None,
-                          checkpoint_path: Path | None = None) -> list[tuple[str, Path]]:
+                          checkpoint_path: Path | None = None,
+                          quarantine_view: Mapping[str, Any] | None = None) -> list[tuple[str, Path]]:
     found: list[tuple[str, Path]] = []
+    covered_dirs = ({Path(value).resolve() for value in quarantine_view["batch_dirs"].values()}
+                    if quarantine_view is not None else set())
     for root in roots:
         if not root.is_dir():
             continue
         for complete in sorted(root.rglob("COMPLETE.json")):
             batch_dir = complete.parent
-            if _is_excluded_artifact(batch_dir):
+            if _is_excluded_artifact(batch_dir) or batch_dir.resolve() in covered_dirs:
                 continue
             try:
                 marker = read_json(complete)
@@ -888,7 +934,8 @@ def discover_seed_batches(roots: list[Path], state: Mapping[str, Any], prefixes:
                 continue
             decision_root = output_root.resolve() if output_root is not None else batch_dir.parent
             decision = _seed_decision(decision_root, name, batch_dir,
-                                      reconciliation_path, reconciliation_sha256, checkpoint_path)
+                                      reconciliation_path, reconciliation_sha256, checkpoint_path,
+                                      quarantine_view)
             if decision is not None and decision[0] == "reservoir":
                 continue
             found.append((name, batch_dir))
@@ -965,12 +1012,18 @@ def process_seed_batch(args: argparse.Namespace, batch: str, batch_dir: Path, kn
     decision = _seed_decision(
         args.root, batch, batch_dir,
         getattr(args, "reconciliation", None), getattr(args, "reconciliation_sha256", None),
-        getattr(args, "checkpoint", None),
+        getattr(args, "checkpoint", None), getattr(args, "quarantine_view", None),
     )
     if decision is not None:
         status, report_path = decision
         if status == "reservoir":
             return {"batch": batch, "status": "reservoir_skipped", "report": str(report_path), "registry_accepted": 0}
+        if status == "quarantined":
+            view = getattr(args, "quarantine_view", None)
+            current = getattr(args, "current_worker_state", None)
+            if view is None or current is None or current.get("batches", {}).get(batch) != view["worker_batches"][batch]:
+                raise ValueError(f"covered worker quarantine state mismatch: {batch}")
+            return dict(view["worker_batches"][batch])
         command = _seed_admission_command(args, batch, batch_dir, report_path.parent, [], verify_existing=True)
         run_command(command, cwd=args.repo, log_prefix=args.root / "logs" / f"{batch}-seed-reverification", root=args.root)
         return {"batch": batch, "status": "already_admitted", "report": str(report_path)}
@@ -1060,6 +1113,7 @@ def _root_seed_reports(args: argparse.Namespace, *,
         decision = _seed_decision(
             args.root, batch, None, args.reconciliation,
             args.reconciliation_sha256, args.checkpoint,
+            getattr(args, "quarantine_view", None),
             defer_missing_counts=defer_missing_counts)
         if decision is None or decision[0] != "reservoir" or decision[1].resolve() != path.resolve():
             raise ValueError(f"active reservoir decision mismatch: {path}")
@@ -1072,6 +1126,17 @@ def _root_seed_reports(args: argparse.Namespace, *,
         batch = report.get("batch_id")
         if not isinstance(batch, str) or not batch:
             raise ValueError(f"active seed report identity is invalid: {path}")
+        view = getattr(args, "quarantine_view", None)
+        if view is not None and batch in view["batch_ids"]:
+            if path.parent.name != f"{batch}-admitted":
+                raise ValueError(f"seed report directory identity mismatch: {path} claims {batch}")
+            expected = view["report_paths"].get(batch)
+            from data.v3.quarantine_runtime import _same_file
+            if expected is None or not _same_file(path, Path(expected)):
+                raise ValueError(f"covered root report path mismatch: {batch}")
+            if report.get("registry_accepted") != 0 or report.get("independent_exact_gold") != 0:
+                raise ValueError(f"covered root report is not original PASS/0: {batch}")
+            continue
         if batch.startswith("wave3-"):
             if path.parent.name not in {f"{batch}-admitted", f"{batch}-registry-admitted"}:
                 raise ValueError(f"generic report directory identity mismatch: {path}")
@@ -1081,6 +1146,7 @@ def _root_seed_reports(args: argparse.Namespace, *,
         decision = _seed_decision(
             args.root, batch, None, args.reconciliation,
             args.reconciliation_sha256, args.checkpoint,
+            getattr(args, "quarantine_view", None),
             defer_missing_counts=defer_missing_counts)
         if batch in reservoirs:
             if decision is None or decision[0] != "reservoir":
@@ -1095,13 +1161,15 @@ def _root_seed_reports(args: argparse.Namespace, *,
 def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str, Path]]) -> list[Path]:
     """Fully verify every existing active decision without writing artifacts/state."""
     _validate_reconciliation_target(args)
+    quarantine_view = getattr(args, "quarantine_view", None)
     known = _discover_known_seed_manifests(
         args.root, args.reconciliation, args.reconciliation_sha256, args.checkpoint,
-        defer_missing_counts=True)
+        quarantine_view, defer_missing_counts=True)
     seed_batches = discover_seed_batches(
         args.seed_root, {}, args.seed_namespace_prefix, output_root=args.root,
         reconciliation_path=args.reconciliation,
-        reconciliation_sha256=args.reconciliation_sha256, checkpoint_path=args.checkpoint)
+        reconciliation_sha256=args.reconciliation_sha256, checkpoint_path=args.checkpoint,
+        quarantine_view=quarantine_view)
     discovered = dict(seed_batches)
 
     configured = dict(batches)
@@ -1133,10 +1201,14 @@ def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str
     for batch, batch_dir in seed_batches:
         decision = _seed_decision(
             args.root, batch, batch_dir, args.reconciliation,
-            args.reconciliation_sha256, args.checkpoint)
+            args.reconciliation_sha256, args.checkpoint, quarantine_view)
         if decision is not None and decision[0] == "admitted":
             active_seed_reports[batch] = decision[1]
     root_reports, reservoirs = _root_seed_reports(args, defer_missing_counts=True)
+    if quarantine_view is not None:
+        for batch in quarantine_view["batch_ids"]:
+            root_reports.pop(batch, None)
+            active_seed_reports.pop(batch, None)
     active_seed_reports.update(root_reports)
     for batch in reservoirs:
         active_seed_reports.pop(batch, None)
@@ -1153,6 +1225,145 @@ def validate_startup_decisions(args: argparse.Namespace, batches: list[tuple[str
             reconciliation_sha256=reconciliation_sha256,
             checkpoint_path=checkpoint)
     return known
+
+
+_MISSING = object()
+
+
+def write_worker_state(args: argparse.Namespace, state_path: Path, state: dict[str, Any], batch_names: list[str]) -> None:
+    """Validate covered disk entries and unrelated-change shape before writing."""
+    import copy
+    if args.quarantine_registry is None:
+        atomic_json(state_path, state)
+        return
+    with stage_lock(args.root):
+        from data.v3.quarantine_runtime import load_runtime_registry
+        refreshed = copy.deepcopy(refresh_quarantine_from_disk(args, state_path, batch_names))
+        view = args.quarantine_view
+        if view is None:
+            raise RuntimeError("quarantine registry view is missing before state write")
+        refreshed_map = refreshed.get("batches") if isinstance(refreshed, dict) else None
+        state_map = state.get("batches") if isinstance(state, dict) else None
+        if not isinstance(refreshed_map, dict) or not isinstance(state_map, dict):
+            raise RuntimeError("worker state batches must be objects before write")
+        for batch in view["batch_ids"]:
+            if refreshed_map.get(batch) != view["worker_batches"][batch] or state_map.get(batch) != view["worker_batches"][batch]:
+                raise RuntimeError(f"covered worker state changed before write: {batch}")
+        # Only additions or updates to unrelated batches are allowed. Covered
+        # entries and top-level quarantine/history fields must remain bound.
+        for key in set(refreshed) | set(state):
+            if key == "batches":
+                continue
+            if key in {"pid", "started", "last_error"}:
+                continue
+            if refreshed.get(key) != state.get(key):
+                raise RuntimeError(f"worker top-level state changed before write: {key}")
+        def valid_result(value):
+            return (isinstance(value, dict) and isinstance(value.get("status"), str)
+                    and bool(value["status"].strip()))
+        for batch in set(refreshed_map) | set(state_map):
+            if batch in view["batch_ids"]:
+                continue
+            old = refreshed_map.get(batch, _MISSING)
+            new = state_map.get(batch, _MISSING)
+            if old is _MISSING and new is _MISSING:
+                continue
+            if old is _MISSING:
+                # New unrelated results are allowed only with a valid result object.
+                if not valid_result(new):
+                    raise RuntimeError(f"invalid new unrelated worker result: {batch}")
+                continue
+            if new is _MISSING:
+                raise RuntimeError(f"unrelated worker history deletion is forbidden: {batch}")
+            if not valid_result(old) or not valid_result(new):
+                raise RuntimeError(f"invalid unrelated worker history update: {batch}")
+            if old != new:
+                # Updates may change processing status/result, but may not erase
+                # report/manifest/evidence history from an existing entry.
+                for field in set(old) | set(new):
+                    if field == "status":
+                        continue
+                    if field not in new or old[field] != new[field]:
+                        raise RuntimeError(f"unrelated worker history field removed or changed: {batch}:{field}")
+        # Re-read covered state and revalidate the pinned registry/evidence after
+        # acquiring the stage lock and immediately before the atomic replace.
+        disk_again = read_json(state_path) if state_path.is_file() else None
+        final_view = load_runtime_registry(
+            args.quarantine_registry, args.quarantine_registry_sha256,
+            worker_state=disk_again)
+        if final_view["registry_sha256"] != view["registry_sha256"]:
+            raise RuntimeError("quarantine registry changed before atomic write")
+        for batch in view["batch_ids"]:
+            if not isinstance(disk_again, dict) or disk_again.get("batches", {}).get(batch) != view["worker_batches"][batch]:
+                raise RuntimeError(f"covered worker disk state changed before atomic write: {batch}")
+        atomic_json(state_path, state)
+
+
+def restart_worker_state(args: argparse.Namespace, state_path: Path, batch_names: list[str], *, pid: int, started: str) -> tuple[dict[str, Any], Path | None]:
+    """Prepare, revalidate current disk, and atomically commit a guarded restart."""
+    if args.quarantine_registry is None:
+        return initialize_worker_state(state_path, pid=pid, started=started)
+    with stage_lock(args.root):
+        current = refresh_quarantine_from_disk(args, state_path, batch_names)
+        state, previous_bytes = prepare_worker_state(state_path, pid=pid, started=started)
+        view = args.quarantine_view
+        if view is None or not isinstance(current, dict) or not isinstance(state, dict):
+            raise RuntimeError("quarantine restart state is invalid before commit")
+        # The prepared update may alter only runtime/history metadata, never a
+        # covered result or unrelated historical batch.
+        for batch in set(current.get("batches", {})) | set(state.get("batches", {})):
+            if current.get("batches", {}).get(batch) != state.get("batches", {}).get(batch):
+                raise RuntimeError(f"worker restart changed historical batch: {batch}")
+        for key in set(current) | set(state):
+            if key not in {"schema", "pid", "started", "last_error", "historical_errors", "state_history", "previous_state", "stale_runtime"}:
+                if current.get(key) != state.get(key):
+                    raise RuntimeError(f"worker restart changed unreviewed top-level state: {key}")
+        # Re-read after all preparation; no backup is created from stale state.
+        disk = read_json(state_path) if state_path.is_file() else None
+        if disk != current:
+            raise RuntimeError("worker state changed during restart preparation")
+        final_view = load_runtime_registry_for_restart(args, disk)
+        if final_view["registry_sha256"] != view["registry_sha256"]:
+            raise RuntimeError("quarantine registry changed during worker restart")
+        for batch in view["batch_ids"]:
+            if disk.get("batches", {}).get(batch) != view["worker_batches"][batch] or state.get("batches", {}).get(batch) != view["worker_batches"][batch]:
+                raise RuntimeError(f"covered worker restart state mismatch: {batch}")
+        backup_path = _commit_prepared_worker_state(state_path, state, previous_bytes)
+        # Verify exact committed bytes and covered entries before reporting startup.
+        committed = read_json(state_path)
+        if committed != state:
+            raise RuntimeError("worker restart committed state differs from prepared state")
+        load_runtime_registry_for_restart(args, committed)
+        return state, backup_path
+
+
+def load_runtime_registry_for_restart(args: argparse.Namespace, state: Any) -> dict[str, Any]:
+    from data.v3.quarantine_runtime import load_runtime_registry
+
+    return load_runtime_registry(
+        args.quarantine_registry, args.quarantine_registry_sha256, worker_state=state)
+
+
+def refresh_quarantine_from_disk(args: argparse.Namespace, state_path: Path, batch_names: list[str]) -> Any:
+    """Load the pinned registry against current disk, never a stale snapshot."""
+    if args.quarantine_registry is None:
+        # Preserve the pre-quarantine in-memory behavior when no registry is used.
+        return getattr(args, "current_worker_state", None)
+    from data.v3.quarantine_runtime import load_runtime_registry
+    disk_state = read_json(state_path) if state_path.is_file() else None
+    view = load_runtime_registry(
+        args.quarantine_registry, args.quarantine_registry_sha256,
+        worker_state=disk_state)
+    if state_path.resolve() != Path(view["worker_state_path"]).resolve():
+        raise RuntimeError("--state does not match the pinned quarantine worker state path")
+    if Path(view["worker_root"]).resolve() != args.root.resolve():
+        raise RuntimeError("worker root does not match pinned quarantine registry")
+    covered = sorted(set(batch_names) & set(view["batch_ids"]))
+    if covered:
+        raise RuntimeError(f"covered quarantine batches cannot be configured for processing: {covered}")
+    args.quarantine_view = view
+    args.current_worker_state = disk_state
+    return disk_state
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1174,6 +1385,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reconciliation", type=Path)
     parser.add_argument("--reconciliation-sha256")
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--quarantine-registry", type=Path)
+    parser.add_argument("--quarantine-registry-sha256")
     parser.add_argument("--poll-seconds", type=float, default=60.0)
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args(argv)
@@ -1226,7 +1439,18 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(
                 f"configured predecessor {previous} must appear before {name} in --batch order")
     state_path = args.state or args.root / "persistent-admission-worker-state.json"
+    if (args.quarantine_registry is None) != (args.quarantine_registry_sha256 is None):
+        raise SystemExit("--quarantine-registry and --quarantine-registry-sha256 must be supplied together")
+    args.quarantine_view = None
+    if args.quarantine_registry is not None:
+        # Root is read from the pinned registry only after its hash is verified
+        # in refresh_quarantine; no optional state-parent fallback is allowed.
+        if not args.root.is_absolute():
+            raise SystemExit("--root must be absolute when quarantine registry is configured")
     reload_requested = {"value": False}
+
+    def refresh_quarantine(current_state=None):
+        return refresh_quarantine_from_disk(args, state_path, batch_names)
 
     def request_reload(_signum, _frame):
         reload_requested["value"] = True
@@ -1245,9 +1469,13 @@ def main(argv: list[str] | None = None) -> int:
             active = active_stage_processes()
             if active:
                 raise RuntimeError(f"another admission/finalization stage is active: {active[:3]}")
+            current_state = read_json(state_path) if state_path.is_file() else None
+            refresh_quarantine(current_state)
             known_manifests = validate_startup_decisions(args, batches)
             started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-            state, backup_path = initialize_worker_state(state_path, pid=os.getpid(), started=started)
+            state, backup_path = restart_worker_state(
+                args, state_path, batch_names, pid=os.getpid(), started=started)
+        args.current_worker_state = state
         print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path),
                           "previous_state_backup": str(backup_path) if backup_path else None,
                           "previous_state_sha256": (state.get("previous_state") or {}).get("sha256")}), flush=True)
@@ -1267,12 +1495,16 @@ def main(argv: list[str] | None = None) -> int:
                         active = active_stage_processes()
                         if active:
                             raise RuntimeError(f"another admission/finalization stage is active: {active[:3]}")
+                        state = refresh_quarantine(state)
                         known_manifests = validate_startup_decisions(reload_args, batches)
                     args.seed_root = reload_args.seed_root
                     args.seed_namespace_prefix = reload_args.seed_namespace_prefix
                     reload_path.unlink()
                     print(json.dumps({"status": "worker_reloaded", "seed_roots": [str(path) for path in args.seed_root], "prefixes": args.seed_namespace_prefix}), flush=True)
+            state = refresh_quarantine(state)
             for index, (batch, plan) in enumerate(batches):
+                if (args.quarantine_view is not None and batch in args.quarantine_view["batch_ids"]):
+                    raise RuntimeError(f"covered quarantine batch cannot be processed: {batch}")
                 previous = previous_map.get(batch) or (batches[index - 1][0] if index else None)
                 if previous is None:
                     raise SystemExit(f"no predecessor configured for {batch}; pass --previous {batch}=NAME")
@@ -1281,11 +1513,11 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as exc:  # fail closed and record the exact blocker
                     state["batches"][batch] = {"status": "failed", "error": str(exc)}
                     state["last_error"] = str(exc)
-                    atomic_json(state_path, state)
+                    write_worker_state(args, state_path, state, batch_names)
                     print(json.dumps({"status": "batch_failed", "batch": batch, "error": str(exc)}), flush=True)
                     return 1
                 state["batches"][batch] = result
-                atomic_json(state_path, state)
+                write_worker_state(args, state_path, state, batch_names)
                 print(json.dumps({"status": "batch_done", **result}), flush=True)
                 if "manifest" in result:
                     candidate = Path(result["admission"]).parent / "m3-split.json"
@@ -1296,12 +1528,14 @@ def main(argv: list[str] | None = None) -> int:
                 args.seed_root, state, args.seed_namespace_prefix, output_root=args.root,
                 reconciliation_path=args.reconciliation,
                 reconciliation_sha256=args.reconciliation_sha256, checkpoint_path=args.checkpoint,
+                quarantine_view=args.quarantine_view,
             )
             def seed_decision_precedes(item):
                 batch, batch_dir = item
                 return (_seed_decision(
                     args.root, batch, batch_dir, args.reconciliation,
-                    args.reconciliation_sha256, args.checkpoint) is None, str(batch_dir), batch)
+                    args.reconciliation_sha256, args.checkpoint,
+                    args.quarantine_view) is None, str(batch_dir), batch)
             seed_batches.sort(key=seed_decision_precedes)
             for batch, batch_dir in seed_batches:
                 try:
@@ -1309,11 +1543,11 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as exc:
                     state["batches"][batch] = {"status": "failed", "error": str(exc)}
                     state["last_error"] = str(exc)
-                    atomic_json(state_path, state)
+                    write_worker_state(args, state_path, state, batch_names)
                     print(json.dumps({"status": "batch_failed", "batch": batch, "error": str(exc)}), flush=True)
                     return 1
                 state["batches"][batch] = result
-                atomic_json(state_path, state)
+                write_worker_state(args, state_path, state, batch_names)
                 print(json.dumps({"status": "batch_done", **result}), flush=True)
                 if result["status"] == "admitted":
                     manifest = Path(result["report"]).parent / "m3-split.json"

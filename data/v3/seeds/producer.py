@@ -190,6 +190,11 @@ class Producer:
         self.state_path = root / "producer-state.json"
         self.log_path = root / "producer.log"
         self.stop_path = root / "STOP"
+        self.quarantine_registry_path = Path(self.cfg["quarantine_registry"]) if self.cfg.get("quarantine_registry") else None
+        self.quarantine_registry_sha256 = self.cfg.get("quarantine_registry_sha256")
+        if (self.quarantine_registry_path is None) != (self.quarantine_registry_sha256 is None):
+            raise AdmissionError("quarantine registry path and SHA-256 must be configured together")
+        self._quarantine_view: dict[str, Any] | None = None
         self.env = dict(os.environ)
         self.env["PYTHONPATH"] = str(repo) + os.pathsep + self.env.get("PYTHONPATH", "")
         self.targets = config.get("targets", {"choice": 9000, "noul": 6000, "score": 5000})
@@ -208,6 +213,8 @@ class Producer:
         return json.loads(self.state_path.read_text()) if self.state_path.exists() else {"next_seq": 1, "batches": []}
 
     def save(self, state: dict[str, Any]) -> None:
+        # Every producer state write, not only recovery, revalidates covered rows.
+        self._quarantine_view_for_state(state)
         atomic_json(self.state_path, state)
 
     def _artifact_roots(self, admission_root: Path) -> list[Path]:
@@ -421,7 +428,51 @@ class Producer:
             **local,
         }
 
+    def _quarantine_view_for_state(self, state: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        if getattr(self, "quarantine_registry_path", None) is None:
+            return None
+        from data.v3.quarantine_runtime import load_runtime_registry
+        try:
+            view = load_runtime_registry(
+                self.quarantine_registry_path, self.quarantine_registry_sha256,
+                producer_state=state)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise AdmissionError(f"quarantine registry verification failed: {exc}") from exc
+        if state is not None and Path(self.state_path).resolve() != Path(view["producer_state_path"]).resolve():
+            raise AdmissionError("producer state path does not match pinned quarantine registry")
+        configured_roots = self.cfg.get("artifact_roots")
+        if configured_roots is not None:
+            expected_roots = {Path(value).resolve() for value in configured_roots}
+            pinned_roots = {Path(value).resolve() for value in view["producer_lane_roots"].values()}
+            if pinned_roots != expected_roots:
+                raise AdmissionError("producer artifact roots do not match pinned quarantine lane roots")
+        self._quarantine_view = view
+        return view
+
+    def _is_quarantined(self, batch: dict[str, Any], path: Path | None = None,
+                        report: dict[str, Any] | None = None) -> bool:
+        view = getattr(self, "_quarantine_view", None)
+        if view is None:
+            return False
+        key = _batch_key(batch.get("round") if isinstance(batch, dict) else batch)
+        if key not in {_batch_key(value) for value in view["batch_ids"]}:
+            return False
+        covered_id = next(value for value in view["batch_ids"] if _batch_key(value) == key)
+        if isinstance(batch, dict):
+            expected = view["producer_batches"].get(covered_id)
+            if batch != expected:
+                raise AdmissionError(f"covered producer quarantine state mismatch: {key}")
+        if path is not None:
+            from data.v3.quarantine_runtime import _same_file
+            expected_report = view["report_paths"].get(covered_id)
+            if expected_report is None or not _same_file(Path(expected_report), path):
+                raise AdmissionError(f"covered quarantine report path mismatch: {key}")
+            if report is not None and (report.get("registry_accepted") != 0 or report.get("independent_exact_gold") != 0):
+                raise AdmissionError(f"covered quarantine report is no longer explicit zero: {key}")
+        return True
+
     def admission_index(self) -> tuple[dict[str, dict[str, int]], dict[str, int]]:
+        self._quarantine_view_for_state(getattr(self, "_current_state", None))
         index: dict[str, dict[str, int]] = {}
         total: Counter = Counter()
         self._admission_records: dict[str, dict[str, Any]] = {}
@@ -443,6 +494,9 @@ class Producer:
                 continue
             batch_id = str(data.get("batch_id") or "")
             key = _batch_key(batch_id)
+            if self._is_quarantined(key, path, data):
+                # Historical zero-exact evidence is never an active admission.
+                continue
             superseded = _is_superseded(path, data)
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", batch_id):
                 if superseded:
@@ -519,7 +573,12 @@ class Producer:
         changed = False
         records = getattr(self, "_admission_records", {})
         held_ids = getattr(self, "_held_batch_ids", set())
+        self._quarantine_view_for_state(state)
         for batch in state["batches"]:
+            if self._is_quarantined(batch):
+                # Verified terminal history is excluded from active admission,
+                # while exclusion_paths() retains all original seeds/prompts.
+                continue
             if batch.get("inflight_excluded"):
                 # Historical pilot batches were explicitly removed from this
                 # controller's accounting and need no new admission record.
@@ -584,7 +643,7 @@ class Producer:
     def inflight(self, state: dict[str, Any]) -> dict[str, float]:
         expected: Counter = Counter()
         for batch in state["batches"]:
-            if batch.get("held") or batch.get("inflight_excluded"):
+            if self._is_quarantined(batch) or batch.get("held") or batch.get("inflight_excluded"):
                 continue
             if batch["status"] == "generating" or (batch["status"] == "complete" and not batch.get("admitted")):
                 for task, count in batch.get("by_task", {}).items():
@@ -765,7 +824,13 @@ class Producer:
         self.log(f"batch {batch['round']} COMPLETE exact={len(exact)}/{len(prompts)} failed={len(failed)}")
 
     def _recover_batches(self, state: dict[str, Any]) -> None:
+        # Fail closed even for direct callers: covered rows must match the
+        # currently pinned registry immediately before any recovery action.
+        self._quarantine_view_for_state(state)
         for batch in state["batches"]:
+            if self._is_quarantined(batch):
+                # Verified terminal history is never recovered or relaunched.
+                continue
             status = batch.get("status")
             pid = batch.get("pid")
             if status == "built":
@@ -970,10 +1035,15 @@ class Producer:
 
     def run(self) -> int:
         state = self.load()
+        self._quarantine_view_for_state(state)
         self.log(f"producer_start pid={os.getpid()} next_seq={state['next_seq']} batches={len(state['batches'])}")
         while True:
             state = self.load()
+            self._current_state = state
             try:
+                # Revalidate covered entries after every reload and before any
+                # recovery, completion, launch, admission, or build action.
+                self._quarantine_view_for_state(state)
                 # A live PID attached to a merely built batch is inconsistent,
                 # not a healthy child to wait for, even when STOP is present.
                 self._validate_live_built(state)
@@ -987,6 +1057,8 @@ class Producer:
                     continue
                 self._recover_batches(state)
                 state = self.load()
+                self._current_state = state
+                self._quarantine_view_for_state(state)
                 self._validate_live_built(state)
                 if self.stop_path.exists():
                     self.log("stop: operator STOP file present; any live child is left untouched")
@@ -1006,6 +1078,8 @@ class Producer:
                 if self.refresh_admissions(state, index):
                     self.save(state)
                     state = self.load()
+                    self._current_state = state
+                    self._quarantine_view_for_state(state)
                 if self.cfg.get("require_admission_before_next", True):
                     pending = [batch for batch in state["batches"]
                                if batch["status"] == "complete" and not batch.get("held")
