@@ -222,7 +222,11 @@ def _verify_zero_exact(batch: str, batch_dir: Path, evidence: Mapping[str, Any])
         if failed_ids is not None and (not isinstance(failed_ids, list) or set(failed_ids) != prompt_ids):
             raise QuarantineError(f"generation report failed IDs contradict independent evidence: {batch}")
     for key, value in expected.items():
-        if key != "prompt_ids_sha256" and evidence.get(key) != value:
+        if key == "prompt_ids_sha256":
+            continue
+        actual = evidence.get(key)
+        # Canonical JSON bytes distinguish exact types (bool/float vs int).
+        if actual != value or canonical_bytes(actual) != canonical_bytes(value):
             raise QuarantineError(f"zero-exact evidence mismatch for {batch_dir}: {key}")
     if evidence.get("prompt_ids_sha256") not in (None, prompt_hash):
         raise QuarantineError(f"candidate prompt-set hash mismatch: {batch}")
@@ -490,24 +494,29 @@ def verify_candidate_data(candidate: Mapping[str, Any]) -> None:
             elif actual_report is None or not _same_file(Path(str(actual_report)), Path(str(expected_report))):
                 raise QuarantineError(f"covered worker after-state report binding mismatch: {batch}")
             for field in ("registry_accepted", "independent_exact_gold", "exact_gold"):
-                if field in worker_after_row and worker_after_row[field] != 0:
+                if field in worker_after_row and (
+                        type(worker_after_row[field]) is not int or worker_after_row[field] != 0):
                     raise QuarantineError(f"covered worker after-state has contradictory {field}: {batch}")
                 if field in worker_after_row and field not in worker_before_row and worker_after_row[field] != 0:
                     raise QuarantineError(f"covered worker after-state adds unbound {field}: {batch}")
             prompt_total = len(read_jsonl(batch_dir / "prompts.jsonl"))
             generation_rows = len(read_jsonl(batch_dir / "generations.jsonl"))
             for field, expected_count in (("prompt_total", prompt_total), ("generation_rows", generation_rows)):
-                if field in worker_after_row and worker_after_row[field] != expected_count:
+                if field in worker_after_row and (
+                        type(worker_after_row[field]) is not int or worker_after_row[field] != expected_count):
                     raise QuarantineError(f"covered worker factual count mismatch: {batch}:{field}")
-            if "failed_prompts" in worker_after_row and worker_after_row["failed_prompts"] != evidence.get("independent_failed"):
+            if "failed_prompts" in worker_after_row and (
+                    type(worker_after_row["failed_prompts"]) is not int
+                    or worker_after_row["failed_prompts"] != evidence.get("independent_failed")):
                 raise QuarantineError(f"covered worker failed count mismatch: {batch}")
             if worker_after_row.get("by_task") not in (None, {}) or worker_after_row.get("accepted_by_type") not in (None, {}):
                 raise QuarantineError(f"covered worker after-state has nonzero task accounting: {batch}")
             if worker_after_row.get("accepted_by_split") not in (None, {}):
                 raise QuarantineError(f"covered worker after-state has nonzero split accounting: {batch}")
             expected_failed = evidence.get("independent_failed")
-            if isinstance(expected_failed, int):
-                if worker_after_row.get("independent_failed") not in (None, expected_failed):
+            if type(expected_failed) is int:
+                failed_value = worker_after_row.get("independent_failed")
+                if failed_value is not None and (type(failed_value) is not int or failed_value != expected_failed):
                     raise QuarantineError(f"covered worker after-state failed count mismatch: {batch}")
             else:
                 failed_ids = set(worker_after_row.get("independent_failed") or [])
@@ -527,8 +536,15 @@ def verify_candidate_data(candidate: Mapping[str, Any]) -> None:
             build = read_json(batch_dir / "build_report.json")
             if producer_after.get("prompt_ids_sha256") != build.get("prompt_ids_sha256"):
                 raise QuarantineError(f"covered producer after-state prompt hash mismatch: {batch}")
+            invalidated_fields = producer_after.get("invalidated_admission_fields")
+            if invalidated_fields is not None:
+                if (not isinstance(invalidated_fields, list)
+                        or any(not isinstance(key, str) or key not in producer_before for key in invalidated_fields)
+                        or len(invalidated_fields) != len(set(invalidated_fields))):
+                    raise QuarantineError(f"covered producer invalidated admission fields are invalid: {batch}")
             for field in ("exact_gold", "registry_accepted", "independent_exact_gold"):
-                if field in producer_after and producer_after[field] != 0:
+                if field in producer_after and (
+                        type(producer_after[field]) is not int or producer_after[field] != 0):
                     raise QuarantineError(f"covered producer after-state has contradictory {field}: {batch}")
             by_task = producer_after.get("by_task")
             if by_task is not None:
@@ -572,7 +588,9 @@ def verify_candidate_data(candidate: Mapping[str, Any]) -> None:
                     local_manifest = read_json(_regular_file(local_manifest_path))
                     if claimed_hash not in {local_manifest.get("content_sha256"), local_manifest.get("manifest_sha256")}:
                         raise QuarantineError(f"covered producer local manifest content hash is not original evidence: {batch}")
-            if "failed_prompts" in producer_after and producer_after["failed_prompts"] != evidence.get("independent_failed"):
+            if "failed_prompts" in producer_after and (
+                    type(producer_after["failed_prompts"]) is not int
+                    or producer_after["failed_prompts"] != evidence.get("independent_failed")):
                 raise QuarantineError(f"covered producer after-state failed count mismatch: {batch}")
             actual_report = producer_after.get("admission_report_path")
             expected_report = evidence.get("report_path")
@@ -974,6 +992,9 @@ def migrate(
             raise QuarantineError("mutable state changed while acquiring migration locks")
         # Evidence can change while waiting for locks; revalidate everything now.
         verify_candidate_file(candidate_path, expected_candidate_sha256)
+        for output in outputs:
+            if output.exists() or output.is_symlink():
+                raise QuarantineError(f"refusing to overwrite existing output: {output}")
         producer_bytes = pretty_bytes(producer_after)
         worker_bytes = pretty_bytes(worker_after)
         receipt: dict[str, Any] = {
@@ -1046,6 +1067,8 @@ def migrate(
                     expected_sha = planned_after[state_path] if already_committed else before_sha
                     if current_sha != expected_sha:
                         raise QuarantineError("mutable state changed or reverted during migration commit")
+                if destination in outputs and (destination.exists() or destination.is_symlink()):
+                    raise QuarantineError(f"refusing to overwrite existing output: {destination}")
                 os.replace(temporary, destination)
                 committed.append(destination)
             try:

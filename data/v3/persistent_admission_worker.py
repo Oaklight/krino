@@ -1278,13 +1278,22 @@ def write_worker_state(args: argparse.Namespace, state_path: Path, state: dict[s
             if not valid_result(old) or not valid_result(new):
                 raise RuntimeError(f"invalid unrelated worker history update: {batch}")
             if old != new:
-                # Updates may change processing status/result, but may not erase
-                # report/manifest/evidence history from an existing entry.
+                # Updates may change processing status and add result fields,
+                # but may not erase or alter report/manifest/evidence history
+                # from an existing entry. Missing historical fields are
+                # carried forward into the persisted result.
+                merged = dict(old)
                 for field in set(old) | set(new):
                     if field == "status":
                         continue
-                    if field not in new or old[field] != new[field]:
-                        raise RuntimeError(f"unrelated worker history field removed or changed: {batch}:{field}")
+                    if field in old and field in new:
+                        if old[field] != new[field]:
+                            raise RuntimeError(f"unrelated worker history field changed: {batch}:{field}")
+                    elif field in new:
+                        merged[field] = new[field]
+                if "status" in new:
+                    merged["status"] = new["status"]
+                state_map[batch] = merged
         # Re-read covered state and revalidate the pinned registry/evidence after
         # acquiring the stage lock and immediately before the atomic replace.
         disk_again = read_json(state_path) if state_path.is_file() else None

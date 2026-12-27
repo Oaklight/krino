@@ -1759,3 +1759,125 @@ def test_cleanup_error_has_distinct_type(tmp_path, monkeypatch):
                 expected_producer_state_sha256=sha256_file(producer), expected_worker_state_sha256=sha256_file(worker),
                 code_heads={"producer": "1" * 40, "worker": "2" * 40}, active_processes=lambda: [],
                 worker_root=worker.parent, created="2026-12-26T01:02:03Z")
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("prompt_rows", True),
+    ("generation_rows", 1.0),
+    ("producer_verifier_exact", False),
+    ("admission_verifier_exact", 0.0),
+    ("independent_failed", True),
+    ("latest_attempt_status_counts", {"network": True}),
+])
+def test_candidate_evidence_counts_require_exact_json_types(tmp_path, field, value):
+    candidate, approval, producer, worker = _candidate(tmp_path, apply=True)
+    data = json.loads(candidate.read_text())
+    data["batches"][0]["evidence"][field] = value
+    _rehash_document(candidate, data)
+    with pytest.raises(QuarantineError, match="zero-exact evidence mismatch"):
+        verify_candidate_file(candidate, sha256_file(candidate))
+
+
+@pytest.mark.parametrize(("prefix", "field", "value"), [
+    ("worker", "registry_accepted", False),
+    ("worker", "exact_gold", 0.0),
+    ("worker", "failed_prompts", True),
+    ("producer", "exact_gold", False),
+    ("producer", "failed_prompts", True),
+])
+def test_covered_after_state_counts_require_exact_json_types(tmp_path, prefix, field, value):
+    candidate, approval, producer, worker = _candidate(tmp_path, apply=True)
+    data = json.loads(candidate.read_text())
+    if prefix == "worker":
+        after = data["batches"][0]["worker_transition"]["after"]
+        after[field] = value
+        data["worker_state"]["after"]["batches"]["C015"][field] = value
+        data["worker_state"]["after_content_sha256"] = canonical_sha256(data["worker_state"]["after"])
+    else:
+        after = data["batches"][0]["producer_transition"]["after"]
+        after[field] = value
+        data["producer_state"]["after"]["batches"][0][field] = value
+        if field == "failed_prompts":
+            before = data["batches"][0]["producer_transition"]["before"]
+            before[field] = value
+            data["producer_state"]["before"]["batches"][0][field] = value
+            data["producer_state"]["before_sha256"] = pretty_sha256(data["producer_state"]["before"])
+        data["producer_state"]["after_content_sha256"] = canonical_sha256(data["producer_state"]["after"])
+    _rehash_document(candidate, data)
+    with pytest.raises(QuarantineError, match="contradictory|failed count"):
+        verify_candidate_file(candidate, sha256_file(candidate))
+
+
+@pytest.mark.parametrize("value", [
+    "admission_report_path",
+    ["unknown_field"],
+    ["admission_report_path", "admission_report_path"],
+    [1],
+])
+def test_covered_producer_invalidated_fields_must_be_reviewed_list(tmp_path, value):
+    candidate, approval, producer, worker = _candidate(tmp_path, apply=True)
+    data = json.loads(candidate.read_text())
+    data["batches"][0]["producer_transition"]["after"]["invalidated_admission_fields"] = value
+    data["producer_state"]["after"]["batches"][0]["invalidated_admission_fields"] = value
+    data["producer_state"]["after_content_sha256"] = canonical_sha256(data["producer_state"]["after"])
+    _rehash_document(candidate, data)
+    with pytest.raises(QuarantineError, match="invalidated admission fields"):
+        verify_candidate_file(candidate, sha256_file(candidate))
+
+
+def test_migration_refuses_output_created_after_initial_check(tmp_path, monkeypatch):
+    candidate, approval, producer, worker = _candidate(tmp_path, apply=True)
+    before = (producer.read_bytes(), worker.read_bytes())
+    receipt_path = tmp_path / "receipt.json"
+    preexisting = b"prior receipt evidence\n"
+    real_replace = __import__("os").replace
+    created = []
+
+    def create_receipt_during_commit(source, destination):
+        if not created:
+            created.append(True)
+            receipt_path.write_bytes(preexisting)
+        return real_replace(source, destination)
+
+    monkeypatch.setattr("data.v3.quarantine_runtime.os.replace", create_receipt_during_commit)
+    with pytest.raises(QuarantineError, match="refusing to overwrite existing output"):
+        migrate(candidate, approval, producer, worker, receipt_path, tmp_path / "registry.json",
+                expected_candidate_sha256=sha256_file(candidate), expected_approval_sha256=sha256_file(approval),
+                expected_producer_state_sha256=sha256_file(producer), expected_worker_state_sha256=sha256_file(worker),
+                code_heads={"producer": "1" * 40, "worker": "2" * 40}, active_processes=lambda: [],
+                worker_root=worker.parent, created="2026-12-26T01:02:03Z")
+    assert receipt_path.read_bytes() == preexisting
+    assert (producer.read_bytes(), worker.read_bytes()) == before
+    assert not (tmp_path / "registry.json").exists()
+
+
+def test_worker_write_merges_reduced_repeat_result_and_preserves_history(tmp_path):
+    from data.v3 import persistent_admission_worker as worker
+
+    *_, producer, worker_state, receipt, registry = _migrate(tmp_path)
+    registry_path = tmp_path / "registry.json"
+    args = type("Args", (), {})()
+    args.quarantine_registry = registry_path
+    args.quarantine_registry_sha256 = sha256_file(registry_path)
+    args.root = tmp_path / "wave3_alcf"
+    args.quarantine_view = None
+    state = json.loads(worker_state.read_text())
+    state["batches"]["new"] = {
+        "batch": "new", "status": "admitted", "registry_accepted": 1,
+        "manifest": "m", "final_verification": "f", "admission": "a",
+    }
+    worker.write_worker_state(args, worker_state, state, ["new"])
+    state = json.loads(worker_state.read_text())
+    state["batches"]["new"] = {"batch": "new", "status": "already_admitted", "report": "r"}
+    worker.write_worker_state(args, worker_state, state, ["new"])
+    persisted = json.loads(worker_state.read_text())
+    assert persisted["batches"]["new"] == {
+        "batch": "new", "status": "already_admitted", "report": "r",
+        "registry_accepted": 1, "manifest": "m", "final_verification": "f", "admission": "a",
+    }
+    assert persisted["batches"]["C015"]["status"] == "quarantined"
+    attempted = copy.deepcopy(persisted)
+    attempted["batches"]["new"]["manifest"] = "other"
+    with pytest.raises(RuntimeError, match="unrelated worker history field changed"):
+        worker.write_worker_state(args, worker_state, attempted, ["new"])
+    assert json.loads(worker_state.read_text()) == persisted
