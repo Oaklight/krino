@@ -36,6 +36,11 @@ jobs:
       - name: Parse every tracked module on this interpreter
         run: git ls-files -z '*.py' | xargs -0 -r python -m py_compile
 
+      - name: Verify larger batched shared-prefix evidence
+        run: |
+          python -I results/shared_prefix_native_larger_batched_20261224/verify_evidence.py
+          python -I -O results/shared_prefix_native_larger_batched_20261224/verify_evidence.py
+
       - name: Run tests
         run: pytest tests/ -v
 

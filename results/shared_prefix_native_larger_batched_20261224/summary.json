@@ -1,13 +1,15 @@
 {
  "benchmark": {
   "artifact": "bench_frozen.json",
-  "artifact_sha256": "1216bf05a65cf6e482d5cbcfeb6a3587951a5dd3b7adf53820d9e47e5ebd10bb",
-  "rows": 36
+  "artifact_sha256": "6521ec738c697f638495ffaaf0047172654907567a2ae6eb4d4fb32e1a3b5855",
+  "rows": 36,
+  "script_sha256": "073c8241add261f688f4cf87bb5613327e49d80b298a0e12f92074545d582c4a"
  },
  "benchmark_lora": {
   "artifact": "bench_lora_k4_32.json",
-  "artifact_sha256": "951ac08d6019886ecb31096753552ab55cbad2df5d68488598883a7cebe159e0",
-  "rows": 24
+  "artifact_sha256": "f1f32158a565c4b2352d19bdeeb6a29dca71a00c584d553970dfa2823f11ff45",
+  "rows": 24,
+  "script_sha256": "073c8241add261f688f4cf87bb5613327e49d80b298a0e12f92074545d582c4a"
  },
  "runs": [
   {
@@ -251,5 +253,5 @@
    "train_wall_s": 1589.0904232282192
   }
  ],
- "schema": "krino.shared_prefix_native_larger_batched_summary/v1"
+ "schema": "krino.shared_prefix_native_larger_batched_summary/v2"
 }
