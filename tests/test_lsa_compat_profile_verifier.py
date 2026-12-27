@@ -118,3 +118,12 @@ def test_mutated_bundled_source_bytes_fail_after_public_refresh(tmp_path: Path) 
     result = run_verifier(root)
     assert result.returncode != 0
     assert "bundled LSA source hash mismatch" in result.stderr
+
+
+def test_generated_pycache_does_not_fail_hygiene(tmp_path: Path) -> None:
+    root = copy_evidence(tmp_path)
+    cache = root / "sources" / "lsa-sm70" / "lsa_sm70" / "__pycache__"
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "read.cpython-312.pyc").write_bytes(b"\xcb\r\r\n" + b"\x00" * 16)
+    result = run_verifier(root)
+    assert result.returncode == 0, result.stdout + result.stderr

@@ -183,9 +183,15 @@ def main() -> int:
     require(first_receipt["log"] == f"{EXPECTED_EVIDENCE_PREFIX}/profile_lsa.log", "first log path")
     require(first_receipt["gpu"] == EXPECTED_RECEIPT_GPU, "first sanitized device record")
 
+    def source_files(directory: Path) -> list[Path]:
+        return [
+            path for path in sorted(directory.rglob("*"))
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix not in {".pyc", ".pyo"}
+        ]
+
     scan = required + [root / "README.md", repo / "research" / "104-lsa-compat-profile-2026-12-25.md"]
-    scan += [path for path in sorted((repo / EXPECTED_LSA_ROOT).rglob("*")) if path.is_file()]
-    scan += [path for path in sorted((repo / EXPECTED_SGLANG_ROOT).rglob("*")) if path.is_file()]
+    scan += source_files(repo / EXPECTED_LSA_ROOT)
+    scan += source_files(repo / EXPECTED_SGLANG_ROOT)
     for path in scan:
         require(path.is_file(), f"hygiene input missing {path}")
         raw = path.read_text()
