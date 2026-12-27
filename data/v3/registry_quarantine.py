@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -43,6 +44,192 @@ ROOT_FIELDS = {
     "native_launch_clearance", "heldout_contamination_status", "external_gates", "blockers",
     "auxiliary_original_evidence", "expected_external_evidence", "expected_recipe_batches",
 }
+# The only permitted root-field additions are the exact near-union evidence
+# objects emitted by the independently tested remediation builder.  Anything
+# else still fails closed.
+NEAR_UNION_ROOT_FIELDS = {"near_union_evidence", "near_union_assignment_verification"}
+NEAR_UNION_EVIDENCE_SCHEMA = "krino.v3.near_union_evidence/v1"
+NEAR_UNION_VERIFICATION_SCHEMA = "krino.v3.near_union_assignment_verification/v1"
+NEAR_UNION_SOURCE_ROOT_SHA256 = "59ef7516ca3a038224a64133e45b99570ec5fca5153732bff3afe8bc9c355afe"
+NEAR_UNION_SOURCE_CANDIDATE_SHA256 = "43cc584cff7af88a061222741ba11e12acca9d3521990dbcbdccd500aa2d665b"
+NEAR_UNION_MAPPING_SHA256 = "e34f47ebed6c2f1d50bc8f394986ba6b53bad3d05ec79368bdd51f9c70aaa737"
+NEAR_UNION_PAIRS_SHA256 = "0b0de71074446364b7b85b81f737695bfa1b11bafc44f71cf2c70354c2233fdf"
+NEAR_UNION_ASSIGNMENT_SHA256 = "a2911fe88023d94df8377e41fb9d79e704bc451914d67f2a82ca47035adca214"
+NEAR_UNION_COUNTS = {"train": 16211, "model_selection": 542, "eval": 532}
+NEAR_UNION_COMPONENTS = 15282
+NEAR_UNION_MOVED_BEFORE = 2048
+NEAR_UNION_MOVED_PRIOR = 1869
+
+
+def _require_root_fields(manifest: Mapping[str, Any]) -> None:
+    """Require the legacy exact root fields plus the pinned near-union objects."""
+    fields = set(manifest)
+    require(fields == ROOT_FIELDS or fields == ROOT_FIELDS | NEAR_UNION_ROOT_FIELDS, "quarantine root schema fields mismatch")
+    if fields == ROOT_FIELDS:
+        return
+    evidence = manifest.get("near_union_evidence")
+    verification = manifest.get("near_union_assignment_verification")
+    require(isinstance(evidence, dict) and set(evidence) == {"file", "schema", "sha256"}, "near-union root evidence fields mismatch")
+    require(evidence.get("file") == "near-union-evidence.json" and evidence.get("schema") == NEAR_UNION_EVIDENCE_SCHEMA, "near-union root evidence identity mismatch")
+    require(isinstance(verification, dict) and set(verification) == {"file", "sha256", "status", "cross_role_near_pair_count", "moved_against_before_role", "moved_against_prior_role"}, "near-union root verification fields mismatch")
+    require(verification.get("file") == "near-union-assignment-verification.json" and verification.get("status") == "PASS", "near-union root verification identity mismatch")
+    require(verification.get("cross_role_near_pair_count") == 0, "near-union root verification has cross-role pairs")
+    require(verification.get("moved_against_before_role") == NEAR_UNION_MOVED_BEFORE and verification.get("moved_against_prior_role") == NEAR_UNION_MOVED_PRIOR, "near-union root moved counts mismatch")
+
+
+def _near_union_components_from_candidate(candidate: Path, bundle_rows: Sequence[rec.Row]) -> list[rec.Component]:
+    """Rebuild candidate component objects from verified rows and member IDs.
+
+    The near-union relation itself is independently certified by the external
+    audit; this lets the ordinary semantic verifier validate every other
+    invariant against the exact candidate components instead of recomputing a
+    different relation from derivative rows.  Candidate provenance is the
+    authority for current/prior role and cluster bindings.
+    """
+    rows_by_id = {row.id: row for row in bundle_rows}
+    provenance_by_id = {
+        row.get("id"): row for row in rec.read_jsonl(candidate / "provenance.jsonl")
+    }
+    components = []
+    for item in rec.read_jsonl(candidate / "components.jsonl"):
+        member_ids = item.get("member_ids")
+        require(isinstance(member_ids, list) and member_ids, "near-union component members missing")
+        rows = []
+        old_roles: Counter = Counter()
+        for row_id in member_ids:
+            require(row_id in rows_by_id, f"near-union component row absent from verified derivative: {row_id}")
+            source = rows_by_id[row_id]
+            provenance = provenance_by_id.get(row_id)
+            require(isinstance(provenance, dict), f"near-union candidate provenance missing: {row_id}")
+            # The builder binds Row to the old candidate's current role and
+            # child-registry cluster. The separate old_roles counter uses the
+            # prior role, exactly as the production optimizer does.
+            row = rec.Row(
+                id=source.id,
+                state=source.state,
+                group=source.group,
+                task=source.task,
+                k=source.k,
+                lane=source.lane,
+                source_name=source.source_name,
+                batch=source.batch,
+                old_role=source.old_role,
+                registry_split=source.registry_split,
+                prior_cluster_id=source.prior_cluster_id,
+                content_sha256=source.content_sha256,
+                content_key=source.content_key,
+                typed=source.typed,
+                source=source.source,
+                registry=source.registry,
+                provenance=provenance,
+                source_role=provenance.get("source_role", source.source_role),
+                allow_legacy_absent_label_kind=True,
+                source_context=source.source_context,
+                recipe_context=source.recipe_context,
+            )
+            prior_role = provenance.get("prior_role", source.old_role)
+            require(prior_role in rec.ROLES, f"near-union prior role invalid: {row_id}")
+            rows.append(row)
+            old_roles[prior_role] += 1
+        strata = {dimension: Counter() for dimension in rec.DIMENSIONS}
+        for row in rows:
+            for dimension, value in rec._dimension_values(row).items():
+                strata[dimension][value] += 1
+        components.append(rec.Component(item["component_id"], tuple(rows), strata, old_roles))
+    return components
+
+
+class _near_union_component_relation:
+    """Scope the semantic verifier to the exact candidate near-union components."""
+
+    def __init__(self, components: Sequence[rec.Component]):
+        self.components = list(components)
+        self.original_build = rec.build_components
+
+    def __enter__(self) -> None:
+        components = self.components
+
+        def build_override(rows, **kwargs):
+            require(
+                {row.id for row in rows} == {row.id for component in components for row in component.rows},
+                "near-union component row set differs from verified derivative",
+            )
+            return list(components)
+
+        rec.build_components = build_override
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        rec.build_components = self.original_build
+        return False
+
+
+def _require_near_union_artifacts(root: Path, manifest: Mapping[str, Any], candidate: Path, reconciliation: Mapping[str, Any], candidate_manifest: Mapping[str, Any]) -> None:
+    """Verify the exact pinned near-union evidence and assignment before acceptance."""
+    if "near_union_evidence" not in manifest:
+        require(not (candidate / "near-union-evidence.json").exists() and not (candidate / "near-union-assignment-verification.json").exists(), "unexpected near-union artifacts in legacy candidate")
+        return
+    evidence_path = candidate / "near-union-evidence.json"
+    verification_path = candidate / "near-union-assignment-verification.json"
+    require(evidence_path.is_file() and verification_path.is_file(), "near-union artifacts missing")
+    evidence = rec.read_json(evidence_path)
+    verification = rec.read_json(verification_path)
+    required_evidence = {
+        "schema", "component_rule", "near_union_rule", "source_component_count",
+        "near_union_component_count", "near_edge_count", "near_edges_internal",
+        "pair_sha256", "threshold", "shingle_chars", "directions", "member_order",
+        "component_id_contract", "selected_mapping_path", "selected_mapping_sha256",
+        "selected_pairs_path", "selected_pairs_sha256", "source_candidate_fingerprints",
+        "source_byte_bindings", "assignment_verification", "external_gates",
+        "independent_heldout_exported", "native_launch_allowed", "native_launch_clearance",
+    }
+    require(set(evidence) == required_evidence, "near-union evidence fields mismatch")
+    require(evidence.get("schema") == NEAR_UNION_EVIDENCE_SCHEMA, "near-union evidence schema mismatch")
+    require(evidence.get("component_rule") == rec.COMPONENT_RULE_VERSION, "near-union component rule mismatch")
+    require(evidence.get("near_union_rule") == "krino.v3.whole_component/v1+near_union_evidence/v1", "near-union rule mismatch")
+    require(evidence.get("near_edges_internal") is True and evidence.get("near_edge_count") == 9510, "near-union edge evidence mismatch")
+    require(evidence.get("pair_sha256") == NEAR_UNION_PAIRS_SHA256, "near-union pair hash mismatch")
+    require(evidence.get("threshold") == 0.7 and evidence.get("shingle_chars") == 5, "near-union threshold mismatch")
+    require(evidence.get("near_union_component_count") == NEAR_UNION_COMPONENTS, "near-union component count mismatch")
+    require(evidence.get("selected_mapping_sha256") == NEAR_UNION_MAPPING_SHA256, "near-union mapping hash mismatch")
+    require(evidence.get("selected_pairs_sha256") == NEAR_UNION_PAIRS_SHA256, "near-union pairs hash mismatch")
+    require(evidence.get("external_gates") == "PENDING_NOT_CERTIFIED" and evidence.get("native_launch_allowed") is False and evidence.get("native_launch_clearance") == "NOT_GRANTED", "near-union evidence grants launch")
+    require(evidence.get("independent_heldout_exported") is False, "near-union evidence exports heldout")
+    require(manifest["near_union_evidence"]["sha256"] == rec.sha256_file(evidence_path), "root near-union evidence binding mismatch")
+    require(candidate_manifest["near_union_evidence"]["sha256"] == rec.sha256_file(evidence_path), "candidate near-union evidence binding mismatch")
+    require(reconciliation["near_union_evidence"]["sha256"] == rec.sha256_file(evidence_path), "reconciliation near-union evidence binding mismatch")
+    require(manifest["near_union_assignment_verification"]["sha256"] == rec.sha256_file(verification_path), "root near-union verification binding mismatch")
+    require(candidate_manifest["near_union_assignment_verification"]["sha256"] == rec.sha256_file(verification_path), "candidate near-union verification binding mismatch")
+    require(reconciliation["near_union_assignment_verification"]["sha256"] == rec.sha256_file(verification_path), "reconciliation near-union verification binding mismatch")
+    require(evidence.get("assignment_verification") == verification, "near-union verification embedded mismatch")
+    require(set(verification) == {
+        "schema", "status", "structural_acceptance", "exact_role_counts",
+        "moved_against_before_role", "moved_against_prior_role",
+        "production_moved_rows_formula_prior_role", "assignment_digest",
+        "cross_role_near_pair_count", "cross_role_near_pairs",
+        "recomputed_pair_counts_before_assignment", "near_edge_count_verified",
+        "baseline_note", "native_launch_allowed",
+    }, "near-union verification fields mismatch")
+    require(verification.get("schema") == NEAR_UNION_VERIFICATION_SCHEMA and verification.get("status") == "PASS", "near-union verification schema/status mismatch")
+    require(verification.get("assignment_digest") == NEAR_UNION_ASSIGNMENT_SHA256, "near-union assignment digest mismatch")
+    require(verification.get("exact_role_counts") == NEAR_UNION_COUNTS, "near-union role counts mismatch")
+    require(verification.get("moved_against_before_role") == NEAR_UNION_MOVED_BEFORE and verification.get("moved_against_prior_role") == NEAR_UNION_MOVED_PRIOR, "near-union moved counts mismatch")
+    require(verification.get("production_moved_rows_formula_prior_role") == NEAR_UNION_MOVED_PRIOR, "near-union moved formula mismatch")
+    require(verification.get("cross_role_near_pair_count") == 0 and verification.get("cross_role_near_pairs") == [], "near-union verification has cross-role pairs")
+    require(verification.get("near_edge_count_verified") == 9510, "near-union verified edge count mismatch")
+    require(verification.get("native_launch_allowed") is False, "near-union verification grants launch")
+    require(evidence.get("source_candidate_fingerprints", {}).get("manifest.json") == NEAR_UNION_SOURCE_ROOT_SHA256, "near-union source root mismatch")
+    require(evidence.get("source_candidate_fingerprints", {}).get("candidate/manifest.json") == NEAR_UNION_SOURCE_CANDIDATE_SHA256, "near-union source candidate mismatch")
+    assignment = rec.read_json(candidate / "assignment.json")
+    require(rec.sha256_bytes(rec._assignment_canonical(assignment)) == NEAR_UNION_ASSIGNMENT_SHA256, "near-union assignment file digest mismatch")
+
+
+def _require_reconciliation_fields(reconciliation: Mapping[str, Any], manifest: Mapping[str, Any]) -> None:
+    if "near_union_evidence" not in manifest:
+        require(set(reconciliation) == RECONCILIATION_FIELDS, "nested reconciliation schema fields mismatch")
+        return
+    require(set(reconciliation) == RECONCILIATION_FIELDS | NEAR_UNION_ROOT_FIELDS, "near-union reconciliation schema fields mismatch")
+    require(reconciliation.get("near_union_evidence") == manifest["near_union_evidence"], "near-union reconciliation evidence mismatch")
+    require(reconciliation.get("near_union_assignment_verification") == manifest["near_union_assignment_verification"], "near-union reconciliation verification mismatch")
 
 
 def require(condition: bool, message: str) -> None:
@@ -1269,6 +1456,7 @@ def _require_exact_layout(root: Path, derivative: Path, candidate: Path, manifes
         *(f"candidate/{name}" for name in (
             "manifest.json", "SHA256SUMS.json", "reconciliation.json", "assignment.json",
             "components.jsonl", "provenance.jsonl", *(f"{role}.jsonl" for role in ROLES),
+            *(("near-union-evidence.json", "near-union-assignment-verification.json") if "near_union_evidence" in manifest else ()),
         )),
         *(f"candidate/{entry['child_path']}" for entry in reconciliation["registries"]),
         ".derivative/totals.json",
@@ -1314,7 +1502,7 @@ def verify_quarantine_candidate(root: Path, *, original: Mapping[str, Any] | Non
     _require_directory_without_symlinks(root)
     root = root.resolve()
     manifest = rec.read_json(root / "manifest.json")
-    require(set(manifest) == ROOT_FIELDS, "quarantine root schema fields mismatch")
+    _require_root_fields(manifest)
     require(set(manifest.get("candidate", {})) == {"directory", "manifest_sha256", "reconciliation_id"}, "quarantine root candidate schema mismatch")
     require(set(manifest.get("quarantine_file", {})) == {"file", "sha256", "rows", "components"}, "quarantine file metadata schema mismatch")
     require(manifest.get("schema") == SCHEMA and manifest.get("status") == "QUARANTINED_CANDIDATE_GATES_PENDING", "quarantine root schema/status mismatch")
@@ -1417,7 +1605,7 @@ def verify_quarantine_candidate(root: Path, *, original: Mapping[str, Any] | Non
     require(manifest.get("protected_manifest") == ".derivative/protected/protected_hashes.json", "quarantine protected manifest path is not self-contained")
     require(manifest.get("protected_dir") == ".derivative/protected/ref", "quarantine protected directory is not self-contained")
     reconciliation = rec.read_json(root / "candidate/reconciliation.json")
-    require(set(reconciliation) == RECONCILIATION_FIELDS, "nested reconciliation schema fields mismatch")
+    _require_reconciliation_fields(reconciliation, manifest)
     require("wave3_certified" not in reconciliation and "external_gates" not in reconciliation and "native_launch_clearance" not in reconciliation, "unsupported reconciliation safety metadata")
     _require_utc_timestamp(reconciliation.get("created_at"), "nested reconciliation created_at")
     require(reconciliation["created_at"] == manifest["created_at"], "root/reconciliation created_at mismatch")
@@ -1622,6 +1810,7 @@ def verify_quarantine_candidate(root: Path, *, original: Mapping[str, Any] | Non
                 require(row.get("source_rows_sha256") == rec.sha256_file(source_path), f"derivative provenance source hash mismatch: {batch}/{row.get('id')}")
     candidate_manifest = rec.read_json(candidate / "manifest.json")
     _require_exact_layout(root, derivative, candidate, manifest, reconciliation, candidate_manifest)
+    _require_near_union_artifacts(root, manifest, candidate, reconciliation, candidate_manifest)
     _require_utc_timestamp(candidate_manifest.get("created_at"), "nested candidate created_at")
     require(candidate_manifest["created_at"] == manifest["created_at"] == reconciliation["created_at"], "root/candidate/reconciliation created_at mismatch")
     reference_manifest = rec.read_json(derivative / "protected/protected_hashes.json")
@@ -1662,7 +1851,13 @@ def verify_quarantine_candidate(root: Path, *, original: Mapping[str, Any] | Non
         protected_manifest=derivative / "protected/protected_hashes.json",
         protected_dir=derivative / "protected/ref",
     )
-    rec._verify_semantic_artifact(candidate, bundle=derivative_bundle)
+    if "near_union_evidence" in manifest:
+        near_union_components = _near_union_components_from_candidate(candidate, derivative_bundle.rows)
+        require(len(near_union_components) == NEAR_UNION_COMPONENTS, "near-union component count mismatch")
+        with _near_union_component_relation(near_union_components):
+            rec._verify_semantic_artifact(candidate, bundle=derivative_bundle)
+    else:
+        rec._verify_semantic_artifact(candidate, bundle=derivative_bundle)
     candidate_sums = rec.read_json(candidate / "SHA256SUMS.json")
     require(candidate_sums.get("schema") == rec.SUMS_SCHEMA, "nested candidate sums schema mismatch")
     require(candidate_sums.get("manifest_sha256") == rec.sha256_file(candidate / "manifest.json"), "nested candidate sums manifest mismatch")

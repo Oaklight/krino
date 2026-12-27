@@ -1314,3 +1314,201 @@ def test_incomplete_external_evidence_capture_is_rejected(tmp_path):
         quarantine.verify_quarantine_candidate(output, original=captured)
     omitted_path.write_bytes(omitted_bytes)
     reduced_manifest.write_bytes(manifest_bytes)
+
+
+def _install_near_union_metadata(root, monkeypatch, tmp_path):
+    """Install near-union artifacts using the fixture's own assignment digest."""
+    candidate = root / "candidate"
+    manifest_path = candidate / "manifest.json"
+    reconciliation_path = candidate / "reconciliation.json"
+    manifest = rec.read_json(manifest_path)
+    reconciliation = rec.read_json(reconciliation_path)
+    component_count = len(rec.read_jsonl(candidate / "components.jsonl"))
+    assignment = rec.read_json(candidate / "assignment.json")
+    assignment_digest = rec.sha256_bytes(rec._assignment_canonical(assignment))
+    root_sha = rec.sha256_file(root / "manifest.json")
+    candidate_sha = rec.sha256_file(manifest_path)
+    counts = {role: manifest["counts"][role] for role in quarantine.ROLES}
+    verification = {
+        "schema": quarantine.NEAR_UNION_VERIFICATION_SCHEMA,
+        "status": "PASS",
+        "structural_acceptance": {"status": "PASS"},
+        "exact_role_counts": counts,
+        "moved_against_before_role": 0,
+        "moved_against_prior_role": 0,
+        "production_moved_rows_formula_prior_role": 0,
+        "assignment_digest": assignment_digest,
+        "cross_role_near_pair_count": 0,
+        "cross_role_near_pairs": [],
+        "recomputed_pair_counts_before_assignment": {"train|model_selection": 0, "train|eval": 0, "model_selection|eval": 0},
+        "near_edge_count_verified": 9510,
+        "baseline_note": "fixture",
+        "native_launch_allowed": False,
+    }
+    evidence = {
+        "schema": quarantine.NEAR_UNION_EVIDENCE_SCHEMA,
+        "component_rule": rec.COMPONENT_RULE_VERSION,
+        "near_union_rule": "krino.v3.whole_component/v1+near_union_evidence/v1",
+        "source_component_count": component_count,
+        "near_union_component_count": component_count,
+        "near_edge_count": 9510,
+        "near_edges_internal": True,
+        "pair_sha256": quarantine.NEAR_UNION_PAIRS_SHA256,
+        "threshold": 0.7,
+        "shingle_chars": 5,
+        "directions": "both directions per operational role pair, normalized undirected endpoints",
+        "member_order": "lexicographic row ID",
+        "component_id_contract": "rc1:+SHA256(canonical_bytes({rule: krino.v3.whole_component/v1, member_ids: sorted_member_ids}))",
+        "selected_mapping_path": str(tmp_path / "selected-v3-mapping.json"),
+        "selected_mapping_sha256": quarantine.NEAR_UNION_MAPPING_SHA256,
+        "selected_pairs_path": str(tmp_path / "selected-v3-pairs.json"),
+        "selected_pairs_sha256": quarantine.NEAR_UNION_PAIRS_SHA256,
+        "source_candidate_fingerprints": {
+            "manifest.json": root_sha,
+            "candidate/manifest.json": candidate_sha,
+        },
+        "source_byte_bindings": {},
+        "assignment_verification": verification,
+        "external_gates": "PENDING_NOT_CERTIFIED",
+        "independent_heldout_exported": False,
+        "native_launch_allowed": False,
+        "native_launch_clearance": "NOT_GRANTED",
+    }
+    evidence_path = candidate / "near-union-evidence.json"
+    verification_path = candidate / "near-union-assignment-verification.json"
+    evidence_path.write_text(json.dumps(evidence, indent=1, sort_keys=True) + "\n")
+    verification_path.write_text(json.dumps(verification, indent=1, sort_keys=True) + "\n")
+    manifest["near_union_evidence"] = {"file": evidence_path.name, "schema": quarantine.NEAR_UNION_EVIDENCE_SCHEMA, "sha256": rec.sha256_file(evidence_path)}
+    manifest["near_union_assignment_verification"] = {"file": verification_path.name, "sha256": rec.sha256_file(verification_path), "status": "PASS", "cross_role_near_pair_count": 0, "moved_against_before_role": 0, "moved_against_prior_role": 0}
+    reconciliation["near_union_evidence"] = manifest["near_union_evidence"]
+    reconciliation["near_union_assignment_verification"] = manifest["near_union_assignment_verification"]
+    root_manifest = rec.read_json(root / "manifest.json")
+    root_manifest["near_union_evidence"] = manifest["near_union_evidence"]
+    root_manifest["near_union_assignment_verification"] = manifest["near_union_assignment_verification"]
+    reconciliation_path.write_text(json.dumps(reconciliation, indent=1, sort_keys=True) + "\n")
+    if "reconciliation_file" in manifest:
+        manifest["reconciliation_file"]["sha256"] = rec.sha256_file(reconciliation_path)
+    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    (root / "manifest.json").write_text(json.dumps(root_manifest, indent=1, sort_keys=True) + "\n")
+    monkeypatch.setattr(quarantine, "NEAR_UNION_COMPONENTS", component_count)
+    monkeypatch.setattr(quarantine, "NEAR_UNION_MOVED_BEFORE", 0)
+    monkeypatch.setattr(quarantine, "NEAR_UNION_MOVED_PRIOR", 0)
+    monkeypatch.setattr(quarantine, "NEAR_UNION_COUNTS", counts)
+    monkeypatch.setattr(quarantine, "NEAR_UNION_ASSIGNMENT_SHA256", assignment_digest)
+    monkeypatch.setattr(quarantine, "NEAR_UNION_SOURCE_ROOT_SHA256", root_sha)
+    monkeypatch.setattr(quarantine, "NEAR_UNION_SOURCE_CANDIDATE_SHA256", candidate_sha)
+    return evidence, verification
+
+
+def _refresh_sums(root):
+    candidate = root / "candidate"
+    sums = rec.read_json(candidate / "SHA256SUMS.json")
+    sums["manifest_sha256"] = rec.sha256_file(candidate / "manifest.json")
+    sums["files"] = {
+        str(path.relative_to(candidate)): rec.sha256_file(path)
+        for path in sorted(candidate.rglob("*")) if path.is_file() and path.name != "SHA256SUMS.json"
+    }
+    (candidate / "SHA256SUMS.json").write_text(json.dumps(sums, indent=1, sort_keys=True) + "\n")
+    root_manifest_path = root / "manifest.json"
+    root_manifest = rec.read_json(root_manifest_path)
+    root_manifest["candidate"]["manifest_sha256"] = rec.sha256_file(candidate / "manifest.json")
+    root_manifest_path.write_text(json.dumps(root_manifest, indent=1, sort_keys=True) + "\n")
+    (root / "SHA256SUMS.json").write_text(json.dumps(quarantine._root_sums(root), indent=1, sort_keys=True) + "\n")
+
+
+def test_near_union_metadata_is_strict_and_hash_bound(tmp_path, monkeypatch):
+    snapshot, root, totals, _ = _make_input(tmp_path / "input")
+    output = tmp_path / "candidate-root"
+    _build(tmp_path, snapshot, root, totals, output, tmp_path / "work")
+    _evidence, _verification = _install_near_union_metadata(output, monkeypatch, tmp_path)
+    _refresh_sums(output)
+    result = quarantine.verify_quarantine_candidate(output)
+    assert result["status"] == "LIMITED_STATIC_PASS_ORIGINAL_RECOMPUTATION_REQUIRED"
+    assert result["native_launch_allowed"] is False
+
+    # Any extra root field beyond the pinned pair is rejected.
+    manifest_path = output / "manifest.json"
+    manifest = rec.read_json(manifest_path)
+    manifest["unexpected"] = True
+    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    _refresh_sums(output)
+    with pytest.raises(Exception, match="root schema fields"):
+        quarantine.verify_quarantine_candidate(output)
+
+
+def test_legacy_candidate_still_rejects_unexpected_near_union_files(tmp_path, monkeypatch):
+    snapshot, root, totals, _ = _make_input(tmp_path / "input")
+    output = tmp_path / "candidate-root"
+    _build(tmp_path, snapshot, root, totals, output, tmp_path / "work")
+    candidate = output / "candidate"
+    (candidate / "near-union-evidence.json").write_text("{}\n")
+    _refresh_sums(output)
+    with pytest.raises(Exception, match="near-union|inventory"):
+        quarantine.verify_quarantine_candidate(output)
+
+
+def test_near_union_rejects_mutated_evidence_and_assignment(tmp_path, monkeypatch):
+    snapshot, root, totals, _ = _make_input(tmp_path / "input")
+    output = tmp_path / "candidate-root"
+    _build(tmp_path, snapshot, root, totals, output, tmp_path / "work")
+    evidence, _verification = _install_near_union_metadata(output, monkeypatch, tmp_path)
+    _refresh_sums(output)
+    assert quarantine.verify_quarantine_candidate(output)["native_launch_allowed"] is False
+
+    evidence_path = output / "candidate" / "near-union-evidence.json"
+    evidence = rec.read_json(evidence_path)
+    evidence["near_edge_count"] = 9511
+    evidence_path.write_text(json.dumps(evidence, indent=1, sort_keys=True) + "\n")
+    _refresh_sums(output)
+    with pytest.raises(Exception, match="near-union|edge"):
+        quarantine.verify_quarantine_candidate(output)
+
+
+def test_near_union_builder_must_rebind_reconciliation_file_after_evidence_rewrite(tmp_path, monkeypatch):
+    """Builder rebind order leaves a stale reconciliation_file SHA-256.
+
+    The near-union writer updates manifest.reconciliation_file.sha256 and then
+    rewrites reconciliation.json while rebinding near-union evidence paths,
+    without refreshing that hash again. Independent verification must reject
+    the stale binding.
+    """
+    snapshot, root, totals, _ = _make_input(tmp_path / "input")
+    output = tmp_path / "candidate-root"
+    _build(tmp_path, snapshot, root, totals, output, tmp_path / "work")
+    _install_near_union_metadata(output, monkeypatch, tmp_path)
+    _refresh_sums(output)
+    assert quarantine.verify_quarantine_candidate(output)["native_launch_allowed"] is False
+
+    candidate = output / "candidate"
+    reconciliation_path = candidate / "reconciliation.json"
+    manifest_path = candidate / "manifest.json"
+    # Simulate rebind_near_union_evidence: rewrite reconciliation after the
+    # manifest hash was bound, changing its bytes.
+    reconciliation = rec.read_json(reconciliation_path)
+    reconciliation["near_union_evidence"] = {
+        **reconciliation["near_union_evidence"],
+        "sha256": "1" * 64,
+    }
+    reconciliation_path.write_text(json.dumps(reconciliation, indent=1, sort_keys=True) + "\n")
+    _refresh_sums(output)
+    with pytest.raises(Exception, match="reconciliation hash|near-union reconciliation evidence"):
+        quarantine.verify_quarantine_candidate(output)
+
+
+def test_near_union_builder_must_preserve_root_implementation_hash(tmp_path, monkeypatch):
+    """Builder refresh_outer_root_metadata drops registry_quarantine.py binding."""
+    snapshot, root, totals, _ = _make_input(tmp_path / "input")
+    output = tmp_path / "candidate-root"
+    _build(tmp_path, snapshot, root, totals, output, tmp_path / "work")
+    _install_near_union_metadata(output, monkeypatch, tmp_path)
+    _refresh_sums(output)
+    assert quarantine.verify_quarantine_candidate(output)["native_launch_allowed"] is False
+
+    root_manifest_path = output / "manifest.json"
+    root_manifest = rec.read_json(root_manifest_path)
+    reconciliation = rec.read_json(output / "candidate" / "reconciliation.json")
+    root_manifest["implementation_sha256"] = dict(reconciliation["implementation_sha256"])
+    root_manifest_path.write_text(json.dumps(root_manifest, indent=1, sort_keys=True) + "\n")
+    _refresh_sums(output)
+    with pytest.raises(Exception, match="implementation hash"):
+        quarantine.verify_quarantine_candidate(output)
