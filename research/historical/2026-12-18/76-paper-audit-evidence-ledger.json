@@ -1,0 +1,809 @@
+{
+  "schema": "krino-paper-audit-evidence-ledger/v1",
+  "date": "2026-12-18",
+  "author": "isolated paper/research review agent",
+  "status": "audit 已完成; read-only verification 已验证 for listed artifacts; no GPU jobs launched by this audit; formal P2 阻塞; v2 numbers exploratory only",
+  "path_legend": "repo: committed repository path; shared-store: shared krino-data namespace relative path; cpu-run-cache: CPU host run-cache relative path; gpu-run-cache: GPU host run-cache relative path (raw host paths omitted by public-repo hygiene). All sha256 values were read-only verified at audit time where accessible.",
+  "rows": [
+    {
+      "id": "L01",
+      "run_or_claim_id": "P2-formal-launch-f52676b",
+      "commit": "f52676b6a2f6ecf41b9e4c6b7d23bdb7f0cace48 (formal P2 arm); gate evidence 2026-12-18T10:18Z",
+      "category": "Formal preregistered P2 (launched, aborted)",
+      "hypothesis": "The registered matched 0.6B LoRA lr3e-5 seed42 arm completes its 303-step epoch on the frozen canonical-v2 plan.",
+      "original_claim": "research/71 says the registered full arm from f52676b was launched at 2026-12-18T10:21:44Z and cleanly terminated at 10:29:14Z after reaching step 16. research/70 (written earlier) says the registered full arm is 未开始.",
+      "seed_dataset_metric": "seed 42; canonical v2 c4c07861...; a20k plan e191cd4c...; eval plan 6388641e...; steps_run / step loss / mean step elapsed",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-full/lora_lr3e-5_seed42/metrics_rank0.jsonl",
+          "sha256": "4845b82133ff2440af172728d5be5f7dd7704e4db1f2e38a62b6e6fc9c7fc390",
+          "note": "17 lines; 16 step records; last step 16 loss 1.4033285584300756; mean elapsed 6.588 s/step"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-full/lora_lr3e-5_seed42.aborted.txt",
+          "sha256": "271ec2fbe36b7754ca635bf52adb246e36b4be5f1663ab5c65ce2527df4b614e",
+          "note": "ABORT_REASON perf_blocker_frozen_reference_loop_and_serial_per_row"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-full/lora_lr3e-5_seed42.aborted.log",
+          "sha256": "babd5cd73bf69b8acd99ad0ab31c4c41ee4b150752fa0b07e3639fd649b6aeaf",
+          "note": "frozen sample loss 1.6897; startup ~337 s; stops before step 17"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-full/lora_lr3e-5_seed42.times",
+          "sha256": "da0ef4e780810acec508ffa84577b4a528eae3c1e215a5c74e555c410e3fa0c3",
+          "note": "UTC_START 10:21:44Z; commit f52676b; branch main; DIRTY=[]"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-full/evidence/gate_report.json",
+          "sha256": "87d2fdd63d444fb2dcbdf40b961e1e567d4d4f72c7b3bed9c997d018341e7472",
+          "note": "ready=true; 303 declared/expected steps; freeze manifest sha 443dc533...; owner_approved=false; authorization status satisfied"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-full/evidence/runtime_evidence.json",
+          "sha256": "0036fc040acf23f5fc6c0e6c6d372c391314baf34ca0ac2e74efa685c633367f",
+          "note": "all GPUs idle at 10:18:01Z; preflight recorded"
+        }
+      ],
+      "confounders": "Formal launch occurred against benchmark-contaminated canonical v2; the performance blocker dominated startup and step rate; no weights.pt or shard payload was produced; a second formal launch from the fixed code did not occur.",
+      "classification": "refuted (失败) for completion; abort cause supported (已验证); formal P2 remains blocked (阻塞)",
+      "proposed_falsification": "A future formal launch from a clean pinned commit after the numerical-correctness gate must record 303/303 steps, weights and shard payloads, exact data pins and clean git provenance; otherwise the formal arm stays blocked.",
+      "next_experiment": "Do not treat f52676b as a result. Keep formal P2 separate from the 0.6B v2 exploratory batch; only coordinator can schedule a formal relaunch after gates pass."
+    },
+    {
+      "id": "L02",
+      "run_or_claim_id": "P2-formal-prereg-design-and-gates",
+      "commit": "6769abf, c36a70e, 1b7483e; spec hash below",
+      "category": "Formal preregistration / governance",
+      "hypothesis": "A matched 0.6B design with owner-authorized measured budget and pinned freeze manifest can be gated without silently changing thresholds.",
+      "original_claim": "research/68/70: three trained arms plus frozen baseline, seeds [42,43], 303 steps, world 8, batch_rows 8; amended caps 8.0 GPU-h/training launch, 1.0/eval launch, 55.0 initial and 82.0 worst-case GPU-h; owner authorization recorded; formal gate ready true before launch.",
+      "seed_dataset_metric": "seeds 42,43 (optional 44); canonical v2 c4c07861...; plan e191cd4c...; eval plan 6388641e...; gate report fields / budget",
+      "evidence": [
+        {
+          "artifact": "repo:model/configs/exp_0p6b_matched_lora.json",
+          "sha256": "76972d1bbda746916d7e3b80b14e63ae9593fd15f0c370a41a22692839f4e087",
+          "note": "pre-registered spec"
+        },
+        {
+          "artifact": "repo:research/68-0p6b-matched-controlled-rerun.md",
+          "sha256": "a66c5789a100b025e6fbd639bba0a7e7e2596725d4849d8156afc7532ec12da6",
+          "note": "design, uncertainty and power rules"
+        },
+        {
+          "artifact": "repo:research/70-0p6b-stage1-preflight-and-smoke.md",
+          "sha256": "1a48c1be5ac277a7125a76f9ace12eebee61264c66d77115d38c77f45017865a",
+          "note": "stage-1 validation and measured budget amendment"
+        },
+        {
+          "artifact": "repo:data/canonical_freeze_manifest.json",
+          "sha256": "443dc533a21a443c66917d5662f4a7422c2ba1e5b0437f4829b13862a1d06342",
+          "note": "P0 freeze manifest pin"
+        }
+      ],
+      "confounders": "Preregistration records intent, not an experimental outcome; benchmark-contaminated canonical v2 is not clean evaluation; full-FT preflight covered one step only; owner_approved stays false while owner_authorization is satisfied.",
+      "classification": "supported (已完成) for preregistration/governance; formal training blocked (阻塞)",
+      "proposed_falsification": "Any formal claim must match the preregistered primary endpoint (9,923-row benchmark val, paired seeds) and provenance; a rerun must not change thresholds or pool seeds.",
+      "next_experiment": "No change to formal prereg; use the exploratory batch below for debugging only; formal P2 release waits on numerical gate and clean data decision."
+    },
+    {
+      "id": "L03",
+      "run_or_claim_id": "stage1-fullft-memory-preflight",
+      "commit": "3346f71 (archive); 180bbdf (materializer fix)",
+      "category": "Stage-1 host validation / preflight",
+      "hypothesis": "0.6B full-FT with fp32-master optimizer fits the GPU memory budget at batch_rows 8 and the host validation suite passes.",
+      "original_claim": "research/70: CPU/CUDA-hidden tests 135 passed on 180bbdf; materializer probe max |logit difference| = 0.000000 for LoRA and full-FT; full-FT preflight peak allocated 12.278 GiB / reserved 15.283 GiB, one step 7.896 s, exit 0.",
+      "seed_dataset_metric": "seed 42; canonical v2/plan e191.../eval 6388...; peak GPU memory, step time, tokens",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-preflight-fullft/out/shard_0.json",
+          "sha256": "40bb7e36bc7fcf55327c33d814fba76dd80c8a1916195f242b962a97c02adb2c",
+          "note": "rank 0; full_ft true; max_memory_gib 12.278; steps_run 1; frozen sample 2.0407646894454956"
+        },
+        {
+          "artifact": "repo:research/70-0p6b-stage1-preflight-and-smoke.md",
+          "sha256": "1a48c1be5ac277a7125a76f9ace12eebee61264c66d77115d38c77f45017865a",
+          "note": "host test counts and materializer results"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-stage1-summary.json",
+          "sha256": "98c42b2135ceb78c97b185ff3621f45db98a2973ae7973b3b4806b80e9986fdd",
+          "note": "summary of preflight and bounded smoke"
+        }
+      ],
+      "confounders": "One step on one GPU only; uses benchmark-contaminated v2 plan; preflight is not convergence, throughput or generalization evidence; archive commit was unresolved in earlier smoke metadata.",
+      "classification": "supported (已验证) for memory preflight; full-FT training quality 未验证",
+      "proposed_falsification": "A full-FT training run must stay within memory and produce finite loss over the full schedule; OOM or divergence refutes admissibility.",
+      "next_experiment": "Verify memory during the bounded exploratory full-FT arm; do not report capacity from preflight."
+    },
+    {
+      "id": "L04",
+      "run_or_claim_id": "stage1-bounded-lora-smoke",
+      "commit": "3346f71 (clean archive sha 106005c5...); 180bbdf fix",
+      "category": "Stage-1 bounded non-preregistered smoke",
+      "hypothesis": "0.6B LoRA world4 smoke runs end to end and gives a measured steady-step cost for budget amendment.",
+      "original_claim": "research/70: 1-step run step 11.815 s, loss 1.1453, grad_norm 5.385, peak 4.642 GiB; 3-step run steps 11.699/11.508/11.543 s, losses 1.1453/1.3573/1.4997, peak 5.519 GiB; 462 JevBench order-items scored; lora.pt sha 9f07a7...; exit 0.",
+      "seed_dataset_metric": "seed 42; canonical v2/plan e191.../eval 6388...; world 4, batch_rows 8; step time/loss/peak; 462 JevBench order-items",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-smoke-lora-w4/shard_0.json",
+          "sha256": "7560cd195040f904d57812ca3939b448b048027d5c17d7af0d5611b634a8c9a6",
+          "note": "rank0 1-step; loss 1.145343119; JevBench items 462; max memory across rank shards 4.642 GiB"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-smoke-lora-w4-s3/shard_0.json",
+          "sha256": "e959ace69e7744bcd3f91f53a804ea7838e4d8ec3c3f070d509ff11c9a4d6e2d",
+          "note": "rank0 3-step; losses 1.145343119/1.357272856/1.499686886; max memory across shards 5.519 GiB"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-smoke-lora-w4/lora.pt",
+          "sha256": "9f07a7eee1347558a5d24e91bc59877c1fc5a24f1fb16b2c885a7fe940fe22b4",
+          "note": "adapter checkpoint from 1-step smoke"
+        },
+        {
+          "artifact": "repo:research/70-0p6b-stage1-preflight-and-smoke.md",
+          "sha256": "1a48c1be5ac277a7125a76f9ace12eebee61264c66d77115d38c77f45017865a",
+          "note": "smoke narrative and budget amendment"
+        }
+      ],
+      "confounders": "Non-preregistered smoke; world4/batch8 (32 global rows/step) is not the formal world8/batch8 configuration; 1 and 3 steps only; data are benchmark-contaminated v2; run metadata from the archive recorded git.commit unresolved before the checkout fix; no baseline comparison.",
+      "classification": "supported (已验证) for smoke mechanics; throughput projection 未验证",
+      "proposed_falsification": "A full world8 run must confirm projected step time and memory; a sustained run whose cost exceeds the declared cap stops the arm.",
+      "next_experiment": "Use only as preflight evidence; full exploratory run in Track A2 used the subsequent fixed code and chunked path."
+    },
+    {
+      "id": "L05",
+      "run_or_claim_id": "P1-fsdp2-tiny-2gpu-smoke",
+      "commit": "d1e3b57 / edc0dde; model/training/fsdp2.py",
+      "category": "P1 FSDP2 prototype (engineering)",
+      "hypothesis": "fp32-master FSDP2 matches single-rank DP numerically on a tiny model, with fp32 optimizer state and exact checkpoint round-trip.",
+      "original_claim": "research/69: 101 CPU/gloo tests passed (1 skipped CUDA test); 2-GPU tiny smoke loss 1.3128904104232788 identical to DP, pre-clip grad norm difference 5.96e-8, post-step max parameter difference 9.52e-4, optimizer state torch.float32, checkpoint round-trip true.",
+      "seed_dataset_metric": "tiny 2-layer linear causal LM, 171 trainable parameters; 2 ranks; one optimizer step; loss/grad norm/checkpoint",
+      "evidence": [
+        {
+          "artifact": "repo:research/69-fsdp2-full-ft-prototype.md",
+          "sha256": "3f65382bfe5756e3755bfc581badefc01ea8bb14a524b9d4fcfe47616bdc01d5",
+          "note": "design and reported tiny-smoke values"
+        },
+        {
+          "artifact": "repo:model/training/fsdp2.py",
+          "sha256": "gitshow:d1e3b57:model/training/fsdp2.py",
+          "note": "prototype implementation under test"
+        }
+      ],
+      "confounders": "Toy 2-layer fixture with 171 parameters; one step; not a real backbone, not throughput or convergence; tiny smoke log was not persisted in committed repo.",
+      "classification": "supported (已验证) for tiny fixture parity; real-model behavior 未验证",
+      "proposed_falsification": "A real-model FSDP2/DP parity step that differs beyond stated tolerance or fails dtypes refutes the prototype claim.",
+      "next_experiment": "See L06/L11 for real 4B/0.6B bounded smoke; authoritative log checks are still needed."
+    },
+    {
+      "id": "L06",
+      "run_or_claim_id": "P1-fsdp2-4b-world4-smoke",
+      "commit": "5673004 / d1e3b57; code cache at krino-fsdp2-4b-main (note 69)",
+      "category": "P1 FSDP2 prototype (4B one-step engineering)",
+      "hypothesis": "FSDP2 world4 reduces per-GPU memory on 4B and preserves one-step loss/grad parity and fp32 checkpoint round-trip on the synthetic fixture.",
+      "original_claim": "research/69: loss 0.12692804634571075 and pre-clip grad norm 63.21623229980469 identical for FSDP2 world4 and 1-GPU DP; peak memory 18.88234 GiB/rank vs 83.01631 GiB; fsdp2 weights sha 390c798e... 17.64 GB fp32; eval-only round-trip same sha; cast to bf16 matches DP 399/399 keys; eval 1/1.",
+      "seed_dataset_metric": "synthetic 4-row internal-train fixture; 4B model; one step; loss/grad norm/peak memory/checkpoint sha",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:fsdp2_4b_smoke_out/shard_0.json",
+          "sha256": "55f9b0276aa0d1359e1935dd29d90b6fa7f07068fd8b76e9a021eba24b30cc47",
+          "note": "FSDP2 world4 no-checkpoint run"
+        },
+        {
+          "artifact": "gpu-run-cache:fsdp2_4b_smoke_ckpt/shard_0.json",
+          "sha256": "576fdbf510f4039b0fb6da6257c55de850a5ff0fde389c365349b9fbd545fd41",
+          "note": "FSDP2 world4 save-weights run"
+        },
+        {
+          "artifact": "gpu-run-cache:fsdp2_4b_dp/shard_0.json",
+          "sha256": "6633683a67a7cb42c23a44b2ca82efaa8db860e7e4d513e16c39ea0fc082fcaf",
+          "note": "1-GPU DP comparator with reserve override"
+        },
+        {
+          "artifact": "gpu-run-cache:fsdp2_4b_rt/shard_0.json",
+          "sha256": "4886162363c12357f053b03c5eb35db2ef0017685fc8ab73a87d645984ec54fa",
+          "note": "eval-only load/save round-trip"
+        },
+        {
+          "artifact": "gpu-run-cache:fsdp2_4b_smoke.log",
+          "sha256": "4301a7a37c86876fd07ab386aeb69ff1707868fa745c0cb0a4e62225b4f184bf",
+          "note": "log recorded in note 69"
+        },
+        {
+          "artifact": "repo:research/69-fsdp2-full-ft-prototype.md",
+          "sha256": "3f65382bfe5756e3755bfc581badefc01ea8bb14a524b9d4fcfe47616bdc01d5",
+          "note": "values and interpretation"
+        }
+      ],
+      "confounders": "Synthetic 4-row fixture with trivial validation; one step; first-step timing is slower for FSDP2 (2.383 s vs 1.945 s) and is not steady-state throughput; DP comparator used reserve override; weights are host-only; no long-run convergence.",
+      "classification": "supported (已验证) for one-step parity/memory/round-trip; steady-state throughput and convergence 未验证",
+      "proposed_falsification": "A longer real-data FSDP2 run with throughput at or above DP and bounded memory confirms scaling; worse steady-state throughput or divergence refutes adoption.",
+      "next_experiment": "Keep DP default; only run a bounded steady-state comparison if capacity work needs FSDP2."
+    },
+    {
+      "id": "L07",
+      "run_or_claim_id": "perf-frozen-reference-parity",
+      "commit": "9bff3e9 / 0e03af0 / bbaad1e",
+      "category": "Perf/frozen-reference numerical parity",
+      "hypothesis": "A no-grad exact-row sharded fp64 frozen-reference helper reproduces the old per-row grad-enabled reference, while a batched/padded candidate changes numerics.",
+      "original_claim": "research/71: 16-row old vs new means both 1.7777755679562688 (abs diff 0.0); 512-row new mean 1.6889947160193515 at world1 and 1.689689378410094 at world2; batched/padded candidate 16-row 1.782835 (diff 5.06e-3) and 512-row 1.698469; single padded row shifted logits by up to 0.125.",
+      "seed_dataset_metric": "seed 42; canonical v2/plan e191...; first 16/512 train rows; frozen sample loss; exact-row timing",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/parity_exact_512.json",
+          "sha256": "44583df65a8a65c323a33fb522869e8287c095aca2efbeefa22347c2173c2ced",
+          "note": "old16/new16 means identical; new512 mean 1.6889947160193515; timings 14.36 s vs 0.40 s for 16 rows and 135.85 s for 512 rows"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w1_r0.json",
+          "sha256": "3e5d8b5b43b1aaf28f5a28cea62b44604b7b1c7577ae4a6af9bce243921b737b",
+          "note": "batched/padded candidate: mean_512 1.698469; small_new 1.782835; small_old 1.777776"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/new_w2_r0.json",
+          "sha256": "1e2271136ae73d1a56a2d01a5daa84e17c94823285acec17f5b7a985615b4384",
+          "note": "world2 exact-row mean 1.689689378410094; 256 rows/rank; 92.98 s"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/new_w2_r1.json",
+          "sha256": "4b00023aa60a128d5352cda2bab98656e022c28f151b366650db86776fa0b6ec",
+          "note": "rank1 same mean 1.689689378410094; 93.15 s"
+        },
+        {
+          "artifact": "repo:research/71-panel2-frozen-reference-performance-fix.md (at 0e03af0)",
+          "sha256": "8ac351fbd9a0b9729ba8dca4491c4942db5158c2fe5c6f1da45f2998216297af",
+          "note": "numerical convention and rejected candidate"
+        }
+      ],
+      "confounders": "512-row parity is a single sample and not a full training trajectory; world1/world2 0.04% difference came from different script/model-mode invocations, so the cause is unconfirmed; sharding was checked within world2 (ranks equal).",
+      "classification": "supported (已验证) for 16-row bit equality and batched/padded divergence; world1/world2 cause 未确认",
+      "proposed_falsification": "Run world1 and world2 under an identical script/configuration on the same rows; a remaining difference beyond fp32 round-trip refutes the sharding-convention claim.",
+      "next_experiment": "Use exact-row no-grad helper for formal reference; do not use batched/padded reference for formal arms."
+    },
+    {
+      "id": "L08",
+      "run_or_claim_id": "perf-timing-table-speedup-claim",
+      "commit": "5b41c16 / 9bff3e9 / 0e03af0; research/71 section 3",
+      "category": "Perf/frozen-reference timing and rejected candidate",
+      "hypothesis": "The final exact-row helper removes the ~5-minute startup blocker with a large speedup.",
+      "original_claim": "research/71 section 3 table: 512-row frozen reference new 11.3-14.6 s across world 1/2/4/8 versus old extrapolated 445-451 s, 'about 30-40x faster for startup'; serial/chunked helper step speedups up to 6-12x.",
+      "seed_dataset_metric": "seed 42; canonical v2/plan e191...; 512-row frozen reference and 2 helper training steps; wall time/step",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w1_r0.json",
+          "sha256": "3e5d8b5b43b1aaf28f5a28cea62b44604b7b1c7577ae4a6af9bce243921b737b",
+          "note": "frozen_512 14.56 s; new512 mean 1.698469; old16 13.91 s; these are batched/padded candidate values"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w4_r1.json",
+          "sha256": "879f777d7e7023a165bbe87f6da5fddfa10cdc308425436d66bd33ac61928248",
+          "note": "batched/padded candidate world4 rank1 time/values"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w8_r0.json",
+          "sha256": "e81438bde867bc735baac53e03c66c332359e6c3176e4a77dcbde73035d3c60e",
+          "note": "batched/padded candidate world8 rank0"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/parity_exact_512.json",
+          "sha256": "44583df65a8a65c323a33fb522869e8287c095aca2efbeefa22347c2173c2ced",
+          "note": "final exact-row helper: 135.85 s for 512 rows at world1"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/new_w2_r0.json",
+          "sha256": "1e2271136ae73d1a56a2d01a5daa84e17c94823285acec17f5b7a985615b4384",
+          "note": "final exact-row helper: 92.98 s per rank for 256 rows at world2"
+        },
+        {
+          "artifact": "repo:research/71-panel2-frozen-reference-performance-fix.md (at 0e03af0)",
+          "sha256": "8ac351fbd9a0b9729ba8dca4491c4942db5158c2fe5c6f1da45f2998216297af",
+          "note": "section 3 table and section 4 rejection"
+        }
+      ],
+      "confounders": "The section 3 table matches the rejected batched/padded candidate (mean 1.698469), not the final exact-row helper (mean 1.688995); old 512-row time is extrapolated from 16 rows; helper-level lr0 2-batch timing is not full-trajectory trainer throughput.",
+      "classification": "refuted (失败) for attributing 30-40x startup speedup to the final exact-row implementation; full-trajectory speedup 未确认",
+      "proposed_falsification": "Time the final exact-row implementation and the final serial/chunked trainer on the same 512-row sample and on a bounded full-trajectory run; accept only measured clean-checkout times.",
+      "next_experiment": "Re-measure final code; update note 71 table attribution; do not quote the 30-40x figure until corrected."
+    },
+    {
+      "id": "L09",
+      "run_or_claim_id": "perf-bf16-serial-vs-chunked-drift",
+      "commit": "5b41c16 / 9bff3e9 / 0e03af0",
+      "category": "Perf/numerical drift in training path",
+      "hypothesis": "Batched/padded bf16 chunked training is a distinct numerical method whose per-step loss/grad drift is a bf16 attention-tiling effect, not a mask/divisor bug.",
+      "original_claim": "research/71 section 4: loss relative difference ranges -3.39% (world4 step1 1.145343->1.106478) to +4.81% (world4 step1 rank1 2.666004->2.794282); coordinator audit reported grad-norm +3.89%, max grad diff 0.0411, single padded row 0.71%, eager 1.34%, repeat step2 0.38%, eval proxy +0.095% with same accuracy; fp32 nearly exact; no tolerance adopted; batched path separate from registered serial baseline.",
+      "seed_dataset_metric": "seed 42; canonical v2/plan e191...; 2 helper steps per batch across world 1/2/4/8; per-step loss/grad norm; lr=0 helper timing",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w1_r0.json",
+          "sha256": "3e5d8b5b43b1aaf28f5a28cea62b44604b7b1c7577ae4a6af9bce243921b737b",
+          "note": "serial vs chunked step losses/grad norms at world1"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w4_r1.json",
+          "sha256": "879f777d7e7023a165bbe87f6da5fddfa10cdc308425436d66bd33ac61928248",
+          "note": "world4 rank1 step1 gives -3.39% / +4.81% loss extremes"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/bench_w8_r0.json",
+          "sha256": "e81438bde867bc735baac53e03c66c332359e6c3176e4a77dcbde73035d3c60e",
+          "note": "world8 rank0 helper step"
+        },
+        {
+          "artifact": "repo:research/71-panel2-frozen-reference-performance-fix.md (at 0e03af0)",
+          "sha256": "8ac351fbd9a0b9729ba8dca4491c4942db5158c2fe5c6f1da45f2998216297af",
+          "note": "section 4 tolerance and audit narrative"
+        }
+      ],
+      "confounders": "Helper-level lr0 only two steps; no optimizer trajectory; step2 has a different batch and allocator state; saved bench JSONs yield max relative grad-norm drift +2.57% (absolute 0.1375), not +3.89%, and do not contain the 0.0411 grad diff or +0.095% eval proxy numbers; coordinator audit artifact not persisted in accessible cache.",
+      "classification": "supported (已验证) for loss drift magnitude and fp32 separation; +3.89% grad-norm / 0.0411 grad diff / +0.095% eval proxy 未确认",
+      "proposed_falsification": "A predeclared serial-vs-chunked trajectory on the same data/seed with final metrics: accuracy difference <=0.5 pp and loss drift within a stated band supports interchangeability; larger divergence refutes using the chunked path for claims without a new preregistration.",
+      "next_experiment": "E3 serial-vs-chunked bounded trajectory comparison in the prioritized batch."
+    },
+    {
+      "id": "L10",
+      "run_or_claim_id": "perf-cli-bounded-check-9bff3e9",
+      "commit": "9bff3e9",
+      "category": "Perf/trainer-CLI flag wiring check",
+      "hypothesis": "The opt-in chunk-pad-power-of-two flag is parsed, recorded and runs a bounded world4 2-step trainer check with stop rule firing.",
+      "original_claim": "research/71 section 4: world4 2-step check UTC 12:51:45-12:52:32Z RC1 after stop rule; step elapsed 2.483/1.906 s; losses 1.1065/1.3766; real/padded tokens 2050/4096 and 2830/16384; peak 17.4 GiB; payload flag recorded in metrics meta not shard; earlier run without --val-limit stalled in final eval.",
+      "seed_dataset_metric": "seed 42; canonical v2/plan e191.../eval 6388...; world4, max_steps 2, frozen_loss_sample 8; steps/loss/tokens/memory",
+      "evidence": [
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/cli_w4_s2.times",
+          "sha256": "47ab962e870ff84e91efbe98aa06e3f75f99f6041fc760d665919ef00db640cf",
+          "note": "world4 first run: no val-limit; no shard payload; UTC 12:46:44Z"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/cli_w4_s2b.times",
+          "sha256": "5fad6c33885bbe5db0cf1c68d7ddeb8da6163e41b7ac98c8fef78506818dd8d4",
+          "note": "UTC 12:51:45-12:52:32Z; commit 9bff3e9; dirty empty; RC1 expected stop"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-p2-perfdiag/cli_w4_s2b/shard_0.json",
+          "sha256": "a77ed6949c5975a4134738c5b4f16328ce80b728aeeef229d963666d4894a6a5",
+          "note": "steps_run 2; stopped true; stop_rule fired; frozen_reference exact-row no-grad; memory 17.407 GiB"
+        },
+        {
+          "artifact": "repo:research/71-panel2-frozen-reference-performance-fix.md (at 0e03af0)",
+          "sha256": "8ac351fbd9a0b9729ba8dca4491c4942db5158c2fe5c6f1da45f2998216297af",
+          "note": "section 4 interpretation and command shape"
+        }
+      ],
+      "confounders": "Bounded 2-step smoke, not full trajectory; first run without val-limit stalled in 41,232-row eval and was terminated; flag absent from shard payload (present in metrics metadata); lr>0 means stop rule fired after 2 steps as expected.",
+      "classification": "supported (已验证) for flag wiring/2-step completion; full-run behavior 未验证",
+      "proposed_falsification": "A full run must show the flag in persisted payload, correct tokens, one forward per step as intended and no stop/eval stall; otherwise the flag is not launch-ready.",
+      "next_experiment": "Use this as preflight for E3/E4; do not treat as formal arm result."
+    },
+    {
+      "id": "L11",
+      "run_or_claim_id": "track-a-engineering-regression",
+      "commit": "0e03af0 (code); note 65e3690; fix e680172; Track A note 74",
+      "category": "Engineering regression (canonical v2; not formal P2)",
+      "hypothesis": "Bounded engineering checks show 0.6B LoRA baseline continuity, DP world parity, weights-only resume behavior, FSDP2 parity/memory and a 4B one-step path can run under controlled commands.",
+      "original_claim": "research/74: S0 16-step matches old aborted baseline step1 and token counts exactly (steps2-16 loss max diff 0.0370); S1 128 steps mean loss 1.3289112, mean step 7.210 s; DP world1/world2 step1 loss identical 1.7777755679562688 and frozen loss diff 4.2e-8; resume strict load works but fresh AdamW; FSDP2 world4 with frozen_loss_sample 2 deadlocks; s4 loss 1.517335653 vs DP 1.517335616; 4B one-step loss 1.044683814, max memory 18.88234 GiB; 8 W&B runs finished.",
+      "seed_dataset_metric": "seed 42; canonical v2 c4c07861...; plan e191cd4c...; eval plan 6388641e...; S0=16 steps, S1=128 steps; DP world2/1; FSDP2 0.6B/4B one-step; loss/grad/memory/resume checks",
+      "evidence": [
+        {
+          "artifact": "shared-store:runs/engineering/track-a-v2-0e03af0-20261218/track-a-manifest.json",
+          "sha256": "e313b6f5c6b82e14103f9b472412d0f4b83268da2e679f49f3febf250c859b41",
+          "note": "manifest of all run artifacts and host weight hashes"
+        },
+        {
+          "artifact": "shared-store:runs/engineering/track-a-v2-0e03af0-20261218/RESULTS.md",
+          "sha256": "2135fd8dacaa706f24fc40633419356a6221d7cdf58a609f976c7aba0fb04d17",
+          "note": "engineering report (same sha as note 74 at 65e3690)"
+        },
+        {
+          "artifact": "shared-store:runs/engineering/track-a-v2-0e03af0-20261218/krino-p2-full/lora_lr3e-5_seed42/metrics_rank0.jsonl",
+          "sha256": "4845b82133ff2440af172728d5be5f7dd7704e4db1f2e38a62b6e6fc9c7fc390",
+          "note": "S0 16-step metrics artifact equals aborted baseline metrics"
+        }
+      ],
+      "confounders": "Canonical v2 is benchmark-contaminated; engineering-only, not preregistered P2; short S0/S1; weights remain host-side; resume has fresh AdamW (not exact optimizer-state continuation); FSDP2 deadlock is a real unguarded boundary at 0e03af0; fix e680172 136 passed is note-recorded and not independently rerun here.",
+      "classification": "supported (已验证) for engineering measurements and blocker reproduction; fix tests 已记录/未复跑; formal P2 阻塞",
+      "proposed_falsification": "Unequal-shard FSDP2 test after fix must finish without timeout and match DP parity; any hang or divergence blocks FSDP2 adoption.",
+      "next_experiment": "E4 FSDP2 guard verification; never cite Track A v2 numbers as clean evaluation."
+    },
+    {
+      "id": "L12",
+      "run_or_claim_id": "track-a2-exploratory-0p6b-lora",
+      "commit": "8316582 (predeclaration); code e680172; Track A2 note 75",
+      "category": "Predeclared exploratory 0.6B v2 run (NOT formal P2, NOT clean eval)",
+      "hypothesis": "On the frozen canonical-v2 plan, 0.6B LoRA last-8 r16 alpha32 lr3e-5 changes panel-2 code-readout accuracy on a predeclared 4,096-row validation slice and per-type/calibration/selective/stability endpoints.",
+      "original_claim": "research/75: predeclared before viewing baseline/outcomes; 4 GPUs, full 605-step epoch at 32 global rows/step, chunked power-of-two path; budget cap 1.7 GPU-h training plus <=0.2 preflight and <=0.5 analysis; hypotheses H1-H6; formal P2 gates unchanged; canonical v2 labelled benchmark-contaminated.",
+      "seed_dataset_metric": "seed 42; canonical v2 c4c07861...; plan e191cd4c...; eval plan 6388641e...; V = first 4,096 val rows; overall and per-type paired accuracy, calibration, selective/stability diagnostics; JevBench 231 natural+reversed separately",
+      "evidence": [
+        {
+          "artifact": "repo:research/75-track-a2-exploratory-prereg.md (worktree at 8316582)",
+          "sha256": "95e8ec9e6d474dbfd76acde6f223901434eb3e6e44456fa874bde1feb1f13196",
+          "note": "predeclaration note"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-track-a2/lora_v2_exploratory/out/shard_0.json",
+          "sha256": "64b639a3867a8cbb08fabc23d15cee725d3de2a4f1273d7a48e52378b7c33017",
+          "note": "605/605 steps; planned [1,605]; stopped false; frozen sample 1.6896893978118896; epoch mean loss 1.2494282557883045; max memory 34.627 GiB"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-track-a2/lora_v2_exploratory/out/lora.pt",
+          "sha256": "d5700fab8e4460ac4ec333559739436fdf87ea2e532bf416438cbf6a4e06d282",
+          "note": "LoRA adapter saved at completion"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-track-a2/lora_v2_exploratory/out/weights.pt",
+          "sha256": "376ac57bd6ba70e2bf04870dda178bdec79a067ff17d7bedb0fcf2ace82764f7",
+          "note": "full weights saved; matches shard weights_sha256"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-track-a2/lora_v2_exploratory.log",
+          "sha256": "fa858750954e83c6cc151c605c66e6210fc708f619bd742573547d2ec9eb2fdd",
+          "note": "steps 1..605 completed; epoch mean loss printed 1.2392; all ranks wrote shards"
+        },
+        {
+          "artifact": "gpu-run-cache:krino-track-a2/preflight_chunk_w4.times",
+          "sha256": "f188fb66f4cd4ee9ed9827f1dae5e5a905656fc7409d579f55050fa1c5df5e70",
+          "note": "preflight times artifact"
+        }
+      ],
+      "confounders": "Canonical v2 is benchmark-contaminated and cannot support clean generalization; single seed 42; one epoch; chunked bf16 power-of-two path has measured shape drift and is a separate method; no formal P2 prereg or clean v3 evaluation; outcome analysis is owned by coordinator/training agent and not audited here.",
+      "classification": "execution 已完成 (605/605 steps, weights+shards); predeclared hypotheses 未确认; not clean evaluation",
+      "proposed_falsification": "Evaluate the predeclared H1-H6 endpoints exactly as written; if deltas are absent on V or vanish after contamination stratification, reject broad adaptation claims. A clean conclusion requires separate v3 evaluation.",
+      "next_experiment": "P0: audit completed payload and compute predeclared V/JevBench metrics; do not duplicate or launch another run while coordinator reviews results. Then P1-P5 below."
+    },
+    {
+      "id": "L13",
+      "run_or_claim_id": "clean-v3-denylist-build",
+      "commit": "fa92885 / 2cbc0c2; note 71",
+      "category": "Data governance / clean corpus v3",
+      "hypothesis": "Excluding entire benchmark families, seeded synthetic descendants, and teacher/execution/constructed-abstention rows yields a fail-closed clean v3 corpus and bounded plans.",
+      "original_claim": "research/71: v2 audit 234,285 rows -> 62,421 allowed (9 pure-generation synthetic domains), 171,864 denied, 0 unknown; v3 corpus sha a27205... 120,801,184 bytes, 62,421 rows; ladder S0/S1/S2 produced, S3/S4/full 1M pending; plans full 23,264 rows / train-only 10,678 rows; a20k clean train plan pending; tests 10 + 20 + 49 passed in scopes.",
+      "seed_dataset_metric": "frozen v2 c4c07861...; v3 corpus rows/sha; ladder rung row counts; plan rows; denylist family classification",
+      "evidence": [
+        {
+          "artifact": "repo:data/benchmark_family_denylist.json (fa92885)",
+          "sha256": "e9a9df6bdd395d290def8f72ce1aacc5b12d28e56019f8c5bb5e733b5b6af7d7",
+          "note": "reusable denylist manifest"
+        },
+        {
+          "artifact": "repo:data/canonical_v3_manifest.json (fa92885)",
+          "sha256": "1b94feefafecafafe1640f07ba1015b686cfc68d68410d6d3c4a0b80d9b2f95d",
+          "note": "v3 manifest pin"
+        },
+        {
+          "artifact": "shared-store:canonical-v3/corpus/krino-canonical-v3-clean.jsonl",
+          "sha256": "a27205b99c28049fbeb0bce1643c5f9547e5656ebcb89e762605da559c1a8bdf",
+          "note": "62,421 rows, 120,801,184 bytes"
+        },
+        {
+          "artifact": "shared-store:canonical-v3/manifests/canonical_v3_build.json",
+          "sha256": "e153853b7b09c3f4e646abc29e1784d19a63ed0e08563f17606f530ce47ea933",
+          "note": "v3 build manifest"
+        },
+        {
+          "artifact": "shared-store:canonical-v3/manifests/plans_manifest.json",
+          "sha256": "65f1855a3759eef5135050dce322d280ac56485392b3cb9aa3eb63a156084392",
+          "note": "clean plans manifest"
+        },
+        {
+          "artifact": "shared-store:canonical-v3/samples/ladder_manifest.json",
+          "sha256": "af90d06df46436fa6d791f432b108399eda8884ebe159a9c5c6ca76a3b64e7c1",
+          "note": "S0/S1/S2 produced; S3/S4/full pending"
+        },
+        {
+          "artifact": "shared-store:canonical-v3/audit/verification.json",
+          "sha256": "e08370a7ff68fcf40bc55c3ca78972be587c9d819c766efa7ea2daee4dcba3e2",
+          "note": "independent audit verification"
+        },
+        {
+          "artifact": "repo:research/71-benchmark-family-denylist-and-clean-v3.md (fa92885)",
+          "sha256": "d99bd4ea392aad6f81d8cc52a0b1361e4a1a8ff83bf1c51e4cf5433d0c219307",
+          "note": "policy, counts and gaps"
+        }
+      ],
+      "confounders": "'Clean' means benchmark-family denylist relative to known benchmark families/sources; 62,421 retained pure-generation synthetic rows carry residual LLM-pretraining-provenance risk; no 20k clean train plan; S3/S4/full 1M pending due insufficient rows; policy judgment on pure synthetic retention remains owner-reviewed; not an evaluation result.",
+      "classification": "supported (已完成/已验证) for denylist and v3 build; 20k plan / S3+ / clean v3 evaluation 未开始 or 阻塞",
+      "proposed_falsification": "An independent overlap audit against full benchmark families and a predeclared clean v3 evaluation must confirm zero overlap and reproduce directional results; a clean v3 result refutes v2-only claims if it fails.",
+      "next_experiment": "Keep separate from v2 exploratory batch; owner/coordinator must approve 20k clean plan or lower target before any clean v3 training/eval."
+    },
+    {
+      "id": "L14",
+      "run_or_claim_id": "public-bench1-krino-bench1",
+      "commit": "e701736; note 72",
+      "category": "Evaluation artifacts / gates",
+      "hypothesis": "Two immutable eval-only artifacts with fail-closed overlap gates can be built separately: Public Bench 1 from licensed public datasets and Krino Bench 1 carved from v2 by whole clusters.",
+      "original_claim": "research/72: Public Bench 1 3,250 items (13 datasets; choice 2,000/noul 1,063/score 187); Krino Bench 1 6,000 items (2,412/2,760/828; 1,468 clusters); Public vs Krino zero overlap; Krino vs full v2 expected failure; Krino vs effective train pass; plan exclusion hook added; CPU-host gate runs recorded.",
+      "seed_dataset_metric": "Public Bench1 3,250; Krino Bench1 6,000; exact/MinHash overlap pair counts; cluster rejections; manifest hashes",
+      "evidence": [
+        {
+          "artifact": "repo:research/72-public-bench-1-and-krino-bench-1.md (e701736)",
+          "sha256": "20e8c3e8836a95415c05358cbfa087815b2d426c4b27d6b0bd11eefe697ad3fe",
+          "note": "construction, counts, gates"
+        },
+        {
+          "artifact": "shared-store:benchmarks/public_bench_1/manifest.json",
+          "sha256": "8441b739fe018c9f78cc132f26d421bb2bae81f9403a1591d1c61be30780e8e7",
+          "note": "public bench manifest"
+        },
+        {
+          "artifact": "shared-store:benchmarks/krino_bench_1/manifest.json",
+          "sha256": "d083ec684dc49e36781212d5323a4e5d1b2afa5909190ef345687de40f89c54e",
+          "note": "krino bench manifest"
+        },
+        {
+          "artifact": "shared-store:benchmarks/verification.json",
+          "sha256": "86cc0027567f5dd251dae3ded5c728ef703a493f7771c0c23af217fc30404d09",
+          "note": "verification summary"
+        }
+      ],
+      "confounders": "Independent leakage audit report was not available at commit time; Public Bench 1 uses public benchmark data that may overlap model pretraining; Krino Bench 1 is carved from benchmark-contaminated v2; no new plan was built; source-licence and provenance details need human review; not a clean held-out result yet.",
+      "classification": "部分完成 (partly done) for artifacts/build/gates; independent audit agreement 未确认",
+      "proposed_falsification": "Independent full-v2/plan overlap and source-licence audit must reproduce gate outcomes; any missed near-duplicate or unlicensed source revokes the artifact for evaluation.",
+      "next_experiment": "Run independent overlap audit and freeze plan exclusion before any evaluation; do not cite as clean held-out yet."
+    },
+    {
+      "id": "L15",
+      "run_or_claim_id": "canonical-v2-leakage-audit-fail",
+      "commit": "e0b7dec; note 73",
+      "category": "Data leakage audit / fail-closed gate",
+      "hypothesis": "Canonical v2 and active eval plans contain residual exact and near-duplicate overlap with active training sets; a fail-closed gate detects and blocks it.",
+      "original_claim": "research/73: active-config gate FAIL (35 failures, 99.996 s); full-config gate FAIL (97 failures, 163.066 s); abstention_eval_11262 vs plan_a20k has 1,071 ID hits, 1,128 identical items, 71 label conflicts, 1,899 state hits (16.862%); evalplan_val vs plan_a20k has 9 identical, 6 conflicts, 136 state hits; evalplan_val_nonsynthetic has 2 identical, 1 conflict, 16 state hits; 28 source test files 13 identical, 2 conflicts, 50 state hits; JevBench 8-word shingle flags 1 item vs plan and 2 vs evalplan_train; historical 100 duplicate pairs reproduced; STS-B sentinel fixed in v2/plans but raw source test split still contains 1,379 zero-label sentinel rows; tests 10 passed; mutation check passed.",
+      "seed_dataset_metric": "canonical v2 c4c07861...; plan e191...; eval plan 6388641e...; eval sets; exact/MinHash estimates; JevBench 231; STS-B counts",
+      "evidence": [
+        {
+          "artifact": "repo:research/73-canonical-v2-leakage-audit.md (e0b7dec)",
+          "sha256": "ebe557f8dc5e5d28fdde7e594fd686b89641f5d6f71372007514e1f691966e4d",
+          "note": "audit narrative"
+        },
+        {
+          "artifact": "repo:research/73-canonical-v2-leakage-gate.json (e0b7dec)",
+          "sha256": "cb7528d16821d55b83ef8b8658ecb22b405ee448ad5cb8c5e9cbcc087e29d757",
+          "note": "machine evidence: active FAIL 35, full FAIL 97; exact lists and policies"
+        },
+        {
+          "artifact": "cpu-run-cache:krino-cpu/leakage-audit/out/gate_active_result.json",
+          "sha256": "a60ce49a986c273d2f45a9d156a3a5cd1e78b4768a918d704e5bedb234b1a9d0",
+          "note": "host active gate result; elapsed 99.996 s; FAIL 35"
+        },
+        {
+          "artifact": "cpu-run-cache:krino-cpu/leakage-audit/out/gate_all_result.json",
+          "sha256": "3c275ddc667d71a0133f189d1aa96d84ca590b9f38430720b39d2c4240f4d282",
+          "note": "host full gate result; elapsed 163.066 s; FAIL 97"
+        },
+        {
+          "artifact": "shared-store:leakage-audit/v1/SHA256SUMS",
+          "sha256": "64fa6ab7a4d6d03e124f8a6b4b3e2a4459f018c1c7895ee0d39489f5f1c838db",
+          "note": "audit script/artifact checksum manifest"
+        }
+      ],
+      "confounders": "Host full gate used MinHash estimate (require_exact_jaccard=false) rather than exact char-5 Jaccard for every pair; gate default demands exact confirmation; audit discovered issues but did not modify data/plans; some eval sets are legacy mixed train/test files; JevBench shingle needs human adjudication; no remediation applied.",
+      "classification": "supported (已验证) FAIL finding; remediation 未开始/阻塞; v2 clean-eval claim 失败",
+      "proposed_falsification": "After quarantine/re-split and full exact-Jaccard gate passes with zero failures, re-run gate; any remaining overlap refutes the remediation.",
+      "next_experiment": "Owner data remediation before any v2 evaluation claim; clean v3 path is separate; do not run exploratory evaluation on contaminated residual sets without labels."
+    },
+    {
+      "id": "L16",
+      "run_or_claim_id": "historical-corpus-leakage-16",
+      "commit": "research/16 (historical); reproduced in e0b7dec note 73",
+      "category": "Historical data audit",
+      "hypothesis": "Training/eval exact duplicate rate is small and sizeable enough to audit rather than ignore; STS-B withheld labels create false-wrong eval rows.",
+      "original_claim": "research/16: 253,701 eval items across 26 sources; 1,124 state repeats (0.44%), 100 identical items (0.04%), 15 label conflicts (0.01%); STS-B 1,379 test-prefix rows carry 0.0 sentinel; exact match only; one corpus/one host; gate opt-in.",
+      "seed_dataset_metric": "253,701 eval items; 26 sources; exact normalized state/label match counts; STS-B 2,879 eval rows",
+      "evidence": [
+        {
+          "artifact": "repo:research/16-corpus-leakage-audit.md",
+          "sha256": "b3ec41cf802d1705869109a1bbdd743c41ec80d559f556107a2f9e86ee84c727",
+          "note": "historical audit narrative"
+        },
+        {
+          "artifact": "repo:research/73-canonical-v2-leakage-audit.md (e0b7dec)",
+          "sha256": "ebe557f8dc5e5d28fdde7e594fd686b89641f5d6f71372007514e1f691966e4d",
+          "note": "reproduces historical 100 identical/15 conflicts and extends to current plans"
+        }
+      ],
+      "confounders": "Exact match only; corpus predates #177 fix; one corpus/host; near-duplicate not covered by note 16; results do not imply current active plans are clean (note 73 shows residual overlap).",
+      "classification": "supported (已验证) historical measurement; 'leakage-free' inference 失败",
+      "proposed_falsification": "A clean rebuild and full exact+near gate should show zero identical/near overlaps; residual counts above refute clean claim.",
+      "next_experiment": "Use note 73 remediation, not note 16, for active v2 status."
+    },
+    {
+      "id": "L17",
+      "run_or_claim_id": "teacher-smoke-12rows",
+      "commit": "9db9623; note 74 teacher; shared dirs smoke-20261218T130157Z and smoke-20261218-0725",
+      "category": "Teacher data generation / smoke",
+      "hypothesis": "A bounded novel-task generator plus three independent teachers can produce typed items, reconcile agreement and pass a benchmark exclusion and secret scan without benchmark seeding.",
+      "original_claim": "research/74: 12 items (4 noul/4 choice/4 score), generation 25.15 s, 12/12 parsed; teachers local Drex/commercial Drex/Jev preview 12/12 valid; 6 agree/6 disagree in 130157 run; benchmark gate 0 collisions over 1,160-row reference sample; artifact hashes recorded. Earlier smoke-0725 run had 12 items, 9 disagreements, pairwise agreement 0.833/0.667/0.917 and 0 benchmark hits.",
+      "seed_dataset_metric": "seed 20261218; 12 generated items; teacher labels/valid_rate; disagreement rate; exact/MinHash benchmark collisions; secret scan",
+      "evidence": [
+        {
+          "artifact": "repo:research/74-teacher-smoke-pipeline.md (9db9623)",
+          "sha256": "caef1f27446ac65df25e502a56040fb6c015408e47403c75b9b4c68351c023fe",
+          "note": "note 74 narrative"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/smoke-20261218T130157Z/manifest.json",
+          "sha256": "dd23329b28ee4ee1c05bcc2c0c5c4c298f11a088623fba04cf68b5b925ffc18b",
+          "note": "12 parsed; artifact file hashes"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/smoke-20261218T130157Z/reconciliation.json",
+          "sha256": "fb6f2fd41b519d69839c97bc005c818f9968d5a6413f737cea2b85dea4232599",
+          "note": "agree 6/disagree 6 of 12"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/smoke-20261218T130157Z/benchmark_gate.json",
+          "sha256": "61c73b0faf6e53da5c9abed482eb22f097bf3ea527b138ddf47cd1c76a9352dd",
+          "note": "0 collisions; 1,160 reference rows; passed true"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/smoke-20261218-0725/manifest.json",
+          "sha256": "3a9ba64efd47d9d8d217a47e5117fe31cca6d067f8baf7970e2f483ccf5611af",
+          "note": "earlier 12-row run with 9 disagreements"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/smoke-20261218-0725/agreement_summary.json",
+          "sha256": "b9d609b385f6d1b31489e317c31bac3afc93862d1a39b2050ded07fafe423ebd",
+          "note": "pairwise agreement and teacher stats"
+        }
+      ],
+      "confounders": "n=12 only; reference benchmark sample is 20 rows/file over 266 files (1,160 rows), not full benchmark corpus; no gold labels (gold reserved/unadjudicated); teacher consensus is not truth; initial attempts had DNS/path and provider cooldown/502 errors; secret scan only pattern scan; generation model provenance/reproducibility bounded.",
+      "classification": "supported (已验证) for pipeline mechanics and limited gate; label accuracy/data quality 未验证",
+      "proposed_falsification": "Scale-up with full benchmark corpus gate and independent gold adjudication: any confirmed benchmark collision, failed secret scan, or low adjudicated correctness refutes clean usability.",
+      "next_experiment": "Continue scale stages under data owner; no 0.6B training on these labels until gold/adjudication and full gate."
+    },
+    {
+      "id": "L18",
+      "run_or_claim_id": "teacher-scale60-and-plan8k",
+      "commit": "scripts/run_novel_multiteacher_batches.py 48b4607/fix 31b3027/a4fb084; shared teacher-smoke scale-20261218-0745 and plan8k-20261218-0758",
+      "category": "Teacher data generation / scaling",
+      "hypothesis": "Resumable batch generation scales to 60 and then 8,192 items while maintaining valid teacher labels, zero benchmark collisions and sane cost/latency.",
+      "original_claim": "scale-20261218-0745: 60 items, 31 disagreements (51.67%), three teachers 60/60 valid, 0 collisions, 180 teacher_label_records. plan8k-20261218-0758: target 8,192, running at snapshot 2026-12-18T15:24Z, accepted 1,680, 28 batches completed, driver PID 703872 active, throughput 0.2912 items/s, 0 exact/MinHash collisions, 28/28 secret scans passed; earlier batch 23 failed (commercial Drex 17 failures/HTTP 521) and was resumed successfully.",
+      "seed_dataset_metric": "base seeds 20261218/20261219; scale 60 items; plan target 8,192 items; accepted/valid/disagreement/collision/cost/throughput",
+      "evidence": [
+        {
+          "artifact": "shared-store:teacher-smoke/scale-20261218-0745/manifest.json",
+          "sha256": "6cde1971db004a7ce122d4968c0870bd223a942ca0f9a3c6c9e8ecea14b50e96",
+          "note": "60 items; counts and config"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/scale-20261218-0745/agreement_summary.json",
+          "sha256": "7d4b5e27c4b338c3ec8f9ab6c117dbb0117439c27c159f44506c3a1e01e1619e",
+          "note": "31 disagreements, 60/60 valid teachers"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/plan8k-20261218-0758/plan_manifest.json",
+          "sha256": "52e94a2d1bb2dd73ddfcde983cc1b6338f8dd210823b04aea5ee59a503ff16a8",
+          "note": "snapshot accepted 1,680/8,192; 28 batches; status running; blockers listed"
+        },
+        {
+          "artifact": "shared-store:teacher-smoke/plan8k-20261218-0758/driver.log",
+          "sha256": "180abd319b50ba6b079dba4f3132851a63269a1daa3673e19f37cfeccb2b7adf",
+          "note": "batch progress, batch23 failure and resume log"
+        }
+      ],
+      "confounders": "Plan8k is not complete (1,680/8,192 at snapshot; dynamic); benchmark gate uses small 1,160-row sample, not full benchmark corpus; no gold labels; teacher validity=response format success not correctness; provider failures/retries and ALCF token expiry/disk 98%/degraded hosted Rosetta issues; cost estimates for commercial Drex unpublished; 32K/100K not started.",
+      "classification": "scale60 supported (已验证) for mechanics; plan8k 进行中/部分完成 (inconclusive); full benchmark exclusion and gold 未开始",
+      "proposed_falsification": "Complete plan8k and 32K with full-corpus exact+near gate, zero accepted benchmark collisions, stable valid_rate and cost; any collision or unresolved provider failure violates the claim.",
+      "next_experiment": "Data owner resumes/monitors plan8k and resolves ALCF/disk/gateway blockers; do not use these rows as gold or train on them yet."
+    },
+    {
+      "id": "L19",
+      "run_or_claim_id": "lora-retrospective-audit-61",
+      "commit": "1e17c79; note 61; 61-row run matrix",
+      "category": "Historical agent-run audit",
+      "hypothesis": "Historical LoRA negative results are confounded by readout, data and evaluation choices and do not establish that LoRA as a method fails.",
+      "original_claim": "research/61: no historical LoRA result is clean evidence that LoRA fails; largest LoRA gains in-distribution +5.35 to +9.30 pp on 13,444-item round-2 eval; negative results concentrated on trained heads/JevBench 231; bugs in 214c26d do not invalidate v3/v4/panel-2 LoRA; closest 4B panel-2 comparison LoRA +1.3 pp vs full-FT +11.4 pp on 9,923 benchmark val, with LR mismatch and 4,096 cap; JevBench underpowered (0.4329 pp/item; ~10.8 pp min detectable at 80% overall).",
+      "seed_dataset_metric": "61 runs recorded across 3 families; metrics vary; JevBench 231; 9,923 benchmark val; 13,444 round-2 eval; 6,254 canonical v3 heldout",
+      "evidence": [
+        {
+          "artifact": "repo:research/61-lora-retrospective-audit.md",
+          "sha256": "b2f793b2a81ec3c3771db4c06aa2080b0daff9de23a538cd6b4dda42f141430c",
+          "note": "retrospective audit narrative"
+        },
+        {
+          "artifact": "repo:research/61-lora-run-matrix.json",
+          "sha256": "e3393ce90ebabd3cd5bd4957a9d9fdbc196c72d5e98fdeb73bf6e8e28443f65d",
+          "note": "61-row machine-readable run matrix"
+        }
+      ],
+      "confounders": "Most historical logs/checkpoints/eval payloads are host-only or not committed; checkouts and dirty states often unpinned; early arch_* affected by accumulation bug; LR/targets/batch/weight decay differ across families; JevBench small; benchmark/data-version and noul listwise defects confound comparisons; no new run in audit.",
+      "classification": "supported (已完成) for audit conclusion; historical per-run exact numbers 未确认; blanket 'LoRA fails' refuted (失败)",
+      "proposed_falsification": "Controlled matched-LR rerun on one frozen plan showing no LoRA improvement or a stable full-FT advantage would support a capacity limit; the current audit cannot conclude that.",
+      "next_experiment": "Only predeclared minimal controlled reruns; Track A2 and proposed matched-LR arm address the missing cell; do not cite host-only historical numbers as verified."
+    },
+    {
+      "id": "L20",
+      "run_or_claim_id": "historical-round2-arch-sweep",
+      "commit": "research/10/11/13 and note 61 matrix rows; exact run commits missing",
+      "category": "Historical LoRA/head sweep",
+      "hypothesis": "Round-2 0.6B/4B/8B sweep distinguishes LoRA benefit from head/readout effects.",
+      "original_claim": "research/61 cites round-2 sweep in-distribution gains +5.35 to +9.30 pp on 13,444-item eval; trained heads lose on JevBench; 0.6B merged LoRA native readout 0.541 vs 0.476 untouched (+6.5 pp) in research/13; but exact per-run commits, data hashes and world/batch configs are missing, and train_multitask accumulation bug affects many arch_* arms.",
+      "seed_dataset_metric": "0.6B/4B/8B; round-2 13,444-item eval; JevBench 231; 10-epoch 0.6B log; metrics per arm",
+      "evidence": [
+        {
+          "artifact": "repo:research/61-lora-run-matrix.json",
+          "sha256": "e3393ce90ebabd3cd5bd4957a9d9fdbc196c72d5e98fdeb73bf6e8e28443f65d",
+          "note": "records arch_* family as host-only, missing per-arm commits/data hashes"
+        },
+        {
+          "artifact": "repo:research/61-lora-retrospective-audit.md",
+          "sha256": "b2f793b2a81ec3c3771db4c06aa2080b0daff9de23a538cd6b4dda42f141430c",
+          "note": "section 2-4 provenance and bug exposure"
+        }
+      ],
+      "confounders": "Host-only logs; accumulation/window bug in train_multitask for default configs; missing exact commits, data hashes, world/batch; JevBench ceiling effect; readout changes; no committed per-item predictions.",
+      "classification": "inconclusive (未确认) for exact historical numbers; blanket failure claim refuted (失败)",
+      "proposed_falsification": "Re-run a single 0.6B/4B arm from a clean commit on a frozen plan with matched LR and native readout; a repeat of the native +6.5 pp gain would support transfer; a null would refute the historical motivation for that readout.",
+      "next_experiment": "Do not spend GPU on the old sweep; use Track A2/native-readout evaluation and matched-LR exploratory contrast instead."
+    },
+    {
+      "id": "L21",
+      "run_or_claim_id": "historical-panel2-4b-fullft-and-score-arms",
+      "commit": "notes 50/51/53 (2026-11-16); host-only payloads; summary JSON 53",
+      "category": "Historical 4B panel-2 full-FT and score-loss arms",
+      "hypothesis": "Full-parameter 4B FT at lr1e-5 beats LoRA/frozen on 9,923 benchmark val and clears admission gates; score-loss arms B/C alter score behavior.",
+      "original_claim": "research/51/53: full-FT 1e-5 0.6833 vs frozen 0.5696 on 9,923 benchmark val (+11.4 pp), natural/reversed JevBench 165/161 averaged 163.0, ECE cells; LoRA 3e-5 +1.3 pp; score arms on 1,111 rows: A/B exact 530/530 p=1.0; C RPS +0.006195 CI [0.000555,0.011881] p=0.0328 but exact flat p=0.5801 and kappa -0.035; one run per arm seed 42.",
+      "seed_dataset_metric": "seed 42; 4B model; v3 a20k plan 303 steps; 9,923 benchmark val; 1,111 score rows; exact accuracy / RPS / ECE / kappa; JevBench 231",
+      "evidence": [
+        {
+          "artifact": "repo:research/51-fullft-admission-score.md",
+          "sha256": "fa1f46023aaf077baf44e36e10d062e530eb9547dffb7ae2472bcd4f7fa35f71",
+          "note": "full-FT admission and score ceiling"
+        },
+        {
+          "artifact": "repo:research/53-score-loss-arms.md",
+          "sha256": "173e656538fb61f6e9da517f89664b682f6ca65ceae933be60f44b8c4b587eff",
+          "note": "score-loss pre-registration, verdicts and caveats"
+        },
+        {
+          "artifact": "repo:research/53-score-loss-arms.json",
+          "sha256": "f176c70d528681734017b3476a5242c659b1dee8d53effc400910a3bce40aacb",
+          "note": "committed summary of score arms"
+        },
+        {
+          "artifact": "repo:research/50-panel2-readout.md",
+          "sha256": "3e15440c99931424b991e206f3c8b8b92fd901f21524ad506b6699fcef9f32b3",
+          "note": "panel-2 readout context"
+        }
+      ],
+      "confounders": "4B not 0.6B; one seed/one short schedule; host-only logs/payloads not independently re-read here; v3 plan benchmark-contaminated; LR unmatched vs LoRA; K-restriction renormalization; ECE definition split; frozen sample 64 has only 5 score rows; noise band 0.52 pp; admission thresholds policy choices.",
+      "classification": "note-level supported (已记录); exact payloads 未确认; not clean generalization",
+      "proposed_falsification": "Matched-LR 0.6B v2 exploratory arms and clean v3 evaluation must reproduce capacity direction; if full-FT does not beat LoRA at matched LR, the LR-confound explanation is supported.",
+      "next_experiment": "Use E5 matched-LR contrast on 0.6B v2; do not transfer 4B numbers to 0.6B without rerun."
+    },
+    {
+      "id": "L22",
+      "run_or_claim_id": "canonical-v2-benchmark-contamination-caveat",
+      "commit": "canonical v2 c4c07861...; notes 71,73,74,75",
+      "category": "Cross-cutting data caveat",
+      "hypothesis": "Frozen canonical v2 is benchmark-contaminated and cannot support clean evaluation/generalization claims.",
+      "original_claim": "Notes 71/74/75 explicitly label canonical v2 benchmark-contaminated; note 73 finds residual exact/near overlap in active eval sets; v2 includes benchmark families and seeded synthetic descendants plus 152,807 synthetic rows.",
+      "seed_dataset_metric": "canonical v2 c4c07861...; a20k plan e191...; eval plan 6388641e...; any v2 trained/eval metric",
+      "evidence": [
+        {
+          "artifact": "repo:research/73-canonical-v2-leakage-audit.md (e0b7dec)",
+          "sha256": "ebe557f8dc5e5d28fdde7e594fd686b89641f5d6f71372007514e1f691966e4d",
+          "note": "residual overlaps and gate FAIL"
+        },
+        {
+          "artifact": "repo:research/74-track-a-engineering-regression.md (65e3690)",
+          "sha256": "2135fd8dacaa706f24fc40633419356a6221d7cdf58a609f976c7aba0fb04d17",
+          "note": "explicit benchmark-contaminated engineering-only label"
+        },
+        {
+          "artifact": "repo:research/75-track-a2-exploratory-prereg.md (8316582)",
+          "sha256": "95e8ec9e6d474dbfd76acde6f223901434eb3e6e44456fa874bde1feb1f13196",
+          "note": "predeclared exploratory label; not clean/generalization"
+        },
+        {
+          "artifact": "resolved artifact:canonical v2 object",
+          "sha256": "c4c078619f3933da633c499172486074ce3e8cbca3f328ff3ab84d9cf6f3adf5",
+          "note": "visited v2 object hash"
+        }
+      ],
+      "confounders": "No clean v3 20k train plan exists; v2 exploratory results can still debug training mechanics; clean v3 corpus has only pure-generation synthetic rows and pending ladder S3+; public Bench1/licensing also pending.",
+      "classification": "refuted (失败) as clean evaluation; allowed only exploratory/engineering (已验证 label)",
+      "proposed_falsification": "A clean v3 evaluation from a frozen non-benchmark plan showing replication supports generalization; failure of v2 deltas to replicate refutes them as benchmark-contaminated artifacts.",
+      "next_experiment": "Separate v3 clean evaluation after owner builds/freezes clean plan; keep all v2 results labelled exploratory."
+    }
+  ]
+}
