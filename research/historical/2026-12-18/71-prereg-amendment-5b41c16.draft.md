@@ -4,9 +4,9 @@ Status: **local draft only; not committed, not pushed, not applied; no full reru
 Reviewed base: `main` at `5673004d245a2de70121f5d57ffcae480e3c0a28`; code commit under review:
 `5b41c167910bfeabf0ef63d35f9d1bd9adc0e7db` (`perf/panel2-frozen-reference`, `krino-wt-71`).
 Evidence: `research/71-panel2-frozen-reference-performance-fix.md`, host artifacts
-`/tmp/krino-p2-perfdiag/bench_w{1,2,4,8}_r*.json` (15 rank files; source sha256 of the
-host checkout equals commit `5b41c16`), `/tmp/krino-p2-full/lora_lr3e-5_seed42.aborted.*`,
-and independent read-only dry-run on `rbh101` (no GPU work).
+`gpu-run-cache:krino-p2-perfdiag/bench_w{1,2,4,8}_r*.json` (15 rank files; source sha256 of the
+host checkout equals commit `5b41c16`), `gpu-run-cache:krino-p2-full/lora_lr3e-5_seed42.aborted.*`,
+and independent read-only dry-run on the GPU host (no GPU work).
 
 ## 1. Independent verification performed
 

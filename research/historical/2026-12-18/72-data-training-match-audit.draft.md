@@ -3,8 +3,8 @@
 Status: read-only host audit complete; no canonical/data changes, no copy to workstation,
 no deletion, no push. Active canonical pin: v2 `c4c07861...` (owner policy 2026-12-18);
 archived v1 is historical only. Plan read: frozen plan `e191cd4c...`; eval plan
-`6388641e...` on `rbh101` using exact commit `5b41c16` checkout; JSON evidence
-`/tmp/krino-data-audit.json` on the GPU host.
+`6388641e...` on the GPU host using exact commit `5b41c16` checkout; JSON evidence
+`gpu-run-cache:krino-data-audit.json` in the GPU-host run cache.
 
 ## 1. Shapes and token-length quantiles (tokenizer `Qwen/Qwen3-Reranker-0.6B`, `prompt_of(row)`, no special tokens)
 
