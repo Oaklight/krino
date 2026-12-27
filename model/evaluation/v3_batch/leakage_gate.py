@@ -395,12 +395,57 @@ def near_pairs(
     return sorted(out)
 
 
-def check_near(rows: Sequence[LRow], criteria: Mapping[str, float]) -> dict[str, Any]:
+def near_pairs_reusable(
+    left: Sequence[LRow],
+    right: Sequence[LRow],
+    threshold: float,
+    n_chars: int,
+    cache_path: str | Path,
+    *,
+    workers: int = 1,
+) -> list[tuple[str, str, float]]:
+    """Exact ``near_pairs`` backed by a reusable index on the right side.
+
+    The supplied right-side rows are indexed once and reused across batches.
+    The cache is keyed by every right-side row identity and by the threshold
+    and shingle width; a mismatch rebuilds it atomically. Candidate filtering
+    only prunes; the true Jaccard verifies every reported pair.
+    """
+    from model.evaluation.v3_batch.near_index import ReusableNearPairIndex
+
+    index = ReusableNearPairIndex.load_or_build(
+        cache_path, right, threshold, n_chars, workers=workers
+    )
+    return sorted(
+        (left_row, right_row, jaccard)
+        for right_row, left_row, jaccard in index.query(left)
+    )
+
+
+def check_near(
+    rows: Sequence[LRow],
+    criteria: Mapping[str, float],
+    *,
+    cache_path: str | Path | None = None,
+    cache_pools: frozenset[str] | None = None,
+) -> dict[str, Any]:
     train = [r for r in rows if r.pool == "train"]
     other = [r for r in rows if r.pool != "train"]
-    pairs = near_pairs(
-        train, other, criteria["near_jaccard"], int(criteria["near_shingle_chars"])
-    )
+    threshold = criteria["near_jaccard"]
+    n_chars = int(criteria["near_shingle_chars"])
+    if cache_path is None:
+        pairs = near_pairs(train, other, threshold, n_chars)
+    elif cache_pools is None:
+        pairs = near_pairs_reusable(train, other, threshold, n_chars, cache_path)
+    else:
+        # Cache only the stable reference pools; small batch-local pools still
+        # run through the exact in-memory path. The sorted union is identical
+        # to running near_pairs over all right-side rows.
+        fixed = [r for r in other if r.pool in cache_pools]
+        dynamic = [r for r in other if r.pool not in cache_pools]
+        pairs = near_pairs_reusable(train, fixed, threshold, n_chars, cache_path)
+        if dynamic:
+            pairs = sorted(pairs + near_pairs(train, dynamic, threshold, n_chars))
     return _check(
         len(pairs),
         {
