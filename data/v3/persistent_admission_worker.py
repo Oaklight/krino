@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -1299,11 +1299,17 @@ def write_worker_state(args: argparse.Namespace, state_path: Path, state: dict[s
         atomic_json(state_path, state)
 
 
-def restart_worker_state(args: argparse.Namespace, state_path: Path, batch_names: list[str], *, pid: int, started: str) -> tuple[dict[str, Any], Path | None]:
-    """Prepare, revalidate current disk, and atomically commit a guarded restart."""
+def restart_worker_state(args: argparse.Namespace, state_path: Path, batch_names: list[str], *, pid: int, started: str,
+                         stage_lock_held: bool = False) -> tuple[dict[str, Any], Path | None]:
+    """Prepare, revalidate current disk, and atomically commit a guarded restart.
+
+    The main worker holds the stage lock across validation and restart.  Direct
+    callers retain the default locking behavior; passing stage_lock_held avoids
+    reacquiring the same non-reentrant flock during that outer critical section.
+    """
     if args.quarantine_registry is None:
         return initialize_worker_state(state_path, pid=pid, started=started)
-    with stage_lock(args.root):
+    with nullcontext() if stage_lock_held else stage_lock(args.root):
         current = refresh_quarantine_from_disk(args, state_path, batch_names)
         state, previous_bytes = prepare_worker_state(state_path, pid=pid, started=started)
         view = args.quarantine_view
@@ -1474,7 +1480,8 @@ def main(argv: list[str] | None = None) -> int:
             known_manifests = validate_startup_decisions(args, batches)
             started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             state, backup_path = restart_worker_state(
-                args, state_path, batch_names, pid=os.getpid(), started=started)
+                args, state_path, batch_names, pid=os.getpid(), started=started,
+                stage_lock_held=True)
         args.current_worker_state = state
         print(json.dumps({"status": "worker_started", "pid": os.getpid(), "state": str(state_path),
                           "previous_state_backup": str(backup_path) if backup_path else None,

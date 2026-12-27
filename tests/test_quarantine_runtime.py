@@ -376,6 +376,34 @@ def test_worker_decision_and_discovery_use_pinned_history(tmp_path):
     assert report_path.is_file()
 
 
+def test_worker_registry_startup_and_unrelated_write_do_not_nest_stage_lock(tmp_path, monkeypatch):
+    from data.v3 import persistent_admission_worker as worker
+
+    *_, producer, worker_state, receipt, registry = _migrate(tmp_path)
+    registry_path = tmp_path / "registry.json"
+    monkeypatch.setattr(worker, "active_stage_processes", lambda: [])
+    monkeypatch.setattr(worker, "validate_startup_decisions", lambda *args: [])
+    monkeypatch.setattr(worker, "discover_seed_batches", lambda *args, **kwargs: [])
+    monkeypatch.setattr(
+        worker, "process_batch",
+        lambda _args, batch, _plan, _previous: {
+            "batch": batch, "status": "already_admitted",
+            "report": str(tmp_path / "new-report.json"),
+        },
+    )
+
+    assert worker.main([
+        "--root", str(tmp_path / "wave3_alcf"), "--repo", str(tmp_path),
+        "--batch", "new=plan", "--previous", "new=external",
+        "--verify-script", "verify", "--admission-script", "admission",
+        "--state", str(worker_state), "--quarantine-registry", str(registry_path),
+        "--quarantine-registry-sha256", sha256_file(registry_path), "--once",
+    ]) == 0
+    state = json.loads(worker_state.read_text())
+    assert state["batches"]["C015"]["status"] == "quarantined"
+    assert state["batches"]["new"]["status"] == "already_admitted"
+
+
 def test_worker_registry_rejects_changed_covered_state_before_root_write(tmp_path):
     from data.v3 import persistent_admission_worker as worker
 
