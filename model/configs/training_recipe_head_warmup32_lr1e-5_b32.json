@@ -1,0 +1,22 @@
+{
+  "schema": "krino.training_recipe/v1",
+  "name": "head-warmup32-lr1e-5-b32",
+  "steps": 128,
+  "batch_rows": 32,
+  "item_batch": 4,
+  "n_perm": 1,
+  "lam": 0.0,
+  "head_lr": 0.001,
+  "backbone_lr": 1e-5,
+  "weight_decay": 0.01,
+  "execution": "batched",
+  "candidate_batch": 4,
+  "row_batch": 32,
+  "stage_mode": "head_then_backbone",
+  "stage_warmup_steps": 32,
+  "stage_progressive_steps": 0,
+  "stage_progressive_blocks": 0,
+  "description": "Frozen-head warm start for 32 optimizer steps, then joint LoRA+head at backbone LR 1e-5, effective batch 32, one order, CE only.",
+  "evidence": "#480 C wave1 head-then-backbone at LR 1e-5: selection macro NLL 0.589280 at step 128; single seed 42, choice-only n16 selection, 4096 examples.",
+  "limitations": "Single seed, choice-only, 128 steps; not a universal default and not a formal/production/acceptance result."
+}

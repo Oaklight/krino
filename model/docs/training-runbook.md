@@ -106,6 +106,38 @@ Where to look:
   `tests/test_fsdp2_training.py`; see `research/69-fsdp2-full-ft-prototype.md`
   for measured scope, limitations and the gate decision.
 
+## 5. Candidate-local training recipes
+
+`model/scripts/train_candidate_local_matched.py` keeps its certified defaults
+when no recipe flag is supplied.  A recipe can be selected by name
+(`--recipe`) or from a JSON file (`--recipe-file`); a small set of explicit
+training flags overrides either source.  Recipe resolution fails closed on
+unknown names, unknown fields, invalid stage plans, and recipe/arm
+incompatibilities.  Model identity, data plans, roles, and checkpoint
+validation are never recipe fields.
+
+Supported named recipes are listed by `model.training.recipe.known_recipe_names()`:
+
+- `certified-baseline`: the existing trainer defaults, used whenever no
+  recipe/flag is supplied.
+- `direct-joint-lr3e-6-b32-ce`: direct joint LoRA+head, backbone LR `3e-6`,
+  effective batch 32 (`--batch-rows 32 --item-batch 4`), one order, CE only
+  (`--n-perm 1 --lam 0`), batched candidate execution.  Source: epic #480
+  workstream C (single seed, Choice-only, 128 steps).  It is a supported
+  candidate configuration, not a universal default.
+
+Recipe JSON files live under `model/configs/`.  They can also express a
+`head_then_backbone` warm start or progressive last-N-block unfreeze via
+`stage_mode`/`stage_warmup_steps`/`stage_progressive_*`.  Every run records
+the resolved recipe, stage plan, stage events, and gradient-accumulation
+contract in `run_config.json` and `train_result.json`.
+
+Gradient accumulation uses microbatch sums scaled by `1 / batch_rows`, so the
+accumulated gradient is exactly the full-step mean-loss gradient (verified by
+the recipe unit tests and by #480 workstream C's grad-check, head-grad max abs
+`8.94e-8`, cosine `1.000000119`).  Selection remains validation-only; recipes
+do not read the eval role.
+
 ## 5. CUDA correctness smoke before a GPU run
 
 After changing training arithmetic, run the bounded smoke script on one GPU
