@@ -79,6 +79,7 @@ from model.scripts.train_panel2_lora import build_rows
 from model.src import lora
 from model.src.backbone import load_causal_lm
 from model.src.isolated_scalar_head import ScalarHead
+from model.training import recipe as recipe_lib
 from model.training.precision import FP32MasterAdamW, preflight_master_memory
 
 ARMS = ("frozen", "lora", "full")
@@ -2475,11 +2476,13 @@ def select_best_checkpoint(history: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _public_args(args: argparse.Namespace) -> dict[str, Any]:
-    """Convert CLI values to JSON, excluding the subcommand callable."""
+    """Convert CLI values to JSON, excluding callables/private runtime state."""
     return {
         key: str(value) if isinstance(value, Path) else value
         for key, value in vars(args).items()
         if key != "func"
+        and key not in {"resolved_recipe", "registry"}
+        and not key.startswith("_")
     }
 
 
@@ -2493,6 +2496,72 @@ def _write_json(path: Path, value: Any) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(value, indent=2, sort_keys=True, default=float) + "\n")
     os.replace(temporary, path)
+
+
+#: CLI option -> recipe field for explicit-override detection.  Only fields
+#: that are recipe-overridable are listed; model identity is never a recipe.
+RECIPE_CLI_FIELDS = {
+    "--steps": "steps",
+    "--batch-rows": "batch_rows",
+    "--item-batch": "item_batch",
+    "--n-perm": "n_perm",
+    "--lam": "lam",
+    "--head-lr": "head_lr",
+    "--backbone-lr": "backbone_lr",
+    "--weight-decay": "weight_decay",
+    "--execution": "execution",
+    "--candidate-batch": "candidate_batch",
+    "--row-batch": "row_batch",
+    "--stage-mode": "stage_mode",
+    "--stage-warmup-steps": "stage_warmup_steps",
+    "--stage-progressive-steps": "stage_progressive_steps",
+    "--stage-progressive-blocks": "stage_progressive_blocks",
+}
+
+
+def explicit_recipe_fields(argv: Sequence[str]) -> frozenset[str]:
+    """Return recipe fields explicitly present in a CLI argv.
+
+    ``--flag value`` and ``--flag=value`` are both recognized.  This keeps
+    "recipe plus explicitly supplied override" distinct from a default that
+    happens to equal the certified baseline.
+    """
+    found: set[str] = set()
+    for token in argv:
+        if not token.startswith("--"):
+            continue
+        option = token.split("=", 1)[0]
+        field = RECIPE_CLI_FIELDS.get(option)
+        if field is not None:
+            found.add(field)
+    return frozenset(found)
+
+
+def resolve_training_recipe(args: argparse.Namespace) -> recipe_lib.TrainingRecipe | None:
+    """Resolve the optional recipe and apply it to ``args`` in place.
+
+    No recipe flags at all preserves the legacy code path exactly.  When a
+    named/file recipe or any recipe-overridable CLI flag is present, the
+    selected recipe is resolved, explicit CLI flags override it, and every
+    recipe field is written back to ``args`` before validation/model load.
+    """
+    name = getattr(args, "recipe", None)
+    path = getattr(args, "recipe_file", None)
+    explicit_fields = frozenset(getattr(args, "_recipe_explicit_fields", frozenset()))
+    if not name and not path and not explicit_fields:
+        return None
+    overrides = {
+        field: getattr(args, field)
+        for field in explicit_fields
+        if field in recipe_lib.OVERRIDABLE_FIELDS and hasattr(args, field)
+    }
+    recipe = recipe_lib.resolve_recipe(name=name, path=path, overrides=overrides)
+    recipe_lib.validate_recipe_for_arm(recipe, str(getattr(args, "arm", "")))
+    for field in recipe_lib.OVERRIDABLE_FIELDS:
+        if hasattr(args, field):
+            setattr(args, field, getattr(recipe, field))
+    args.resolved_recipe = recipe
+    return recipe
 
 
 def validate_train_args(args: argparse.Namespace) -> None:
@@ -2509,6 +2578,11 @@ def validate_train_args(args: argparse.Namespace) -> None:
         raise ValueError("lam must be finite and non-negative")
     if args.max_wall_seconds <= 0 or not math.isfinite(args.max_wall_seconds):
         raise ValueError("max_wall_seconds must be finite and positive")
+    recipe = getattr(args, "resolved_recipe", None)
+    if recipe is not None:
+        recipe_lib.validate_recipe_for_arm(recipe, args.arm)
+        if recipe.execution != args.execution:
+            raise ValueError("resolved recipe execution differs from train args")
     if (
         not math.isfinite(args.head_lr)
         or not math.isfinite(args.backbone_lr)
@@ -2523,6 +2597,7 @@ def validate_train_args(args: argparse.Namespace) -> None:
 def train_command(args: argparse.Namespace) -> int:
     started = time.monotonic()
     args.q_types = tuple(part.strip() for part in args.q_types.split(",") if part.strip())
+    recipe = resolve_training_recipe(args)
     validate_train_args(args)
     out = args.outdir
     _new_output_dir(out)
@@ -2588,6 +2663,11 @@ def train_command(args: argparse.Namespace) -> int:
             weight_decay=args.weight_decay,
             reserve_gib=args.optimizer_memory_reserve_gib,
         )
+        stage_plan = (
+            recipe_lib.build_stage_plan(recipe)
+            if recipe is not None
+            else ({"start_step": 1, "backbone": "all"},)
+        )
         config = {
             "schema": "krino.candidate_local_train/v2",
             "status": "running",
@@ -2605,11 +2685,30 @@ def train_command(args: argparse.Namespace) -> int:
                 key: value for key, value in schedule_report.items() if key != "manifest"
             },
             "optimizer": optimizer_report,
+            "recipe": recipe.to_dict() if recipe is not None else None,
+            "stage_plan": list(stage_plan),
+            "gradient_accumulation": {
+                "effective_batch_rows": args.batch_rows,
+                "microbatch_items": max(1, int(getattr(args, "item_batch", 1))),
+                "microbatches_per_step": len(
+                    recipe_lib.microbatch_slices(
+                        args.batch_rows, max(1, int(getattr(args, "item_batch", 1)))
+                    )
+                ),
+                "loss_normalization": (
+                    "sum(item losses) / effective_batch_rows per microbatch"
+                ),
+                "equivalence": (
+                    "accumulated gradient equals the full-step mean-loss gradient"
+                ),
+                "optimizer_steps": args.steps,
+            },
             "args": _public_args(args),
             "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         _write_json(out / "run_config.json", config)
         history: list[dict[str, Any]] = []
+        stage_events: list[dict[str, Any]] = []
 
         def evaluate_and_save(step: int) -> None:
             model.assert_shared_embeddings_unchanged()
@@ -2647,9 +2746,28 @@ def train_command(args: argparse.Namespace) -> int:
         model.set_mode(True)
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
+        current_stage = -1
         with log_path.open("w") as log:
             for step, examples in enumerate(schedule, start=1):
                 step_start = time.monotonic()
+                target_stage = recipe_lib.stage_index_for_step(stage_plan, step)
+                if target_stage != current_stage:
+                    current_stage = target_stage
+                    trainable_backbone = recipe_lib.apply_stage(
+                        model, str(stage_plan[target_stage]["backbone"])
+                    )
+                    event = {
+                        "step": step,
+                        "stage_index": target_stage,
+                        "backbone": stage_plan[target_stage]["backbone"],
+                        "trainable_backbone_parameters": trainable_backbone,
+                        "trainable_head_parameters": int(
+                            sum(p.numel() for p in model.head_params)
+                        ),
+                        "elapsed_s": time.monotonic() - started,
+                    }
+                    stage_events.append(event)
+                    print(json.dumps({"stage_event": event}), flush=True)
                 totals = {
                     "loss": 0.0,
                     "ce": 0.0,
@@ -2658,8 +2776,8 @@ def train_command(args: argparse.Namespace) -> int:
                     "tokens": 0,
                 }
                 micro = max(1, int(getattr(args, "item_batch", 1)))
-                for start in range(0, len(examples), micro):
-                    group = examples[start : start + micro]
+                for start, stop in recipe_lib.microbatch_slices(len(examples), micro):
+                    group = examples[start:stop]
                     entries = [(item, item["orders"]) for item in group]
                     scored = score_batch_entries(model, entries, grad=True)
                     group_loss = None
@@ -2682,7 +2800,10 @@ def train_command(args: argparse.Namespace) -> int:
                         )
                     if group_loss is None:
                         raise RuntimeError("empty microbatch produced no loss")
-                    (group_loss / len(examples)).backward()
+                    # Sum of item losses times the microbatch share of the
+                    # full step; accumulation equals the full-step mean loss.
+                    scale = recipe_lib.accumulation_scale(len(group), len(examples))
+                    (group_loss * scale).backward()
                 grad_norm = optimizer_step(model, optimizers, args.max_grad_norm)
                 model.assert_shared_embeddings_unchanged()
                 completed_steps = step
@@ -2690,6 +2811,8 @@ def train_command(args: argparse.Namespace) -> int:
                 total_examples += len(examples)
                 record = {
                     "step": step,
+                    "stage_index": current_stage,
+                    "backbone_stage": stage_plan[current_stage]["backbone"],
                     "loss": totals["loss"] / len(examples),
                     "ce": totals["ce"] / len(examples),
                     "js": totals["js"] / len(examples),
@@ -2697,6 +2820,9 @@ def train_command(args: argparse.Namespace) -> int:
                     "grad_norm": grad_norm,
                     "tokens": totals["tokens"],
                     "examples": len(examples),
+                    "microbatches": len(
+                        recipe_lib.microbatch_slices(len(examples), micro)
+                    ),
                     "wall_s": time.monotonic() - step_start,
                     "elapsed_s": time.monotonic() - started,
                     "peak_gib": (
@@ -2726,6 +2852,7 @@ def train_command(args: argparse.Namespace) -> int:
             "selected_checkpoint": best,
             "selection_split": "model_selection",
             "eval_split_used": False,
+            "stage_events": stage_events,
             "actual_exposure": {
                 "steps": completed_steps,
                 "examples": total_examples,
@@ -2756,6 +2883,7 @@ def train_command(args: argparse.Namespace) -> int:
             "actual_exposure": {"examples": total_examples, "tokens": total_tokens},
             "failure": failure,
             "eval_split_used": False,
+            "stage_events": locals().get("stage_events", []),
         }
         if "config" in locals():
             result["run_config"] = config
@@ -3777,6 +3905,24 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--execution", choices=EXECUTIONS, default="item")
     train.add_argument("--item-batch", type=int, default=1)
     train.add_argument("--row-batch", type=int, default=32)
+    train.add_argument(
+        "--recipe",
+        default=None,
+        help=(
+            "named training recipe (" + ", ".join(recipe_lib.known_recipe_names()) + "); "
+            "default: certified baseline"
+        ),
+    )
+    train.add_argument(
+        "--recipe-file",
+        type=Path,
+        default=None,
+        help="JSON recipe file; mutually exclusive with --recipe",
+    )
+    train.add_argument("--stage-mode", choices=recipe_lib.STAGE_MODES, default=None)
+    train.add_argument("--stage-warmup-steps", type=int, default=None)
+    train.add_argument("--stage-progressive-steps", type=int, default=None)
+    train.add_argument("--stage-progressive-blocks", type=int, default=None)
     _add_model_args(train)
     _add_optimizer_args(train)
     train.set_defaults(func=train_command)
@@ -3859,7 +4005,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(raw)
+    args._recipe_explicit_fields = explicit_recipe_fields(raw)
     return int(args.func(args))
 
 

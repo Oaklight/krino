@@ -11,6 +11,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from model.scripts import train_candidate_local_matched as matched  # noqa: E402
+from model.training import recipe as recipe_lib  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -1059,3 +1060,120 @@ def test_mixed_memory_schedule_has_multiple_tasks_and_k_shapes():
     assert len({len(item["texts"]) for item in items}) >= 3
     assert all(len(item["orders"]) == 2 for item in items if len(item["texts"]) > 2)
     assert all(len(item["orders"]) == 2 for item in items)
+
+
+def test_recipe_is_recorded_in_train_config_and_stage_events(tmp_path, monkeypatch):
+    """End-to-end recipe resolution through the train command."""
+
+    train_path = tmp_path / "train.jsonl"
+    selection_path = tmp_path / "selection.jsonl"
+    train_digest = _write_plan(train_path, "train", [_item("c", gold=1)])
+    selection_digest = _write_plan(
+        selection_path, "model_selection", [_item("v", gold=1)]
+    )
+    matched.register_fixture_plan(train_path, "train")
+    matched.register_fixture_plan(selection_path, "model_selection")
+
+    class TinyModel:
+        def __init__(self, arm, model_id, device, dtype, seed, **kwargs):
+            self.arm = arm
+            self.seed = seed
+            self.head_params = [torch.nn.Parameter(torch.tensor(0.0))]
+            self.backbone_params = [torch.nn.Parameter(torch.tensor(0.5))]
+            self.trainable = self.head_params + self.backbone_params
+            self.output_embedding_params = 0
+            self.shared_embedding_tensors = []
+            self.shared_embedding_params = set()
+            self.shared_embedding_initial_sha256 = matched.state_digest({})
+            self.dtype_name = dtype
+            self.backbone = type("Backbone", (), {"layers": []})()
+
+        def checkpoint_config(self):
+            return {
+                "schema": matched.CHECKPOINT_SCHEMA,
+                "implementation_sha256": matched.IMPLEMENTATION_SHA256,
+                "representation": matched.REPRESENTATION,
+                "arm": self.arm,
+                "seed": self.seed,
+                "dtype": self.dtype_name,
+                "model_id": "tiny",
+                "model_revision": "tiny",
+                "model_config_sha256": "config",
+                "model_file_manifest_sha256": "files",
+                "model_weight_manifest_sha256": "weights",
+                "model_files": [],
+                "head_initial_sha256": "head",
+                "lora": None,
+                "train_subset": {"sha256": "train"},
+                "selection_subset": {"sha256": "selection"},
+                "schedule_manifest_sha256": "manifest",
+                "schedule_content_sha256": "content",
+                "shared_embedding_initial_sha256": self.shared_embedding_initial_sha256,
+            }
+
+        def assert_shared_embeddings_unchanged(self):
+            return None
+
+        def set_mode(self, train):
+            return None
+
+        def scores(self, item, order, grad):
+            value = torch.tensor([0.0, 1.0], requires_grad=grad)
+            return value, {"tokens": 2}
+
+        def adaptation_state(self):
+            return {}
+
+        def load_adaptation_state(self, state):
+            return None
+
+        @property
+        def head(self):
+            return self
+
+        def state_dict(self):
+            return {"weight": self.head_params[0]}
+
+        def load_state_dict(self, state, strict=True):
+            return None
+
+    monkeypatch.setattr(matched, "CandidateLocalModel", TinyModel)
+    monkeypatch.setattr(
+        matched, "resolve_model_snapshot", lambda model_id: (tmp_path, "tiny")
+    )
+    monkeypatch.setattr(
+        matched,
+        "model_file_manifest",
+        lambda snapshot: {
+            "manifest_sha256": "files",
+            "weight_manifest_sha256": "weights",
+            "files": [],
+        },
+    )
+    out = tmp_path / "run"
+    argv = [
+        "train", "--arm", "lora", "--q-types", "choice",
+        "--recipe", recipe_lib.RECIPE_NAME_DIRECT_JOINT,
+        "--train-plan", str(train_path),
+        "--train-plan-sha256", train_digest,
+        "--selection-plan", str(selection_path),
+        "--selection-plan-sha256", selection_digest,
+        "--train-per-type", "1", "--selection-per-type", "1",
+        "--steps", "2", "--eval-every", "1",
+        "--outdir", str(out), "--code-commit", "test", "--device", "cpu",
+    ]
+    args = matched.build_parser().parse_args(argv)
+    args._recipe_explicit_fields = matched.explicit_recipe_fields(argv)
+    assert matched.train_command(args) == 0
+    result = json.loads((out / "train_result.json").read_text())
+    assert result["status"] == "completed"
+    assert result["recipe"]["name"] == recipe_lib.RECIPE_NAME_DIRECT_JOINT
+    assert result["gradient_accumulation"]["effective_batch_rows"] == 32
+    assert result["stage_plan"] == [{"start_step": 1, "backbone": "all"}]
+    assert result["stage_events"][0]["stage_index"] == 0
+    assert result["args"]["backbone_lr"] == 3e-6
+    log = [json.loads(line) for line in (out / "train_log.jsonl").read_text().splitlines()]
+    assert log[0]["stage_index"] == 0
+    assert log[0]["microbatches"] == 8
+
+
