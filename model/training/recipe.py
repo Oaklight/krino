@@ -92,12 +92,16 @@ DIRECT_JOINT_LR3E6_B32_CE_RECIPE = TrainingRecipe(
         "32, one order, CE only; no frozen-head warm start and no JS term."
     ),
     evidence=(
-        "#480 C wave2 joint: selection macro NLL 0.568752 at step 128; "
-        "single seed 42, choice-only n16 selection, 4096 examples."
+        "#480 C supports direct joint LoRA + LR 3e-6 + effective batch 32 "
+        "(C wave2 joint, n_perm=2, lam=0.5: selection NLL 0.568752 at step 128); "
+        "#480 D supports one-order CE-only as the cheaper loss setting "
+        "(D exposure-matched 256-step NLL 0.368766 vs two-order 0.369257)."
     ),
     limitations=(
-        "Single seed, choice-only, 128 steps; not a universal default and not a "
-        "formal/production/acceptance result."
+        "The exact combined recipe (LR 3e-6 + batch32 + one-order CE) was not "
+        "run as one diagnostic arm; C and D were separate bounded single-seed "
+        "choice-only pilots. It is an engineering candidate, not a measured "
+        "universal default or a formal/production/acceptance result."
     ),
 )
 

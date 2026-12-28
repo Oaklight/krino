@@ -17,6 +17,6 @@
   "stage_progressive_steps": 0,
   "stage_progressive_blocks": 0,
   "description": "Frozen-head warm start for 32 optimizer steps, then joint LoRA+head at backbone LR 1e-5, effective batch 32, one order, CE only.",
-  "evidence": "#480 C wave1 head-then-backbone at LR 1e-5: selection macro NLL 0.589280 at step 128; single seed 42, choice-only n16 selection, 4096 examples.",
-  "limitations": "Single seed, choice-only, 128 steps; not a universal default and not a formal/production/acceptance result."
+  "evidence": "#480 C wave1 head-then-backbone at LR 1e-5 (n_perm=2, lam=0.5): selection macro NLL 0.589280 at step 128; single seed 42, choice-only n16 selection, 4096 examples.",
+  "limitations": "Single seed, choice-only, 128 steps; n_perm=1/lam=0 is an explicit engineering variant not run as one C arm; not a universal default or formal/production/acceptance result."
 }

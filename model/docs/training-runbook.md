@@ -123,8 +123,11 @@ Supported named recipes are listed by `model.training.recipe.known_recipe_names(
 - `direct-joint-lr3e-6-b32-ce`: direct joint LoRA+head, backbone LR `3e-6`,
   effective batch 32 (`--batch-rows 32 --item-batch 4`), one order, CE only
   (`--n-perm 1 --lam 0`), batched candidate execution.  Source: epic #480
-  workstream C (single seed, Choice-only, 128 steps).  It is a supported
-  candidate configuration, not a universal default.
+  workstream C supports the direct joint / LR 3e-6 / effective-batch-32 part
+  (C used `n_perm=2`, `lam=0.5`); workstream D supports one-order CE as the
+  cheaper loss setting.  The exact combined recipe was not run as one
+  diagnostic arm, and it is an engineering candidate, not a measured
+  universal default.
 
 Recipe JSON files live under `model/configs/`.  They can also express a
 `head_then_backbone` warm start or progressive last-N-block unfreeze via
