@@ -99,7 +99,7 @@ DIRECT_JOINT_LR3E6_B32_CE_RECIPE = TrainingRecipe(
     ),
     limitations=(
         "The exact combined recipe (LR 3e-6 + batch32 + one-order CE) was not "
-        "run as one diagnostic arm; C and D were separate bounded single-seed "
+        "run as one diagnostic arm; C and D were separate bounded single seed "
         "choice-only pilots. It is an engineering candidate, not a measured "
         "universal default or a formal/production/acceptance result."
     ),
