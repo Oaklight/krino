@@ -23,6 +23,9 @@ def install_instance_gdn(layer, *, conv=causal_conv_step, delta=recurrent_delta_
 
 
 def _forward(self, hidden_states, cache_params=None, attention_mask=None, **kwargs):
+    use_cache = kwargs.pop("use_cache", None)
+    if use_cache is not None and not isinstance(use_cache, bool):
+        raise ValueError("use_cache must be boolean")
     if any(value is not None for value in kwargs.values()):
         raise ValueError("instance GDN does not support extra or packed-sequence arguments")
     if cache_params is not None:
@@ -67,3 +70,36 @@ def _forward(self, hidden_states, cache_params=None, attention_mask=None, **kwar
         cache_params.update_recurrent_state(new_recurrent, self.layer_idx)
     out = self.norm(out.reshape(-1, self.head_v_dim), z.reshape(-1, self.head_v_dim))
     return self.out_proj(out.reshape(batch, length, -1))
+
+
+def install_model_gdn(model):
+    """Opt a native Qwen3.5 text causal LM into instance-local eager GDN.
+
+    The operation validates every target before modifying any layer. Multimodal
+    wrappers, custom model subclasses and models without GDN layers are rejected.
+    This experimental path does not select itself or change global dispatch.
+    """
+    _require_supported_transformers()
+    from transformers.models.qwen3_5.modeling_qwen3_5 import (
+        Qwen3_5ForCausalLM, Qwen3_5GatedDeltaNet,
+    )
+
+    if type(model) is not Qwen3_5ForCausalLM:
+        raise ValueError("expected native Qwen3.5 text causal LM")
+    layers = model.model.layers
+    targets = []
+    for index, decoder in enumerate(layers):
+        if decoder.block_type == "linear_attention":
+            layer = decoder.linear_attn
+            if type(layer) is not Qwen3_5GatedDeltaNet or layer.layer_idx != index:
+                raise ValueError("unsupported GDN layer layout")
+            if layer.activation != "silu":
+                raise ValueError("instance GDN supports only SiLU")
+            targets.append(layer)
+        elif decoder.block_type != "full_attention":
+            raise ValueError("unsupported decoder layer type")
+    if not targets:
+        raise ValueError("model has no GDN layers")
+    for layer in targets:
+        install_instance_gdn(layer)
+    return model

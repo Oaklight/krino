@@ -1,0 +1,8 @@
+Base commit: c91e98a0b125a836cb44cbde2b2e6a9d82ef4a66
+CPU: isolated compatible Python 3.11 environment, torch 2.11.0+cu130, transformers 5.21.0
+Command: python -m pytest -q tests/test_instance_gdn.py tests/test_functional_gdn_primitives.py tests/test_hybrid_functional_cache.py
+Source SHA256 model/src/instance_gdn.py: c1af607709fbae0fa99f38a30cd6a0c8a06c772134dfc725b36747087d2a0ec2
+Source SHA256 tests/test_instance_gdn.py: 18dac6d0b22559d4ac61cf804d5984a095dcda3ab03e0f4e5a63d6549ef65fff
+The earlier GPU run tested the same implementation but a previous test file and its exact log was not archived.
+Full command: python -m pytest tests/ -q
+First full run lacked Git history; see cpu-full.log. Second full run used a history-complete Git bundle and imported refs; see cpu-full-history.log.
