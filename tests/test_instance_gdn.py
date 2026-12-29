@@ -60,3 +60,80 @@ def test_instance_forward_backward_and_global_independence(monkeypatch, patch_be
         local(x, cache_params=__import__("transformers").DynamicCache(config=config))
     with pytest.raises(ValueError):
         local(x, cu_seq_lens_q=torch.tensor([0, 5]))
+
+
+def test_model_opt_in_forward_backward_and_cache_isolation():
+    from model.src.instance_gdn import install_model_gdn
+
+    torch.manual_seed(17)
+    config, _ = make_layer()
+    config.num_hidden_layers = 2
+    config.layer_types = ["linear_attention", "full_attention"]
+    reference = qwen.Qwen3_5ForCausalLM(config).to(DEVICE).eval()
+    local = copy.deepcopy(reference)
+    install_model_gdn(local)
+    ids = torch.tensor([[1, 2, 3, 4]], device=DEVICE)
+    expected = reference(ids, use_cache=False).logits
+    actual = local(ids, use_cache=False).logits
+    torch.testing.assert_close(actual, expected, atol=3e-5, rtol=3e-4)
+    expected_grad = torch.autograd.grad(expected.square().sum(), tuple(reference.parameters()), allow_unused=True)
+    actual_grad = torch.autograd.grad(actual.square().sum(), tuple(local.parameters()), allow_unused=True)
+    for a, b in zip(actual_grad, expected_grad):
+        assert (a is None) == (b is None)
+        if a is not None:
+            torch.testing.assert_close(a, b, atol=2e-4, rtol=2e-3)
+    cache = functional_hybrid_cache(config)
+    first = local(ids[:, :2], past_key_values=cache, use_cache=True).logits
+    saved = cache.get_recurrent_state(0)
+    snapshot = saved.detach().clone()
+    second = local(ids[:, 2:], past_key_values=cache, use_cache=True).logits
+    torch.testing.assert_close(torch.cat((first, second), dim=1), actual, atol=3e-5, rtol=3e-4)
+    torch.testing.assert_close(saved, snapshot)
+    assert saved.data_ptr() != cache.get_recurrent_state(0).data_ptr()
+    torch.autograd.grad((first.square().sum() + second.square().sum()), tuple(local.parameters()), allow_unused=True)
+    with pytest.raises(ValueError):
+        local(ids, use_cache=True)
+
+
+def test_model_install_rejects_unsupported_before_mutation():
+    from model.src.instance_gdn import install_model_gdn
+
+    config, _ = make_layer()
+    model = qwen.Qwen3_5ForCausalLM(config).to(DEVICE)
+    layer = model.model.layers[0].linear_attn
+    original = layer.forward.__func__
+    layer.activation = "relu"
+    with pytest.raises(ValueError):
+        install_model_gdn(model)
+    assert layer.forward.__func__ is original
+    with pytest.raises(ValueError):
+        install_model_gdn(layer)
+
+
+def test_model_validation_is_atomic_for_later_invalid_layer():
+    from model.src.instance_gdn import install_model_gdn
+
+    config, _ = make_layer()
+    config.num_hidden_layers = 2
+    config.layer_types = ["linear_attention", "linear_attention"]
+    model = qwen.Qwen3_5ForCausalLM(config).to(DEVICE)
+    first, second = (layer.linear_attn for layer in model.model.layers)
+    original = first.forward.__func__
+    second.activation = "relu"
+    with pytest.raises(ValueError, match="SiLU"):
+        install_model_gdn(model)
+    assert first.forward.__func__ is original
+    assert not hasattr(first, "_instance_gdn_conv")
+
+
+def test_model_rejects_non_gdn_and_unknown_layer_type():
+    from model.src.instance_gdn import install_model_gdn
+
+    config, _ = make_layer()
+    config.layer_types = ["full_attention"]
+    model = qwen.Qwen3_5ForCausalLM(config).to(DEVICE)
+    with pytest.raises(ValueError, match="no GDN"):
+        install_model_gdn(model)
+    model.model.layers[0].block_type = "unknown"
+    with pytest.raises(ValueError, match="unsupported decoder"):
+        install_model_gdn(model)
