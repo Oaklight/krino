@@ -1,7 +1,7 @@
 """Isolated tests for explicit eager GDN primitives."""
 import os
 import pytest
-import torch
+torch = pytest.importorskip("torch")
 import torch.nn.functional as F
 from model.src.functional_gdn_primitives import causal_conv_step, recurrent_delta_rule
 
